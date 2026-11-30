@@ -133,7 +133,7 @@
 | --- | --- |
 | API-ASYNC-01 | 会发命令给打印机的接口（派单、停止、处理报错、设备控制、跳过零件、刷新）只负责"记下请求并发出命令"，返回 `202 Accepted` 和命令 ID（E-CMD）。 |
 | API-ASYNC-02 | 返回 202 时，业务状态不变，不进入打印机确认后才能进的状态（P-01）。真正的结果通过实时推送（API-RT）和打印机上报到达。 |
-| API-ASYNC-04 | 没有命令锁，接口不因"上一条命令还没结果"拒绝（Q243）。按钮能不能点由前端按打印机上报的状态和 IF-ADP-05 决定，服务端按同一张表校验，不符返回 409 `state_conflict`。点过的按钮转圈是纯前端行为（最多 10 秒，R-CMD-01），不进数据库。daemon 回报失败时推 `command.updated`，前端原样显示固件给的原因（R-PRT-15）。`pendingCommand`、`pendingStop` 已删除（Q243）。 |
+| API-ASYNC-04 | 没有命令锁，接口不因"上一条命令还没结果"拒绝（Q243）。按钮能不能点由前端按打印机上报的状态和 IF-ADP-05 决定，服务端按同一张表校验，不符返回 409 `state_conflict`。daemon 回报失败时推 `command.updated`，前端原样显示固件给的原因（R-PRT-15）。`pendingCommand`、`pendingStop` 已删除（Q243）。 |
 | API-ASYNC-03 | 打印机的 daemon 不在线时直接返回 409 `printer_unreachable`，不排队等它上线；命令有效期见 MSG-CMD-TTL。 |
 
 ## 9. 实时推送

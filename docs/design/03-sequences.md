@@ -172,7 +172,7 @@ sequenceDiagram
   participant R as 打印机
   S->>P: stopPrint（expectedState、expectedJobId，必选原因，前端已二次确认）
   P->>P: 锁行，核对状态和当前任务，对不上 409 job_mismatch（Q313）
-  P->>P: 不挂标记，订单和打印机状态都不动（P-01）；前端停止按钮转圈，直到上报变了或 10 秒（R-CMD-01）
+  P->>P: 不挂标记，订单和打印机状态都不动（P-01）
   P->>D: command job.stop（60 秒有效）
   P-->>S: 202
   D->>R: 停止
@@ -184,7 +184,7 @@ sequenceDiagram
   else 还没开打
     P->>P: 订单回排队中原位，不算失败（S-ORD-T09、R-PRT-05），打印机进待清板（S-PRN-T21，Q370），任务结局 STOPPED_BEFORE_START
   end
-  P-->>S: SSE printer.updated / order.updated，前端停转圈
+  P-->>S: SSE printer.updated / order.updated
 ```
 
 | 步骤 | 失败 | 处理 | 依据 |
@@ -237,7 +237,7 @@ sequenceDiagram
 | 8 | 需要现场处理的选项没确认在现场 | 422 | E-PERR、驱动草稿 §6.5 |
 | 8 | 别人已经处理了 | 409 | 驱动草稿 §6.5 |
 | 2 | 报错发生在准备阶段（进料失败、堵头、自检，开打前） | 任务 准备中 → 暂停中（paused_from=PREPARING），订单仍是已派单，打印机挂 ERROR 进异常；同样走 resolveError；恢复后任务回准备中，真正开打才进打印中。这时停止 → STOPPED_BEFORE_START，订单回原位 | S-JOB、Q240 |
-| 10–12 | 10 秒内没看到报错清除 | 前端停转圈，提示看摄像头，由人判断要不要重新选动作（新命令），不自动重发 | R-CMD-01、Q243 |
+| 10–12 | 10 秒内没看到报错清除 | 由人看摄像头判断要不要重新选动作（新命令），不自动重发 | R-CMD-01、Q243 |
 | 10 | 固件拒绝 | command.result failed，原样显示固件的话 | R-PRT-15 |
 | 11 | 有人在打印机屏幕上处理了 | error.cleared clearedBy=DEVICE，记"在设备端处理" | MSG-EVT |
 | 12 | 选的是"停止" | 按 job.stop 发，走 SEQ-04；任务结束时这次报错挂的 ERROR 一并去掉 | R-PRT-04、Q203、Q226 |
@@ -351,8 +351,8 @@ sequenceDiagram
 
 | 步骤 | 失败 | 处理 | 依据 |
 | --- | --- | --- | --- |
-| 1 | 文件已过保留期 | 按钮置灰，410 `file_expired`；请申请者重新提交 | R-PRT-10、R-ARB-03 |
-| 1 | 订单归档过 | 按钮置灰，422 `reprint_not_allowed`（`ARCHIVED`） | R-PRT-09、R-ARC-02 |
+| 1 | 文件已过保留期 | 410 `file_expired`；请申请者重新提交 | R-PRT-10、R-ARB-03 |
+| 1 | 订单归档过 | 422 `reprint_not_allowed`（`ARCHIVED`） | R-PRT-09、R-ARC-02 |
 | 1 | 已被标为不重打 | 重打按钮隐藏，422 `reprint_not_allowed`（`DECLINED`）；管理员 revokeReprintDecline 后恢复 | R-PRT-18、R-PRT-19 |
 | 1 | 不是失败状态 | 409 `state_conflict` | API-CONC-02 |
 

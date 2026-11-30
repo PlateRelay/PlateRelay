@@ -219,7 +219,7 @@ daemon                                  面板
 { "commandId": "…", "printerId": "…", "kind": "job.start", "expiresAt": "2026-11-04T12:01:00Z", "params": {} }
 ```
 
-| `kind` | `params` | 有效期（送达） | 类 | 什么上报算"状态变了"（前端停转圈，R-CMD-01） | 对应 |
+| `kind` | `params` | 有效期（送达） | 类 | 什么上报算"状态变了" | 对应 |
 | --- | --- | --- | --- | --- | --- |
 | `job.start` | `{ jobRef, expectedRunSeq, file: { fileId, sha256, sizeBytes }, plateIndex, bedType, mapping: [{ sliceSlot, extruder, unit, slot }], timelapse }` | 60 秒 | 控制 | 打印机进入准备中、开始打印或报开打前失败；传文件见 MSG-CMD-START | S-ORD-T08 |
 | `job.stop` | `{ jobRef }` 或 `{ external: true }` | 60 秒 | 控制 | 打印机上报这个 `jobRef` 的任务结束（`job.cancelled`、`job.failed`、`job.finished`）。`external: true` 是外部任务时的停止，停掉打印机上正在跑的任务，以打印机上报结束为准（Q326）。传文件、准备中和打印中都用它；没有单独的撤回命令（Q203、Q207）。传文件期间收到：见 MSG-CMD-START，daemon 直接回 `job.cancelled { beforeStart: true }`（Q223） | R-PRT-04、R-PRT-05 |
@@ -259,7 +259,7 @@ daemon                                  面板
 - 传文件期间（开打指令还没发）收到这个 `jobRef` 的 `job.stop`：daemon 中止下载或上传，删掉自己传了一半的文件（INV-15），把"这个 `jobRef` 不再发开打"和命令 ID 一样先写进硬盘（R-CMD-08），然后回 `job.cancelled { commandId, beforeStart: true }`。面板把任务结束为 `STOPPED_BEFORE_START`，订单回原位。开打指令只有 daemon 发，所以这里以 daemon 为准，不用等打印机（Q223）。
 - 开打指令已经发出（`job.staged`）之后收到这个 `jobRef` 的 `job.stop`，而打印机没有在跑它：如果从文件放上打印机起 daemon 一直连着这台打印机，而且 `runSeq` 没变（打印机什么都没跑过），daemon 删掉自己放上去的文件（迟到的开打指令也就打不起来），把"这个 `jobRef` 不再发开打"写进硬盘，回 `job.cancelled { commandId, beforeStart: true }`，同一个 `jobRef` 只回一次。中途断过视线或 `runSeq` 变了的，daemon 不下结论，由打印机上报或人判（R-CMD-04、R-PRT-08，Q361）。**带 `jobRef` 的停止，只有打印机当前正在跑这个 `jobRef` 时才发给打印机**；否则只把"这个 `jobRef` 不再发开打"写进硬盘，什么都不发给打印机。拓竹的停止不分任务，发了会停掉正在跑的外部任务（Q425）。面板人判没开打时发的 `job.stop`（R-PRT-08）也按这一条记下不再开打。
 - daemon 在发开打指令之前先落盘"发起打印"（DAE-JOB-02）。传文件期间 daemon 重启：没落过"发起打印"的，重启后删掉半截文件、写下不再开打，回 `failed`（`code: daemon_restarted`），按下发失败处理；落过的不重发，等打印机上报或对账（DAE-JOB-03，Q422）。
-- 重试用完回 `failed`，按下发失败处理（R-DSP-08）。每次尝试记在 `command.result.data.attempts`：`[{ step: "download" | "upload", error, at }]`。进度用 `command.result.data.step`：`queued` → `download` → `upload`，前端据此显示"排队中"。
+- 重试用完回 `failed`，按下发失败处理（R-DSP-08）。每次尝试记在 `command.result.data.attempts`：`[{ step: "download" | "upload", error, at }]`。进度用 `command.result.data.step`：`queued` → `download` → `upload`。
 
 **MSG-CMD-WL**（INV-14）：daemon 只执行上表里的命令类型，`control` 只执行适配器静态清单里的动作。别的一律 `rejected`。
 
