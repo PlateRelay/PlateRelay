@@ -13,7 +13,7 @@
 | E-GEN-05 | 订单和打印机的状态转换不用 `version`，用行锁 + "预期的当前状态"（Q138，API-CONC-02）。 |
 | E-GEN-06 | 不做软删除列。会被引用的东西（用户、打印机、daemon）用"停用 / 删除时间"表示不再使用，不真删；只有从没被引用过的才能真删（Q158）。 |
 | E-GEN-07 | 枚举用 PostgreSQL enum，值用英文大写（F-UI-02），和文档 1 的 `S-` 编号一一对应（§2）。 |
-| E-GEN-08 | 凭据（令牌、验证码、外部服务密钥）只存哈希或密文，不存明文；任何接口都不返回（INV-07）。打印机访问码面板不存，只在守护进程本机（Q510）。邀请码不是凭据，明文存（R-ACC-07）。 |
+| E-GEN-08 | 凭据（令牌、验证码、外部服务密钥）只存哈希或密文，不存明文；任何接口都不返回（INV-07）。打印机访问码面板不存，只在守护进程本机（Q510）。邀请码不是凭据，明文存（R-ACC-13）。 |
 | E-GEN-09 | 文件内容放对象存储（F-OPS-01），表里只存对象键，列名以 `_key` 结尾。 |
 | E-GEN-10 | 只追加的表（审计日志、订单记录）用数据库触发器拒绝 UPDATE 和 DELETE（INV-06）。 |
 
@@ -141,7 +141,7 @@
 
 ### E-INV `invite_codes`
 
-`id`、`code`（明文，存大写，在没撤销、没过期、没用完的邀请码里唯一，R-ACC-07，Q489）、`label`、`max_uses`（0 = 不限）、`used_count`、`expires_at?`、`created_by`、`created_at`、`revoked_at?`。邀请码只注册为 `APPLICANT`（Q178），要别的角色由管理员事后改。
+`id`、`code`（明文，存大写，在没撤销、没过期、没用完的邀请码里唯一，R-ACC-13，Q489）、`label`、`max_uses`（0 = 不限）、`used_count`、`expires_at?`、`created_by`、`created_at`、`revoked_at?`。邀请码只注册为 `APPLICANT`（Q178），要别的角色由管理员事后改。
 
 ### E-OTP `verification_codes`
 
