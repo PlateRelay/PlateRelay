@@ -302,7 +302,9 @@ async def test_power_cycle_mid_print_is_left_for_people_to_judge(panel, sim, har
 
     await sim.operate("power_cycle", seconds=1.0)
     await panel.wait_for(lambda: len(panel.events("connection.up")) == 2, timeout=15)
-    back = await panel.wait_snapshot(printer_id, lambda item: item["connected"] and item["state"] == "IDLE")
+    # 重连事件先于重连后的第一份快照发出；只看重连之后的快照，免得拿到开打前那份同样是空闲的旧快照
+    reconnected = panel.events("connection.up")[-1]["seq"]
+    back = await panel.wait_snapshot(printer_id, lambda item: item["seq"] > reconnected and item["connected"] and item["state"] == "IDLE")
     assert back["deviceBoot"] != snapshot["deviceBoot"]
     await settle()
     # 任务没了，但打印机没说它是打完还是失败：daemon 不替它下结论
