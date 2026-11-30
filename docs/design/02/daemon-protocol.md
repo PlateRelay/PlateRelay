@@ -23,7 +23,7 @@
 | 步骤 | 内容 |
 | --- | --- |
 | 1 | 管理员在 daemon 页点"生成安装命令"。面板新建 E-ENR，令牌 15 分钟有效、只能用一次（F-DMN-01）。 |
-| 2 | 面板按平台给出**一条**命令（Linux / Windows / Docker，F-DMN-06），令牌用 `--token` 参数传给安装脚本（Q156）。脚本也接受环境变量 `PLATERELAY_ENROLL_TOKEN`，给不想让令牌出现在命令行里的人用。用掉令牌后，脚本尽量把这条命令从 shell 历史里删掉，删不掉不影响安装。 |
+| 2 | 面板按平台给出**一条**命令（Linux / Windows / Docker，F-DMN-06），令牌用 `--token` 参数传给安装脚本（Q156），面板地址用 `--panel` 传。原生安装的命令是"下载安装脚本并执行"，例如 `curl -fsSL <下载源>/<版本>/install.sh \| sh -s -- --panel <面板地址> --token <令牌> --name <名称>`，Windows 用 PowerShell 的 `install.ps1`。脚本不由面板提供：它和 daemon 同版本发布在下载源上（DAE-PKG-06），面板只拼命令。脚本也接受环境变量 `PLATERELAY_ENROLL_TOKEN`，给不想让令牌出现在命令行里的人用。用掉令牌后，脚本尽量把这条命令从 shell 历史里删掉，删不掉不影响安装。 |
 | 3 | daemon 在本机生成 RSA-3072 密钥对。私钥只存在本机：Linux 是权限 0600 的文件，Windows 用 DPAPI 加密后存，Docker 放在挂载卷里（F-DMN-02、INV-07）。 |
 | 4 | daemon 调 `POST /daemon/v1/enroll`：`{ token, publicKey, name, platform, daemonVersion, protocolVersion }`，`publicKey` 是 SPKI DER 的 base64。 |
 | 5 | 面板校验令牌，作废它，新建 E-DMN，返回 `{ daemonId }`。daemon 把面板地址和 `daemonId` 写进自己的配置文件（不含任何秘密）。 |
@@ -86,7 +86,7 @@ daemon                                  面板
 | --- | --- |
 | MSG-HB-01 | 双方每 `heartbeatSeconds`（默认 15 秒，Q174）发 `ping`，对方回 `pong`。 |
 | MSG-HB-02 | 面板 3 个周期（45 秒）没收到任何消息，就认为 daemon 断了：它名下的每台打印机都挂异常原因 `OFFLINE`（S-RSN-OFFLINE），不论原来在什么状态（Q399）；当前任务和订单状态不动（R-ARB-12）。 |
-| MSG-HB-03 | daemon 连得上面板、但连不上某台打印机，用 `printer.event { kind: "connection.down" }` 报，面板按同样的规则处理那一台（S-RSN-OFFLINE）。 |
+| MSG-HB-03 | daemon 连得上面板、但连不上某台打印机，用 `printer.event { kind: "connection.down" }` 报，面板按同样的规则处理那一台（S-RSN-OFFLINE）。连接还在但太久没收到这台打印机的任何报文，也算连不上（Q484）：超时由适配器声明（IF-ADP），拓竹按约 1 秒一条整包，默认 30 秒，开发驱动时实测再定。报文恢复后 daemon 发 `connection.up` 和一份快照，面板按 MSG-RECON 对账。 |
 
 ## 7. daemon → 面板
 
@@ -200,6 +200,7 @@ daemon                                  面板
 - `currentJobRef` 是面板记的这台打印机的当前任务（没有为 null）；`cleanupJobRefs` 是已结束、但打印机上可能还留着文件（3mf、延时摄影）要收尾的任务。**是不是系统任务以面板为准**（Q228）。
 - `knownRunSeq` 是面板见过的这台打印机最大的 `runSeq`；daemon 丢了本地状态时从比它大的数重新开始（见 MSG-SNAPSHOT 的 `runSeq`）。面板还没见过时省略。
 - 停用的打印机（E-PRN `disabled_at`）不在列表里（R-PRT-20）。
+- 手动接管的打印机（E-PRN `taken_over_at`，R-PRT-29，Q483）照样在列表里，带 `takenOver: true`。daemon 断开它，不再收它的报文、不执行给它的命令；把这台打印机手里还没发开打的任务记为不再开打（和 `job.stop` 的不再开打记录一样）；**不删**本地清单、结束记录和发件箱。`takenOver` 变回 false 后照常重连，发快照对账。
 
 - 访问码是浏览器用 daemon 公钥加密的密文，面板解不开，只是转交（INV-07）。daemon 在内存里解密，不落盘、不进日志。
 - 列表里没有的打印机，daemon 断开它、删掉它的本地状态。
