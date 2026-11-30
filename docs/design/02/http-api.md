@@ -84,7 +84,7 @@
 | 422 | `model_not_supported` | 机型或喷嘴和开放的打印机都对不上（R-SUB-05） |
 | 422 | `queue_limit_reached` | 超过排队上限，整次拒绝（R-SUB-08） |
 | 422 | `revision_limit_reached` | 修改次数用完（R-VER-09） |
-| 422 | `order_dispatched` | 订单已派单，不能修改或取消，请现场人员先停止（R-VER-04、R-CAN-03） |
+| 422 | `order_dispatched` | 订单已派单，不能修改或取消，请操作员先停止（R-VER-04、R-CAN-03） |
 | 422 | `order_started` | 订单已经开始打印或之后，不能修改或取消（R-VER-08、R-CAN-04），`params.current` 是当前状态 |
 | 422 | `reprint_not_allowed` | 失败订单不能重打（R-PRT-09），`params.reason`：`ARCHIVED` 归档过、`DECLINED` 已标为不重打（不看申请者账户是否停用，Q415） |
 | 422 | `skip_all_parts` | 跳完没有剩下的零件（全跳等于停止） |
@@ -133,7 +133,7 @@
 | --- | --- |
 | API-ASYNC-01 | 会发命令给打印机的接口（派单、停止、处理报错、设备控制、跳过零件、刷新）只负责"记下请求并发出命令"，返回 `202 Accepted` 和命令 ID（E-CMD）。 |
 | API-ASYNC-02 | 返回 202 时，业务状态不变，不进入打印机确认后才能进的状态（P-01）。真正的结果通过实时推送（API-RT）和打印机上报到达。 |
-| API-ASYNC-04 | 没有命令锁，接口不因"上一条命令还没结果"拒绝（Q243）。按钮能不能点由前端按打印机上报的状态和 IF-ADP-05 决定，服务端按同一张表校验，不符返回 409 `state_conflict`。点过的按钮转圈是纯前端行为（最多 10 秒，R-CMD-01），不进数据库。daemon 回报失败时推 `command.updated`，前端原样显示固件给的原因（R-PRT-15）。`pendingCommand`、`pendingStop` 已删除（Q243）。 |
+| API-ASYNC-04 | 没有命令锁，接口不因"上一条命令还没结果"拒绝（Q243）。按钮能不能点由前端按打印机上报的状态和 IF-ADP-05 决定，服务端按同一张表校验，不符返回 409 `state_conflict`。daemon 回报失败时推 `command.updated`，前端原样显示固件给的原因（R-PRT-15）。`pendingCommand`、`pendingStop` 已删除（Q243）。 |
 | API-ASYNC-03 | 打印机的 daemon 不在线时直接返回 409 `printer_unreachable`，不排队等它上线；命令有效期见 MSG-CMD-TTL。 |
 
 ## 9. 实时推送
@@ -198,3 +198,16 @@ openapi.yaml 按下面的分组（tag）组织：
 | admin | `/users/*`、`/invites/*`、`/daemons/*`、`/form`、`/settings/*`、`/audit`、`/archive` | §9 |
 | notifications | `/notifications/*` | R-NTF |
 | stream | `/stream` | API-RT |
+
+## 14. 部署与反向代理
+
+Q511。面板一般放在反向代理后面（自带的 Caddy，或者已有的 Nginx、宝塔、1Panel）。
+
+| 编号 | 约定 |
+| --- | --- |
+| API-DEPLOY-01 | 真实 IP 和协议：只信任环境变量里配置的代理（默认本机和 compose 内网）发来的 `X-Forwarded-For`、`X-Forwarded-Proto`，按跳数取。限频（API-RATE）、工作量证明计数、审计 IP 都用这个结果。 |
+| API-DEPLOY-02 | 公开地址：环境变量 `PLATERELAY_PUBLIC_ORIGIN` 必填，写外部访问用的 `https://域名`；`Origin` 检查（API-AUTH-02）、安装命令、通知里的链接都用它。代理要透传 `Host`。 |
+| API-DEPLOY-03 | HTTPS 不在面板设置里配（配错会把自己锁在外面），由反向代理终止 TLS。局域网优先用自己的域名解析到局域网 IP，用 DNS-01 签证书，不用在任何设备上装根证书；不得已才用 Caddy 的内部证书。 |
+| API-DEPLOY-04 | 自带 Caddy 可选：安装脚本先问"已有反向代理吗"。没有就启用 compose 的 `caddy` profile 并问域名；有就只把面板端口绑到 `127.0.0.1`，打印一段 Nginx 配置。也提供非交互参数。 |
+| API-DEPLOY-05 | 自己配 Nginx 时要做到：透传 `Host` 和 `X-Forwarded-*`；WebSocket 升级；SSE 不缓冲、超时放长；`client_max_body_size` 不小于上传上限（API-FILE-01，默认 200 MB）；实况的 WHEP 和 LL-HLS 路径也要代理。部署文档给出自带 Caddy 和自配 Nginx 两份完整配置。 |
+

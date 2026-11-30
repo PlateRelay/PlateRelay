@@ -7,11 +7,12 @@
 | IF-ADP | 打印机适配器 | daemon（Python） | v1 只有拓竹（F-PRT-01）+ 测试用的模拟适配器 |
 | IF-STO | 对象存储 | 面板 | 只有 S3 兼容一种（F-OPS-01） |
 | IF-PARSE | 文件解析与安全校验 | 面板 worker | `.gcode.3mf` 一种（NG-01） |
-| IF-CAP | 人机验证 | 面板 | 默认内置图形验证码（F-ACC-02） |
+| IF-CAP | 人机验证 | 面板 | 内置工作量证明（默认）、Turnstile、reCAPTCHA、hCaptcha、自定义（F-ACC-02，Q506） |
 | IF-SMS | 短信 | 面板 | 只发验证码：注册、找回密码（F-NTF-01） |
 | IF-NTF | 通知渠道 | 面板 | 邮件、飞书；站内通知不走插件，必有 |
-| IF-OIDC | 外部登录 | 面板 | 通用 OIDC、通用 OAuth2（内置飞书预设） |
+| IF-OIDC | 外部登录 | 面板 | 飞书、GitHub、通用 OIDC（Q509） |
 | IF-POL | 排队与派单策略 | 面板 | 每个策略一个默认实现（NG-06） |
+| IF-SEC | 密钥存放 | 面板 | 基础设施只走环境变量；业务集成加密存库、只写不读（Q507） |
 
 ## 1. 打印机适配器（IF-ADP）
 
@@ -142,7 +143,7 @@ class Discovery(Protocol):
 | `tray`（改料位耗材信息，设定值） | 联系得上就行；在跑任务时，当前任务正在用的料位不行；RFID 料位和空料位不行（R-DSP-14，Q348） |
 | `auto_refill`（自动续料开关，设定值命令，R-PRT-28） | 联系得上就行；字段等驱动实测（Q408） |
 
-离线时所有命令都发不出去，全部置灰。按钮只看打印机**上报的**状态，不看"预计会变成"的状态，也没有命令锁（INV-16，Q243）：这张表就是所有机型共用的那一张。点完按钮转圈，直到上报状态变了或最多 10 秒（前端常量，R-CMD-01）。
+离线时所有命令都发不出去。按钮只看打印机**上报的**状态，不看"预计会变成"的状态，也没有命令锁（INV-16，Q243）：这张表就是所有机型共用的那一张。
 
 ### IF-ADP-06 对照 Moonraker（F-PRT-02）
 
@@ -229,13 +230,17 @@ type Finding = { check: SafetyCheck["id"]; code: string; plate?: number; detail:
 
 ```ts
 interface CaptchaProvider {
-  readonly id: string;                                          // "builtin-image"
-  issue(): Promise<{ challengeId: string; payload: unknown }>;  // 内置：返回 PNG 的 base64
+  readonly id: string;                                          // "builtin-pow" / "turnstile" / "recaptcha" / "hcaptcha" / "custom"
+  issue(): Promise<{ challengeId: string; payload: unknown }>;  // 内置：返回签过名的工作量证明挑战；外部：返回 site key
   verify(challengeId: string, answer: string, ctx: { ip: string }): Promise<boolean>;
 }
 ```
 
 一次挑战只能验一次，5 分钟过期。发短信或邮件验证码之前必须先过（R-ACC-02）。
+
+- **内置（默认，Q506）**：ALTCHA 式工作量证明。面板签发带签名、5 分钟过期、只能用一次的挑战；浏览器在 0 到上限之间找出让 SHA-256 命中的数。上限默认 150 000，只能在服务端配置里改，不进设置页。浏览器开两个预热的 Worker 分段求解；没有 Worker 时单线程。WebCrypto 只在安全上下文（https、localhost）里有，所以必须带纯 JS 或 WASM 的 SHA-256 兜底，用 http 加局域网 IP 打开面板也能用。
+- **外部**：Turnstile、reCAPTCHA、hCaptcha，或自定义（脚本地址、校验地址、令牌字段名、site key、密钥）。策略交给提供商。
+- **回落**：外部提供商连不上时，这次改用内置，并写日志。
 
 ## 5. 短信（IF-SMS）
 
@@ -246,7 +251,7 @@ interface SmsProvider {
 }
 ```
 
-只发验证码（注册、找回密码），不发通知（F-NTF-01）。服务商的密钥从环境变量读（INV-07）。
+只发验证码（注册、找回密码），不发通知（F-NTF-01）。密钥按 IF-SEC 存。模板里验证码变量的名字由适配器按厂商对应（阿里云用 `${code}`，腾讯云用位置参数 `{1}`），设置页里填厂商模板的变量名。
 
 ## 6. 通知渠道（IF-NTF）
 
@@ -260,18 +265,12 @@ interface NotificationChannel {
 
 - 站内通知不走这个接口，直接写 E-NTF，一定发（R-NTF-01）。
 - 发送失败记在 E-NDLV，退避重试；渠道失败不影响业务事务（通知在事务提交后发）。
-- 文案按事件和语言查模板，模板在代码里，和 i18n 一起维护。
+- 文案按事件、渠道、语言查模板：只有一个查找函数 `(event, channel, locale)`，现在返回代码里的默认模板（和 i18n 一起维护）；v1 发布前加上管理员覆盖（存库，按事件 × 渠道 × 语言），没覆盖的回落到默认（R-NTF-03，Q508）。
+- 模板只做 `{{变量}}` 替换，不支持条件和循环，每个事件有自己的变量白名单；列表、时长等由系统先格式化好，按渠道自动转义。邮件末尾加管理员设置的签名。通知里不放取件码，只放链接。
 
 ## 7. 外部登录（IF-OIDC）
 
-两种类型（Q464）：
-
-- **通用 OIDC**（授权码 + PKCE）：`issuer`、`scopes`，端点从 discovery 读。
-- **通用 OAuth2**：给不走 OIDC 的平台用。配置 `authorizeUrl`、`tokenUrl`、`userinfoUrl`、`scopes`，以及从 userinfo 取字段的映射：`id`（必填）、`name`、`email`、`avatar`。内置预设（v1 有飞书），选预设后只需填 `clientId`、`clientSecret`。
-
-每个提供方共有的配置：`id`、`displayName`、`clientId`、`clientSecret`（环境变量）、`logo`（Q463）、是否允许用它注册新账户、是否必须绑定（R-ACC-08）。`logo` 是一张图片，预设自带。
-
-按 `issuer + subject` 绑定账户（E-EXTID），不按邮箱自动合并。登录、绑定（R-ACC-06）走同一个授权流程，回调时按 `state` 区分是登录还是给当前用户绑定。
+提供商三种：飞书、GitHub（这两个不是标准 OIDC，内置实现）、其他（通用 OIDC，授权码 + PKCE；GitLab、Google、Keycloak 等都走这里）。OIDC 填 Issuer 地址，保存时面板读 `/.well-known/openid-configuration`，读不到就在字段下报错（Q509）。每个提供方的配置：`id`、`displayName`、`issuer`（仅 OIDC）、`clientId`、`clientSecret`（按 IF-SEC 存）、`scopes`、是否允许用它注册新账户、是否必须绑定。设置页只读显示回调地址，带复制按钮。按 `issuer + subject` 绑定账户（E-EXTID），不按邮箱自动合并。
 
 ## 8. 排队与派单策略（IF-POL）
 
@@ -311,3 +310,16 @@ interface WaitEstimator {
 
 - 颜色比较用 CIEDE2000（CFG-MAP-03、CFG-MAP-04）。
 - 每个策略的测试用例按文档 1 的规则编号命名，比如 `R-VER-07: 变短不前进`。
+
+## 9. 密钥（IF-SEC）
+
+Q507。凭据分两类：
+
+| 类 | 例子 | 存在哪 | 接口 |
+| --- | --- | --- | --- |
+| 基础设施 | 数据库连接、对象存储密钥、主密钥 | 只走环境变量 | 不能通过接口修改；对象存储的提供商、Endpoint、Bucket 只读返回，密钥只返回"已设置"，提供连接测试。换 Bucket 会让已有文件找不到，所以不开放修改 |
+| 业务集成 | SMTP 密码、短信密钥、飞书和外部登录的 Client Secret、人机验证密钥 | 用主密钥加密后存库 | 只写不读：接口只返回"已设置"，可以整体替换 |
+
+- 同名环境变量存在时以环境变量为准，接口标明"由环境变量提供"，不能替换。
+- 任何接口都不返回密钥明文（INV-07）；审计只记"已替换"。
+- 每个适配器声明自己的配置字段（哪些是密钥、有没有主题、是否支持 Markdown），设置接口按声明校验。

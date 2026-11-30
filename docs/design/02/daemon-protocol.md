@@ -26,8 +26,10 @@
 | 2 | 面板按平台给出**一条**命令（Linux / Windows / Docker，F-DMN-06），令牌用 `--token` 参数传给安装脚本（Q156），面板地址用 `--panel` 传。原生安装的命令是"下载安装脚本并执行"，例如 `curl -fsSL <下载源>/<版本>/install.sh \| sh -s -- --panel <面板地址> --token <令牌> --name <名称>`，Windows 用 PowerShell 的 `install.ps1`。脚本不由面板提供：它和 daemon 同版本发布在下载源上（DAE-PKG-06），面板只拼命令。脚本也接受环境变量 `PLATERELAY_ENROLL_TOKEN`，给不想让令牌出现在命令行里的人用。用掉令牌后，脚本尽量把这条命令从 shell 历史里删掉，删不掉不影响安装。 |
 | 3 | daemon 在本机生成 RSA-3072 密钥对。私钥只存在本机：Linux 是权限 0600 的文件，Windows 用 DPAPI 加密后存，Docker 放在挂载卷里（F-DMN-02、INV-07）。 |
 | 4 | daemon 调 `POST /daemon/v1/enroll`：`{ token, publicKey, name, platform, daemonVersion, protocolVersion }`，`publicKey` 是 SPKI DER 的 base64。 |
-| 5 | 面板校验令牌，作废它，新建 E-DMN，返回 `{ daemonId }`。daemon 把面板地址和 `daemonId` 写进自己的配置文件（不含任何秘密）。 |
+| 5 | 面板校验令牌，作废它，新建 E-DMN（更换密钥时令牌绑着已有的守护进程，只替换它的公钥，R-OPS-04），返回 `{ daemonId }`。daemon 把面板地址和 `daemonId` 写进自己的配置文件（不含任何秘密）。 |
 | 6 | 安装脚本在终端显示公钥指纹（SHA-256，分组显示）；面板 daemon 卡片显示同一个指纹。管理员给这个 daemon 绑打印机（填访问码）之前先核对两边一致，防止令牌被人抢先用掉、骗走访问码。不加"待放行"状态（Q330）。 |
+
+更换密钥（R-OPS-04，Q510）走同一套步骤：面板作废旧公钥，给出和添加时同一条安装命令，令牌绑在原来的守护进程上；在原机或新机器上跑完，新公钥替换旧公钥，打印机和记录都不变。在原机上换，本地的访问码还在，不用重填；换到新机器，本地没有访问码，按 MSG-ASSIGN 的 `access_code_missing` 提示管理员重填（MSG-ACCESS）。
 
 一次性令牌出现在安装命令里，是 F-DMN-01 明确允许的唯一例外：它 15 分钟过期、用一次就作废，daemon 不把它写进配置或日志。真正的保护靠这几点，而不是传法：只能用一次、15 分钟过期、安装成功即作废；注册时如果报"令牌已被使用"，安装脚本明确提示管理员去 daemon 列表里查有没有陌生的注册。
 
@@ -48,7 +50,7 @@ daemon                                  面板
 | MSG-AUTH-02 | `challenge`：`{ nonce, serverTime }`，`nonce` 是 32 字节随机数的 base64，只能用一次，30 秒内有效。 |
 | MSG-AUTH-03 | `auth`：`{ signature }`。签名算法 RSA-PSS（SHA-256，盐长 32），签的内容是 UTF-8 字符串 `"platerelay-daemon-auth/v1\n" + daemonId + "\n" + nonce + "\n" + 面板的 origin`。带上 origin，签名就不能拿到别的面板去用。 |
 | MSG-AUTH-04 | `welcome`：`{ sessionId, protocolVersion, serverTime, heartbeatSeconds, httpToken, httpTokenExpiresAt, printers: [MSG-ASSIGN 的条目], config: MSG-CFG }`。`httpToken` 用来调 MSG-HTTP 的接口，和这条连接同生共死，到期前面板在控制通道上发 `token.renew` 换新的。 |
-| MSG-AUTH-05 | 失败时面板用关闭码断开：`4401` 签名不对、`4403` daemon 已吊销、`4409` 同一个 daemon 有了更新的连接（新的顶掉旧的；10 分钟内被不同 IP 顶掉 3 次及以上就告警管理员"疑似私钥泄露"，不自动吊销，R-OPS-02、Q238）、`4426` 协议版本不兼容。 |
+| MSG-AUTH-05 | 失败时面板用关闭码断开：`4401` 签名不对、`4403` 守护进程已删除或公钥已作废（更换密钥中）、`4409` 同一个 daemon 有了更新的连接（新的顶掉旧的，审计记"连接被替换"和新旧 IP；不告警，R-OPS-02、Q510）、`4426` 协议版本不兼容。 |
 | MSG-AUTH-06 | daemon 断线后按指数退避重连：1 秒起，翻倍，最长 60 秒，加 ±20% 随机抖动（Q175）。收到 `4403` 不再重连。 |
 
 ## 4. 版本协商（MSG-VER）
@@ -193,7 +195,6 @@ daemon                                  面板
 
 ```json
 { "printers": [{ "printerId": "…", "brand": "bambu", "serial": "…", "host": "192.168.0.106",
-                 "accessCodeCipher": "base64…", "keyFingerprint": "…",
                  "currentJobRef": "…", "cleanupJobRefs": ["…"], "knownRunSeq": 17 }] }
 ```
 
@@ -202,9 +203,16 @@ daemon                                  面板
 - 停用的打印机（E-PRN `disabled_at`）不在列表里（R-PRT-20）。
 - 手动接管的打印机（E-PRN `taken_over_at`，R-PRT-29，Q483）照样在列表里，带 `takenOver: true`。daemon 断开它，不再收它的报文、不执行给它的命令；把这台打印机手里还没发开打的任务记为不再开打（和 `job.stop` 的不再开打记录一样）；**不删**本地清单、结束记录和发件箱。`takenOver` 变回 false 后照常重连，发快照对账。
 
-- 访问码是浏览器用 daemon 公钥加密的密文，面板解不开，只是转交（INV-07）。daemon 在内存里解密，不落盘、不进日志。
 - 列表里没有的打印机，daemon 断开它、删掉它的本地状态。
-- 公钥指纹对不上（daemon 换过密钥），daemon 回 `printer.event { kind: "connection.down", data: { reason: "access_code_key_mismatch" } }`，面板提示重填访问码。
+- 列表里不带访问码。daemon 本地没有某台打印机的访问码时回 `printer.event { kind: "connection.down", data: { reason: "access_code_missing" } }`，面板提示重填。
+
+### MSG-ACCESS `printer.access_code`
+
+管理员添加打印机或重填访问码时，面板经这条已认证的连接把访问码交给 daemon：`{ printerId, accessCode }`，daemon 回 `ack` 后面板记 E-PRN `access_code_set_at`（Q510）。
+
+- 面板只在转交时经手，不落库、不进日志、不进审计（审计只记"访问码已更新"）（INV-07）。
+- daemon 加密存在本机：Windows 用 DPAPI，Linux 是权限 0600 的文件，Docker 放在挂载卷里；不进日志。
+- 守护进程删除后，打印机被别的守护进程重新绑定时要重填访问码。
 
 ### MSG-CMD `command`
 
@@ -212,7 +220,7 @@ daemon                                  面板
 { "commandId": "…", "printerId": "…", "kind": "job.start", "expiresAt": "2026-11-04T12:01:00Z", "params": {} }
 ```
 
-| `kind` | `params` | 有效期（送达） | 类 | 什么上报算"状态变了"（前端停转圈，R-CMD-01） | 对应 |
+| `kind` | `params` | 有效期（送达） | 类 | 什么上报算"状态变了" | 对应 |
 | --- | --- | --- | --- | --- | --- |
 | `job.start` | `{ jobRef, expectedRunSeq, file: { fileId, sha256, sizeBytes }, plateIndex, bedType, mapping: [{ sliceSlot, extruder, unit, slot }], timelapse }` | 60 秒 | 控制 | 打印机进入准备中、开始打印或报开打前失败；传文件见 MSG-CMD-START | S-ORD-T08 |
 | `job.stop` | `{ jobRef }` 或 `{ external: true }` | 60 秒 | 控制 | 打印机上报这个 `jobRef` 的任务结束（`job.cancelled`、`job.failed`、`job.finished`）。`external: true` 是外部任务时的停止，停掉打印机上正在跑的任务，以打印机上报结束为准（Q326）。传文件、准备中和打印中都用它；没有单独的撤回命令（Q203、Q207）。传文件期间收到：见 MSG-CMD-START，daemon 直接回 `job.cancelled { beforeStart: true }`（Q223） | R-PRT-04、R-PRT-05 |
@@ -250,9 +258,9 @@ daemon                                  面板
 - 重试都在同一条 `job.start` 里，不产生新命令；**开打指令发出之后不再重试任何一步**。
 - 发开打指令之前，daemon 先确认打印机没在跑任务：空闲，或停在上一次的打印完成 / 失败 / 已取消（`IDLE` `FINISHED` `FAILED` `CANCELLED`）都可以发；只有准备中、打印中、暂停中（`PREPARING` `PRINTING` `PAUSED`）回 `rejected`（`code: printer_busy`）（Q239），什么都不发，按文件下发失败处理。`job.start` 带着面板派单时见到的 `expectedRunSeq`：发开打指令前 daemon 的 `runSeq` 已经不是这个值（派单后打印机跑过东西，哪怕现在停在打印完成），或传文件期间 daemon 有一段时间看不到打印机，同样什么都不发，回 `rejected`（`code: printer_used`），按文件下发失败处理，免得在没清的板子上开打（Q363）。面板结束任务时打印机状态跟最新上报走：在跑外部任务就进工作（外部），否则进待清板（S-PRN-T21），不回可用（Q317、Q370）；`printer_busy` 和 `printer_used` 不挂文件下发失败原因，其他传输失败挂 `SEND_FAILED`（Q400）。开打前不再另外向面板确认任务还在：压力测试里这一步和面板结束任务时发的 `job.stop` 都去掉也不出错，靠的是上面这条"打印机自派单以来没跑过别的任务"的检查，这条不能删（去掉后单个故障就能让系统任务打在没清板的板上）。`job.stop` 照常发。
 - 传文件期间（开打指令还没发）收到这个 `jobRef` 的 `job.stop`：daemon 中止下载或上传，删掉自己传了一半的文件（INV-15），把"这个 `jobRef` 不再发开打"和命令 ID 一样先写进硬盘（R-CMD-08），然后回 `job.cancelled { commandId, beforeStart: true }`。面板把任务结束为 `STOPPED_BEFORE_START`，订单回原位。开打指令只有 daemon 发，所以这里以 daemon 为准，不用等打印机（Q223）。
-- 开打指令已经发出（`job.staged`）之后收到这个 `jobRef` 的 `job.stop`，而打印机没有在跑它：如果从文件放上打印机起 daemon 一直连着这台打印机，而且 `runSeq` 没变（打印机什么都没跑过），daemon 删掉自己放上去的文件（迟到的开打指令也就打不起来），把"这个 `jobRef` 不再发开打"写进硬盘，回 `job.cancelled { commandId, beforeStart: true }`，同一个 `jobRef` 只回一次。中途断过视线或 `runSeq` 变了的，daemon 不下结论，由打印机上报或标记结果（R-CMD-04、R-PRT-08，Q361）。**带 `jobRef` 的停止，只有打印机当前正在跑这个 `jobRef` 时才发给打印机**；否则只把"这个 `jobRef` 不再发开打"写进硬盘，什么都不发给打印机。拓竹的停止不分任务，发了会停掉正在跑的外部任务（Q425）。面板标记为没开打时发的 `job.stop`（R-PRT-08）也按这一条记下不再开打。
+- 开打指令已经发出（`job.staged`）之后收到这个 `jobRef` 的 `job.stop`，而打印机没有在跑它：如果从文件放上打印机起 daemon 一直连着这台打印机，而且 `runSeq` 没变（打印机什么都没跑过），daemon 删掉自己放上去的文件（迟到的开打指令也就打不起来），把"这个 `jobRef` 不再发开打"写进硬盘，回 `job.cancelled { commandId, beforeStart: true }`，同一个 `jobRef` 只回一次。中途断过视线或 `runSeq` 变了的，daemon 不下结论，由打印机上报或人判（R-CMD-04、R-PRT-08，Q361）。**带 `jobRef` 的停止，只有打印机当前正在跑这个 `jobRef` 时才发给打印机**；否则只把"这个 `jobRef` 不再发开打"写进硬盘，什么都不发给打印机。拓竹的停止不分任务，发了会停掉正在跑的外部任务（Q425）。面板标记为没开打时发的 `job.stop`（R-PRT-08）也按这一条记下不再开打。
 - daemon 在发开打指令之前先落盘"发起打印"（DAE-JOB-02）。传文件期间 daemon 重启：没落过"发起打印"的，重启后删掉半截文件、写下不再开打，回 `failed`（`code: daemon_restarted`），按文件下发失败处理；落过的不重发，等打印机上报或对账（DAE-JOB-03，Q422）。
-- 重试用完回 `failed`，按文件下发失败处理（R-DSP-08）。每次尝试记在 `command.result.data.attempts`：`[{ step: "download" | "upload", error, at }]`。进度用 `command.result.data.step`：`queued` → `download` → `upload`，前端据此显示"排队中"。
+- 重试用完回 `failed`，按文件下发失败处理（R-DSP-08）。每次尝试记在 `command.result.data.attempts`：`[{ step: "download" | "upload", error, at }]`。进度用 `command.result.data.step`：`queued` → `download` → `upload`。
 
 **MSG-CMD-WL**（INV-14）：daemon 只执行上表里的命令类型，`control` 只执行适配器静态清单里的动作。别的一律 `rejected`。
 
@@ -278,7 +286,7 @@ daemon                                  面板
 | --- | --- | --- |
 | 有当前任务 | ① 同一个任务还在进行：打印机在跑这个 `jobRef`（准备中、打印中、暂停中），或快照 `pendingStarts` 里还有它，或这个任务的 `job.start` 还没有任何 `command.result`（还在面板发件箱里或 daemon 还没回，等 `accepted` 或 `expired`，Q427） | 去掉 `OFFLINE`，按快照经 §4A.2 把任务推进到当前阶段（补记 `prepared_at`、补"开始打印"、暂停和报错挂原因、恢复去掉原因）。打印机期间重启过也一样按事实走（Q394） |
 | 有当前任务 | ② 有明确结局：daemon 清单里有这个 `jobRef` 的结束记录（清单丢了按 MSG-JOBREF-02 认领）；或打印机最后一个任务就是它（任务名或文件后缀对得上）并停在打印完成或失败；或 daemon 回过 `job.cancelled { beforeStart: true }` | 按事实结束任务（§4A.2）。停在失败、但面板从没见过它开打的，分不清是开打前还是开打后失败，不算明确结局，走 ③（Q366） |
-| 有当前任务 | ③ 其他一切 | 挂 `JUDGE`，打印机留在异常，由现场人员标记结果（R-PRT-08）。不按"找不到痕迹""运行序号""开机标识"去推断（Q392、Q394） |
+| 有当前任务 | ③ 其他一切 | 挂 `JUDGE`，打印机留在异常，由操作员标记结果（R-PRT-08）。不按"找不到痕迹""运行序号""开机标识"去推断（Q392、Q394） |
 | 没有当前任务 | 打印机在跑一个任务 | 去掉 `OFFLINE` 后进工作（外部，R-PRT-11）；还有别的原因就留在异常 |
 | 没有当前任务 | 打印机没在跑任务 | 去掉 `OFFLINE`；没有别的原因就进待清板（S-PRN-T24）。断线前是可用也一样：夜里有人动过机器也不会漏（Q399） |
 
