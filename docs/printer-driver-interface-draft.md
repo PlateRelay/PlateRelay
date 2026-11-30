@@ -317,7 +317,7 @@ interface PrinterDriver {
 2. **daemon 一直被动监听发现广播。** 拓竹是 UDP 2021 上发往 `255.255.255.255` 的 SSDP NOTIFY（X2D 约 5 秒一次），`USN` 是序列号、`Location` 是当前 IP。只听不发，和 F-PRT-12 的自动发现共用同一个监听器。
 3. **序列号对上、IP 不同时**：更新地址、发 `address_changed` 事件（daemon 记审计），然后 driver 断开旧连接、按新地址重连。不需要人确认，因为序列号和访问码都没变。
 4. **断线时两边一起等**：按退避重试旧 IP，同时等发现广播；哪边先成功用哪边。
-5. **一直收不到广播**（跨网段、AP 拦广播）：保持「失联」，面板提示人手动改 IP，手动改的也发 `address_changed`（`source: "manual"`）。
+5. **一直收不到广播**（跨网段、AP 拦广播）：保持「离线」，面板提示人手动改 IP，手动改的也发 `address_changed`（`source: "manual"`）。
 6. **防冒充**：广播是明文、谁都能发。换地址后第一次连接必须用原来的访问码登录成功，并且上报里的序列号一致，才算换成功；否则退回旧地址并告警。
 
 部署建议：在路由器上按 MAC 给打印机做 DHCP 地址保留，平时 IP 就不会变，上面的自动更新只是兜底。
@@ -331,7 +331,7 @@ interface PrinterDriver {
 1. **认证失败和网络失败分开。** MQTT CONNACK 返回用户名或密码错误、FTPS 登录返回 530，就判定为访问码失效，报 `connection.disconnected`，`reason: "auth_failed"`，不按断网退避一直重试（最多低频探测）。
 2. **单独的「凭据失效」状态。** 面板标红并通知管理员，这台机器暂停派单，排队的订单留在队列里不动。
 3. **管理员在面板上填新访问码。** 访问码只传给 daemon，存在 daemon 一侧的凭据存储里（§1 原则 6），面板不落库。daemon 先用新码试连，成功后才替换旧码，并记审计（只记「已更换」，不记码本身）。
-4. **重连后先对账。** 失联期间打印机会继续打，重连后先拿一次完整状态（`snapshot()`），和最后已知状态对比，补发漏掉的 `job`、`error_raised` / `error_cleared` 事件。
+4. **重连后先对账。** 离线期间打印机会继续打，重连后先拿一次完整状态（`snapshot()`），和最后已知状态对比，补发漏掉的 `job`、`error_raised` / `error_cleared` 事件。
 5. **和地址变动叠加。** 换到新地址后认证失败，分不清是访问码换了还是有人冒充（见 §5.3 第 6 条），这时不自动切换地址，交给人判断。
 6. **当成需要立即处理的告警。** 黑客松现场谁都能走到打印机前点刷新，把 daemon 踢下线。
 
@@ -435,6 +435,8 @@ Klipper 没有逐报错的选项表，按状态给通用选项（`errorActions: 
 | 任意时刻 | `EMERGENCY_STOP` | `POST /printer/emergency_stop` |
 
 ### 6.5 面板侧的处理规则【建议】
+
+> 拓竹全部机型的官方报错，按「下发前可避免、系统可处理、必须人处理、安全告警」的分类见独立的参考文档 [拓竹打印机报错分类](hardware/bambu-error-classification.md)，逐条在 [CSV](hardware/bambu-error-classification.csv)。其他品牌暂不定。
 
 1. **按钮受权限控制**：每个标准动作对应一个权限节点，如 `printer:error:resume`、`printer:error:stop`。例如志愿者能 `ACKNOWLEDGE`、`RESUME`，只有 Builder 能 `STOP`、`IGNORE_PERMANENTLY`。
 2. **`requiresOnSite` 的按钮要二次确认**："我已在现场处理"，并记录是谁。远程直接点"问题已解决，继续"，在喷嘴堵塞、热床温度异常这类报错上是危险的。
@@ -569,7 +571,7 @@ Fake driver 至少覆盖：正常完成、人工暂停与继续、报错暂停�
 
 ## 11. 第一批真机实测清单（拓竹）
 
-> 2026-11-08 已在 X2D 上测过第 1、2、3、4、7、8、9、10、13、16 条（第 13 条剩余空间除外），以及人工暂停时的字段变化，结果见 [X2D 实测记录](hardware/x2d-power-on-capture.md) §6 到 §9。第 6 条已查清：`hms_action_<序列号前 3 位>.json` 和各语言的 `hms_<语言>_<前缀>.json` 都在 Bambu Studio 仓库的 `resources/hms/` 里，可以离线用（实测记录 §10）。P1 仍未测。
+> 2026-11-08 已在 X2D 上测过第 1、2、3、4、7、8、9、10、13、16 条（第 13 条剩余空间除外），以及人工暂停时的字段变化，结果见 [X2D 实测记录](hardware/x2d-power-on-capture.md) §6 到 §9。第 6 条已查清：`hms_action_<序列号前 3 位>.json` 和各语言的 `hms_<语言>_<前缀>.json` 都在 Bambu Studio 仓库的 `resources/hms/` 里，可以离线用（实测记录 §10）。2026-11-09 又在 X2D 上测了第 5 条的 `resume` 和 `clean_print_error`、第 11 条（`ipcam_timelapse` 不支持，只能随 `project_file` 决定）、打印中重复下发会被拒（`0500_4004`，不打断当前任务），以及用命令关掉连续录像，见实测记录 §12。P1 仍未测。
 
 1. P1 系列在仅局域网 + 开发者模式下，`gcode_state` 实际会出现哪些值，`INIT` 是否会出现。
 2. `RUNNING` 期间 `stg_cur` 是否真的会报加热、调平等准备阶段。
