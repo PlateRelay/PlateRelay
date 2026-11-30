@@ -291,7 +291,7 @@
 | `model_switch_count` | int | 已用换机型次数（R-VER-10） |
 | `printer_id` | uuid? | 当前所在的打印机（已派单到待入库期间） |
 | `current_job_id` | uuid? | 当前的打印任务 |
-| `bypassed_since` | timestamptz? | 第一次被后面的单越过的时间（R-QUE-03）；派单时清空 |
+| `bypassed_since` | timestamptz? | 第一次被后面的单越过的时间；派单时清空 |
 | `storage_slot` | text? | 入库暂存位（R-PCK-01） |
 | `store_photo_key` | text? | 入库照片 |
 | `submitted_at` | timestamptz | |
