@@ -136,7 +136,7 @@ sequenceDiagram
   P->>O: 签名读取
   D->>D: 核对 SHA-256
   D->>R: FTPS 上传 pr-{jobRef 后 12 位}.gcode.3mf（面板显示传输进度）
-  D->>D: 确认打印机没在跑任务（空闲或停在打完 / 失败 / 已取消都行；准备中、打印中、暂停中回 rejected printer_busy，不发，Q239；runSeq 和 job.start 带的 expectedRunSeq 不一样，或传文件期间看不到打印机，回 rejected printer_used，不发，Q363）
+  D->>D: 确认打印机没在跑任务（空闲或停在打印完成 / 失败 / 已取消都行；准备中、打印中、暂停中回 rejected printer_busy，不发，Q239；runSeq 和 job.start 带的 expectedRunSeq 不一样，或传文件期间看不到打印机，回 rejected printer_used，不发，Q363）
   D->>R: 发开打指令（带映射）
   D-->>P: printer.event job.staged（R-CMD-04 的 CFG-CMD-05 从这里算）
   R-->>D: 状态：准备中 → 打印中
@@ -153,11 +153,11 @@ sequenceDiagram
 | 6 | 板型和要求不一致没二次确认 | 422 | R-DSP-09 |
 | 8 | daemon 不在线 | 409 `printer_unreachable`，不建派单 | API-ASYNC-03 |
 | 11–14 | 传文件期间有人点停止 | daemon 中止传输、删掉传了一半的文件、记下这个 jobRef 不再发开打，回 job.cancelled beforeStart=true → 任务结局 STOPPED_BEFORE_START，订单回原位（SEQ-04） | MSG-CMD-START、Q223 |
-| 11–14 | 下载或上传失败、哈希不对 | daemon 在同一条命令里自动重试，各最多 3 次，每次超时 CFG-CMD-02；用完回 failed → 下发失败，订单回排队中原位（S-ORD-T09、R-DSP-08），任务结局 SEND_FAILED。开打指令发出后不再重试 | MSG-CMD-START |
-| 10 | 命令过期 | daemon 回 expired → 下发失败处理 | MSG-CMD-TTL |
-| 15–17 | job.staged 后过了 CFG-CMD-05（默认 60 秒，真机实测再定），任务 prepared_at 仍为空（打印机自己没报过准备中） | 进待办"开打可能没到"，一直留到有人处理或打印机有上报。现场人员看摄像头后点"停止并退回队列"（stopPrint 发 job.stop；打印机报已停止 / 已取消，或 daemon 确认从文件放上打印机起一直连着、runSeq 没变，删文件、记下不再开打、回 job.cancelled beforeStart=true → 任务结局 STOPPED_BEFORE_START，订单回原位，打印机进待清板）。daemon 确认不了的，打印机挂 JUDGE，由人判（R-PRT-08，Q395）。之后打印机才报这个 jobRef 准备中或开打 → 当外部任务（R-PRT-11，Q393）。**永远不自动重发开打**；重新派单时 daemon 会先确认打印机没在跑任务，不会打两次 | R-CMD-04、R-PRT-11、MSG-CMD-START、Q243 |
-| 14 | 发开打前打印机在跑任务 | daemon 回 rejected printer_busy，什么都不发 → 下发失败，订单回原位；打印机跟最新上报走，在跑外部任务就进工作（外部，Q317），否则进待清板（S-PRN-T21，Q370）。派单后打印机跑过东西（rejected printer_used）同样处理（Q363）；这两种不挂下发失败原因 | MSG-CMD-START |
-| 11–14 | 传输重试用完（如打印机存储放不下） | 任务结局 SEND_FAILED，订单回原位，打印机挂异常原因"下发失败"，现场人员看过后放出（R-PRT-27，Q400） | §4A.2、Q400 |
+| 11–14 | 下载或上传失败、哈希不对 | daemon 在同一条命令里自动重试，各最多 3 次，每次超时 CFG-CMD-02；用完回 failed → 文件下发失败，订单回排队中原位（S-ORD-T09、R-DSP-08），任务结局 SEND_FAILED。开打指令发出后不再重试 | MSG-CMD-START |
+| 10 | 命令过期 | daemon 回 expired → 文件下发失败处理 | MSG-CMD-TTL |
+| 15–17 | job.staged 后过了 CFG-CMD-05（默认 60 秒，真机实测再定），任务 prepared_at 仍为空（打印机自己没报过准备中） | 进待办"开打可能没到"，一直留到有人处理或打印机有上报。现场人员看摄像头后点"停止并退回队列"（stopPrint 发 job.stop；打印机报已停止 / 已取消，或 daemon 确认从文件放上打印机起一直连着、runSeq 没变，删文件、记下不再开打、回 job.cancelled beforeStart=true → 任务结局 STOPPED_BEFORE_START，订单回原位，打印机进待清板）。daemon 确认不了的，打印机挂 JUDGE，由人标记结果（R-PRT-08，Q395）。之后打印机才报这个 jobRef 准备中或开打 → 当外部任务（R-PRT-11，Q393）。**永远不自动重发开打**；重新派单时 daemon 会先确认打印机没在跑任务，不会打两次 | R-CMD-04、R-PRT-11、MSG-CMD-START、Q243 |
+| 14 | 发开打前打印机在跑任务 | daemon 回 rejected printer_busy，什么都不发 → 文件下发失败，订单回原位；打印机跟最新上报走，在跑外部任务就进工作（外部，Q317），否则进待清板（S-PRN-T21，Q370）。派单后打印机跑过东西（rejected printer_used）同样处理（Q363）；这两种不挂文件下发失败原因 | MSG-CMD-START |
+| 11–14 | 传输重试用完（如打印机存储放不下） | 任务结局 SEND_FAILED，订单回原位，打印机挂异常原因"文件下发失败"，现场人员看过后放出（R-PRT-27，Q400） | §4A.2、Q400 |
 | 17 | 开打前报错（如加热失败） | job.failed beforeStart → 订单回原位（S-ORD-T09），打印机进待清板，不另挂原因（Q397） | Q87、R-PRT-23 |
 | 17 | 打印机屏幕上有人取消 | job.cancelled 无 commandId、beforeStart → 订单回原位 | S-ORD-T09 |
 
@@ -256,7 +256,7 @@ sequenceDiagram
   actor S as 现场
   Note over D,P: 45 秒没收到任何消息（MSG-HB-02）
   P->>P: 它名下每台打印机挂异常原因 OFFLINE（S-PRN-T22，不论原来什么状态，Q399），订单状态不动（R-ARB-12）
-  P-->>S: 通知"打印机异常：联系不上"
+  P-->>S: 通知"打印机异常：离线"
   Note over R,D: 断线期间 daemon 照常监听，事件进本机发件箱（MSG-ENV-03）
   D->>P: 重连：hello → challenge → auth → welcome（SEQ-10 后半）
   D->>P: 每台打印机一份 printer.snapshot（MSG-RECON-01）
@@ -264,7 +264,7 @@ sequenceDiagram
   P->>P: 按 MSG-RECON-02 对账，只有三种结果（Q398）
   alt ① 同一个任务还在进行（打印机在跑这个 jobRef，或 pendingStarts 里有它）
     P->>P: 按快照推进任务阶段，去掉 OFFLINE；没有别的原因就回工作（S-PRN-T23）
-  else ② 有明确结局（daemon 结束记录；打印机停在这个任务的打完或失败；daemon 回过没开打）
+  else ② 有明确结局（daemon 结束记录；打印机停在这个任务的打印完成或失败；daemon 回过没开打）
     P->>P: 按事实结束任务（§4A.2），去掉 OFFLINE，进待清板。停在失败但从没见过开打的不算，走 ③（Q366）
   else ③ 有当前任务，其他一切
     P->>P: 挂 JUDGE，打印机留在异常（R-PRT-07）
@@ -280,7 +280,9 @@ sequenceDiagram
 | 4 | 协议版本不兼容 | 4426 断开，挂异常原因"daemon 需要升级" | MSG-VER-02 |
 | 4 | daemon 已被吊销 | 4403，不再重连 | MSG-AUTH-05 |
 | 7 | 事件缺号 | 等 10 秒，还没来就要快照对账 | MSG-ENV-06 |
-| 8 | 只有 daemon 连得上面板、连不上打印机 | connection.down 事件，按同样规则处理那一台 | MSG-HB-03 |
+| 8 | 只有 daemon 连得上面板、连不上打印机，或连着但太久没收到报文 | connection.down 事件，按同样规则处理那一台 | MSG-HB-03、Q484 |
+| — | 上报不可信（驱动出错） | 现场人员手动接管：挂 OFFLINE，daemon 断开这台；之后人判、线下打印、入库照常；恢复后按本图从重连开始对账 | R-PRT-29、Q483 |
+| — | 驱动或 daemon 修不好，要先打 | 现场人员下载文件，在机器上开打，订单上点线下打印；打印机把它当外部任务（在线）或等对账（离线）；结束由人标记结果 | R-DSP-19、Q480 |
 | 7 | 断线时还没送达的命令 | 发件箱按同一 commandId 补投；daemon 按落盘的命令 ID 去重，过期的回 expired，同一条命令最多执行一次 | MSG-ENV-04、R-CMD-08 |
 | — | 打印机移到另一个 daemon（updatePrinter 改 daemonId），或 daemon 重装丢了本地清单 | 新 daemon 从 MSG-ASSIGN 拿到 currentJobRef / cleanupJobRefs；打印机上在打的任务或 `pr-<后 12 位>` 文件对得上就认作系统任务，收进自己的清单（之后按 INV-15 照常清理），不当外部任务 | MSG-JOBREF-02、Q228 |
 
@@ -301,7 +303,7 @@ sequenceDiagram
   D->>P: PUT /daemon/v1/end-photos/{jobRef}（MSG-HTTP-05），失败退避重试，收到 201 才删本机照片（Q319）
   P->>O: put end-photos/{jobId}.jpg，永久保留
   P->>P: 订单 待入库（S-ORD-T12），打印机 待清板（S-PRN-T21、INV-01）
-  P-->>S: 通知"打完待入库"
+  P-->>S: 通知"打印完成待入库"
   D->>R: 删掉下发的 3mf（MSG-JOBREF-03）
   opt 适配器支持延时摄影
     P->>D: command timelapse.collect
@@ -325,6 +327,7 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | 11 | 哈希不对 | 面板不返回 201，daemon 不删原文件，下次重试 | F-PRT-10 |
 | 14 | 没勾"热床已清理" / 没照片 | 422 | R-PCK-01 |
+| 14 | 铲件时发现打坏了 | failOrderOnStore（失败原因、照片、热床已清理）：订单进失败（S-ORD-T23），打印机照样进可用，之后按 SEQ-09 重打 | R-PCK-07、Q485 |
 | 14 前 | 打印机进待清板超过 CFG-PRT-04（默认 10 分钟）还没入库或清板 | 提醒现场人员，之后每隔 CFG-PRT-04 再提醒，直到清板 | R-PRT-21、Q241 |
 | 18 | 码过期、作废、不存在 | 404，申请者重新签发 | R-PCK-03 |
 | 19 | 两个现场人员同时扫 | 后到的 409 `state_conflict` | INV-05 |
@@ -341,7 +344,7 @@ sequenceDiagram
   participant P as 面板
   actor A as 申请者
   Note over P: 订单 失败，打印机 待清板（SEQ-04 或 SEQ-06）
-  S->>P: reprintOrder（expectedStatus=FAILED，备注默认选手不可见）
+  S->>P: reprintOrder（expectedStatus=FAILED，备注默认申请者不可见）
   P->>P: 排队锁内：订单回排队中，用原排序值（S-ORD-T15、R-PRT-09）
   P->>P: 打印机松开这张单，仍是待清板（R-PRT-09）
   P-->>A: 通知"重打"
@@ -358,7 +361,7 @@ sequenceDiagram
 
 版本、文件、修改次数都不变（R-VER-11）。申请者没有重打按钮（F-PRT-07）。
 
-重打只用于打印机或现场一方的问题。选手模型本身的问题，现场人员改用 declineReprint（不重打，请选手重新提交，必须填原因，默认选手可见）：订单仍是失败，移出待办，申请者收到通知后自己提交新订单（R-PRT-18，Q224）。
+重打只用于打印机或现场一方的问题。申请者模型本身的问题，现场人员改用 declineReprint（不重打，请申请者重新提交，必须填原因，默认申请者可见）：订单仍是失败，移出待办，申请者收到通知后自己提交新订单（R-PRT-18，Q224）。
 
 ## SEQ-10 daemon 安装注册和连接认证
 
