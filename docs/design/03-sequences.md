@@ -106,7 +106,7 @@ sequenceDiagram
 | 步骤 | 失败 | 处理 | 依据 |
 | --- | --- | --- | --- |
 | 3 | 次数用完 | 422 `revision_limit_reached`（R-VER-09） | R-VER-09 |
-| 3 | 已派单、打印中或之后 | 已派单 422 `order_dispatched`，要请现场人员先停止，回到排队中后再改；开始打印及之后 422 `order_started` | R-VER-04、R-VER-08、Q207 |
+| 3 | 已派单、打印中或之后 | 已派单 422 `order_dispatched`，要请操作员先停止，回到排队中后再改；开始打印及之后 422 `order_started` | R-VER-04、R-VER-08、Q207 |
 
 换机型按 R-VER-10 单独算次数和位置。
 
@@ -155,9 +155,9 @@ sequenceDiagram
 | 11–14 | 传文件期间有人点停止 | daemon 中止传输、删掉传了一半的文件、记下这个 jobRef 不再发开打，回 job.cancelled beforeStart=true → 任务结局 STOPPED_BEFORE_START，订单回原位（SEQ-04） | MSG-CMD-START、Q223 |
 | 11–14 | 下载或上传失败、哈希不对 | daemon 在同一条命令里自动重试，各最多 3 次，每次超时 CFG-CMD-02；用完回 failed → 下发失败，订单回排队中原位（S-ORD-T09、R-DSP-08），任务结局 SEND_FAILED。开打指令发出后不再重试 | MSG-CMD-START |
 | 10 | 命令过期 | daemon 回 expired → 下发失败处理 | MSG-CMD-TTL |
-| 15–17 | job.staged 后过了 CFG-CMD-05（默认 60 秒，真机实测再定），任务 prepared_at 仍为空（打印机自己没报过准备中） | 进待办"开打可能没到"，一直留到有人处理或打印机有上报。现场人员看摄像头后点"停止并退回队列"（stopPrint 发 job.stop；打印机报已停止 / 已取消，或 daemon 确认从文件放上打印机起一直连着、runSeq 没变，删文件、记下不再开打、回 job.cancelled beforeStart=true → 任务结局 STOPPED_BEFORE_START，订单回原位，打印机进待清板）。daemon 确认不了的，打印机挂 JUDGE，由人判（R-PRT-08，Q395）。之后打印机才报这个 jobRef 准备中或开打 → 当外部任务（R-PRT-11，Q393）。**永远不自动重发开打**；重新派单时 daemon 会先确认打印机没在跑任务，不会打两次 | R-CMD-04、R-PRT-11、MSG-CMD-START、Q243 |
+| 15–17 | job.staged 后过了 CFG-CMD-05（默认 60 秒，真机实测再定），任务 prepared_at 仍为空（打印机自己没报过准备中） | 进待办"开打可能没到"，一直留到有人处理或打印机有上报。操作员看摄像头后点"停止并退回队列"（stopPrint 发 job.stop；打印机报已停止 / 已取消，或 daemon 确认从文件放上打印机起一直连着、runSeq 没变，删文件、记下不再开打、回 job.cancelled beforeStart=true → 任务结局 STOPPED_BEFORE_START，订单回原位，打印机进待清板）。daemon 确认不了的，打印机挂 JUDGE，由人判（R-PRT-08，Q395）。之后打印机才报这个 jobRef 准备中或开打 → 当外部任务（R-PRT-11，Q393）。**永远不自动重发开打**；重新派单时 daemon 会先确认打印机没在跑任务，不会打两次 | R-CMD-04、R-PRT-11、MSG-CMD-START、Q243 |
 | 14 | 发开打前打印机在跑任务 | daemon 回 rejected printer_busy，什么都不发 → 下发失败，订单回原位；打印机跟最新上报走，在跑外部任务就进工作（外部，Q317），否则进待清板（S-PRN-T21，Q370）。派单后打印机跑过东西（rejected printer_used）同样处理（Q363）；这两种不挂下发失败原因 | MSG-CMD-START |
-| 11–14 | 传输重试用完（如打印机存储放不下） | 任务结局 SEND_FAILED，订单回原位，打印机挂异常原因"下发失败"，现场人员看过后放出（R-PRT-27，Q400） | §4A.2、Q400 |
+| 11–14 | 传输重试用完（如打印机存储放不下） | 任务结局 SEND_FAILED，订单回原位，打印机挂异常原因"下发失败"，操作员看过后解除异常（R-PRT-27，Q400） | §4A.2、Q400 |
 | 17 | 开打前报错（如加热失败） | job.failed beforeStart → 订单回原位（S-ORD-T09），打印机进待清板，不另挂原因（Q397） | Q87、R-PRT-23 |
 | 17 | 打印机屏幕上有人取消 | job.cancelled 无 commandId、beforeStart → 订单回原位 | S-ORD-T09 |
 
@@ -191,9 +191,9 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | 1 | 状态已经变了 | 409 `state_conflict` | API-CONC-02 |
 | 3 | daemon 不在线 | 409 `printer_unreachable`，不挂标记 | API-ASYNC-03 |
-| 7 | daemon 回 expired / rejected / failed，或打印机还报打印中 / 暂停中这个任务 | 不挂标记、不进待办；停止按钮照常可点，现场人员看摄像头决定要不要再点（新命令）；固件给的失败原因原样显示 | R-CMD-05、Q243 |
-| 6 前 | 现场人员改主意 | 停止不能撤销，没有对应接口 | R-PRT-04 |
-| 7 | 有人在打印机屏幕上停的（job.cancelled 不带 commandId） | 同样按 beforeStart 走；时间线记"在设备端停止"，现场人员可以用 addDeviceStopNote 补一条备注；照样拍结束照片 | R-CAM-11、Q217 |
+| 7 | daemon 回 expired / rejected / failed，或打印机还报打印中 / 暂停中这个任务 | 不挂标记、不进待办；停止按钮照常可点，操作员看摄像头决定要不要再点（新命令）；固件给的失败原因原样显示 | R-CMD-05、Q243 |
+| 6 前 | 操作员改主意 | 停止不能撤销，没有对应接口 | R-PRT-04 |
+| 7 | 有人在打印机屏幕上停的（job.cancelled 不带 commandId） | 同样按 beforeStart 走；时间线记"在设备端停止"，操作员可以用 addDeviceStopNote 补一条备注；照样拍结束照片 | R-CAM-11、Q217 |
 | 5 | 任务还在传文件（开打指令没发） | daemon 不碰打印机：中止传输、删掉自己传了一半的文件（INV-15）、先把"这个 jobRef 不再发开打"写进硬盘，再回 job.cancelled（带 commandId，beforeStart=true）→ 走"还没开打"分支。开打指令只有 daemon 发，以它为准 | MSG-CMD-START、Q223 |
 | 7 | 打印机在停下之前自己打完了 | 收到 job.finished → 按 SEQ-08 处理 | P-01 |
 
@@ -203,7 +203,7 @@ sequenceDiagram
 
 | 失败 | 处理 | 依据 |
 | --- | --- | --- |
-| 已派单 | 422 `order_dispatched`，请现场人员先停止（SEQ-04），回到排队中后再取消 | R-CAN-03、Q207 |
+| 已派单 | 422 `order_dispatched`，请操作员先停止（SEQ-04），回到排队中后再取消 | R-CAN-03、Q207 |
 | 打印中、失败、待入库、待取件 | 422 `order_started`；失败只能重打，打完的单长期没取走按 R-PCK-05 | R-CAN-04、Q210 |
 | 状态已经变了 | 409 `state_conflict` | API-CONC-02 |
 
@@ -278,7 +278,7 @@ sequenceDiagram
 | 步骤 | 失败 | 处理 | 依据 |
 | --- | --- | --- | --- |
 | 4 | 协议版本不兼容 | 4426 断开，挂异常原因"daemon 需要升级" | MSG-VER-02 |
-| 4 | daemon 已被吊销 | 4403，不再重连 | MSG-AUTH-05 |
+| 4 | 守护进程已删除或公钥已作废（更换密钥中） | 4403，不再重连 | MSG-AUTH-05 |
 | 7 | 事件缺号 | 等 10 秒，还没来就要快照对账 | MSG-ENV-06 |
 | 8 | 只有 daemon 连得上面板、连不上打印机 | connection.down 事件，按同样规则处理那一台 | MSG-HB-03 |
 | 7 | 断线时还没送达的命令 | 发件箱按同一 commandId 补投；daemon 按落盘的命令 ID 去重，过期的回 expired，同一条命令最多执行一次 | MSG-ENV-04、R-CMD-08 |
@@ -325,12 +325,12 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | 11 | 哈希不对 | 面板不返回 201，daemon 不删原文件，下次重试 | F-PRT-10 |
 | 14 | 没勾"热床已清理" / 没照片 | 422 | R-PCK-01 |
-| 14 前 | 打印机进待清板超过 CFG-PRT-04（默认 10 分钟）还没入库或清板 | 提醒现场人员，之后每隔 CFG-PRT-04 再提醒，直到清板 | R-PRT-21、Q241 |
+| 14 前 | 打印机进待清板超过 CFG-PRT-04（默认 10 分钟）还没入库或清板 | 提醒操作员，之后每隔 CFG-PRT-04 再提醒，直到清板 | R-PRT-21、Q241 |
 | 18 | 码过期、作废、不存在 | 404，申请者重新签发 | R-PCK-03 |
-| 19 | 两个现场人员同时扫 | 后到的 409 `state_conflict` | INV-05 |
+| 19 | 两个操作员同时扫 | 后到的 409 `state_conflict` | INV-05 |
 | 15 后 | 长期没人取 | 每 CFG-PCK-02 提醒；管理员可以 disposeOrder（S-ORD-T21） | R-PCK-05 |
 
-打印机上没有待入库成品时（如外部任务打完），现场人员用 confirmBedCleared 直接放行（S-PRN-T25、R-PCK-02）。
+打印机上没有待入库成品时（如外部任务打完），操作员用 confirmBedCleared 直接放行（S-PRN-T25、R-PCK-02）。
 
 ## SEQ-09 失败后重打
 
@@ -358,7 +358,7 @@ sequenceDiagram
 
 版本、文件、修改次数都不变（R-VER-11）。申请者没有重打按钮（F-PRT-07）。
 
-重打只用于打印机或现场一方的问题。选手模型本身的问题，现场人员改用 declineReprint（不重打，请选手重新提交，必须填原因，默认选手可见）：订单仍是失败，移出待办，申请者收到通知后自己提交新订单（R-PRT-18，Q224）。
+重打只用于打印机或现场一方的问题。选手模型本身的问题，操作员改用 declineReprint（不重打，请选手重新提交，必须填原因，默认选手可见）：订单仍是失败，移出待办，申请者收到通知后自己提交新订单（R-PRT-18，Q224）。
 
 ## SEQ-10 daemon 安装注册和连接认证
 
@@ -382,7 +382,7 @@ sequenceDiagram
   D->>P: auth（RSA-PSS 签名，MSG-AUTH-03）
   P->>P: 用存的公钥验签，协商版本（MSG-VER）
   P-->>D: welcome（httpToken，printers.assign，config）
-  D->>D: 用私钥解开访问码，只在内存里（INV-07）
+  D->>D: 读本机加密存的访问码（MSG-ACCESS，INV-07）
   D->>P: 每台打印机 printer.snapshot
 ```
 
@@ -391,10 +391,12 @@ sequenceDiagram
 | 7 | 令牌过期 | 401，管理员重新生成 | F-DMN-01 |
 | 7 | 令牌已被使用 | 401，脚本提示管理员去 daemon 列表查有没有陌生的注册 | MSG-ENR、Q156 |
 | 12 | 签名不对 | 4401 断开 | MSG-AUTH-05 |
-| 12 | 同一个 daemon 又连了一条 | 新的顶掉旧的，旧的收到 4409。10 分钟内被不同 IP 顶掉 3 次及以上 → 通知管理员"疑似私钥泄露，请检查并吊销"，不自动吊销 | MSG-AUTH-05、R-OPS-02 |
-| 14 | 访问码是用旧公钥加密的 | connection.down（access_code_key_mismatch），面板提示重填 | MSG-ASSIGN |
+| 12 | 同一个 daemon 又连了一条 | 新的顶掉旧的，旧的收到 4409；审计记"连接被替换"和新旧 IP，不告警（Q510） | MSG-AUTH-05、R-OPS-02 |
+| 14 | 本机没有这台打印机的访问码（换了新机器、重新绑定） | connection.down（access_code_missing），面板提示重填 | MSG-ASSIGN、MSG-ACCESS |
 
-添加打印机：管理员在 getDaemonPublicKey 拿公钥，浏览器加密访问码，createPrinter（INV-07、F-PRT-12）；面板发新的 printers.assign。
+添加打印机：管理员填访问码，createPrinter（F-PRT-12）；面板发新的 printers.assign，再用 printer.access_code 把访问码交给 daemon，daemon 加密存在本机后 ack，面板不存（MSG-ACCESS，INV-07，Q510）。
+
+更换密钥：管理员点"更换密钥"并填原因，面板作废旧公钥、断开现有连接（4403），给出同一条安装命令；之后照上面的注册流程走，只是不新建 E-DMN，新公钥写回原记录（R-OPS-04）。删除守护进程后，它的打印机出现在别的守护进程"添加打印机"列表里，标"重新绑定"，重填访问码即可，保留 ID 和记录。
 
 ## SEQ-11 看实况
 

@@ -11,9 +11,9 @@
 | E-GEN-03 | 时长用整数秒，列名以 `_seconds` 结尾；暂停累计这类需要精度的用毫秒，以 `_ms` 结尾。 |
 | E-GEN-04 | 可编辑的实体（打印机、设置分区、申请表单、耗材目录行、用户）带 `version integer`，每次保存加 1。保存时必须带上读到的版本号，不一致返回 409（Q139，API-CONC-01）。 |
 | E-GEN-05 | 订单和打印机的状态转换不用 `version`，用行锁 + "预期的当前状态"（Q138，API-CONC-02）。 |
-| E-GEN-06 | 不做软删除列。会被引用的东西（用户、打印机、daemon）用"停用 / 吊销"表示不再使用，不真删；只有从没被引用过的才能真删（Q158）。 |
+| E-GEN-06 | 不做软删除列。会被引用的东西（用户、打印机、daemon）用"停用 / 删除时间"表示不再使用，不真删；只有从没被引用过的才能真删（Q158）。 |
 | E-GEN-07 | 枚举用 PostgreSQL enum，值用英文大写（F-UI-02），和文档 1 的 `S-` 编号一一对应（§2）。 |
-| E-GEN-08 | 凭据（访问码、令牌、私钥、验证码）只存哈希或密文，不存明文；任何接口都不返回（INV-07）。 |
+| E-GEN-08 | 凭据（令牌、验证码、外部服务密钥）只存哈希或密文，不存明文；任何接口都不返回（INV-07）。打印机访问码面板不存，只在守护进程本机（Q510）。邀请码不是凭据，明文存（R-ACC-07）。 |
 | E-GEN-09 | 文件内容放对象存储（F-OPS-01），表里只存对象键，列名以 `_key` 结尾。 |
 | E-GEN-10 | 只追加的表（审计日志、订单记录）用数据库触发器拒绝 UPDATE 和 DELETE（INV-06）。 |
 
@@ -141,7 +141,7 @@
 
 ### E-INV `invite_codes`
 
-`id`、`code_hash`、`label`、`max_uses`（0 = 不限）、`used_count`、`expires_at?`、`created_by`、`created_at`、`revoked_at?`。邀请码只注册为 `APPLICANT`（Q178），要别的角色由管理员事后改。
+`id`、`code`（明文，存大写，在没撤销、没过期、没用完的邀请码里唯一，R-ACC-07，Q489）、`label`、`max_uses`（0 = 不限）、`used_count`、`expires_at?`、`created_by`、`created_at`、`revoked_at?`。邀请码只注册为 `APPLICANT`（Q178），要别的角色由管理员事后改。
 
 ### E-OTP `verification_codes`
 
@@ -161,13 +161,13 @@
 | `daemon_version` | text | |
 | `platform` | text | `linux` / `windows` / `docker`（F-DMN-06） |
 | `last_seen_at` | timestamptz? | |
-| `revoked_at` | timestamptz? | 吊销后拒绝连接；它名下的打印机挂联系不上（S-RSN-OFFLINE） |
-| `key_alert_at` | timestamptz? | 疑似私钥泄露告警的时间（R-OPS-02，Q238）：10 分钟内被不同 IP 顶掉 3 次及以上时记下；管理员确认或吊销后清空。被顶掉的记录（时间、新旧 IP）写审计 |
+| `deleted_at` | timestamptz? | 删除后拒绝连接（`4403`），名下打印机解除绑定，可被别的守护进程重新绑定（R-OPS-04，Q510） |
+| `key_replaced_at` | timestamptz? | 最近一次更换密钥的时间；更换时清空 `public_key`、`key_fingerprint`，等新的安装命令跑完再填（R-OPS-04） |
 | `created_by` | uuid | |
 | `created_at` | timestamptz | |
 | `version` | int | |
 
-"在线"不存，看内存里有没有它的连接。
+"在线"和当前连接的 IP 不存，看内存里有没有它的连接。被新连接顶掉时审计记"连接被替换"和新旧 IP（R-OPS-02）。没有私钥泄露告警（Q510，取代 Q238）。
 
 ### E-ENR `daemon_enrollments`
 
@@ -192,9 +192,7 @@
 | `current_job_id` | uuid? | 当前系统任务；`CLEARING_REQUIRED` 时指向刚结束的那个；`ATTENTION` 时可能有（任务照常推进） |
 | `external_running` | bool | 打印机上报在跑一个不是当前系统任务的任务（`WORKING` 外部，R-PRT-11） |
 | `bed_type` | text? | 打印机报的板型；报不了时为空（R-DSP-09） |
-| `access_code_cipher` | text? | 浏览器用 daemon 公钥加密的访问码（RSA-OAEP），面板解不开 |
-| `access_code_key_fingerprint` | text? | 用哪把公钥加密的；和 daemon 公钥对不上时要重填 |
-| `access_code_set_at` | timestamptz? | |
+| `access_code_set_at` | timestamptz? | 访问码最近一次交给守护进程并确认的时间。访问码本身面板不存（Q510，MSG-ACCESS） |
 | `starred` | bool | 概况页置顶 |
 | `disabled_at` | timestamptz? | 停用时间（R-PRT-20，Q229）。有值时概况页、派单都不显示，不在 MSG-ASSIGN 列表里；记录都保留，清空即重新启用 |
 | `version` | int | E-GEN-04；只管配置字段，状态字段走 E-GEN-05 |
@@ -207,7 +205,7 @@
 
 ### E-PRSN `printer_reasons`
 
-`id`、`printer_id`、`reason`（`attention_reason`）、`since`、`job_id?`、`note?`（维护原因、放出原因）、`data jsonb`、`by?`。每个原因一行，`unique (printer_id, reason, coalesce(job_id, '00000000-0000-0000-0000-000000000000'))`。任务结束时去掉这个任务的 `ERROR`、`JUDGE` 行（文档 1 §4A.2）；最后一行去掉时打印机按 S-PRN-T23 / T24 离开异常。放出（R-PRT-27）一次删掉这台打印机除 `OFFLINE` 以外的所有行（Q420）。
+`id`、`printer_id`、`reason`（`attention_reason`）、`since`、`job_id?`、`note?`（维护原因、解除异常的原因）、`data jsonb`、`by?`。每个原因一行，`unique (printer_id, reason, coalesce(job_id, '00000000-0000-0000-0000-000000000000'))`。任务结束时去掉这个任务的 `ERROR`、`JUDGE` 行（文档 1 §4A.2）；最后一行去掉时打印机按 S-PRN-T23 / T24 离开异常。放出（R-PRT-27）一次删掉这台打印机除 `OFFLINE` 以外的所有行（Q420）。
 
 | 原因 | `data` |
 | --- | --- |
@@ -299,7 +297,7 @@
 | `submitted_at` | timestamptz | |
 | `closed_at` | timestamptz? | 进终态或进失败的时间；文件保留期从这里算（R-FIL-01、R-FIL-02）。重打时清空 |
 | `archived_at` | timestamptz? | 归档本期时留在失败的订单记下归档时间；有值就不能重打（R-ARC-02、R-PRT-09） |
-| `reprint_declined_at`、`reprint_declined_by`、`reprint_declined_reason` | timestamptz?、uuid?、text? | 现场人员点了"不重打，请选手重新提交"（R-PRT-18，Q224）。有值时不能重打、不进现场人员待办；管理员撤销时三列一起清空（R-PRT-19）。只在失败时有值 |
+| `reprint_declined_at`、`reprint_declined_by`、`reprint_declined_reason` | timestamptz?、uuid?、text? | 操作员点了"不重打，请选手重新提交"（R-PRT-18，Q224）。有值时不能重打、不进操作员待办；管理员撤销时三列一起清空（R-PRT-19）。只在失败时有值 |
 | `files_expire_at` | timestamptz? | 订单进终态或进失败时按当时的 CFG-FIL-01 算好存下（`closed_at` + 保留天数），之后改参数不影响已经算好的（P-04，Q324）；重打时清空。过了这个时间，这张订单的文件就过期，不能下载、不能重打（R-FIL-01、R-FIL-02、R-PRT-10）。文件对象是否真删看 E-FILE（Q314） |
 
 约束：
@@ -356,7 +354,7 @@
 | `start_command_id` | E-CMD |
 | `prepared_at?` | 打印机自己第一次报这个 jobRef 准备中的时间（`job.staged` 不算）。不是阶段，只给 R-CMD-04 判断"开打到没到"用（Q223）；不决定任务结束后打印机去哪，一律待清板（Q370） |
 | `started_at?`、`ended_at?` | 打印机报的开始和结束 |
-| `outcome?` | `job_outcome`，`phase = ENDED` 时有值。这个任务上有停止命令且打印机报告没开打就停下 → `STOPPED_BEFORE_START`，优先于开打失败的原因（Q214）。"开打可能没到"时现场人员发的停止、传文件时被停（daemon 回 `beforeStart: true`）也走这条（R-CMD-04、MSG-CMD-START）。daemon 报传输失败或 `printer_busy` → `SEND_FAILED`。结束后不再改，同一个 jobRef 再跑起来按外部任务处理（R-PRT-11，Q393） |
+| `outcome?` | `job_outcome`，`phase = ENDED` 时有值。这个任务上有停止命令且打印机报告没开打就停下 → `STOPPED_BEFORE_START`，优先于开打失败的原因（Q214）。"开打可能没到"时操作员发的停止、传文件时被停（daemon 回 `beforeStart: true`）也走这条（R-CMD-04、MSG-CMD-START）。daemon 报传输失败或 `printer_busy` → `SEND_FAILED`。结束后不再改，同一个 jobRef 再跑起来按外部任务处理（R-PRT-11，Q393） |
 | `pause_reason?` | `pause_reason`，`phase = PAUSED` 时有值（R-PRT-03） |
 | `paused_ms` | 暂停累计 |
 | `skipped_parts` | int[]，已跳过的零件 ID，以打印机上报为准（R-SKP-04）；重打是新任务，从空开始（R-SKP-07） |
@@ -427,7 +425,7 @@
 | `id` | |
 | `order_id`、`at` | |
 | `node` | process_node，按文档 1 §5.8 的归属表 |
-| `kind` | 记录类型，英文点分，如 `order.approved`、`version.withdrawn`、`dispatch.stopped_before_start`、`print.stopped_on_device`、`note.added`、`reprint.declined`、`reprint.decline_revoked`、`parts.skipped`（`data: { partIds }`，actor 是现场人员时对申请者只显示角色）；完整清单在代码里，和 i18n 文案一一对应，CI 检查每个 `kind` 都有中英文案（R-NTE-02） |
+| `kind` | 记录类型，英文点分，如 `order.approved`、`version.withdrawn`、`dispatch.stopped_before_start`、`print.stopped_on_device`、`note.added`、`reprint.declined`、`reprint.decline_revoked`、`parts.skipped`（`data: { partIds }`，actor 是操作员时对申请者只显示角色）；完整清单在代码里，和 i18n 文案一一对应，CI 检查每个 `kind` 都有中英文案（R-NTE-02） |
 | `actor_type`、`actor_id?` | |
 | `from_status?`、`to_status?` | 状态变化时有 |
 | `version_n?`、`job_id?` | |
@@ -445,14 +443,14 @@
 
 | 列 | 说明 |
 | --- | --- |
-| `section` | 主键，文档 1 §9.1 的分区：`general` `ui` `camera` `submit` `queue` `revision` `mapping` `printing` `pickup` `files` `accounts` `notifications` `ops` |
+| `section` | 主键，文档 1 §9.1 的分区：`site` `accounts` `orders` `filament` `devices` `notifications` `data`（Q502） |
 | `values` | jsonb，这个分区的全部参数，键名是 CFG 编号的英文名（如 `revision.maxCount`） |
 | `version` | 按分区保存，每次加 1（Q139） |
 | `updated_by`、`updated_at` | |
 
 - 参数的类型、默认值、范围、互相校验写在一份代码里的参数定义表中，和文档 1 §6 一一对应；读取时缺的键用默认值。
 - 每次保存记审计，`before` / `after` 是改动的键（F-OPS-06）。
-- SMTP 密码、飞书密钥这类凭据不进 `values`，从环境变量或密钥文件读（INV-07）。
+- 外部服务的密钥（SMTP 密码、短信密钥、飞书和外部登录的 Client Secret、人机验证密钥）不进 `values`，单独加密存（主密钥从环境变量读），接口只返回"已设置"；同名环境变量存在时以环境变量为准，界面显示"由环境变量提供"、不能改。数据库、对象存储、主密钥只走环境变量（Q507，IF-SEC）。
 
 ### E-FORM `form_versions`
 
