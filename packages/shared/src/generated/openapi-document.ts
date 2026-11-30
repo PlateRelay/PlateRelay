@@ -238,6 +238,7 @@ export const openapiDocument: Record<string, unknown> = {
           "auth"
         ],
         "summary": "领一个人机验证挑战",
+        "description": "默认是内置的工作量证明；管理员选了外部提供商而它连不上时，这次改发内置挑战。一个挑战只能验一次，5 分钟过期。",
         "x-permission": "public",
         "parameters": [
           {
@@ -267,10 +268,30 @@ export const openapiDocument: Record<string, unknown> = {
                     "challengeId": {
                       "type": "string"
                     },
-                    "payload": {}
+                    "provider": {
+                      "type": "string",
+                      "enum": [
+                        "builtin-pow",
+                        "turnstile",
+                        "recaptcha",
+                        "hcaptcha",
+                        "custom"
+                      ]
+                    },
+                    "payload": {
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/PowChallenge"
+                        },
+                        {
+                          "$ref": "#/components/schemas/ExternalCaptcha"
+                        }
+                      ]
+                    }
                   },
                   "required": [
                     "challengeId",
+                    "provider",
                     "payload"
                   ],
                   "additionalProperties": false
@@ -1684,7 +1705,7 @@ export const openapiDocument: Record<string, unknown> = {
           "order:cancel:own",
           "order:cancel:any"
         ],
-        "description": "只有待审核、排队中能取消。已派单返回 422 order_dispatched（请现场人员先停止）；打印中、失败、打印完成的单返回 422 order_started。",
+        "description": "只有待审核、排队中能取消。已派单返回 422 order_dispatched（请操作员先停止）；打印中、失败、打印完成的单返回 422 order_started。",
         "parameters": [
           {
             "$ref": "#/components/parameters/OrderId"
@@ -1811,7 +1832,7 @@ export const openapiDocument: Record<string, unknown> = {
         ],
         "summary": "不重打，请申请者重新提交",
         "x-permission": "order:reprint",
-        "description": "只用于申请者模型本身的问题。订单仍是失败，记下不重打，重打按钮隐藏，移出现场人员待办，通知申请者并带原因。时间线记 reprint.declined，挂在打印节点下，原因默认申请者可见。归档过或已经标过返回 409 state_conflict。",
+        "description": "只用于申请者模型本身的问题。订单仍是失败，记下不重打，重打按钮隐藏，移出操作员待办，通知申请者并带原因。时间线记 reprint.declined，挂在打印节点下，原因默认申请者可见。归档过或已经标过返回 409 state_conflict。",
         "parameters": [
           {
             "$ref": "#/components/parameters/OrderId"
@@ -1875,7 +1896,7 @@ export const openapiDocument: Record<string, unknown> = {
         ],
         "summary": "撤销不重打",
         "x-permission": "order:reprint:restore",
-        "description": "只有管理员。清掉不重打标记，重打按钮恢复，订单回现场人员待办；时间线记 reprint.decline_revoked，记审计。没标过或归档过返回 409 state_conflict。",
+        "description": "只有管理员。清掉不重打标记，重打按钮恢复，订单回操作员待办；时间线记 reprint.decline_revoked，记审计。没标过或归档过返回 409 state_conflict。",
         "parameters": [
           {
             "$ref": "#/components/parameters/OrderId"
@@ -1909,7 +1930,7 @@ export const openapiDocument: Record<string, unknown> = {
         ],
         "summary": "标记结果：失败、打印完成或没开打",
         "x-permission": "printer:operate",
-        "description": "只在这个任务的打印机挂着 JUDGE 原因时可用（对账分不清任务结局，或开打指令可能没到），否则 409 state_conflict；放出异常打印机时的结果标记走 releasePrinter。打印机上报这个任务正在运行时不能判，返回 409 state_conflict。标记为没开打（NOT_STARTED）：任务以 STOPPED_BEFORE_START 结束，订单回排队原位，打印机进待清板，面板给 daemon 发 job.stop 让它记下不再开打。",
+        "description": "以下情况可用，否则 409 state_conflict：打印机挂着 JUDGE 原因（对账分不清任务结局，或开打指令可能没到）；任务所在的打印机离线（包括手动接管）；这是线下打印的任务。打印机报过开打的任务不能标记为没开打，返回 422 rule_violation。解除异常时的结果标记走 releasePrinter。打印机上报这个任务正在运行时不能判，返回 409 state_conflict。标记为没开打（NOT_STARTED）：任务以 STOPPED_BEFORE_START 结束，订单回排队原位，打印机进待清板，面板给 daemon 发 job.stop 让它记下不再开打（线下打印的任务不发，也不占打印机）。",
         "parameters": [
           {
             "$ref": "#/components/parameters/OrderId"
@@ -1975,6 +1996,77 @@ export const openapiDocument: Record<string, unknown> = {
         }
       }
     },
+    "/orders/{orderId}/offline-print": {
+      "post": {
+        "operationId": "printOrderOffline",
+        "tags": [
+          "orders"
+        ],
+        "summary": "记为线下打印",
+        "x-permission": "order:dispatch",
+        "description": "驱动或 daemon 出问题时的人工兜底：操作员已自己下载文件、在打印机上开打，再调这个接口。订单进已派单，新建一个线下任务；不检查打印机状态、映射和板型，不给 daemon 发任何命令，打印机事件也不落到这个任务上。越过队首照样记为被越过。结束只能由人标记结果（reconcileOrder）。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrderId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedStatus": {
+                    "type": "string",
+                    "enum": [
+                      "QUEUED"
+                    ]
+                  },
+                  "printerId": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "description": "在哪台打印机上打的，只作记录，任何状态都能选"
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "expectedStatus"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDetail"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/orders/{orderId}/skip-parts": {
       "post": {
         "operationId": "skipParts",
@@ -1986,7 +2078,7 @@ export const openapiDocument: Record<string, unknown> = {
           "order:skip-parts:own",
           "order:skip-parts:any"
         ],
-        "description": "只在任务打印中或暂停中可用（准备中 409 state_conflict）；跳完至少剩一个没跳的零件，否则 422 skip_all_parts（全跳等于停止，申请者不能停止打印）。不能撤回，前端先二次确认。是控制命令，没有命令锁。已跳过列表以打印机上报为准写进打印任务的 skipped_parts；时间线打印节点记 parts.skipped，默认申请者可见，现场人员只显示角色。",
+        "description": "只在任务打印中或暂停中可用（准备中 409 state_conflict）；跳完至少剩一个没跳的零件，否则 422 skip_all_parts（全跳等于停止，申请者不能停止打印）。不能撤回，前端先二次确认。是控制命令，没有命令锁。已跳过列表以打印机上报为准写进打印任务的 skipped_parts；时间线打印节点记 parts.skipped，默认申请者可见，操作员只显示角色。",
         "parameters": [
           {
             "$ref": "#/components/parameters/OrderId"
@@ -2114,6 +2206,89 @@ export const openapiDocument: Record<string, unknown> = {
         }
       }
     },
+    "/orders/{orderId}/store-failed": {
+      "post": {
+        "operationId": "failOrderOnStore",
+        "tags": [
+          "orders"
+        ],
+        "summary": "入库时改判失败",
+        "x-permission": "order:store",
+        "description": "铲件时发现打坏了，或打印机报的打印完成不对。订单从待入库进失败，之后照常重打或不重打；任务结局不改，订单上另记改判的时间、人和原因，料位克数不再调整。打印机在待清板且这张单是它最近结束的任务时，同一个事务里进可用，和入库一样。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/OrderId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedStatus": {
+                    "type": "string",
+                    "enum": [
+                      "PRINTED"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "reasonVisible": {
+                    "type": "string",
+                    "enum": [
+                      "true",
+                      "false"
+                    ],
+                    "default": "true",
+                    "description": "失败原因申请者是否可见"
+                  },
+                  "bedCleared": {
+                    "type": "string",
+                    "enum": [
+                      "true"
+                    ]
+                  },
+                  "photo": {
+                    "type": "string",
+                    "contentMediaType": "image/jpeg"
+                  }
+                },
+                "required": [
+                  "expectedStatus",
+                  "reason",
+                  "bedCleared",
+                  "photo"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDetail"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/orders/{orderId}/dispose": {
       "post": {
         "operationId": "disposeOrder",
@@ -2122,7 +2297,7 @@ export const openapiDocument: Record<string, unknown> = {
         ],
         "summary": "标为已处置",
         "x-permission": "order:dispose",
-        "description": "长期没取走的待取件订单由管理员标为已处置，必须填原因。",
+        "description": "超期未取的待取件订单由管理员标为已处置，必须填原因。",
         "parameters": [
           {
             "$ref": "#/components/parameters/OrderId"
@@ -2243,7 +2418,7 @@ export const openapiDocument: Record<string, unknown> = {
           "order:submit",
           "order:view:any"
         ],
-        "description": "本人、现场人员、管理员。",
+        "description": "本人、操作员、管理员。",
         "parameters": [
           {
             "$ref": "#/components/parameters/OrderId"
@@ -2578,7 +2753,7 @@ export const openapiDocument: Record<string, unknown> = {
         ],
         "summary": "添加打印机",
         "x-permission": "printer:manage",
-        "description": "新加的默认不开放给申请者。",
+        "description": "新加的默认不开放给申请者。序列号对上一台原守护进程已删除的打印机时，重新绑定到这个 daemon，保留原来的 ID 和记录。访问码交给 daemon 并确认后才返回；daemon 不在线返回 409 printer_unreachable。",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -2607,12 +2782,11 @@ export const openapiDocument: Record<string, unknown> = {
                   "name": {
                     "type": "string"
                   },
-                  "accessCodeCipher": {
+                  "accessCode": {
                     "type": "string",
-                    "description": "浏览器用 daemon 公钥加密，面板只存密文"
-                  },
-                  "keyFingerprint": {
-                    "type": "string"
+                    "minLength": 1,
+                    "writeOnly": true,
+                    "description": "面板经 daemon 的已认证连接转交，不落库、不进日志"
                   }
                 },
                 "required": [
@@ -2621,8 +2795,7 @@ export const openapiDocument: Record<string, unknown> = {
                   "serial",
                   "host",
                   "name",
-                  "accessCodeCipher",
-                  "keyFingerprint"
+                  "accessCode"
                 ],
                 "additionalProperties": false
               }
@@ -2711,11 +2884,11 @@ export const openapiDocument: Record<string, unknown> = {
                     "type": "string",
                     "format": "uuid"
                   },
-                  "accessCodeCipher": {
-                    "type": "string"
-                  },
-                  "keyFingerprint": {
-                    "type": "string"
+                  "accessCode": {
+                    "type": "string",
+                    "minLength": 1,
+                    "writeOnly": true,
+                    "description": "改 daemonId 时必填；面板只转交给 daemon，不落库"
                   },
                   "disabled": {
                     "type": "boolean"
@@ -3084,6 +3257,174 @@ export const openapiDocument: Record<string, unknown> = {
         }
       }
     },
+    "/printers/{printerId}/takeover": {
+      "post": {
+        "operationId": "takeOverPrinter",
+        "tags": [
+          "printers"
+        ],
+        "summary": "手动接管",
+        "x-permission": "printer:operate",
+        "description": "打印机的上报不可信时（如驱动出错）用。任何状态都能接管，有当前任务也行；已停用的返回 409 state_conflict。打印机挂 OFFLINE，daemon 断开这台打印机、不收它的报文、不执行给它的命令，把还没发开打的任务记为不再开打；接管期间没有实况和抓拍。当前任务由人标记结果，订单可以线下打印，入库不等打印机。写审计。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PrinterId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedState": {
+                    "$ref": "#/components/schemas/PrinterState"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  }
+                },
+                "required": [
+                  "expectedState",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrinterDetail"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "endTakeover",
+        "tags": [
+          "printers"
+        ],
+        "summary": "结束手动接管",
+        "x-permission": "printer:operate",
+        "description": "daemon 重新连上这台打印机并对账；离线去掉后先进待清板，不会直接回可用。没在接管返回 409 state_conflict。写审计。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PrinterId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedState": {
+                    "type": "string",
+                    "enum": [
+                      "ATTENTION"
+                    ]
+                  }
+                },
+                "required": [
+                  "expectedState"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrinterDetail"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/printers/{printerId}/access-code": {
+      "put": {
+        "operationId": "setPrinterAccessCode",
+        "tags": [
+          "printers"
+        ],
+        "summary": "重填访问码",
+        "x-permission": "printer:manage",
+        "description": "面板经 daemon 的已认证连接转交访问码，daemon 加密存在本机并确认后返回；面板不落库、不进日志，审计只记「访问码已更新」。daemon 不在线返回 409 printer_unreachable。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PrinterId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "accessCode": {
+                    "type": "string",
+                    "minLength": 1,
+                    "writeOnly": true
+                  }
+                },
+                "required": [
+                  "accessCode"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrinterDetail"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/printers/{printerId}/stop": {
       "post": {
         "operationId": "stopPrint",
@@ -3392,7 +3733,7 @@ export const openapiDocument: Record<string, unknown> = {
         "tags": [
           "printers"
         ],
-        "summary": "放出异常的打印机",
+        "summary": "解除异常",
         "x-permission": "printer:operate",
         "description": "去掉这台打印机除 OFFLINE 以外的全部异常原因，没有别的原因就进待清板；还离线的留在异常，重连后再进待清板。打印机连着且最新上报正在运行时返回 409 state_conflict；挂着 OFFLINE 时不看旧上报。有当前任务时必须带 expectedJobId 和 outcome，没有时两者都不带，否则 422。标记为没开打时给 daemon 发 job.stop。写审计。",
         "parameters": [
@@ -4378,11 +4719,8 @@ export const openapiDocument: Record<string, unknown> = {
           "overview"
         ],
         "summary": "待办",
-        "x-permission": [
-          "order:review",
-          "printer:operate"
-        ],
-        "description": "按权限过滤：管理员看到待审核，现场人员看到打印机相关的。从状态实时算。",
+        "x-permission": "printer:operate",
+        "description": "操作员和管理员唯一的收件箱。从状态实时算，事情做完就离开列表；待审核不在这里，审核页有自己的计数。处理时别人已经先处理了，返回 409 state_conflict。",
         "responses": {
           "200": {
             "description": "成功",
@@ -4902,6 +5240,11 @@ export const openapiDocument: Record<string, unknown> = {
                   "label": {
                     "type": "string"
                   },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_-]{4,32}$",
+                    "description": "自定义邀请码；不填则随机 6 位，去掉易混字符。不分大小写，存大写；和有效的邀请码重复返回 409 state_conflict"
+                  },
                   "maxUses": {
                     "type": "integer",
                     "minimum": 0
@@ -4981,6 +5324,7 @@ export const openapiDocument: Record<string, unknown> = {
         ],
         "summary": "daemon 列表",
         "x-permission": "daemon:manage",
+        "description": "不含已删除的。",
         "responses": {
           "200": {
             "description": "成功",
@@ -5110,17 +5454,15 @@ export const openapiDocument: Record<string, unknown> = {
             "$ref": "#/components/responses/Problem"
           }
         }
-      }
-    },
-    "/daemons/{daemonId}/revoke": {
-      "post": {
-        "operationId": "revokeDaemon",
+      },
+      "delete": {
+        "operationId": "deleteDaemon",
         "tags": [
           "admin"
         ],
-        "summary": "吊销",
+        "summary": "删除守护进程",
         "x-permission": "daemon:manage",
-        "description": "立刻断开它的连接；它名下的打印机异常(离线)，要管理员移到别的 daemon。",
+        "description": "之后拒绝它的连接，记录保留。名下的打印机解除绑定，可由别的守护进程重新绑定（保留 ID 和记录，只需重填访问码）。必须填原因，写审计。",
         "parameters": [
           {
             "name": "daemonId",
@@ -5160,15 +5502,8 @@ export const openapiDocument: Record<string, unknown> = {
           }
         },
         "responses": {
-          "200": {
-            "description": "成功",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Daemon"
-                }
-              }
-            }
+          "204": {
+            "$ref": "#/components/responses/NoContent"
           },
           "default": {
             "$ref": "#/components/responses/Problem"
@@ -5176,14 +5511,15 @@ export const openapiDocument: Record<string, unknown> = {
         }
       }
     },
-    "/daemons/{daemonId}/public-key": {
-      "get": {
-        "operationId": "getDaemonPublicKey",
+    "/daemons/{daemonId}/rekey": {
+      "post": {
+        "operationId": "rekeyDaemon",
         "tags": [
           "admin"
         ],
-        "summary": "daemon 公钥（浏览器加密访问码用）",
-        "x-permission": "printer:manage",
+        "summary": "更换密钥",
+        "x-permission": "daemon:manage",
+        "description": "旧公钥立刻作废、现有连接断开，返回和添加时同一条安装命令（令牌绑在这个守护进程上）。在原机或新机器上运行后，新公钥替换旧公钥，守护进程、打印机、任务和记录都不变；换到新机器时本地没有访问码，要重填。必须填原因，写审计。",
         "parameters": [
           {
             "name": "daemonId",
@@ -5193,29 +5529,42 @@ export const openapiDocument: Record<string, unknown> = {
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "version",
+                  "reason"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
-          "200": {
+          "201": {
             "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "publicKey": {
-                      "type": "string",
-                      "description": "SPKI DER base64"
-                    },
-                    "keyFingerprint": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "publicKey",
-                    "keyFingerprint"
-                  ],
-                  "additionalProperties": false
+                  "$ref": "#/components/schemas/Enrollment"
                 }
               }
             }
@@ -5385,7 +5734,7 @@ export const openapiDocument: Record<string, unknown> = {
           "settings:manage",
           "resource:configure"
         ],
-        "description": "只有 resource:configure 的人只收到 mapping 分区。",
+        "description": "只有 resource:configure 的人只收到 filament 分区。",
         "responses": {
           "200": {
             "description": "成功",
@@ -5417,14 +5766,23 @@ export const openapiDocument: Record<string, unknown> = {
           "settings:manage",
           "resource:configure"
         ],
-        "description": "mapping 分区要 resource:configure，其他要 settings:manage。范围和关联校验失败返回 422。",
+        "description": "filament 分区要 resource:configure，其他要 settings:manage。范围和关联校验失败返回 422。按分区保存，同一分区的参数一起提交。",
         "parameters": [
           {
             "name": "section",
             "in": "path",
             "required": true,
             "schema": {
-              "type": "string"
+              "type": "string",
+              "enum": [
+                "site",
+                "accounts",
+                "orders",
+                "filament",
+                "devices",
+                "notifications",
+                "data"
+              ]
             }
           },
           {
@@ -5444,6 +5802,14 @@ export const openapiDocument: Record<string, unknown> = {
                   "values": {
                     "type": "object",
                     "additionalProperties": true
+                  },
+                  "secrets": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": "要替换的密钥，整体替换；不带的保持不变。由环境变量提供的不能替换，返回 422"
                   },
                   "confirm": {
                     "type": "string",
@@ -5470,6 +5836,54 @@ export const openapiDocument: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SettingsSection"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/settings/data/storage-test": {
+      "post": {
+        "operationId": "testStorage",
+        "tags": [
+          "admin"
+        ],
+        "summary": "测试对象存储连接",
+        "x-permission": "settings:manage",
+        "description": "对象存储只走环境变量配置，这里只做连接测试，不能修改。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "测试结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "detail": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "失败时的原因"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "detail"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -5668,6 +6082,7 @@ export const openapiDocument: Record<string, unknown> = {
         ],
         "summary": "我的通知",
         "x-permission": "authenticated",
+        "description": "站内通知只有申请者的事件；操作员和管理员的事进待办，没有站内通知。",
         "parameters": [
           {
             "$ref": "#/components/parameters/Limit"
@@ -6711,7 +7126,7 @@ export const openapiDocument: Record<string, unknown> = {
                       "null"
                     ],
                     "format": "uri",
-                    "description": "短期签名链接，本人、现场人员、管理员可见"
+                    "description": "短期签名链接，本人、操作员、管理员可见"
                   }
                 },
                 "required": [
@@ -6768,8 +7183,16 @@ export const openapiDocument: Record<string, unknown> = {
                       "minimum": 1,
                       "description": "第 N 次"
                     },
+                    "offline": {
+                      "type": "boolean",
+                      "description": "线下打印的任务"
+                    },
                     "printerName": {
-                      "type": "string"
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "线下打印没选打印机时为 null"
                     },
                     "startedAt": {
                       "type": [
@@ -6825,6 +7248,7 @@ export const openapiDocument: Record<string, unknown> = {
                   "required": [
                     "jobId",
                     "attempt",
+                    "offline",
                     "printerName",
                     "startedAt",
                     "endedAt",
@@ -6841,12 +7265,47 @@ export const openapiDocument: Record<string, unknown> = {
                 ],
                 "description": "如 file_expired、archived、declined"
               },
+              "storeFailed": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "入库时改判失败。reason 按 reasonVisible 对申请者裁剪",
+                "properties": {
+                  "at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "by": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/Person"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "at",
+                  "by",
+                  "reason"
+                ],
+                "additionalProperties": false
+              },
               "reprintDeclined": {
                 "type": [
                   "object",
                   "null"
                 ],
-                "description": "现场人员点了不重打。reason 按 reasonVisible 对申请者裁剪",
+                "description": "操作员点了不重打。reason 按 reasonVisible 对申请者裁剪",
                 "properties": {
                   "at": {
                     "type": "string",
@@ -7253,7 +7712,7 @@ export const openapiDocument: Record<string, unknown> = {
               "needsConfirmation"
             ],
             "additionalProperties": false,
-            "description": "板型。打印机没报板型时由现场人员确认；和订单要求不一致时要二次确认"
+            "description": "板型。打印机没报板型时由操作员确认；和订单要求不一致时要二次确认"
           },
           "trays": {
             "type": "array",
@@ -7720,12 +8179,17 @@ export const openapiDocument: Record<string, unknown> = {
                   },
                   "online": {
                     "type": "boolean"
+                  },
+                  "deleted": {
+                    "type": "boolean",
+                    "description": "守护进程已删除；打印机等别的守护进程重新绑定"
                   }
                 },
                 "required": [
                   "id",
                   "name",
-                  "online"
+                  "online",
+                  "deleted"
                 ],
                 "additionalProperties": false
               },
@@ -7851,22 +8315,45 @@ export const openapiDocument: Record<string, unknown> = {
                   "null"
                 ]
               },
-              "accessCode": {
-                "type": "object",
+              "accessCodeSetAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "访问码最近一次交给 daemon 并确认的时间；访问码本身面板不存、永远不返回"
+              },
+              "takenOver": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "手动接管中",
                 "properties": {
-                  "set": {
-                    "type": "boolean"
+                  "at": {
+                    "type": "string",
+                    "format": "date-time"
                   },
-                  "keyMatches": {
-                    "type": "boolean"
+                  "by": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/Person"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "reason": {
+                    "type": "string"
                   }
                 },
                 "required": [
-                  "set",
-                  "keyMatches"
+                  "at",
+                  "by",
+                  "reason"
                 ],
-                "additionalProperties": false,
-                "description": "只说有没有，永远不返回访问码"
+                "additionalProperties": false
               },
               "currentDispatchId": {
                 "type": [
@@ -7897,7 +8384,8 @@ export const openapiDocument: Record<string, unknown> = {
               "activeErrors",
               "attention",
               "controls",
-              "accessCode",
+              "accessCodeSetAt",
+              "takenOver",
               "version"
             ]
           }
@@ -7950,7 +8438,29 @@ export const openapiDocument: Record<string, unknown> = {
               "daemonId",
               "printerId"
             ],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "description": "已被一个在用的守护进程绑定"
+          },
+          "rebind": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "printerId": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "printerId",
+              "name"
+            ],
+            "additionalProperties": false,
+            "description": "原守护进程已删除的打印机；用 createPrinter 重新绑定，只需重填访问码，保留 ID 和记录"
           }
         },
         "required": [
@@ -7960,7 +8470,8 @@ export const openapiDocument: Record<string, unknown> = {
           "modelId",
           "name",
           "lastSeenAt",
-          "claimedBy"
+          "claimedBy",
+          "rebind"
         ],
         "additionalProperties": false
       },
@@ -8217,18 +8728,80 @@ export const openapiDocument: Record<string, unknown> = {
         ],
         "additionalProperties": false
       },
+      "PowChallenge": {
+        "type": "object",
+        "description": "内置工作量证明。浏览器在 0 到 maxNumber 之间找出让 SHA-256(salt + 数) 等于 challenge 的数，答案连同签名原样带回",
+        "properties": {
+          "algorithm": {
+            "type": "string",
+            "enum": [
+              "SHA-256"
+            ]
+          },
+          "challenge": {
+            "type": "string",
+            "description": "十六进制"
+          },
+          "salt": {
+            "type": "string"
+          },
+          "maxNumber": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "signature": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "algorithm",
+          "challenge",
+          "salt",
+          "maxNumber",
+          "signature"
+        ],
+        "additionalProperties": false
+      },
+      "ExternalCaptcha": {
+        "type": "object",
+        "description": "外部提供商；前端按 provider 加载对应脚本",
+        "properties": {
+          "siteKey": {
+            "type": "string"
+          },
+          "scriptUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "description": "只在自定义提供商时有值"
+          },
+          "tokenField": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "只在自定义提供商时有值"
+          }
+        },
+        "required": [
+          "siteKey",
+          "scriptUrl",
+          "tokenField"
+        ],
+        "additionalProperties": false
+      },
       "TodoItem": {
         "type": "object",
         "properties": {
           "kind": {
             "type": "string",
             "enum": [
-              "REVIEW",
               "STORE",
               "ATTENTION",
               "PAUSED_TOO_LONG",
               "START_UNCONFIRMED",
-              "BYPASSED",
               "UNCLAIMED",
               "CLEAR_BED",
               "LOW_FILAMENT"
@@ -8441,11 +9014,12 @@ export const openapiDocument: Record<string, unknown> = {
           },
           "code": {
             "type": "string",
-            "description": "只在创建时返回一次"
+            "description": "明文，大写；邀请码不是凭据，随时可以再复制"
           }
         },
         "required": [
           "id",
+          "code",
           "label",
           "maxUses",
           "usedCount",
@@ -8493,23 +9067,27 @@ export const openapiDocument: Record<string, unknown> = {
             ],
             "format": "date-time"
           },
-          "revokedAt": {
+          "connectedIp": {
             "type": [
               "string",
               "null"
             ],
-            "format": "date-time"
+            "description": "当前连接的 IP；不在线为 null"
           },
-          "keyAlertAt": {
+          "keyFingerprint": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "公钥 SHA-256；更换密钥后、新安装命令跑完前为 null"
+          },
+          "keyReplacedAt": {
             "type": [
               "string",
               "null"
             ],
             "format": "date-time",
-            "description": "疑似私钥泄露告警，不自动吊销"
-          },
-          "keyFingerprint": {
-            "type": "string"
+            "description": "最近一次更换密钥的时间"
           },
           "printerCount": {
             "type": "integer"
@@ -8529,8 +9107,9 @@ export const openapiDocument: Record<string, unknown> = {
           "protocolVersion",
           "platform",
           "lastSeenAt",
-          "revokedAt",
+          "connectedIp",
           "keyFingerprint",
+          "keyReplacedAt",
           "printerCount",
           "needsUpgrade",
           "version"
@@ -8677,29 +9256,49 @@ export const openapiDocument: Record<string, unknown> = {
           "section": {
             "type": "string",
             "enum": [
-              "general",
-              "ui",
-              "camera",
-              "submit",
-              "queue",
-              "revision",
-              "mapping",
-              "printing",
-              "pickup",
-              "files",
+              "site",
               "accounts",
+              "orders",
+              "filament",
+              "devices",
               "notifications",
-              "ops"
+              "data"
             ]
           },
           "values": {
             "type": "object",
             "additionalProperties": true,
-            "description": "键是参数的英文名，定义表见代码"
+            "description": "键是参数的英文名，定义表见代码；不含密钥"
           },
           "defaults": {
             "type": "object",
             "additionalProperties": true
+          },
+          "secrets": {
+            "type": "object",
+            "description": "这个分区的密钥字段（SMTP 密码、Client Secret 等）。只写不读，永远不返回明文",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "set": {
+                  "type": "boolean"
+                },
+                "fromEnv": {
+                  "type": "boolean",
+                  "description": "由同名环境变量提供，以环境变量为准，不能通过接口替换"
+                }
+              },
+              "required": [
+                "set",
+                "fromEnv"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "info": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "只读信息，不能通过接口修改，如对象存储的提供商、Endpoint、Bucket，外部登录的回调地址"
           },
           "version": {
             "type": "integer"
@@ -8726,6 +9325,8 @@ export const openapiDocument: Record<string, unknown> = {
           "section",
           "values",
           "defaults",
+          "secrets",
+          "info",
           "version",
           "updatedAt",
           "updatedBy"

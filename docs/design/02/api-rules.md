@@ -64,6 +64,7 @@
 | `exitMaintenance` | `POST /printers/{printerId}/maintenance/exit` |  | S-PRN-T23、S-PRN-T24 |
 | `takeOverPrinter` | `POST /printers/{printerId}/takeover` | R-PRT-29 | S-PRN-T22 |
 | `endTakeover` | `DELETE /printers/{printerId}/takeover` | R-PRT-29、R-PRT-07 |  |
+| `setPrinterAccessCode` | `PUT /printers/{printerId}/access-code` | MSG-ACCESS |  |
 | `stopPrint` | `POST /printers/{printerId}/stop` | R-PRT-04、R-PRT-05、R-CMD-04、R-CMD-05、P-01 | S-ORD-T09、S-ORD-T13 |
 | `resolveError` | `POST /printers/{printerId}/errors/{errorId}/resolve` | R-PRT-14 |  |
 | `controlPrinter` | `POST /printers/{printerId}/control` | R-PRT-15、IF-ADP-05、INV-14、R-ARB-07、R-ARB-08、R-DSP-14 |  |
@@ -83,7 +84,7 @@
 | `redeemPickup` | `POST /pickup/{code}/redeem` | R-PCK-03、INV-05 | S-ORD-T17 |
 | `getOverview` | `GET /overview` | F-UI-01、R-VIS-02、R-VIS-03、R-VIS-04 |  |
 | `getResources` | `GET /resources` | R-SUB-11、R-QUE-04、CFG-SUB-04、CFG-SUB-05 |  |
-| `getTodo` | `GET /todo` |  |  |
+| `getTodo` | `GET /todo` | R-TODO-01、R-TODO-02、R-TODO-03 |  |
 | `getCatalog` | `GET /catalog` |  |  |
 | `createCatalogRow` | `POST /catalog` | R-SUB-12 |  |
 | `updateCatalogRow` | `PATCH /catalog/{rowId}` |  |  |
@@ -97,14 +98,15 @@
 | `listDaemons` | `GET /daemons` |  |  |
 | `createEnrollment` | `POST /daemons/enrollments` | F-DMN-01 |  |
 | `updateDaemon` | `PATCH /daemons/{daemonId}` |  |  |
-| `revokeDaemon` | `POST /daemons/{daemonId}/revoke` |  |  |
-| `getDaemonPublicKey` | `GET /daemons/{daemonId}/public-key` |  |  |
+| `deleteDaemon` | `DELETE /daemons/{daemonId}` | R-OPS-04 |  |
+| `rekeyDaemon` | `POST /daemons/{daemonId}/rekey` | R-OPS-04 |  |
 | `listDiscovered` | `GET /daemons/{daemonId}/discovered` | F-PRT-12 |  |
 | `getForm` | `GET /form` |  |  |
 | `saveForm` | `PUT /form` |  |  |
 | `getPublicSettings` | `GET /settings/public` |  |  |
 | `getSettings` | `GET /settings` |  |  |
 | `saveSettingsSection` | `PUT /settings/{section}` | F-OPS-06、P-04 |  |
+| `testStorage` | `POST /settings/data/storage-test` | IF-SEC |  |
 | `listAudit` | `GET /audit` |  |  |
 | `archivePeriod` | `POST /archive` | R-ARC-01、R-ARC-02、R-ARB-01、R-ARB-02 | S-ORD-T21、S-ORD-T22 |
 | `listNotifications` | `GET /notifications` |  |  |

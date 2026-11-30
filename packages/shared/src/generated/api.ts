@@ -84,7 +84,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** 领一个人机验证挑战 */
+        /**
+         * 领一个人机验证挑战
+         * @description 默认是内置的工作量证明；管理员选了外部提供商而它连不上时，这次改发内置挑战。一个挑战只能验一次，5 分钟过期。
+         */
         post: operations["issueCaptcha"];
         delete?: never;
         options?: never;
@@ -503,7 +506,7 @@ export interface paths {
         put?: never;
         /**
          * 取消订单
-         * @description 只有待审核、排队中能取消。已派单返回 422 order_dispatched（请现场人员先停止）；打印中、失败、打印完成的单返回 422 order_started。
+         * @description 只有待审核、排队中能取消。已派单返回 422 order_dispatched（请操作员先停止）；打印中、失败、打印完成的单返回 422 order_started。
          */
         post: operations["cancelOrder"];
         delete?: never;
@@ -543,12 +546,12 @@ export interface paths {
         put?: never;
         /**
          * 不重打，请申请者重新提交
-         * @description 只用于申请者模型本身的问题。订单仍是失败，记下不重打，重打按钮隐藏，移出现场人员待办，通知申请者并带原因。时间线记 reprint.declined，挂在打印节点下，原因默认申请者可见。归档过或已经标过返回 409 state_conflict。
+         * @description 只用于申请者模型本身的问题。订单仍是失败，记下不重打，重打按钮隐藏，移出操作员待办，通知申请者并带原因。时间线记 reprint.declined，挂在打印节点下，原因默认申请者可见。归档过或已经标过返回 409 state_conflict。
          */
         post: operations["declineReprint"];
         /**
          * 撤销不重打
-         * @description 只有管理员。清掉不重打标记，重打按钮恢复，订单回现场人员待办；时间线记 reprint.decline_revoked，记审计。没标过或归档过返回 409 state_conflict。
+         * @description 只有管理员。清掉不重打标记，重打按钮恢复，订单回操作员待办；时间线记 reprint.decline_revoked，记审计。没标过或归档过返回 409 state_conflict。
          */
         delete: operations["revokeReprintDecline"];
         options?: never;
@@ -567,9 +570,29 @@ export interface paths {
         put?: never;
         /**
          * 标记结果：失败、打印完成或没开打
-         * @description 只在这个任务的打印机挂着 JUDGE 原因时可用（对账分不清任务结局，或开打指令可能没到），否则 409 state_conflict；放出异常打印机时的结果标记走 releasePrinter。打印机上报这个任务正在运行时不能判，返回 409 state_conflict。标记为没开打（NOT_STARTED）：任务以 STOPPED_BEFORE_START 结束，订单回排队原位，打印机进待清板，面板给 daemon 发 job.stop 让它记下不再开打。
+         * @description 以下情况可用，否则 409 state_conflict：打印机挂着 JUDGE 原因（对账分不清任务结局，或开打指令可能没到）；任务所在的打印机离线（包括手动接管）；这是线下打印的任务。打印机报过开打的任务不能标记为没开打，返回 422 rule_violation。解除异常时的结果标记走 releasePrinter。打印机上报这个任务正在运行时不能判，返回 409 state_conflict。标记为没开打（NOT_STARTED）：任务以 STOPPED_BEFORE_START 结束，订单回排队原位，打印机进待清板，面板给 daemon 发 job.stop 让它记下不再开打（线下打印的任务不发，也不占打印机）。
          */
         post: operations["reconcileOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/{orderId}/offline-print": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 记为线下打印
+         * @description 驱动或 daemon 出问题时的人工兜底：操作员已自己下载文件、在打印机上开打，再调这个接口。订单进已派单，新建一个线下任务；不检查打印机状态、映射和板型，不给 daemon 发任何命令，打印机事件也不落到这个任务上。越过队首照样记为被越过。结束只能由人标记结果（reconcileOrder）。
+         */
+        post: operations["printOrderOffline"];
         delete?: never;
         options?: never;
         head?: never;
@@ -587,7 +610,7 @@ export interface paths {
         put?: never;
         /**
          * 跳过零件
-         * @description 只在任务打印中或暂停中可用（准备中 409 state_conflict）；跳完至少剩一个没跳的零件，否则 422 skip_all_parts（全跳等于停止，申请者不能停止打印）。不能撤回，前端先二次确认。是控制命令，没有命令锁。已跳过列表以打印机上报为准写进打印任务的 skipped_parts；时间线打印节点记 parts.skipped，默认申请者可见，现场人员只显示角色。
+         * @description 只在任务打印中或暂停中可用（准备中 409 state_conflict）；跳完至少剩一个没跳的零件，否则 422 skip_all_parts（全跳等于停止，申请者不能停止打印）。不能撤回，前端先二次确认。是控制命令，没有命令锁。已跳过列表以打印机上报为准写进打印任务的 skipped_parts；时间线打印节点记 parts.skipped，默认申请者可见，操作员只显示角色。
          */
         post: operations["skipParts"];
         delete?: never;
@@ -616,6 +639,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orders/{orderId}/store-failed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 入库时改判失败
+         * @description 铲件时发现打坏了，或打印机报的打印完成不对。订单从待入库进失败，之后照常重打或不重打；任务结局不改，订单上另记改判的时间、人和原因，料位克数不再调整。打印机在待清板且这张单是它最近结束的任务时，同一个事务里进可用，和入库一样。
+         */
+        post: operations["failOrderOnStore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orders/{orderId}/dispose": {
         parameters: {
             query?: never;
@@ -627,7 +670,7 @@ export interface paths {
         put?: never;
         /**
          * 标为已处置
-         * @description 长期没取走的待取件订单由管理员标为已处置，必须填原因。
+         * @description 超期未取的待取件订单由管理员标为已处置，必须填原因。
          */
         post: operations["disposeOrder"];
         delete?: never;
@@ -665,7 +708,7 @@ export interface paths {
         };
         /**
          * 延时摄影列表
-         * @description 本人、现场人员、管理员。
+         * @description 本人、操作员、管理员。
          */
         get: operations["listTimelapses"];
         put?: never;
@@ -802,7 +845,7 @@ export interface paths {
         put?: never;
         /**
          * 添加打印机
-         * @description 新加的默认不开放给申请者。
+         * @description 新加的默认不开放给申请者。序列号对上一台原守护进程已删除的打印机时，重新绑定到这个 daemon，保留原来的 ID 和记录。访问码交给 daemon 并确认后才返回；daemon 不在线返回 409 printer_unreachable。
          */
         post: operations["createPrinter"];
         delete?: never;
@@ -930,6 +973,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/printers/{printerId}/takeover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 手动接管
+         * @description 打印机的上报不可信时（如驱动出错）用。任何状态都能接管，有当前任务也行；已停用的返回 409 state_conflict。打印机挂 OFFLINE，daemon 断开这台打印机、不收它的报文、不执行给它的命令，把还没发开打的任务记为不再开打；接管期间没有实况和抓拍。当前任务由人标记结果，订单可以线下打印，入库不等打印机。写审计。
+         */
+        post: operations["takeOverPrinter"];
+        /**
+         * 结束手动接管
+         * @description daemon 重新连上这台打印机并对账；离线去掉后先进待清板，不会直接回可用。没在接管返回 409 state_conflict。写审计。
+         */
+        delete: operations["endTakeover"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/printers/{printerId}/access-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 重填访问码
+         * @description 面板经 daemon 的已认证连接转交访问码，daemon 加密存在本机并确认后返回；面板不落库、不进日志，审计只记「访问码已更新」。daemon 不在线返回 409 printer_unreachable。
+         */
+        put: operations["setPrinterAccessCode"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/printers/{printerId}/stop": {
         parameters: {
             query?: never;
@@ -1034,7 +1121,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 放出异常的打印机
+         * 解除异常
          * @description 去掉这台打印机除 OFFLINE 以外的全部异常原因，没有别的原因就进待清板；还离线的留在异常，重连后再进待清板。打印机连着且最新上报正在运行时返回 409 state_conflict；挂着 OFFLINE 时不看旧上报。有当前任务时必须带 expectedJobId 和 outcome，没有时两者都不带，否则 422。标记为没开打时给 daemon 发 job.stop。写审计。
          */
         post: operations["releasePrinter"];
@@ -1276,7 +1363,7 @@ export interface paths {
         };
         /**
          * 待办
-         * @description 按权限过滤：管理员看到待审核，现场人员看到打印机相关的。从状态实时算。
+         * @description 操作员和管理员唯一的收件箱。从状态实时算，事情做完就离开列表；待审核不在这里，审核页有自己的计数。处理时别人已经先处理了，返回 409 state_conflict。
          */
         get: operations["getTodo"];
         put?: never;
@@ -1422,7 +1509,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** daemon 列表 */
+        /**
+         * daemon 列表
+         * @description 不含已删除的。
+         */
         get: operations["listDaemons"];
         put?: never;
         post?: never;
@@ -1459,14 +1549,18 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * 删除守护进程
+         * @description 之后拒绝它的连接，记录保留。名下的打印机解除绑定，可由别的守护进程重新绑定（保留 ID 和记录，只需重填访问码）。必须填原因，写审计。
+         */
+        delete: operations["deleteDaemon"];
         options?: never;
         head?: never;
         /** 改名字 */
         patch: operations["updateDaemon"];
         trace?: never;
     };
-    "/daemons/{daemonId}/revoke": {
+    "/daemons/{daemonId}/rekey": {
         parameters: {
             query?: never;
             header?: never;
@@ -1476,27 +1570,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 吊销
-         * @description 立刻断开它的连接；它名下的打印机异常(离线)，要管理员移到别的 daemon。
+         * 更换密钥
+         * @description 旧公钥立刻作废、现有连接断开，返回和添加时同一条安装命令（令牌绑在这个守护进程上）。在原机或新机器上运行后，新公钥替换旧公钥，守护进程、打印机、任务和记录都不变；换到新机器时本地没有访问码，要重填。必须填原因，写审计。
          */
-        post: operations["revokeDaemon"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/daemons/{daemonId}/public-key": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** daemon 公钥（浏览器加密访问码用） */
-        get: operations["getDaemonPublicKey"];
-        put?: never;
-        post?: never;
+        post: operations["rekeyDaemon"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1567,7 +1644,7 @@ export interface paths {
         };
         /**
          * 系统设置（全部分区）
-         * @description 只有 resource:configure 的人只收到 mapping 分区。
+         * @description 只有 resource:configure 的人只收到 filament 分区。
          */
         get: operations["getSettings"];
         put?: never;
@@ -1588,10 +1665,30 @@ export interface paths {
         get?: never;
         /**
          * 按分区保存
-         * @description mapping 分区要 resource:configure，其他要 settings:manage。范围和关联校验失败返回 422。
+         * @description filament 分区要 resource:configure，其他要 settings:manage。范围和关联校验失败返回 422。按分区保存，同一分区的参数一起提交。
          */
         put: operations["saveSettingsSection"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/data/storage-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 测试对象存储连接
+         * @description 对象存储只走环境变量配置，这里只做连接测试，不能修改。
+         */
+        post: operations["testStorage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1642,7 +1739,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 我的通知 */
+        /**
+         * 我的通知
+         * @description 站内通知只有申请者的事件；操作员和管理员的事进待办，没有站内通知。
+         */
         get: operations["listNotifications"];
         put?: never;
         post?: never;
@@ -1916,7 +2016,7 @@ export interface components {
                 slot: string;
                 /**
                  * Format: uri
-                 * @description 短期签名链接，本人、现场人员、管理员可见
+                 * @description 短期签名链接，本人、操作员、管理员可见
                  */
                 photoUrl: string | null;
             } | null;
@@ -1933,7 +2033,10 @@ export interface components {
                 jobId: string;
                 /** @description 第 N 次 */
                 attempt: number;
-                printerName: string;
+                /** @description 线下打印的任务 */
+                offline: boolean;
+                /** @description 线下打印没选打印机时为 null */
+                printerName: string | null;
                 /** Format: date-time */
                 startedAt: string | null;
                 /** Format: date-time */
@@ -1952,7 +2055,14 @@ export interface components {
             }[];
             /** @description 如 file_expired、archived、declined */
             reprintBlockedReason?: string | null;
-            /** @description 现场人员点了不重打。reason 按 reasonVisible 对申请者裁剪 */
+            /** @description 入库时改判失败。reason 按 reasonVisible 对申请者裁剪 */
+            storeFailed?: {
+                /** Format: date-time */
+                at: string;
+                by: components["schemas"]["Person"] | null;
+                reason: string | null;
+            } | null;
+            /** @description 操作员点了不重打。reason 按 reasonVisible 对申请者裁剪 */
             reprintDeclined?: {
                 /** Format: date-time */
                 at: string;
@@ -2050,7 +2160,7 @@ export interface components {
                 code: string;
                 rule: string;
             }[];
-            /** @description 板型。打印机没报板型时由现场人员确认；和订单要求不一致时要二次确认 */
+            /** @description 板型。打印机没报板型时由操作员确认；和订单要求不一致时要二次确认 */
             bedType: {
                 reported: string | null;
                 required: string | null;
@@ -2172,6 +2282,8 @@ export interface components {
                 id: string;
                 name: string;
                 online: boolean;
+                /** @description 守护进程已删除；打印机等别的守护进程重新绑定 */
+                deleted: boolean;
             };
             /**
              * Format: date-time
@@ -2202,11 +2314,18 @@ export interface components {
             activeErrors: components["schemas"]["ActiveError"][];
             controls: components["schemas"]["ControlSpec"][];
             maintenanceReason?: string | null;
-            /** @description 只说有没有，永远不返回访问码 */
-            accessCode: {
-                set: boolean;
-                keyMatches: boolean;
-            };
+            /**
+             * Format: date-time
+             * @description 访问码最近一次交给 daemon 并确认的时间；访问码本身面板不存、永远不返回
+             */
+            accessCodeSetAt: string | null;
+            /** @description 手动接管中 */
+            takenOver: {
+                /** Format: date-time */
+                at: string;
+                by: components["schemas"]["Person"] | null;
+                reason: string;
+            } | null;
             /** Format: uuid */
             currentDispatchId?: string | null;
             version: number;
@@ -2221,11 +2340,18 @@ export interface components {
             name: string | null;
             /** Format: date-time */
             lastSeenAt: string;
+            /** @description 已被一个在用的守护进程绑定 */
             claimedBy: {
                 /** Format: uuid */
                 daemonId: string;
                 /** Format: uuid */
                 printerId: string;
+            } | null;
+            /** @description 原守护进程已删除的打印机；用 createPrinter 重新绑定，只需重填访问码，保留 ID 和记录 */
+            rebind: {
+                /** Format: uuid */
+                printerId: string;
+                name: string;
             } | null;
         };
         PickupCode: {
@@ -2293,9 +2419,30 @@ export interface components {
             /** @description 自选板打开时为各机型板型的并集；提交页按选中各盘的机型取交集 */
             bedTypes: string[] | null;
         };
+        /** @description 内置工作量证明。浏览器在 0 到 maxNumber 之间找出让 SHA-256(salt + 数) 等于 challenge 的数，答案连同签名原样带回 */
+        PowChallenge: {
+            /** @enum {string} */
+            algorithm: "SHA-256";
+            /** @description 十六进制 */
+            challenge: string;
+            salt: string;
+            maxNumber: number;
+            signature: string;
+        };
+        /** @description 外部提供商；前端按 provider 加载对应脚本 */
+        ExternalCaptcha: {
+            siteKey: string;
+            /**
+             * Format: uri
+             * @description 只在自定义提供商时有值
+             */
+            scriptUrl: string | null;
+            /** @description 只在自定义提供商时有值 */
+            tokenField: string | null;
+        };
         TodoItem: {
             /** @enum {string} */
-            kind: "REVIEW" | "STORE" | "ATTENTION" | "PAUSED_TOO_LONG" | "START_UNCONFIRMED" | "BYPASSED" | "UNCLAIMED" | "CLEAR_BED" | "LOW_FILAMENT";
+            kind: "STORE" | "ATTENTION" | "PAUSED_TOO_LONG" | "START_UNCONFIRMED" | "UNCLAIMED" | "CLEAR_BED" | "LOW_FILAMENT";
             /** Format: date-time */
             since: string;
             /** Format: uuid */
@@ -2348,8 +2495,8 @@ export interface components {
             revokedAt: string | null;
             /** Format: date-time */
             createdAt: string;
-            /** @description 只在创建时返回一次 */
-            code?: string;
+            /** @description 明文，大写；邀请码不是凭据，随时可以再复制 */
+            code: string;
         };
         Daemon: {
             /** Format: uuid */
@@ -2361,14 +2508,15 @@ export interface components {
             platform: string | null;
             /** Format: date-time */
             lastSeenAt: string | null;
-            /** Format: date-time */
-            revokedAt: string | null;
+            /** @description 当前连接的 IP；不在线为 null */
+            connectedIp: string | null;
+            /** @description 公钥 SHA-256；更换密钥后、新安装命令跑完前为 null */
+            keyFingerprint: string | null;
             /**
              * Format: date-time
-             * @description 疑似私钥泄露告警，不自动吊销
+             * @description 最近一次更换密钥的时间
              */
-            keyAlertAt?: string | null;
-            keyFingerprint: string;
+            keyReplacedAt: string | null;
             printerCount: number;
             needsUpgrade: boolean;
             version: number;
@@ -2414,12 +2562,24 @@ export interface components {
         };
         SettingsSection: {
             /** @enum {string} */
-            section: "general" | "ui" | "camera" | "submit" | "queue" | "revision" | "mapping" | "printing" | "pickup" | "files" | "accounts" | "notifications" | "ops";
-            /** @description 键是参数的英文名，定义表见代码 */
+            section: "site" | "accounts" | "orders" | "filament" | "devices" | "notifications" | "data";
+            /** @description 键是参数的英文名，定义表见代码；不含密钥 */
             values: {
                 [key: string]: unknown;
             };
             defaults: {
+                [key: string]: unknown;
+            };
+            /** @description 这个分区的密钥字段（SMTP 密码、Client Secret 等）。只写不读，永远不返回明文 */
+            secrets: {
+                [key: string]: {
+                    set: boolean;
+                    /** @description 由同名环境变量提供，以环境变量为准，不能通过接口替换 */
+                    fromEnv: boolean;
+                };
+            };
+            /** @description 只读信息，不能通过接口修改，如对象存储的提供商、Endpoint、Bucket，外部登录的回调地址 */
+            info: {
                 [key: string]: unknown;
             };
             version: number;
@@ -2643,7 +2803,9 @@ export interface operations {
                 content: {
                     "application/json": {
                         challengeId: string;
-                        payload: unknown;
+                        /** @enum {string} */
+                        provider: "builtin-pow" | "turnstile" | "recaptcha" | "hcaptcha" | "custom";
+                        payload: components["schemas"]["PowChallenge"] | components["schemas"]["ExternalCaptcha"];
                     };
                 };
             };
@@ -3563,6 +3725,45 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    printOrderOffline: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                orderId: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    expectedStatus: "QUEUED";
+                    /**
+                     * Format: uuid
+                     * @description 在哪台打印机上打的，只作记录，任何状态都能选
+                     */
+                    printerId?: string | null;
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderDetail"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     skipParts: {
         parameters: {
             query?: never;
@@ -3612,6 +3813,49 @@ export interface operations {
                     /** @enum {string} */
                     expectedStatus: "PRINTED";
                     slot: string;
+                    /** @enum {string} */
+                    bedCleared: "true";
+                    photo: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderDetail"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    failOrderOnStore: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                orderId: components["parameters"]["OrderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** @enum {string} */
+                    expectedStatus: "PRINTED";
+                    reason: string;
+                    /**
+                     * @description 失败原因申请者是否可见
+                     * @default true
+                     * @enum {string}
+                     */
+                    reasonVisible?: "true" | "false";
                     /** @enum {string} */
                     bedCleared: "true";
                     photo: string;
@@ -3918,9 +4162,8 @@ export interface operations {
                     serial: string;
                     host: string;
                     name: string;
-                    /** @description 浏览器用 daemon 公钥加密，面板只存密文 */
-                    accessCodeCipher: string;
-                    keyFingerprint: string;
+                    /** @description 面板经 daemon 的已认证连接转交，不落库、不进日志 */
+                    accessCode: string;
                 };
             };
         };
@@ -4004,8 +4247,8 @@ export interface operations {
                     host?: string;
                     /** Format: uuid */
                     daemonId?: string;
-                    accessCodeCipher?: string;
-                    keyFingerprint?: string;
+                    /** @description 改 daemonId 时必填；面板只转交给 daemon，不落库 */
+                    accessCode?: string;
                     disabled?: boolean;
                 };
             };
@@ -4173,6 +4416,104 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     expectedState: "ATTENTION";
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterDetail"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    takeOverPrinter: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                printerId: components["parameters"]["PrinterId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expectedState: components["schemas"]["PrinterState"];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterDetail"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    endTakeover: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                printerId: components["parameters"]["PrinterId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    expectedState: "ATTENTION";
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterDetail"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    setPrinterAccessCode: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                printerId: components["parameters"]["PrinterId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    accessCode: string;
                 };
             };
         };
@@ -5084,6 +5425,8 @@ export interface operations {
             content: {
                 "application/json": {
                     label: string;
+                    /** @description 自定义邀请码；不填则随机 6 位，去掉易混字符。不分大小写，存大写；和有效的邀请码重复返回 409 state_conflict */
+                    code?: string;
                     maxUses: number;
                     /** Format: date-time */
                     expiresAt: string | null;
@@ -5172,6 +5515,31 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    deleteDaemon: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                daemonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            204: components["responses"]["NoContent"];
+            default: components["responses"]["Problem"];
+        };
+    };
     updateDaemon: {
         parameters: {
             query?: never;
@@ -5205,7 +5573,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    revokeDaemon: {
+    rekeyDaemon: {
         parameters: {
             query?: never;
             header: {
@@ -5227,39 +5595,12 @@ export interface operations {
         };
         responses: {
             /** @description 成功 */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Daemon"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    getDaemonPublicKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                daemonId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        /** @description SPKI DER base64 */
-                        publicKey: string;
-                        keyFingerprint: string;
-                    };
+                    "application/json": components["schemas"]["Enrollment"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -5391,7 +5732,7 @@ export interface operations {
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
             path: {
-                section: string;
+                section: "site" | "accounts" | "orders" | "filament" | "devices" | "notifications" | "data";
             };
             cookie?: never;
         };
@@ -5401,6 +5742,10 @@ export interface operations {
                     version: number;
                     values: {
                         [key: string]: unknown;
+                    };
+                    /** @description 要替换的密钥，整体替换；不带的保持不变。由环境变量提供的不能替换，返回 422 */
+                    secrets?: {
+                        [key: string]: string;
                     };
                     /**
                      * @description 前端已显示改前改后并经确认
@@ -5418,6 +5763,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SettingsSection"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    testStorage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 测试结果 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        /** @description 失败时的原因 */
+                        detail: string | null;
+                    };
                 };
             };
             default: components["responses"]["Problem"];

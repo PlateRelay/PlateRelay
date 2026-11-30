@@ -322,6 +322,15 @@ export const operations = {
     ],
     "hasJsonBody": true
   },
+  "printOrderOffline": {
+    "method": "POST",
+    "path": "/orders/{orderId}/offline-print",
+    "tag": "orders",
+    "permissions": [
+      "order:dispatch"
+    ],
+    "hasJsonBody": true
+  },
   "skipParts": {
     "method": "POST",
     "path": "/orders/{orderId}/skip-parts",
@@ -335,6 +344,15 @@ export const operations = {
   "storeOrder": {
     "method": "POST",
     "path": "/orders/{orderId}/store",
+    "tag": "orders",
+    "permissions": [
+      "order:store"
+    ],
+    "hasJsonBody": false
+  },
+  "failOrderOnStore": {
+    "method": "POST",
+    "path": "/orders/{orderId}/store-failed",
     "tag": "orders",
     "permissions": [
       "order:store"
@@ -511,6 +529,33 @@ export const operations = {
     "tag": "printers",
     "permissions": [
       "printer:maintenance"
+    ],
+    "hasJsonBody": true
+  },
+  "takeOverPrinter": {
+    "method": "POST",
+    "path": "/printers/{printerId}/takeover",
+    "tag": "printers",
+    "permissions": [
+      "printer:operate"
+    ],
+    "hasJsonBody": true
+  },
+  "endTakeover": {
+    "method": "DELETE",
+    "path": "/printers/{printerId}/takeover",
+    "tag": "printers",
+    "permissions": [
+      "printer:operate"
+    ],
+    "hasJsonBody": true
+  },
+  "setPrinterAccessCode": {
+    "method": "PUT",
+    "path": "/printers/{printerId}/access-code",
+    "tag": "printers",
+    "permissions": [
+      "printer:manage"
     ],
     "hasJsonBody": true
   },
@@ -693,7 +738,6 @@ export const operations = {
     "path": "/todo",
     "tag": "overview",
     "permissions": [
-      "order:review",
       "printer:operate"
     ],
     "hasJsonBody": false
@@ -815,23 +859,23 @@ export const operations = {
     ],
     "hasJsonBody": true
   },
-  "revokeDaemon": {
-    "method": "POST",
-    "path": "/daemons/{daemonId}/revoke",
+  "deleteDaemon": {
+    "method": "DELETE",
+    "path": "/daemons/{daemonId}",
     "tag": "admin",
     "permissions": [
       "daemon:manage"
     ],
     "hasJsonBody": true
   },
-  "getDaemonPublicKey": {
-    "method": "GET",
-    "path": "/daemons/{daemonId}/public-key",
+  "rekeyDaemon": {
+    "method": "POST",
+    "path": "/daemons/{daemonId}/rekey",
     "tag": "admin",
     "permissions": [
-      "printer:manage"
+      "daemon:manage"
     ],
-    "hasJsonBody": false
+    "hasJsonBody": true
   },
   "listDiscovered": {
     "method": "GET",
@@ -889,6 +933,15 @@ export const operations = {
       "resource:configure"
     ],
     "hasJsonBody": true
+  },
+  "testStorage": {
+    "method": "POST",
+    "path": "/settings/data/storage-test",
+    "tag": "admin",
+    "permissions": [
+      "settings:manage"
+    ],
+    "hasJsonBody": false
   },
   "listAudit": {
     "method": "GET",
