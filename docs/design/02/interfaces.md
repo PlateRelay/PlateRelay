@@ -269,7 +269,7 @@ interface NotificationChannel {
 - **通用 OIDC**（授权码 + PKCE）：`issuer`、`scopes`，端点从 discovery 读。
 - **通用 OAuth2**：给不走 OIDC 的平台用。配置 `authorizeUrl`、`tokenUrl`、`userinfoUrl`、`scopes`，以及从 userinfo 取字段的映射：`id`（必填）、`name`、`email`、`avatar`。内置预设（v1 有飞书），选预设后只需填 `clientId`、`clientSecret`。
 
-每个提供方共有的配置：`id`、`displayName`、`clientId`、`clientSecret`（环境变量）、`logo`（Q463）、是否允许用它注册新账户、是否必须绑定（R-ACC-08）。`logo` 是一张图片，预设自带；没配时登录按钮显示 `displayName` 的首字，不用通用的登录图标。
+每个提供方共有的配置：`id`、`displayName`、`clientId`、`clientSecret`（环境变量）、`logo`（Q463）、是否允许用它注册新账户、是否必须绑定（R-ACC-08）。`logo` 是一张图片，预设自带。
 
 按 `issuer + subject` 绑定账户（E-EXTID），不按邮箱自动合并。登录、绑定（R-ACC-06）走同一个授权流程，回调时按 `state` 区分是登录还是给当前用户绑定。
 
