@@ -38,7 +38,7 @@ from .keys import DaemonKeys
 LOGGER = logging.getLogger(__name__)
 
 CLOSE_BAD_SIGNATURE = 4401
-CLOSE_REVOKED = 4403
+CLOSE_KEY_INVALID = 4403  # 面板已删除这个守护进程，或已为它更换密钥
 CLOSE_REPLACED = 4409
 CLOSE_UPGRADE_REQUIRED = 4426
 HANDSHAKE_TIMEOUT = 30
@@ -147,8 +147,8 @@ class PanelLink:
                     self.connected.clear()
                     if was_ready and self.handler is not None:
                         await self.handler.on_disconnected()
-                if close_code == CLOSE_REVOKED:
-                    LOGGER.error("这个 daemon 已被面板吊销，不再重连")
+                if close_code == CLOSE_KEY_INVALID:
+                    LOGGER.error("面板拒绝了这个守护进程的密钥（已删除或已更换密钥），不再重连；更换密钥后请运行面板给出的安装命令")
                     return
                 if close_code == CLOSE_UPGRADE_REQUIRED:
                     LOGGER.error("协议版本太老，升级后再启动")
