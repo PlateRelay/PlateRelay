@@ -91,15 +91,14 @@ export class AdminController {
     return this.daemons.rename(ctx, id, b);
   }
 
-  @Op("revokeDaemon")
-  revokeDaemon(@ReqCtx() ctx: Ctx, @Param("daemonId") id: string, @Body() b: { version: number; reason: string }) {
-    return this.daemons.revoke(ctx, id, b);
+  @Op("deleteDaemon", 204)
+  deleteDaemon(@ReqCtx() ctx: Ctx, @Param("daemonId") id: string, @Body() b: { version: number; reason: string }) {
+    return this.daemons.remove(ctx, id, b);
   }
 
-  /** The key a browser encrypts a printer's access code with, so that only the daemon can read it. */
-  @Op("getDaemonPublicKey")
-  daemonKey(@Param("daemonId") id: string) {
-    return this.daemons.publicKey(id);
+  @Op("rekeyDaemon", 201)
+  rekeyDaemon(@ReqCtx() ctx: Ctx, @Param("daemonId") id: string, @Body() b: { version: number; reason: string }) {
+    return this.daemons.rekey(ctx, id, b);
   }
 
   /* ───────── form and settings ───────── */

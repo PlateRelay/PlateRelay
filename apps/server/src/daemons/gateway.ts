@@ -21,6 +21,12 @@ const HANDSHAKE_MS = 10_000;
 const HTTP_TOKEN_MS = 30 * 24 * 3600 * 1000;
 const SWEEP_MS = 5000;
 
+/** The client's address; behind a trusted reverse proxy, the nearest address the proxy reports. */
+function peerIp(req: IncomingMessage): string | null {
+  const forwarded = process.env.PLATERELAY_TRUST_PROXY ? String(req.headers["x-forwarded-for"] ?? "").split(",").pop()?.trim() : "";
+  return forwarded || req.socket.remoteAddress || null;
+}
+
 interface Conn extends DaemonLink {
   ws: WebSocket;
   lastHeard: number;
@@ -120,7 +126,8 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
             if (m.type !== "hello") return ws.close(4401, "expected hello");
             hello = m.body;
             daemon = await this.daemons.get(m.body.daemonId).catch(() => undefined);
-            if (daemon?.revokedAt) return ws.close(4403, "revoked");
+            if (daemon?.deletedAt) return ws.close(4403, "deleted");
+            if (daemon && !daemon.publicKey) return ws.close(4403, "key replaced");
             if (m.body.protocolVersion.split(".")[0] !== daemonProtocolVersion.split(".")[0]) {
               raw("upgrade_required", { minProtocolVersion: daemonProtocolVersion, upgradeCommand: "" });
               return ws.close(4426, "protocol version not supported");
@@ -131,7 +138,7 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
             if (m.type !== "auth" || !daemon || !this.daemons.verifySignature(daemon, nonce, m.body.signature, this.origins(req))) return ws.close(4401, "bad signature");
             stage = "open";
             clearTimeout(timer);
-            conn = await this.open(ws, daemon, hello!, raw);
+            conn = await this.open(ws, daemon, hello!, raw, peerIp(req));
           } else await this.handle(conn!, m);
         })
         .catch((e) => this.log.error(e instanceof Error ? (e.stack ?? e.message) : String(e)));
@@ -150,8 +157,8 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
     return out;
   }
 
-  private async open(ws: WebSocket, d: DaemonRow, hello: { protocolVersion: string; daemonVersion: string; platform: string }, raw: (type: string, body: unknown, id?: string) => boolean): Promise<Conn> {
-    const conn: Conn = { daemonId: d.id, sessionId: randomUUID(), ws, lastHeard: Date.now(), httpToken: newToken(), send: raw, close: (code, reason) => ws.close(code, reason) };
+  private async open(ws: WebSocket, d: DaemonRow, hello: { protocolVersion: string; daemonVersion: string; platform: string }, raw: (type: string, body: unknown, id?: string) => boolean, ip: string | null): Promise<Conn> {
+    const conn: Conn = { daemonId: d.id, sessionId: randomUUID(), ip, ws, lastHeard: Date.now(), httpToken: newToken(), send: raw, close: (code, reason) => ws.close(code, reason) };
     /* The newer connection of a daemon wins. */
     const old = this.hub.attach(conn);
     old?.close(4409, "replaced by a newer connection");
