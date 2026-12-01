@@ -65,6 +65,15 @@ export const operations = {
     ],
     "hasJsonBody": true
   },
+  "resetPassword": {
+    "method": "POST",
+    "path": "/auth/password-reset",
+    "tag": "auth",
+    "permissions": [
+      "public"
+    ],
+    "hasJsonBody": true
+  },
   "oidcStart": {
     "method": "GET",
     "path": "/auth/oidc/{provider}/start",
@@ -113,6 +122,24 @@ export const operations = {
   "setAvatar": {
     "method": "PUT",
     "path": "/me/avatar",
+    "tag": "me",
+    "permissions": [
+      "authenticated"
+    ],
+    "hasJsonBody": false
+  },
+  "listMyIdentities": {
+    "method": "GET",
+    "path": "/me/identities",
+    "tag": "me",
+    "permissions": [
+      "authenticated"
+    ],
+    "hasJsonBody": false
+  },
+  "unlinkIdentity": {
+    "method": "DELETE",
+    "path": "/me/identities/{providerId}",
     "tag": "me",
     "permissions": [
       "authenticated"
@@ -696,6 +723,15 @@ export const operations = {
     ],
     "hasJsonBody": false
   },
+  "listStorageSlots": {
+    "method": "GET",
+    "path": "/pickup/slots",
+    "tag": "pickup",
+    "permissions": [
+      "order:store"
+    ],
+    "hasJsonBody": false
+  },
   "lookupPickup": {
     "method": "GET",
     "path": "/pickup/{code}",
@@ -960,6 +996,52 @@ export const operations = {
       "settings:manage"
     ],
     "hasJsonBody": true
+  },
+  "getAnnouncement": {
+    "method": "GET",
+    "path": "/announcement",
+    "tag": "announcements",
+    "permissions": [
+      "guest",
+      "authenticated"
+    ],
+    "hasJsonBody": false
+  },
+  "publishAnnouncement": {
+    "method": "POST",
+    "path": "/announcement",
+    "tag": "announcements",
+    "permissions": [
+      "announcement:manage"
+    ],
+    "hasJsonBody": true
+  },
+  "updateAnnouncement": {
+    "method": "PATCH",
+    "path": "/announcement/{announcementId}",
+    "tag": "announcements",
+    "permissions": [
+      "announcement:manage"
+    ],
+    "hasJsonBody": true
+  },
+  "withdrawAnnouncement": {
+    "method": "DELETE",
+    "path": "/announcement/{announcementId}",
+    "tag": "announcements",
+    "permissions": [
+      "announcement:manage"
+    ],
+    "hasJsonBody": false
+  },
+  "dismissAnnouncement": {
+    "method": "PUT",
+    "path": "/announcement/{announcementId}/dismiss",
+    "tag": "announcements",
+    "permissions": [
+      "authenticated"
+    ],
+    "hasJsonBody": false
   },
   "listNotifications": {
     "method": "GET",

@@ -297,7 +297,7 @@
 | `printer_id` | uuid? | 当前所在的打印机（已派单到待入库期间） |
 | `current_job_id` | uuid? | 当前的打印任务 |
 | `bypassed_since` | timestamptz? | 第一次被后面的单越过的时间；派单时清空 |
-| `storage_slot` | text? | 入库暂存位（R-PCK-01） |
+| `storage_slot` | text? | 入库暂存位编号，如 `A-2-3`（R-PCK-01、R-PCK-08）。部分唯一索引：`status = READY`（待取件）的订单里不重复，并发入库同一格时后到的失败。布局改了不回改旧值 |
 | `store_photo_key` | text? | 入库照片 |
 | `submitted_at` | timestamptz | |
 | `closed_at` | timestamptz? | 进终态或进失败的时间；文件保留期从这里算（R-FIL-01、R-FIL-02）。重打时清空 |
