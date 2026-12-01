@@ -10,12 +10,11 @@ function initialLocale(): Locale {
   return navigator.language.toLowerCase().startsWith("en") ? "en" : "zh-CN";
 }
 
+/* One namespace; keys are grouped by nesting (nav.overview, theme.dark). */
 void i18n.use(initReactI18next).init({
-  resources: { "zh-CN": zhCN, en },
+  resources: { "zh-CN": { translation: zhCN }, en: { translation: en } },
   lng: initialLocale(),
   fallbackLng: "zh-CN",
-  defaultNS: "common",
-  ns: Object.keys(zhCN),
   interpolation: { escapeValue: false },
 });
 
@@ -30,8 +29,7 @@ export function setLocale(locale: Locale) {
 
 declare module "i18next" {
   interface CustomTypeOptions {
-    defaultNS: "common";
-    resources: Messages;
+    resources: { translation: Messages };
   }
 }
 

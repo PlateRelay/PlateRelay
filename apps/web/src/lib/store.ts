@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-/** Tiny shared store so mock data survives route changes and pages that share data stay in sync. */
+/** Tiny shared store so data survives route changes and pages that show the same data stay in sync. */
 export function createStore<T>(initial: T) {
   let state = initial;
   const subs = new Set<() => void>();
