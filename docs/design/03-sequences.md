@@ -2,11 +2,11 @@
 
 > 设计层文档第 3 份，共 4 份。与文档 [0](00-scope-and-principles.md)、[1](01-business-rules.md)、[2](02/README.md) 冲突时以上层为准，并修正本文。
 >
-> 状态：**第二稿**，2026-11-30。改动记录见 git 历史和 PR。
+> 状态：**第二稿，工作流评审修订**，2026-12-03。改动记录见 git 历史和 PR。
 
 ## 0. 怎么读
 
-- **本文不新增规则**（Q199、P-06）。每一步都标出来源编号：状态转换 `S-`、规则 `R-`、协议 `MSG-`、接口约定 `API-`、操作 ID（openapi.yaml 的 `operationId`）。画图时发现上层有缺口，先改上层。
+- **本文不新增规则**（Q199、P-06）。步骤引用上层状态转换 `S-`、规则 `R-`、协议 `MSG-` 和接口约定 `API-`。既有操作 ID 仅在语义仍成立时沿用；标注“设计动作”的新增入口尚未同步 OpenAPI / JSON Schema / 实现，不表示已有同名接口。
 - 每个流程一张 Mermaid 时序图，只画正常路径；出错的情况写在图下面的"失败分支"表里。
 - 图里省略了每个写请求都带的 `Idempotency-Key`（API-IDEM）和预期状态（API-CONC-02），除非它决定了结果。
 - 打印机事件先落到当前打印任务（E-JOB），再按文档 1 §4A.2 的映射表在同一个事务里改订单和打印机。图里写"订单 X、打印机 Y"的地方都是这一步。
@@ -14,7 +14,7 @@
 
 | 简称 | 是谁 |
 | --- | --- |
-| 申请者 / 现场 / 管理员 | 浏览器里的人 |
+| 申请者 / 操作员 / 管理员 | 浏览器里的人 |
 | 面板 | NestJS 服务和它的数据库事务 |
 | Worker | 面板的解析 worker 线程池（IF-PARSE） |
 | 存储 | S3 兼容对象存储（IF-STO） |
@@ -32,10 +32,12 @@
 | SEQ-06 | 报错和处理报错 |
 | SEQ-07 | 断线、重连和对账 |
 | SEQ-08 | 打完、铲件入库、核销 |
-| SEQ-09 | 失败后重打 |
+| SEQ-09 | 已结束未入库订单直接重打 |
 | SEQ-10 | daemon 安装注册和连接认证 |
 | SEQ-11 | 看实况 |
-| SEQ-12 | 归档本期 |
+| SEQ-12 | 归档本期（后续设计，非 v1） |
+| SEQ-13 | 统一直接打印、外部执行记录与补关联 |
+| SEQ-14 | 完整面板 ZIP 备份与恢复 |
 
 ## SEQ-01 提交到审核通过
 
@@ -56,12 +58,12 @@ sequenceDiagram
   A->>P: getResources（耗材目录、预计等待）
   A->>P: submitOrders（选盘、颜色要求、表单答案）
   P->>P: 检查 R-SUB-05..09、排队上限（R-SUB-08、R-ARB-05）
-  P->>P: 每盘一个订单 + 版本 1，状态 待审核（S-ORD-T01）
+  P->>P: 每盘一个订单 + 版本 1，状态 待审核；按提交顺序政策首次提交锁定相对排序值（S-ORD-T01）
   P-->>A: 201 订单列表
   P-->>M: 通知"新的待审核"（R-NTF-01）
   M->>P: getOrder（含警告项，R-VIS-08）
   M->>P: approveOrder（expectedStatus=PENDING_REVIEW，versionId）
-  P->>P: 排队锁内分配排序值，排在队尾（R-REV-01、S-ORD-T02）
+  P->>P: 排队锁内首次通过：提交顺序政策保留首次提交排序值；通过顺序政策分配队尾排序值（R-REV-01、S-ORD-T02）
   P-->>A: 通知"审核通过"，SSE order.updated
 ```
 
@@ -78,7 +80,11 @@ sequenceDiagram
 | 14 | 另一个管理员已经审过 | 409 `state_conflict` | API-CONC-02 |
 | 14 | 驳回 | rejectOrder，必须填原因 → 已驳回（S-ORD-T03） | R-REV-02 |
 
+审核列表始终最早提交在前。两种排序政策见 R-QUE-06，默认 CFG-QUE-10 按提交顺序：待审不阻塞已通过后单；先提交的单后来通过可以排到仍未派出的后单前，不撤回已派任务。参考顺位分别说明前方待审和已通过数量；通过顺序政策下未通过不取得打印排位。排序值持久保存，不按时间重算覆盖人工调序；仅无待审和排队订单时可切换政策。等待只按兼容资源及已通过工作负载给粗区间，资料不足显示无法估计，不预测审核、清板、换料或插队耗时。
+
 ## SEQ-02 修改文件
+
+本流程仅适用于首次审核通过后仍排队的订单。首次通过前不能替换文件；要换文件须取消原订单后重新提交，保留原单历史（SEQ-05）。修改对比上一个通过版本时长，变短不前进；次数默认 3，由管理员填写正整数上限，关闭修改为独立开关。
 
 ```mermaid
 sequenceDiagram
@@ -106,7 +112,7 @@ sequenceDiagram
 | 步骤 | 失败 | 处理 | 依据 |
 | --- | --- | --- | --- |
 | 3 | 次数用完 | 422 `revision_limit_reached`（R-VER-09） | R-VER-09 |
-| 3 | 已派单、打印中或之后 | 已派单 422 `order_dispatched`，要请操作员先停止，回到排队中后再改；开始打印及之后 422 `order_started` | R-VER-04、R-VER-08、Q207 |
+| 3 | 已派单、打印中或之后 | 已派单须操作员停止且确认未开打、回排队后才可改；已开始打印后不能修改原订单模型，需要新订单 | R-VER-04、R-VER-08、Q207 |
 
 换机型按 R-VER-10 单独算次数和位置。
 
@@ -117,7 +123,7 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   autonumber
-  actor S as 现场
+  actor S as 操作员
   participant P as 面板
   participant O as 存储
   participant D as daemon
@@ -127,7 +133,7 @@ sequenceDiagram
   P->>P: 可行性、映射建议、板型、按当前限值复核（R-DSP-03..12）
   P-->>S: DispatchOptions
   S->>P: dispatchOrder（mapping，原因，bedType）
-  P->>P: 重新校验映射（R-DSP-06、R-DSP-07），排队锁内新建打印任务 E-JOB（phase=TRANSFERRING）
+  P->>P: 原子校验并受理执行、占用打印机和订单，新建普通打印任务 E-JOB（phase=TRANSFERRING；R-DSP-06、R-DSP-07）
   P->>P: 按映射表（§4A）：订单 已派单（S-ORD-T08），打印机 工作（S-PRN-T20），记越过的单（R-DSP-02）
   P->>D: command job.start（jobRef = 打印任务 ID，60 秒有效）
   P-->>S: 202 CommandAccepted
@@ -148,14 +154,14 @@ sequenceDiagram
 | 步骤 | 失败 | 处理 | 依据 |
 | --- | --- | --- | --- |
 | 5 | 别人已经派走 / 打印机不是可用 | 409 `state_conflict` | API-CONC-02 |
-| 5 | 打印机在工作、异常、待清板或已停用 | 409 `printer_not_available`（params.state、params.reasons）；建议和手动派单都一样，派单选项里也不可选 | R-DSP-15、Q233、Q396 |
-| 6 | 映射有 BLOCK，或有 WARN 没填原因 | 422，不派 | R-DSP-06、R-DSP-07 |
+| 5 | 打印机在工作、真实异常、待清板或已停用 | 不受理；公共推荐也排除维护设备。详情主动打印只可越过维护标记，不越过其余条件 | R-DSP-15 |
+| 6 | 映射有硬约束/配置拦截，或警告未明确确认并填原因 | 不派；人工映射只改建议，不能绕过拦截 | R-DSP-06、R-DSP-07 |
 | 6 | 板型和要求不一致没二次确认 | 422 | R-DSP-09 |
 | 8 | daemon 不在线 | 409 `printer_unreachable`，不建派单 | API-ASYNC-03 |
 | 11–14 | 传文件期间有人点停止 | daemon 中止传输、删掉传了一半的文件、记下这个 jobRef 不再发开打，回 job.cancelled beforeStart=true → 任务结局 STOPPED_BEFORE_START，订单回原位（SEQ-04） | MSG-CMD-START、Q223 |
 | 11–14 | 下载或上传失败、哈希不对 | daemon 在同一条命令里自动重试，各最多 3 次，每次超时 CFG-CMD-02；用完回 failed → 文件下发失败，订单回排队中原位（S-ORD-T09、R-DSP-08），任务结局 SEND_FAILED。开打指令发出后不再重试 | MSG-CMD-START |
 | 10 | 命令过期 | daemon 回 expired → 文件下发失败处理 | MSG-CMD-TTL |
-| 15–17 | job.staged 后过了 CFG-CMD-05（默认 60 秒，真机实测再定），任务 prepared_at 仍为空（打印机自己没报过准备中） | 进待办"开打可能没到"，一直留到有人处理或打印机有上报。操作员看摄像头后点"停止并退回队列"（stopPrint 发 job.stop；打印机报已停止 / 已取消，或 daemon 确认从文件放上打印机起一直连着、runSeq 没变，删文件、记下不再开打、回 job.cancelled beforeStart=true → 任务结局 STOPPED_BEFORE_START，订单回原位，打印机进待清板）。daemon 确认不了的，打印机挂 JUDGE，由人标记结果（R-PRT-08，Q395）。之后打印机才报这个 jobRef 准备中或开打 → 当外部任务（R-PRT-11，Q393）。**永远不自动重发开打**；重新派单时 daemon 会先确认打印机没在跑任务，不会打两次 | R-CMD-04、R-PRT-11、MSG-CMD-START、Q243 |
+| 15–17 | job.staged 后超过 CFG-CMD-05 仍无准备上报 | 提醒“开打回执待核对”；任务仍进行，保留占用，不自动重发开打。可按 SEQ-04 请求停止；只有确证从未发出开打或固件取消事实才走对应技术结束/取消分支。事实不足则保持未知待核对，不由人标成功、失败或没开打；迟到事件继续核对同一次运行，不重复建任务 | R-CMD-04、MSG-CMD-START |
 | 14 | 发开打前打印机在跑任务 | daemon 回 rejected printer_busy，什么都不发 → 文件下发失败，订单回原位；打印机跟最新上报走，在跑外部任务就进工作（外部，Q317），否则进待清板（S-PRN-T21，Q370）。派单后打印机跑过东西（rejected printer_used）同样处理（Q363）；这两种不挂文件下发失败原因 | MSG-CMD-START |
 | 11–14 | 传输重试用完（如打印机存储放不下） | 任务结局 SEND_FAILED，订单回原位，打印机挂异常原因"文件下发失败"，操作员看过后解除异常（R-PRT-27，Q400） | §4A.2、Q400 |
 | 17 | 开打前报错（如加热失败） | job.failed beforeStart → 订单回原位（S-ORD-T09），打印机进待清板，不另挂原因（Q397） | Q87、R-PRT-23 |
@@ -166,16 +172,18 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   autonumber
-  actor S as 现场
+  actor S as 操作员
   participant P as 面板
   participant D as daemon
   participant R as 打印机
   S->>P: stopPrint（expectedState、expectedJobId，必选原因，前端已二次确认）
   P->>P: 锁行，核对状态和当前任务，对不上 409 job_mismatch（Q313）
   P->>P: 不挂标记，订单和打印机状态都不动（P-01）
-  P->>D: command job.stop（60 秒有效）
-  P-->>S: 202
-  D->>R: 停止
+  P->>D: command job.stop（expectedJobId / jobRef 或外部预期运行标识，60 秒有效）
+  P-->>S: 202（仅表示受理）
+  D->>D: 发送前复核预期运行身份，过时拒绝
+  D->>R: 调用一次停止发送
+  D-->>P: command.result（发送结果，不代表设备已停止）
   R-->>D: 状态：已停止
   D-->>P: printer.event job.cancelled（带 commandId，beforeStart）
   D->>P: 结束照片（R-CAM-11、MSG-HTTP-05）
@@ -197,6 +205,8 @@ sequenceDiagram
 | 5 | 任务还在传文件（开打指令没发） | daemon 不碰打印机：中止传输、删掉自己传了一半的文件（INV-15）、先把"这个 jobRef 不再发开打"写进硬盘，再回 job.cancelled（带 commandId，beforeStart=true）→ 走"还没开打"分支。开打指令只有 daemon 发，以它为准 | MSG-CMD-START、Q223 |
 | 7 | 打印机在停下之前自己打完了 | 收到 job.finished → 按 SEQ-08 处理 | P-01 |
 
+所有停止均绑定用户所见运行；外部执行同样携带预期运行标识。停止不排在其他普通动作之后等待物理完成；固件不支持条件停止时，不宣称检查与设备停止之间具有端到端原子保证。没有固件结束事实就保持原阶段或未知待核对。
+
 ## SEQ-05 取消订单
 
 只有待审核、排队中的订单能取消（S-ORD-T18、R-CAN-01、R-CAN-02），不涉及打印机：cancelOrder（expectedStatus，必填原因）→ 已取消，未审的版本撤下（R-CAN-05）。
@@ -215,7 +225,7 @@ sequenceDiagram
   participant R as 打印机
   participant D as daemon
   participant P as 面板
-  actor S as 现场
+  actor S as 操作员
   R-->>D: print_error / HMS
   D-->>P: printer.event job.paused（reason=ERROR 或 RUNOUT）
   D-->>P: printer.event error.raised（ActiveError，含可选动作）
@@ -237,7 +247,7 @@ sequenceDiagram
 | 8 | 需要现场处理的选项没确认在现场 | 422 | E-PERR、驱动草稿 §6.5 |
 | 8 | 别人已经处理了 | 409 | 驱动草稿 §6.5 |
 | 2 | 报错发生在准备阶段（进料失败、堵头、自检，开打前） | 任务 准备中 → 暂停中（paused_from=PREPARING），订单仍是已派单，打印机挂 ERROR 进异常；同样走 resolveError；恢复后任务回准备中，真正开打才进打印中。这时停止 → STOPPED_BEFORE_START，订单回原位 | S-JOB、Q240 |
-| 10–12 | 10 秒内没看到报错清除 | 由人看摄像头判断要不要重新选动作（新命令），不自动重发 | R-CMD-01、Q243 |
+| 10–12 | 发送成功但尚无报错清除事实 | 继续显示设备实际上报；操作员可查看摄像头后发新命令，不固定延时推断完成，不自动重发 | R-CMD-01、Q243 |
 | 10 | 固件拒绝 | command.result failed，原样显示固件的话 | R-PRT-15 |
 | 11 | 有人在打印机屏幕上处理了 | error.cleared clearedBy=DEVICE，记"在设备端处理" | MSG-EVT |
 | 12 | 选的是"停止" | 按 job.stop 发，走 SEQ-04；任务结束时这次报错挂的 ERROR 一并去掉 | R-PRT-04、Q203、Q226 |
@@ -253,7 +263,7 @@ sequenceDiagram
   participant R as 打印机
   participant D as daemon
   participant P as 面板
-  actor S as 现场
+  actor S as 操作员
   Note over D,P: 45 秒没收到任何消息（MSG-HB-02）
   P->>P: 它名下每台打印机挂异常原因 OFFLINE（S-PRN-T22，不论原来什么状态，Q399），订单状态不动（R-ARB-12）
   P-->>S: 通知"打印机异常：离线"
@@ -261,17 +271,16 @@ sequenceDiagram
   D->>P: 重连：hello → challenge → auth → welcome（SEQ-10 后半）
   D->>P: 每台打印机一份 printer.snapshot（MSG-RECON-01）
   D->>P: 发件箱里没确认的事件，按顺序重发；比快照旧的打印机事件丢弃，结束记录除外（Q368）
-  P->>P: 按 MSG-RECON-02 对账，只有三种结果（Q398）
-  alt ① 同一个任务还在进行（打印机在跑这个 jobRef，或 pendingStarts 里有它）
-    P->>P: 按快照推进任务阶段，去掉 OFFLINE；没有别的原因就回工作（S-PRN-T23）
-  else ② 有明确结局（daemon 结束记录；打印机停在这个任务的打印完成或失败；daemon 回过没开打）
-    P->>P: 按事实结束任务（§4A.2），去掉 OFFLINE，进待清板。停在失败但从没见过开打的不算，走 ③（Q366）
-  else ③ 有当前任务，其他一切
-    P->>P: 挂 JUDGE，打印机留在异常（R-PRT-07）
-    S->>P: reconcileOrder（outcome=FAILED、PRINTED 或 NOT_STARTED，必填原因，R-PRT-08）
-    P->>P: S-ORD-T13、T14 或 T09；去掉 JUDGE，进待清板（S-PRN-T24）
-  else 没有当前任务
-    P->>P: 去掉 OFFLINE；打印机在跑东西 → 工作（外部），否则 → 待清板（S-PRN-T24，Q399）
+  P->>P: 按 MSG-RECON-02 以运行身份、待开打记录和固件事实对账，防重复任务
+  alt 同一任务正在传输、等待开打回执、准备或打印
+    P->>P: 保留进行中任务和占用；按事实推进，连接恢复才移除 OFFLINE
+  else 有该任务明确固件结局或确证的传输终止、未发开打取消记录
+    P->>P: 记录事实；打印成功/失败只取固件结局，技术结束单独记录；缺失真实时间留未知
+    P->>P: 按映射推动关联订单，恢复连接后仍须清板，不清除维护标记
+  else 有任务但结局不明
+    P->>P: 保留未知结局和待核对；没有活动或文件名相似不能推断成功、失败或未开打
+  else 没有已知当前任务
+    P->>P: 观察到运行则记录普通外部任务（SEQ-13）；无运行仍须清板
   end
 ```
 
@@ -281,10 +290,10 @@ sequenceDiagram
 | 4 | 守护进程已删除或公钥已作废（更换密钥中） | 4403，不再重连 | MSG-AUTH-05 |
 | 7 | 事件缺号 | 等 10 秒，还没来就要快照对账 | MSG-ENV-06 |
 | 8 | 只有 daemon 连得上面板、连不上打印机，或连着但太久没收到报文 | connection.down 事件，按同样规则处理那一台 | MSG-HB-03、Q484 |
-| — | 上报不可信（驱动出错） | 操作员手动接管：挂 OFFLINE，daemon 断开这台；之后标记结果、线下打印、入库照常；恢复后按本图从重连开始对账 | R-PRT-29、Q483 |
-| — | 驱动或 daemon 修不好，要先打 | 操作员下载文件，在机器上开打，在面板上把订单记为线下打印（printOrderOffline）；打印机把它当外部任务（在线）或等对账（离线）；结束由人标记结果 | R-DSP-19、Q480 |
+| — | 需要维护或驱动上报有问题 | 维护只设独立管理标记，保持真实连接、上报和摄像头，按能力/实际状态控制；不伪装离线、不人工填任务结局、不停止已有任务。移除维护后，无运行也须清板才放行 | R-PRT-30 |
+| — | 旧记录结局未知但有明确证据已非当前运行 | 可收束历史当前占用并保留未知结局；不填成功/失败。没有这类证据不得无条件放行；新观察执行沿普通任务生命周期记录 | R-JOB-04、R-JOB-05 |
 | 7 | 断线时还没送达的命令 | 发件箱按同一 commandId 补投；daemon 按落盘的命令 ID 去重，过期的回 expired，同一条命令最多执行一次 | MSG-ENV-04、R-CMD-08 |
-| — | 打印机移到另一个 daemon（updatePrinter 改 daemonId），或 daemon 重装丢了本地清单 | 新 daemon 从 MSG-ASSIGN 拿到 currentJobRef / cleanupJobRefs；打印机上在打的任务或 `pr-<后 12 位>` 文件对得上就认作系统任务，收进自己的清单（之后按 INV-15 照常清理），不当外部任务 | MSG-JOBREF-02、Q228 |
+| — | 打印机移到另一个 daemon，或 daemon 重装丢了本地清单 | 按 MSG-ASSIGN 中 currentJobRef / cleanupJobRefs 与明确运行证据核对；文件名不能单独证明运行或结局。不能确认的保留待核对，不因重连重复建任务；只有系统已知所有权文件可清理 | MSG-JOBREF-02、INV-15 |
 
 ## SEQ-08 打完、铲件入库、核销
 
@@ -295,7 +304,7 @@ sequenceDiagram
   participant D as daemon
   participant P as 面板
   participant O as 存储
-  actor S as 现场
+  actor S as 操作员
   actor A as 申请者
   R-->>D: 打印完成
   D-->>P: printer.event job.finished
@@ -304,7 +313,7 @@ sequenceDiagram
   P->>O: put end-photos/{jobId}.jpg，永久保留
   P->>P: 订单 待入库（S-ORD-T12），打印机 待清板（S-PRN-T21、INV-01）
   P-->>S: 通知"打印完成待入库"
-  D->>R: 删掉下发的 3mf（MSG-JOBREF-03）
+  D->>R: 仅删除系统下发且符合清理条件的 3mf（MSG-JOBREF-03），外部文件不动
   opt 适配器支持延时摄影
     P->>D: command timelapse.collect
     D->>R: FTPS 下载延时摄影
@@ -313,8 +322,8 @@ sequenceDiagram
     P-->>D: 201
     D->>R: 删掉原文件（F-PRT-10）
   end
-  S->>P: storeOrder（暂存位，照片，热床已清理；表单列出跳过的零件，R-SKP-05）
-  P->>P: 同一个事务：订单 待取件（S-ORD-T16），打印机 可用（S-PRN-T25、INV-12）
+  S->>P: storeOrder（固定格位、照片、清板确认、预期最近结束任务；跳过记录仅展示任务事实）
+  P->>P: 原子登记本订单待取件（S-ORD-T16）；仅匹配当前最近结束任务且正待清板才联动放行，不清除真实异常或维护
   P-->>A: 通知"可取件"（不能关，R-NTF-02）
   A->>P: issuePickupCode
   P-->>A: PR1-XXXX-XXXX（10 分钟，新码作废旧码，R-PCK-04）
@@ -328,40 +337,41 @@ sequenceDiagram
 | 11 | 哈希不对 | 面板不返回 201，daemon 不删原文件，下次重试 | F-PRT-10 |
 | 14 | 没勾"热床已清理" / 没照片 | 422 | R-PCK-01 |
 | 14 前 | 打印机进待清板超过 CFG-PRT-04（默认 10 分钟）还没入库或清板 | 提醒操作员，之后每隔 CFG-PRT-04 再提醒，直到清板 | R-PRT-21、Q241 |
-| 14 | 铲件时发现打坏了 | failOrderOnStore（失败原因、照片、热床已清理）：订单进失败（S-ORD-T23），打印机照样进可用，之后按 SEQ-09 重打 | R-PCK-07、Q485 |
+| 14–15 | 订单不是打印机当前最近结束任务、打印机已开始另一任务，或已不在待清板 | 只登记本订单位置和照片，不释放另一任务或改变其占用；清板确认不匹配则拒绝其放行效果 | R-PCK-01、INV-12 |
 | 18 | 码过期、作废、不存在 | 404，申请者重新签发 | R-PCK-03 |
 | 19 | 两个操作员同时扫 | 后到的 409 `state_conflict` | INV-05 |
 | 15 后 | 长期没人取 | 每 CFG-PCK-02 提醒；管理员可以 disposeOrder（S-ORD-T21） | R-PCK-05 |
+| 14–15 | 固定格位已占或已满 | 一格一单；满格先扩真实布局，不能手填虚拟位置绕过 | R-PCK-01 |
+| 14–15 | 入库事务失败或打印机真实离线/异常 | 失败不放行任何任务；异常时可只入库订单，不移除异常；维护不会随入库自动清除 | INV-12 |
 
-打印机上没有待入库成品时（如外部任务打完），操作员用 confirmBedCleared 直接放行（S-PRN-T25、R-PCK-02）。
+无订单任务结束后不走仓储，只用 confirmBedCleared，携带预期最近结束任务/运行身份，原子校验确是当前待清板任务后才放行（S-PRN-T25、R-PCK-02）。入库不评估成品质量、不修改固件任务结局。零件仅记录本次任务固件确认的跳过/未跳过，与结局独立；未知清单不伪造空列表。
 
-## SEQ-09 失败后重打
+## SEQ-09 已结束未入库订单直接重打
 
 ```mermaid
 sequenceDiagram
   autonumber
-  actor S as 现场
+  actor S as 操作员或管理员
   participant P as 面板
   actor A as 申请者
-  Note over P: 订单 失败，打印机 待清板（SEQ-04 或 SEQ-06）
-  S->>P: reprintOrder（expectedStatus=FAILED，备注默认申请者不可见）
-  P->>P: 排队锁内：订单回排队中，用原排序值（S-ORD-T15、R-PRT-09）
-  P->>P: 打印机松开这张单，仍是待清板（R-PRT-09）
+  Note over P: 订单失败或待入库，原执行已结束且尚未入库
+  S->>P: 安排重打（设计扩展：expectedStatus，原任务身份，备注）
+  P->>P: 排队锁内校验已结束未入库；用原文件、原排序值回排队（R-PRT-09）
+  P->>P: 保留原任务和固件结局，不先判失败；不释放其他任务的占用
   P-->>A: 通知"重打"
-  S->>P: confirmBedCleared（S-PRN-T25）
+  S->>P: 如仍待清板，confirmBedCleared（匹配当前最近结束任务，S-PRN-T25）
   Note over S,P: 之后按 SEQ-03 派单
 ```
 
 | 步骤 | 失败 | 处理 | 依据 |
 | --- | --- | --- | --- |
 | 1 | 文件已过保留期 | 410 `file_expired`；请申请者重新提交 | R-PRT-10、R-ARB-03 |
-| 1 | 订单归档过 | 422 `reprint_not_allowed`（`ARCHIVED`） | R-PRT-09、R-ARC-02 |
 | 1 | 已被标为不重打 | 重打按钮隐藏，422 `reprint_not_allowed`（`DECLINED`）；管理员 revokeReprintDecline 后恢复 | R-PRT-18、R-PRT-19 |
-| 1 | 不是失败状态 | 409 `state_conflict` | API-CONC-02 |
+| 1 | 原执行未结束，或已待取件/完成 | 不受理；未知结局须按 SEQ-07 核对，不人工改成失败来满足重打条件 | API-CONC-02 |
 
-版本、文件、修改次数都不变（R-VER-11）。申请者没有重打按钮（F-PRT-07）。
+版本、文件、修改次数都不变（R-VER-11）。仅操作员、管理员可重打，申请者没有此入口（F-PRT-07）；回队列清空文件到期时间，不检查提交上限，但如实计入未打完数量，可暂超限。下次受理执行创建新任务，旧任务零件清单和跳过记录不覆盖。
 
-重打只用于打印机或现场一方的问题。申请者模型本身的问题，操作员改用 declineReprint（不重打，请申请者重新提交，必须填原因，默认申请者可见）：订单仍是失败，移出待办，申请者收到通知后自己提交新订单（R-PRT-18，Q224）。
+模型需要修改时须新提交订单，不能在失败原单改模型。不重打决定仅处理业务待办，不得修改原任务结局；待入库订单可直接重打，不需要先作失败判定。
 
 ## SEQ-10 daemon 安装注册和连接认证
 
@@ -397,7 +407,7 @@ sequenceDiagram
 | 12 | 同一个 daemon 又连了一条 | 新的顶掉旧的，旧的收到 4409；审计记"连接被替换"和新旧 IP，不告警（Q510） | MSG-AUTH-05、R-OPS-02 |
 | 14 | 本机没有这台打印机的访问码（换了新机器、重新绑定） | connection.down（access_code_missing），面板提示重填 | MSG-ASSIGN、MSG-ACCESS |
 
-添加打印机：管理员填访问码，createPrinter（F-PRT-12）；面板发新的 printers.assign，再用 printer.access_code 把访问码交给 daemon，daemon 加密存在本机后 ack，面板不存（MSG-ACCESS，INV-07，Q510）。
+添加打印机：管理员填访问码，createPrinter（F-PRT-12）；面板发新的 printers.assign，再用 printer.access_code 仅转交访问码给 daemon，daemon 加密持久保存成功后才 ack，面板不落库、不进日志（MSG-ACCESS，INV-07，Q510）。秘密消息不进入一般可靠发件箱/E-CMD；未确认保存不能视为交付完成。
 
 更换密钥：管理员点"更换密钥"并填原因，面板作废旧公钥、断开现有连接（4403），给出同一条安装命令；之后照上面的注册流程走，只是不新建 E-DMN，新公钥写回原记录（R-OPS-04）。删除守护进程后，它的打印机出现在别的守护进程"添加打印机"列表里，标"重新绑定"，重填访问码即可，保留 ID 和记录。
 
@@ -415,7 +425,7 @@ sequenceDiagram
   V->>P: openCameraSession
   P->>P: 检查权限、CFG-CAM-05 / CFG-CAM-06 上限（R-CAM-07）
   alt 这台还没在推流
-    P->>D: command camera.open（srtUrl，rtspsUrl，一次性推流令牌）
+    P->>D: command camera.open（srtUrl，rtspsUrl，短期推流令牌；不进普通持久载荷，可重新签发）
     D->>D: 核对推流主机是注册时绑定的面板媒体主机，不是就拒绝；ffmpeg 不经 shell，-nostdin、协议白名单，到期强制结束（Q328）
     D->>R: 拉 RTSP（只读）
     D->>X: 原样推流，SRT，不通退 RTSPS（Q170）
@@ -442,7 +452,9 @@ sequenceDiagram
 
 JPEG 帧机型（P1、A1）把步骤 5–8 换成 daemon 的 `wss .../frames/{printerId}`，面板用 WebSocket 转给浏览器（MSG-MEDIA-03）。抓拍的频率和错峰见 MSG-SNAP。
 
-## SEQ-12 归档本期
+## SEQ-12 归档本期（后续设计，非 v1）
+
+本节只保留后续设计，不是 v1 入口、验收流程或重打前提；v1 不依赖归档标记。
 
 ```mermaid
 sequenceDiagram
@@ -450,9 +462,9 @@ sequenceDiagram
   actor M as 管理员
   participant P as 面板
   participant O as 存储
-  M->>P: archivePeriod（confirm，export）
+  M->>P: 本期归档（后续设计动作，非现有 API 承诺）
   P->>P: 有已派单或打印中的订单？（R-ARC-01、R-ARB-02）
-  P->>P: 一个事务：待审核、排队中 → 已取消，待入库、待取件 → 已处置，失败保持失败并记 archived_at（S-ORD-T21、S-ORD-T22、R-ARC-02）
+  P->>P: 一个事务：待审核、排队中 → 已取消，待入库、待取件 → 已处置，失败保持失败并记 archived_at（后续归档转换，R-ARC-02）
   P->>P: 每单记一条记录，作废取件码，建 E-ARC，记审计
   opt 选了导出
     P->>O: put exports/{archiveId}.zip
@@ -466,3 +478,101 @@ sequenceDiagram
 | 5 | 导出失败 | 归档照常完成，导出可以单独重试 | F-OPS-04 |
 
 订单编号不重置（E-ORD），审计日志不受影响（INV-06）。
+
+## SEQ-13 统一直接打印、外部执行记录与补关联
+
+本节新增入口均为设计动作，尚未同步生成契约。一次单盘执行是一个普通任务（R-JOB-01）：有订单、无订单、外部来源共用生命周期；前置上传、解析、提交、排队、打开弹窗都不建任务。受理执行才建任务，包含该次下载/上传、准备、打印、暂停和结束；技术传输失败不冒称固件打印失败。
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor S as 操作员或管理员
+  participant P as 面板
+  participant O as 存储
+  participant D as daemon
+  participant R as 打印机
+  alt 详情统一入口主动打印（R-JOB-02）
+    S->>P: 选择可派订单，或上传 .gcode.3mf 并选一盘（设计动作）
+    P->>P: 有订单自动带通过版本和盘；无订单同样解析、安全校验和映射
+    S->>P: 确认发起本次执行（设计动作）
+    P->>P: 原子复核安全、占用、清板、版本；维护仅允许详情明确越过标记
+    P->>P: 建普通任务及可选订单关联，锁定本次不可变文件/盘元数据
+    P->>D: job.start（同 SEQ-03）
+    D->>P: 读取本次文件
+    P->>O: 只读获取文件
+    D->>R: 上传并发一次开打（同 SEQ-03 身份复核）
+  else 屏幕或其他软件发起
+    R-->>D: 观察到新的真实运行
+    D-->>P: 上报运行身份与已知事实
+    P->>P: 去重后建来源为外部的普通任务，无订单；未知文件哈希、操作者、真实时间留未知
+  end
+  R-->>D: 准备、打印、暂停及固件结束事实
+  D-->>P: 同一普通任务事件流
+  P->>P: 按事实推进任务；只有有关联订单才推进该订单
+  opt 原未关联任务执行中或结束后补关联（R-JOB-03）
+    S->>P: 选择仍排队且已通过审核的订单（设计动作）
+    P->>P: 原子校验订单无另一活跃执行、任务未关联、文件对应通过版本
+    alt 可自动核对内容
+      P->>P: 记录匹配依据
+    else 外部内容未知
+      S->>P: 人工确认实际文件匹配，记录人、时间及依据
+      P->>P: 记录人工匹配，不冒称系统安全复核
+    end
+    P->>P: 仅关联业务归属，按已有阶段或结局推动订单
+    Note over P,D: 不再下发开打，不重放扣料、照片等已发生副作用
+  end
+```
+
+| 步骤 | 失败 | 处理 | 依据 |
+| --- | --- | --- | --- |
+| 发起前 | 文件非 `.gcode.3mf`、选多盘执行、硬限越界或配置拦截 | 不受理；单任务仅单盘，不新增纯 `.gcode` 入口，硬限不能降级警告 | R-JOB-01、R-JOB-02、R-SUB-01 |
+| 受理 | 打印机被占用、未清板、真实异常或订单已有活跃执行 | 原子拒绝，不创建第二次执行；维护不提供绕过这些检查的特权 | R-JOB-04、R-PRT-30 |
+| 外部观察 | 重连或迟到上报指向同一次运行 | 归并到原任务，不重复建任务；完全没被观察到的执行不声称自动覆盖 | R-JOB-04 |
+| 补关联 | 文件不匹配、订单不在已通过排队状态、已有另一活跃任务或关联竞争 | 不关联，不开打，不改写旧任务结果 | R-JOB-03、R-JOB-04 |
+| 结束 | 没有明确固件结局 | 按 SEQ-07 保留未知，不人工填写打印成功/失败 | R-JOB-05 |
+| 结束后 | 无订单 | 只清板，不入库；事后关联后按已有事实推进业务，仍不重放设备动作 | R-JOB-01、R-JOB-03 |
+
+系统不因观察或补关联而控制、下载或删除外部文件；关联不改变文件所有权。任务保存原始零件清单/不可变解析元数据引用及固件确认的 skipped_parts；未知清单不造空列表，未决跳过意图留命令记录参与原子并发校验，已确认与已受理意图共同防止绕过禁止全跳/停止边界（R-JOB-06）。跳过记录与任务结局独立；重打新任务不覆盖旧记录。
+
+普通设备动作只追踪有效期内可靠投递、同一命令 ID 落盘去重和一次向设备发送结果；已发送不等于物理执行，不建立通用物理完成等待队列。保留自身反馈、审计、正常状态更新和详情在场/心跳提示，不广播 command.sent 或“某人刚点了命令”。
+
+## SEQ-14 完整面板 ZIP 备份与恢复
+
+依据 R-OPS-05。本节备份/恢复为设计动作，不声明已有 operationId。手动导出和原有可配置定时备份采用同一单个加密 ZIP 格式，不新增远端备份目的地管理。
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor M as 管理员
+  participant P as 面板
+  participant O as 存储
+  participant N as 新部署
+  participant T as 目标存储
+  participant D as daemon
+  M->>P: 手动导出，或触发已配置定时备份（设计动作）
+  P->>P: 创建一致性数据库快照，枚举快照仍需保留的实际对象
+  P->>O: 逐一只读读取模型、预览、照片、未过期录像等实际 S3 对象
+  O-->>P: 实际对象字节
+  P->>P: 核对全部必需对象、大小和哈希，加入部署配置、恢复密钥材料、版本及清单
+  P->>P: 用独立备份密码生成单个加密 ZIP
+  P-->>M: 全部读取校验及加密成功后提供完整包
+  Note over M,P: 独立密码由管理员另存<br/>不进备份包、日志或命令行<br/>恢复不依赖原机主密钥
+  M->>N: 提供完整包和独立密码，配置新目标数据库/存储连接（设计动作）
+  N->>N: 解密、核对清单/版本/全部对象哈希，恢复数据库、必要配置及密钥
+  N->>T: 写入并核对全部必需对象，不依赖原桶可用
+  N->>N: 所有未完成命令作废，不重放；打印机先离线，不自动开打
+  D->>N: 原地址和已备注册身份仍可用时自动认证重连
+  N->>D: 恢复握手：作废旧未发开打流水线（E-MIG-08）
+  D->>D: 阻止旧流水线继续开打；已发送指令不重放，不自动停止真实运行
+  N->>N: 按 SEQ-07 以真实设备事实对账
+```
+
+| 步骤 | 失败 | 处理 | 依据 |
+| --- | --- | --- | --- |
+| 导出读取/校验 | 任一必需对象缺失、下载失败或哈希不符 | 整次完整备份失败，不用引用/下载链接代替实物，不报成功；只读拉取不改变源对象 | R-OPS-05 |
+| 加密 | 无法完成独立密码保护 | 不提供“成功完整备份”；普通 ZIP 或仅数据库备份不等价 | R-OPS-05 |
+| 恢复校验 | 密码错误、版本不兼容、对象或清单损坏 | 不启动为成功恢复的面板，不投递旧命令 | R-OPS-05 |
+| daemon 重连 | 地址改变、daemon 丢失或注册晚于快照 | 更新连接地址，必要时重新注册/重填访问码；不承诺每次无需人工 | R-OPS-05 |
+| 迁移 | 迁移前完整备份尚未成功 | 不继续迁移 | R-OPS-05 |
+
+不备份 daemon 程序、私钥、访问码或本机临时文件，不读取/修改打印机外部存储。面板备份保留数据库中需恢复的注册身份，不把 daemon 本地秘密塞入 ZIP；短期摄像头令牌重新签发。备份恢复不把未知任务结局变成成功/失败，不重新发送历史开打或其他未完成命令。

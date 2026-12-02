@@ -1,6 +1,6 @@
 # 2.5 · daemon 内部结构
 
-> 属于 [文档 2](README.md)。编号 `DAE-`。来自追问 Q250–Q260（2026-11-07），2026-11-11 按第二稿补齐（runSeq、`pendingStarts`、自动续料、发起打印，Q422）。对外的消息看 [daemon-protocol.md](daemon-protocol.md)（MSG-），适配器接口看 [interfaces.md](interfaces.md)（IF-ADP）；本文只写 daemon 进程里面怎么分块、状态放哪、怎么打包和测试，不新增业务规则。
+> 属于 [文档 2](README.md)。编号 `DAE-`。对外消息看 [daemon-protocol.md](daemon-protocol.md)（MSG-），适配器接口看 [interfaces.md](interfaces.md)（IF-ADP）；本文只写 daemon 进程内部的分块、持久化、打包和测试。本轮普通任务、稳定运行身份、送达/发送结果、秘密消息隔离及恢复流程是目标设计，JSON Schema、生成类型及实现尚未同步；不把文档中的新增字段或流程当作已经落地。
 
 ## 1. 进程模型（DAE-PROC）
 
@@ -10,7 +10,7 @@
 | DAE-PROC-02 | 每台分配到的打印机一个受监督的任务（printer worker）。它抛异常只重启它自己，按 MSG-AUTH-06 同样的退避重连，不影响别的打印机。 |
 | DAE-PROC-03 | 阻塞的库（pybambu 的 paho 线程、ftplib）放进线程池，每台打印机最多占 2 个线程，回调转回事件循环再处理。 |
 | DAE-PROC-04 | 实况转推和截帧用 ffmpeg 子进程（DAE-MED），一个卡死只影响那一路流。 |
-| DAE-PROC-05 | 整个进程挂了由服务管理器拉起：systemd、Windows 服务（WinSW）、Docker `restart: unless-stopped`。命令台账在硬盘上（DAE-STO），重启不会重复执行。 |
+| DAE-PROC-05 | 整个进程挂了由服务管理器拉起：systemd、Windows 服务（WinSW）、Docker `restart: unless-stopped`。发送前落盘命令台账（DAE-STO），重启后不重复调用同一命令的设备发送；崩溃窗口内未知是否已发送也不自动重发。 |
 | DAE-PROC-06 | 以后真需要更强的隔离（某个驱动泄漏内存），再把 printer worker 改成子进程，IF-ADP 接口不变。v1 不做。 |
 
 ## 2. 模块（DAE-MOD）
@@ -35,8 +35,8 @@ platerelay_daemon/
 | --- | --- | --- | --- |
 | DAE-MOD-01 | `link` | wss 连接、挑战认证、心跳、重连退避、和面板的时钟差、消息信封、发件箱收发、按 `id` 去重、按 Schema 校验；MSG-HTTP 的下载和上传客户端 | MSG-AUTH、MSG-ENV、MSG-HB、MSG-HTTP、MSG-SCH-03 |
 | DAE-MOD-02 | `store` | DAE-STO 的全部内容；所有写入走一个写线程 | MSG-ENV-03、MSG-ENV-04、MSG-JOBREF-02、R-CMD-08 |
-| DAE-MOD-03 | `printers` | 拿适配器会话；合并后的快照按 1 次/秒限流发出；编 `bootId` / `seq`；判断系统任务还是外部任务；比较前后两份快照合成 `job.*` 事件并判 `beforeStart`；写结束记录；命令按白名单、过期时间、命令台账执行；维护每台打印机的 `runSeq` 和"看不到打印机"的时段；快照带上 `pendingStarts` 和托盘 `rfidUid`；比较快照合成 `filament.refilled`（R-PRT-28）；对账时提供痕迹 | MSG-SNAPSHOT、MSG-EVT、MSG-CMD-WL、MSG-CMD-TTL、MSG-JOBREF、MSG-RECON、R-PRT-28 |
-| DAE-MOD-04 | `jobs` | 按 DAE-JOB 跑 `job.start`：下载排队 → 下载 → 核对 → FTPS 上传 → 开打前检查（含 `expectedRunSeq`）→ 发起打印 → 开打；开打指令发出后的停止；重启后收尾；传文件期间的停止；任务结束后删 3mf、收延时摄影、拍结束照片 | MSG-CMD-START、F-PRT-10、F-PRT-11、R-CAM-11 |
+| DAE-MOD-03 | `printers` | 拿适配器会话；完整快照按 1 次/秒限流；编 `bootId` / `seq`；持久化普通任务 `jobRef`、`source`、稳定 `runIdentity` 绑定，跨重连去重；只依固件事实合成 `job.*` 阶段和打印结局事件、可确认才判 `beforeStart`；维护 `runSeq`、失去视线时段、`pendingStarts`、托盘 `rfidUid`；按白名单、过期、硬限、预期运行身份及命令台账受理/发送；维护标记不停止连接和上报；提供对账证据 | MSG-SNAPSHOT、MSG-EVT、MSG-CMD-WL、MSG-CMD-TTL、MSG-JOBREF、MSG-RECON、R-JOB-01、R-JOB-04、R-PRT-30 |
+| DAE-MOD-04 | `jobs` | 同一普通任务内跑下载排队 → 下载 → 核对 → FTPS 上传 → 开打前检查（含 `expectedRunSeq`）→ 持久化发起记录 → 一次发送开打；无须订单关联；处理匹配任务的传输中止、运行身份校验后的停止、重启收尾、系统自有文件清理、结束照片及系统所有权范围内的延时摄影；技术失败不合成固件打印失败 | MSG-CMD-START、F-PRT-10、F-PRT-11、R-CAM-11 |
 | DAE-MOD-05 | `media` | 按需拉流转推、JPEG 帧转发、抓拍频率、错峰、单一上传队列 | MSG-MEDIA、MSG-SNAP |
 | DAE-MOD-06 | `discovery` | 被动监听，只听不发，汇总后发 `discovery.report` | F-PRT-12、MSG-DISC |
 | DAE-MOD-07 | `adapter_api` / `adapters` | 见 DAE-ADP | IF-ADP |
@@ -48,46 +48,46 @@ platerelay_daemon/
 | 编号 | 约定 |
 | --- | --- |
 | DAE-ADP-01 | 适配器放在 daemon 包里，跟 daemon 一起安装、一起定版本；v1 不用 entry point，"daemon 版本"就是"驱动版本"（Q251）。有了第二个品牌或社区驱动，再把 `adapter_api` 拆成独立的包。 |
-| DAE-ADP-02 | **适配器只说"这台打印机现在是什么样"**（Q258）：协议收发、增量合并成完整状态、原始状态换算成标准状态（IF-ADP-04 的左列）、HMS 等换算成 `ActiveError`、`deviceBoot`、当前任务名、存储里的文件列表，以及执行 start / stop / 控制这些动作。它不认识 `jobRef`，只认识文件名和任务名。另外回答一个问题：给它一段看不到打印机的时段，它能不能证明这段时间打印机没跑过东西（能证明 / 不能证明）；答不上就按跑过算，`runSeq` 加一（MSG-SNAPSHOT `runSeq`）。拓竹能不能证明等驱动实测。 |
-| DAE-ADP-03 | **业务判断都在核心的 printer worker**：任务名和文件名对文件清单和 MSG-ASSIGN（MSG-JOBREF-02）；合成 `job.started`、`job.finished`、`job.failed`、`job.cancelled`，判 `beforeStart`；`runSeq`；`pendingStarts`；结束记录；`bootId` / `seq`；限流；命令台账和"不再开打"标记。这些规则只写一次，所有品牌共用，一致性测试只测适配器报的状态准不准。 |
+| DAE-ADP-02 | **适配器只说“打印机现在是什么样”**：协议收发、增量合并、原始状态换算、`ActiveError`、`deviceBoot`、可用的固件运行身份、任务名、文件列表，以及一次 start / stop / 控制发送调用。它不认识订单或业务 `jobRef`。设备硬温度/坐标限由适配器声明，越限必拒绝。能否证明失去视线期间未运行、能否确认迟到开打不会再发生、重复/交叉动作如何执行，均需驱动实测，未知就不提供保证。普通动作只报告发送调用结果，不等待物理动作完成。 |
+| DAE-ADP-03 | **业务判断在核心 printer worker**：把可用运行证据绑定到普通任务；同一真实运行重连沿用 `jobRef` / `runIdentity`，不能仅凭名称、保守 `runSeq` 变化重复建任务。固件明确成功/失败才能合成相应事件；未见活动不等于结束。核心维护 `pendingStarts`、结束证据、`bootId` / `seq`、限流、命令台账和不再开打标记；停止发送前复核用户所见运行身份，但固件无条件停止时不宣称端到端原子停止。外部运行只是 `source = EXTERNAL` 的普通任务，未知文件信息和时间留空（R-JOB-01、R-JOB-04、R-JOB-05）。 |
 
 ## 4. 本机持久化（DAE-STO）
 
 | 编号 | 约定 |
 | --- | --- |
 | DAE-STO-01 | 一个 SQLite 文件，Python 自带的 sqlite3，WAL，`synchronous=FULL`（Q252）。 |
-| DAE-STO-02 | 存：发件箱（MSG-ENV-03）、执行过的命令 ID 到过期为止（MSG-ENV-04）、"这个 jobRef 不再开打"标记（MSG-CMD-START）、文件清单（MSG-JOBREF-02）、任务结束记录到面板 `ack`（MSG-RECON）、结束照片待上传记录到面板回 `201`（MSG-HTTP-05，Q319）、每台打印机的 `runSeq`、每条还没结束的 `job.start` 的参数和"发起打印"时间（DAE-JOB）、面板地址和 `daemonId`。 |
-| DAE-STO-03 | 要么都写、要么都不写的放进一个事务：任务结束时的结束记录 + 发件箱里的结束事件 + 清单里"这个 3mf 待删" + 结束照片待上传记录（`jobRef`、拍摄时间、文件路径、sha256；拍照失败也记一条，标明没拍到）。照片 JPEG 在提交事务之前先写到本机目录（写临时文件、fsync、改名），所以重启后要么两样都在、要么都不在。收到 MSG-HTTP-05 的 `201` 才删照片和记录，结束事件被 `ack` 不算（Q319）；收到命令时的命令 ID + 必要的"不再开打"标记，**在执行之前提交**；"发起打印"（`startIssuedAt`）**在发开打指令之前提交**（DAE-JOB-02）。`runSeq` 先写盘再上报。 |
-| DAE-STO-04 | 不进 SQLite：私钥照 MSG-ENR 步骤 3 单独存（Linux / Docker 0600 文件，Windows DPAPI）；访问码由面板经 MSG-ACCESS 交来，单独加密存（Windows DPAPI，Linux / Docker 0600 文件），不进 SQLite、不进日志（INV-07，Q510）；快照只在内存留最新一份；抓拍不落盘（结束照片除外，见 DAE-STO-03）。 |
-| DAE-STO-05 | 不做打印文件缓存：每次派单都重新下载，用完删掉本机的临时文件（Q388，取代 Q255 的按 sha256 缓存）。 |
+| DAE-STO-02 | 存普通发件箱（MSG-ENV-03）、命令 ID / 非秘密受理和发送结果到过期为止（MSG-ENV-04）、当前 `recoveryGeneration`、任务不再开打标记、带系统传输所有权证据的文件清单、普通任务与稳定运行身份绑定及来源、固件确认跳过事实、已受理未确认跳过意图、结束记录到面板 ACK、结束照片待上传记录到 HTTP `201`、`runSeq`、未结束 `job.start` 的非秘密参数和 `startIssuedAt`、面板地址与 `daemonId`。普通发件箱和命令载荷均不得含访问码、短期 HTTP / 摄像头令牌等秘密。 |
+| DAE-STO-03 | 原子提交：任务结束记录 + 普通发件箱结束事件 + **系统自有**清单文件待删标记 + 结束照片待上传记录（`jobRef`、拍摄时间、路径、sha256；拍照失败如实记未拍到）。JPEG 提交前先写临时文件、fsync、改名；收到 MSG-HTTP-05 的 `201` 才删照片和待上传记录，结束事件 ACK 不算。命令 ID、冲突校验后的受理记录及必要的不再开打标记在发送前提交；跳过校验同时计入固件确认与已受理未确认意图，不能并发全跳。`startIssuedAt` 在发送开打前提交（DAE-JOB-02），`runSeq` 和新运行绑定在上报前持久化。运行结束、补关联不改写外部文件所有权。 |
+| DAE-STO-04 | 不进 SQLite / 普通发件箱：私钥按 MSG-ENR 单独存；访问码经 MSG-ACCESS 交来后写专用凭据存储（Windows DPAPI，Linux / Docker 0600 文件），保存成功才 ACK，绝不回显或写日志。HTTP / 摄像头短期令牌只在内存，重连重新签发；含秘密消息不持久化，必要的非秘密消息 ID / 状态可存。快照只在内存留最新一份；抓拍不落盘，结束照片除外（DAE-STO-03）。 |
+| DAE-STO-05 | 不做打印文件缓存：每次面板发起执行都重新下载，用完删本机临时文件（Q388）。外部运行不自动下载打印机文件，补关联订单也不改变这一点。 |
 
 ## 5. 传文件排队（DAE-XFER）
 
 | 编号 | 约定 |
 | --- | --- |
-| DAE-XFER-01 | 一个 daemon 同时最多下载 2 个文件（固定值，Q388），其余排队；往打印机的 FTPS 上传每台各自进行（Q254）。 |
-| DAE-XFER-02 | 进了下载队列就算开始执行：已回 `accepted`、命令 ID 已落盘，不会因排队过期（MSG-CMD-TTL）。CFG-CMD-02 的单次超时从真正开始传起算。 |
+| DAE-XFER-01 | 一个 daemon 同时最多下载 2 个文件，其余是本次普通打印任务的传输排队；往打印机 FTPS 上传每台各自进行。这不是普通动作等物理完成的长队列，停止不排在普通动作后等待完成。 |
+| DAE-XFER-02 | 有效期内受理、命令及流水线记录落盘并进入下载队列后回 `accepted`，不因排队过期（MSG-CMD-TTL）；CFG-CMD-02 单次超时从真正传输开始计。受理不表示已发开打，发送不表示固件执行。 |
 | DAE-XFER-03 | 已删除（Q388：没有缓存，不跳过下载）。 |
-| DAE-XFER-04 | 进度步骤是 `queued` → `download` → `upload`，通过 `command.result.data` 报给面板，前端能显示"排队中"。 |
+| DAE-XFER-04 | 进度 `queued` → `download` → `upload` 经 `command.result.data` 上报；传输中断或失败是技术原因，`outcome` 留空，不能产生固件 `job.failed`。 |
 
 ## 5A. 开打流程（DAE-JOB）
 
-daemon 里一条 `job.start` 的流程（Q422）。面板那边的订单、打印机、任务三个状态机不因此改变。
+一条 `job.start` 对应一次已受理的普通执行，包含为本次执行的文件传输；有无订单不改变流程。外部运行在观察时接入同一任务实体，但不倒补下载/上传流水线、不自动控制（R-JOB-01）。
 
 ```
-收到（命令 ID 落盘）
- → 排队 → 下载 → 上传 → 开打前检查（没在跑任务、runSeq 等于 expectedRunSeq、传文件期间一直看得到打印机）
- → 发起打印（落盘 startIssuedAt）
- → 发开打指令 → job.staged → 之后全看打印机上报
+收到并受理（命令 ID 和流水线落盘）
+ → 本次传输排队 → 下载 → 上传 → 开打前检查（真实状态/清板/安全、expectedRunSeq、未失去视线、当前控制会话和恢复代次有效）
+ → 发起记录（落盘 startIssuedAt，非物理开打时间）
+ → 一次发送开打 → job.staged / 发送结果 → 阶段、打印成功失败只看固件
 ```
 
 | 编号 | 约定 |
 | --- | --- |
-| DAE-JOB-01 | 各个出口：发起打印之前被停止 → `job.cancelled { beforeStart: true }`（`STOPPED_BEFORE_START`）；传输重试用完 → `failed`（`SEND_FAILED`）；开打前检查没过 → `rejected`（`printer_busy` / `printer_used`，MSG-CMD-START）。 |
-| DAE-JOB-02 | **发起打印**：开打前检查通过后，先把这条任务的 `startIssuedAt` 写进 SQLite 并提交，然后才发开打指令。它是"开打指令可能已经发出"的分界线。 |
-| DAE-JOB-03 | **重启后收尾**：daemon 启动时逐条检查没结束的 `job.start`。没有 `startIssuedAt` 的，开打指令一定没发过：删掉传了一半的文件（INV-15），写下"不再开打"，回 `command.result { status: "failed", code: "daemon_restarted" }`，任务以 `SEND_FAILED` 结束，订单回原位（R-DSP-08），不用标记结果。有 `startIssuedAt` 的，说不清发没发出去，不重发、不下结论，照常等打印机上报，对账按 MSG-RECON-02（打印机在跑它 → ①，有结局 → ②，其他 → ③ 标记结果）。 |
-| DAE-JOB-04 | 重启后不自动接着传、接着打。只有适配器能证明重启期间打印机没跑过东西时，接着打才可能通过 `runSeq` 检查；等驱动实测证明拓竹做得到，再考虑加（Q422）。 |
-| DAE-JOB-05 | 开打指令发出后收到停止、打印机又没在跑它：按 MSG-CMD-START（一直看得到且 `runSeq` 没变 → 删文件、回 `beforeStart`；否则只写下不再开打，不发停止给打印机。带 `jobRef` 的停止只在打印机正在跑这个 `jobRef` 时才发，Q425）。 |
+| DAE-JOB-01 | 未发开打前停止 → daemon 证明的 `STOPPED_BEFORE_START` 技术终止；传输重试耗尽 → `command.result failed` / `SEND_FAILED`；开打前检查不通过 → `rejected`（`printer_busy` / `printer_used`）。这些都不写固件成功/失败 `outcome`，有关联订单时才按 R-DSP-08 回原位。 |
+| DAE-JOB-02 | **发起记录**：检查通过后先提交 `startIssuedAt`，再调用一次开打发送。这是“开打指令可能已发出”的分界，不是物理开始时间，也不保证固件受理。 |
+| DAE-JOB-03 | **重启收尾**：逐条检查未结束 `job.start`；无 `startIssuedAt` 则确认未发开打，清理系统自有半成品、持久化不再开打，报 `daemon_restarted` 技术失败，`outcome` 留空，有关联订单回原位。有 `startIssuedAt` 则不重发、不猜结局：同一运行仍在进行则继续观察；固件明确结局则幂等接收；否则保持未知待核对（MSG-RECON）。只有明确非当前运行证据才可释放历史记录当前占用，不人工补成功、失败或“没开打”（R-JOB-05）。 |
+| DAE-JOB-04 | 重启后不自动续传或续打。能否证明失去视线期间未运行仍待实测，不能把未验证能力写成恢复保证。维护不触发重启收尾、不停止已有任务，也不伪造 `connection.down`。 |
+| DAE-JOB-05 | 停止绑定用户所见任务/运行。传输中按 `jobRef` 原子记录不再开打并中止；已观察运行则在面板和 daemon 发送前分别核对 `jobRef` / `expectedRunIdentity`，目标变化或未知就拒绝，不向其他运行发无目标停止。开打可能已发送而未观察运行时，除非有经验证的明确证据能证明未开打且不会迟到开打，否则结局未知；仅删文件不能提供该保证。固件不支持条件停止时，保留校验后到执行间竞态限制，不宣称原子目标停止。 |
 
 ## 6. 媒体（DAE-MED）
 
@@ -119,6 +119,8 @@ daemon 里一条 `job.start` 的流程（Q422）。面板那边的订单、打�
 | DAE-OPS-03 | `platerelay-daemon doctor`：面板能不能连、时钟差、私钥能不能读、ffmpeg 在不在、带不带 libsrt、磁盘剩余、每台打印机 MQTT 和 FTPS 端口通不通。查打印机只做 TCP 连通，不发任何命令。 |
 | DAE-OPS-04 | `platerelay-daemon status`：只读打开 SQLite，显示发件箱积压、最近的命令、每台打印机的连接状态。 |
 
+面板完整加密备份不包含本机 SQLite、程序、私钥、访问码或临时文件，也不碰打印机存储。恢复后的 `welcome` 带新 `recoveryGeneration`：daemon 先原子记录新代次、作废旧代次未发送命令及尚未发开打的流水线，再完成握手；只清理系统自有临时文件。已有 `startIssuedAt` 的任务不重放，也不自动停止真实运行。开打前须复核当前有效控制会话和代次，控制通道断开不继续发新开打。原面板地址与快照登记身份仍适用且本机私钥/配置保留时才能自动认证重连；地址变更需更新配置，daemon 丢失或注册晚于快照需重新注册，本机访问码丢失则重填。重连对账稳定运行身份和固件事实，历史未知仍未知，不能恢复旧命令自动开打（MSG-RECON、R-OPS-05）。
+
 ## 9. 测试（DAE-TST）
 
 | 编号 | 约定 |
@@ -126,6 +128,6 @@ daemon 里一条 `job.start` 的流程（Q422）。面板那边的订单、打�
 | DAE-TST-01 | `adapters/fake` 是一台**模拟打印机**，有完整状态机：收下 start 后走准备、打印、完成，时间可加速；暂停、继续、停止、跳过零件都有反应。脚本可注入：报错、断料、断线、断电重启（`deviceBoot` 变）、开打前失败、固件拒绝、FTPS 传到一半断开（Q260）；第二稿起还要能模拟：断线期间跑了别的任务（测 `runSeq`）、固件自动续料（`filament.refilled`）、RFID 卷和换卷（`rfidUid`）。 |
 | DAE-TST-02 | 回放模式：用录下来的真机报文（X2D 等）测拓竹适配器的状态换算（IF-ADP-08、MSG-SCH-04）。 |
 | DAE-TST-03 | 假面板：按 JSON Schema 收发消息，daemon 的单元和集成测试对着它跑。 |
-| DAE-TST-04 | 崩溃注入：在"命令 ID 写盘"和"真正执行"之间杀进程，重启后断言没执行两次；在"结束记录写盘"之后杀进程，断言重连后补上了事件（DAE-STO-03、R-CMD-08）；在"发起打印"前后各杀一次进程，断言前者以 `SEND_FAILED` 回原位、后者不重发开打（DAE-JOB-03）。 |
+| DAE-TST-04 | 崩溃注入设计：命令 ID 写盘后、设备发送前后杀进程，断言不重复发送；结束记录提交后重启应补事件；发起记录前后重启，前者是 `outcome` 留空的技术失败、后者不重发开打且不伪造结局。另覆盖同一运行重连去重、已受理跳过意图并发保护、过时外部运行停止拒绝、访问码保存成功前不 ACK、秘密不进普通发件箱、备份恢复作废未完成命令。上述是待实现测试要求，本轮未运行。 |
 | DAE-TST-05 | 面板联调用真 daemon + fake 适配器，可以起多台模拟打印机；面板那边不另写假 daemon，只有一条代码路径。 |
 | DAE-TST-06 | 真机上的控制命令只在用户开发驱动、当时明确同意时才验证（项目开发规则）。 |

@@ -1,6 +1,6 @@
 # 2.2 · HTTP 接口约定
 
-> 属于 [文档 2](README.md)。编号 `API-`。每个接口的具体定义在 [openapi.yaml](../../../packages/shared/schema/openapi.yaml)（Q150，放在 `packages/shared/schema/`），本文只写所有接口共同遵守的约定。
+> 属于 [文档 2](README.md)。编号 `API-`。现有接口具体定义在 [openapi.yaml](../../../packages/shared/schema/openapi.yaml)；本轮设计尚未同步契约代码，差异见 [README](README.md#和现有代码的差异)。下面的通用约定及新增设计动作不能被解释为现有契约已经具备该能力。
 
 ## 1. 基本
 
@@ -32,7 +32,7 @@
 | API-PERM-01 | openapi.yaml 里每个操作都有 `x-permission`，值是文档 1 §2.2 的一个权限节点，或者下面三个特殊值之一。CI 遍历代码里的路由，没有声明的、和 openapi.yaml 不一致的都失败（F-API-02）。 |
 | API-PERM-02 | 特殊值：`public` = 谁都能调（登录、注册、初始化向导）；`guest` = 访客也能调，但受开关约束（API-AUTH-03）；`authenticated` = 登录就行（个人设置、自己的通知）。 |
 | API-PERM-03 | 一个操作要求"自己的或者有某权限"时写成 `x-permission: [order:cancel:own, order:cancel:any]`，表示满足任意一个即可；`:own` 由服务端按订单所有者判断。 |
-| API-PERM-04 | 字段按权限裁剪：schema 里标了 `x-requires: <权限节点>` 的字段，没有这个权限的人收到的响应里**没有这个字段**（不是 `null`）。比如订单的文件名对没有 `order:view:any` 的人隐藏（R-VIS-01）；概况卡片上当前任务的文件名要 `overview:filename:view`，访客要 CFG-UI-02 打开（R-VIS-02）。 |
+| API-PERM-04 | 字段按权限裁剪：schema 标 `x-requires: <权限节点>` 的字段，无权限时响应中省略而非置空。概况默认公开、可配置需登录；当前订单申请人/原文件名按原展示设置（R-VIS-01/02），非操作员/管理员不能由卡片进入打印机详情。不新增登录后隐私分层；无订单/外部任务的内部文件和操作者不得向普通用户展示。 |
 | API-PERM-05 | 看不到的东西返回 404，不返回 403，免得暴露"它存在"。比如申请者查别人的订单。只有"看得到但不能做"才返回 403。 |
 | API-PERM-06 | 被拒绝的写请求也记审计，`result = DENIED`。 |
 
@@ -70,9 +70,9 @@
 | 403 | `origin_rejected` | CSRF 检查没过（API-AUTH-02） |
 | 404 | `not_found` | 不存在或看不到 |
 | 409 | `state_conflict` | 预期状态对不上（API-CONC-02），`params.current` 是当前状态 |
-| 409 | `job_mismatch` | 停止、跳过零件带的 `expectedJobId` 不是现在的当前任务（Q313），`params.currentJobId` |
+| 409 | `job_mismatch` | 停止、跳过零件带的 `expectedJobId` 或预期设备 `expectedRunIdentity` 不匹配当前运行；外部停止也必须绑定运行身份（API-CONC-02） |
 | 409 | `version_conflict` | 版本号对不上（API-CONC-01），`params.currentVersion` |
-| 409 | `idempotency_key_reused` | 同一个幂等键带了不同的请求体（API-IDEM-04） |
+| 409 | `idempotency_key_reused` | 同一幂等键的目标/语义参数/内容指纹不同（API-IDEM-04） |
 | 409 | `idempotency_in_progress` | 同一个幂等键的上一个请求还没处理完 |
 | 409 | `printer_unreachable` | 打印机的 daemon 不在线，命令发不出去 |
 | 409 | `printer_not_available` | 打印机不是可用（工作、异常、待清板）或已停用，不能派单（R-DSP-15，Q233、Q396），`params.state`、`params.reasons`（异常原因列表），停用时 `params.state` 为 `DISABLED` |
@@ -86,9 +86,8 @@
 | 422 | `revision_limit_reached` | 修改次数用完（R-VER-09） |
 | 422 | `order_dispatched` | 订单已派单，不能修改或取消，请操作员先停止（R-VER-04、R-CAN-03） |
 | 422 | `order_started` | 订单已经开始打印或之后，不能修改或取消（R-VER-08、R-CAN-04），`params.current` 是当前状态 |
-| 422 | `reprint_not_allowed` | 失败订单不能重打（R-PRT-09），`params.reason`：`ARCHIVED` 归档过、`DECLINED` 已标为不重打（不看申请者账户是否停用，Q415） |
-| 422 | `skip_all_parts` | 跳完没有剩下的零件（全跳等于停止） |
-| 422 | `archive_blocked` | 还有已派单或打印中的订单，不能归档（R-ARC-01），`params.orderIds` |
+| 422 | `reprint_not_allowed` | 只有失败、待入库且符合 R-PRT-09/10 的订单能由操作员、管理员重打；过期文件、已标不重打等拒绝，不再有 v1 归档阻止原因 |
+| 422 | `skip_all_parts` | 申请者的请求与已确认跳过及已受理未确认意图合计将全跳，须原子检查；有停止权限者按对应停止/全跳规则处理 |
 | 422 | `rule_violation` | 其他违反业务规则、前端不需要单独文案的情况，`detail` 写明是哪条限制 |
 | 428 | `idempotency_key_required` | 写请求没带幂等键 |
 | 429 | `rate_limited` | 限频，带 `Retry-After` |
@@ -103,20 +102,22 @@
 | --- | --- |
 | API-IDEM-01 | 所有 `POST`、`PUT`、`PATCH`、`DELETE` 都必须带 `Idempotency-Key` 请求头，没带返回 428。例外：`/auth/login`、`/auth/logout`、`/stream`。 |
 | API-IDEM-02 | 键由客户端生成（UUID），一次用户意图一个键；网络重试、用户连点都用同一个键。8–128 个字符。 |
-| API-IDEM-03 | 服务端按"调用者 + 方法 + 路由模板 + 键"记下第一次的状态码和响应体，保存 24 小时（E-IDEM）。24 小时内同一个键再来，直接返回原结果，响应头带 `Idempotent-Replayed: true`。 |
-| API-IDEM-04 | 同一个键带了不同的请求体（按规范化 JSON 的哈希比较），返回 409 `idempotency_key_reused`。 |
+| API-IDEM-03 | 服务端按“调用者 + 方法 + 路由模板 + 键”保存首次状态码和响应 24 小时（E-IDEM），并核对 API-IDEM-04 的完整指纹；只有相同指纹才能返回原结果并带 `Idempotent-Replayed: true`。不能因路由模板相同把另一资源的请求当成重试。 |
+| API-IDEM-04 | 请求指纹包括具体目标路径（含资源 ID）、语义查询参数、内容类型和请求内容。JSON 用规范化内容；multipart 用每个文件的内容哈希及全部语义字段，不只比较 JSON 或文件名。同一键不同指纹返回 409 `idempotency_key_reused`。 |
 | API-IDEM-05 | 第一次请求还在处理时又来一个，返回 409 `idempotency_in_progress`，客户端稍后重试。 |
 | API-IDEM-06 | 5xx 和 429 不记，重试时重新执行；其他 4xx 记下来，重试拿到同样的错误。 |
 | API-IDEM-07 | 幂等记录和业务写入在同一个事务里提交，不会出现"做了但没记"或"记了但没做"。 |
+
+访问码转交、短期摄像头令牌和加密备份密码等秘密不写幂等响应或普通发件箱；只保存非秘密的受理/投递状态，不能靠重放响应泄露秘密。需要重新签发的短期令牌按专用会话流程处理（E-CMD、IF-SEC）。
 
 ## 6. 并发
 
 | 编号 | 约定 |
 | --- | --- |
 | API-CONC-01 | **编辑冲突**（Q139）：可编辑的资源（E-GEN-04）在响应里带 `version`，保存时请求体必须带上读到的 `version`；不一致返回 409 `version_conflict`，响应里带当前版本的完整内容，前端提示"已被别人修改"。 |
-| API-CONC-02 | **状态转换**（Q138）：订单和打印机的转换接口，请求体必须带 `expectedStatus`（订单）或 `expectedState`（打印机），就是界面上看到的状态。服务端加行锁后比较，不一致返回 409 `state_conflict`。这样两个人同时点"通过"和"驳回"，后到的那个会失败，而不是覆盖。针对某一次打印的命令（停止、跳过零件）还要带 `expectedJobId`，锁行后和状态一起比较，对不上返回 409 `job_mismatch`，免得晚到的请求落到下一单上（Q313）。 |
+| API-CONC-02 | **状态转换**（Q138）：订单/打印机转换请求带用户所见 `expectedStatus` / `expectedState`，服务端行锁后核对，不符返回 409。任务动作带 `expectedJobId`；所有停止（含外部来源）还必须绑定预期设备运行身份 `expectedRunIdentity`，面板受理和 daemon 发送前复核，晚到或运行变化返回 `job_mismatch`。尚在传输的面板任务按 `jobRef` 绑定该次执行。固件不支持条件停止时不宣称端到端原子。入库/清板须带所见最近结束任务身份，只在它仍是当前待清板对象时联动释放，不得释放别的任务。 |
 | API-CONC-03 | 每个转换接口可能触发的文档 1 转换编号（如 `S-ORD-T02`）列在 [api-rules.md](api-rules.md)；openapi.yaml 在代码目录里，不写文档编号。 |
-| API-CONC-04 | 队列相关的写操作（审核通过、派单、拖拽、修改后退、重打）在同一把排队锁下执行，保证排序值不打架。 |
+| API-CONC-04 | 队列写操作（提交分配顺位、首次通过、派单、调序、修改后退、重打、排序政策切换）使用同一排队锁；无待审核/排队订单才能切换 CFG-QUE-10。补关联还锁目标订单/任务/打印机，原子核对通过版本、排队状态、文件匹配、当前执行唯一性（R-JOB-03/04）。 |
 
 ## 7. 分页、排序、筛选
 
@@ -132,8 +133,8 @@
 | 编号 | 约定 |
 | --- | --- |
 | API-ASYNC-01 | 会发命令给打印机的接口（派单、停止、处理报错、设备控制、跳过零件、刷新）只负责"记下请求并发出命令"，返回 `202 Accepted` 和命令 ID（E-CMD）。 |
-| API-ASYNC-02 | 返回 202 时，业务状态不变，不进入打印机确认后才能进的状态（P-01）。真正的结果通过实时推送（API-RT）和打印机上报到达。 |
-| API-ASYNC-04 | 没有命令锁，接口不因"上一条命令还没结果"拒绝（Q243）。按钮能不能点由前端按打印机上报的状态和 IF-ADP-05 决定，服务端按同一张表校验，不符返回 409 `state_conflict`。daemon 回报失败时推 `command.updated`，前端原样显示固件给的原因（R-PRT-15）。`pendingCommand`、`pendingStop` 已删除（Q243）。 |
+| API-ASYNC-02 | 202 表示已受理，不表示设备执行完成。受理打印会创建普通任务并占用该次执行（含传输）；订单/任务后续物理阶段只按固件事实推进，不靠 202 推断打印已开始或成功。 |
+| API-ASYNC-04 | 不建物理完成等待队列，不因普通命令未物理完成让停止排队。按钮按固件状态和 IF-ADP-05，服务端执行同样校验；有冲突的受理校验与命令记录须原子完成，跳过零件同时计已确认状态和已受理未确认意图，不能并发绕过申请者权限边界。daemon 持久去重同一命令 ID，只调用一次设备发送并返回发送结果；已发送不等于已执行，失败经操作人自己的 `command.updated` 反馈。 |
 | API-ASYNC-03 | 打印机的 daemon 不在线时直接返回 409 `printer_unreachable`，不排队等它上线；命令有效期见 MSG-CMD-TTL。 |
 
 ## 9. 实时推送
@@ -141,12 +142,12 @@
 | 编号 | 约定 |
 | --- | --- |
 | API-RT-01 | 浏览器用一条 Server-Sent Events 连接：`GET /api/v1/stream`（Q151、Q161）。只需要服务端往下推，SSE 自带断线重连，过代理也简单。 |
-| API-RT-02 | 事件类型：`printer.updated`、`order.updated`、`queue.changed`、`todo.changed`、`notification.created`、`command.updated`、`command.sent`、`printer.presence`、`stream.opened`、`file.checked`、`snapshot.updated`、`resync`。`snapshot.updated` 只带 `{ printerId, capturedAt }`，不带图片。 |
+| API-RT-02 | 事件类型：`printer.updated`、`order.updated`、`queue.changed`、`todo.changed`、`notification.created`、`command.updated`、`printer.presence`、`stream.opened`、`file.checked`、`snapshot.updated`、`resync`。`snapshot.updated` 只带 `{ printerId, capturedAt }`，不带图片；不广播他人的点击/命令动作。 |
 | API-RT-03 | 事件内容是变化后的那个资源的完整视图（和对应 GET 接口返回的一样，按权限裁剪过），不是差量，前端直接替换。`queue.changed` 和 `todo.changed` 只是提示，前端收到后重新拉列表。 |
-| API-RT-04 | 服务端按连接者的权限过滤：申请者只收到概况、自己的订单和自己的通知；访客只收到概况里的打印机。权限按连接时算；用户被停用或改角色时服务端立刻断开他的连接（API-AUTH-04，Q235）。 |
+| API-RT-04 | 按连接权限过滤：申请者收到概况、自己的订单和通知，访客只收概况允许的打印机视图；`command.updated` 仅反馈给发起操作的会话，不作为他人点击广播。停用或改角色即断开连接，重连按新权限裁剪（API-AUTH-04）。 |
 | API-RT-05 | 同一台打印机的 `printer.updated` 最多每秒一条（Q142）。 |
 | API-RT-06 | 每个事件带递增的 `id`。断线重连时浏览器带 `Last-Event-ID`，服务端补发最近 5 分钟内的，按重连时的权限过滤（不是断线前的，Q235）；超过了发一个 `resync`，前端重新拉全部数据。 |
-| API-RT-07 | 打印机详情页的在场提示（R-VIS-10、R-CMD-10，Q245）：SSE 连接建立后服务端先发一条 `stream.opened { streamId }`；详情页打开时前端每 20 秒调一次 `putPrinterPresence`，带这个 `streamId`，离开时 `deletePrinterPresence`；45 秒没续上就算离开。在场名单只放在服务端内存，不进数据库，重启清空。名单变了给正在看这台打印机详情的人推 `printer.presence { printerId, viewers: [Person] }`，前端去掉自己的会话后显示"另有 N 人在看"。只有对这台打印机有 `printer:operate` 的人会被计入、会收到。控制或设定值命令发出时给同一批人推 `command.sent { printerId, commandId, kind, actor: Person, at }`，前端显示"<名字> 刚刚点了<命令>"，最多 10 秒。用户被停用或改角色时他的连接被断开（API-AUTH-04），在场记录一起去掉。 |
+| API-RT-07 | 打印机详情在场提示（R-VIS-10）：SSE 建立后先发 `stream.opened { streamId }`；详情每 20 秒调用 `putPrinterPresence` 带此 ID，离开时 `deletePrinterPresence`，45 秒未续则离开。名单只放内存，仅计对该机有 `printer:operate` 的详情连接，变化时向这些连接推 `printer.presence { printerId, viewers: [Person] }`，客户端排除自己的会话，仅提示“另有 N 人在看”。停用/改角色即断开并移除在场记录。不推“某人刚刚点了某命令”；操作人自身反馈、审计和正常状态更新保留。 |
 
 ## 10. 文件和摄像头
 
@@ -195,7 +196,7 @@ openapi.yaml 按下面的分组（tag）组织：
 | pickup | `/pickup/*` | R-PCK |
 | overview | `/overview`、`/resources`、`/todo` | F-UI-01、R-SUB-11 |
 | catalog | `/catalog/*` | §9.2 耗材目录 |
-| admin | `/users/*`、`/invites/*`、`/daemons/*`、`/form`、`/settings/*`、`/audit`、`/archive` | §9 |
+| admin | `/users/*`、`/invites/*`、`/daemons/*`、`/form`、`/settings/*`、`/audit` | §9；归档仅后续，不属 v1 |
 | notifications | `/notifications/*` | R-NTF |
 | stream | `/stream` | API-RT |
 
@@ -211,3 +212,15 @@ Q511。面板一般放在反向代理后面（自带的 Caddy，或者已有的 
 | API-DEPLOY-04 | 自带 Caddy 可选：安装脚本先问"已有反向代理吗"。没有就启用 compose 的 `caddy` profile 并问域名；有就只把面板端口绑到 `127.0.0.1`，打印一段 Nginx 配置。也提供非交互参数。 |
 | API-DEPLOY-05 | 自己配 Nginx 时要做到：透传 `Host` 和 `X-Forwarded-*`；WebSocket 升级；SSE 不缓冲、超时放长；`client_max_body_size` 不小于上传上限（API-FILE-01，默认 200 MB）；实况的 WHEP 和 LL-HLS 路径也要代理。部署文档给出自带 Caddy 和自配 Nginx 两份完整配置。 |
 
+
+## 15. 尚未同步契约的设计动作
+
+以下描述本轮 v1 目标，不分配虚构的现有 `operationId`；具体路径、请求/响应 schema 必须在后续契约代码同步时定义（R-JOB-*、R-PRT-30、R-OPS-05）。
+
+- **统一打印入口**：操作员、管理员在打印机详情选择合格订单（自动带当前审核通过版本/盘并关联），或上传 `.gcode.3mf` 发起无订单打印；两者均先解析、复核安全/占用/清板，受理才创建普通任务，维护下明确选择仅越过维护标记。不新增纯 `.gcode`。
+- **任务查询、零件与补关联**：所有来源共用任务视图，订单/版本/已知文件/物理时间可空；零件清单和已跳过状态取任务，不复制“实际零件”到订单。任务进行中/结束后可关联仍排队且已通过、无另一活跃任务的订单，实际文件对应通过版本。系统可核对则自动核对，外部未知内容可由操作员确认并记录人/时间/依据；不是补做系统安全复核。只映射已有阶段/已知结局，不开打、不重放扣料/照片等副作用，不改变外部文件所有权。
+- **独立维护标记**：维护的读写与真实异常分开；不下线、不停已有任务，仍按能力/真实状态提供上报、摄像头及控制；维护本身不发异常告警。
+- **重打、入库与清板**：失败/待入库订单可直接由操作员、管理员用原文件安排重打，不先改判失败，不增申请者修改次数、不检查新提交上限，但排队后如实计数。回原排序值，新执行新任务，原结果不改。入库只选固定空格位、照片、清板，不手填格位；满格先扩真实布局，一格一单。仅当前最近任务仍待清板时联动释放；离线等真实异常只登记入库、不清异常/维护。无订单任务只清板、不入库。
+- **完整备份导出与恢复**：保留管理员手动导出和可配置定时备份，同产单个加密 ZIP（IF-STO、IF-SEC）。包内实际包含一致性数据库快照、仍需保留的 S3 对象、必要配置与解密材料、版本/清单/哈希；不能只导出引用或下载链接。面板自动只读拉取对象，任何必需对象缺失/哈希错/下载失败均失败。备份密码独立另存，不写包中、日志、命令行或普通持久载荷；不能依赖原机唯一主密钥才能解密。恢复连接目标桶由新部署提供，恢复前验证完整性，恢复后作废全部未完成命令、先离线再对账且不自动开打。daemon 程序/私钥/访问码/临时文件、打印机外部存储排除；原 daemon 地址和备份内注册身份仍有效时才可自动重连，其他情况需更新地址或重新注册/提供访问码。不新增远端备份目的地管理。
+
+人工填写任务结局、特殊线下打印、入库改判失败、手动接管均已删除；旧契约中的相关操作不是这些新动作的兼容别名。归档设计保留在后续，不作为上述 v1 动作前提。
