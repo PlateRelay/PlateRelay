@@ -17,7 +17,7 @@ export function ThemeToggle({ size = 40, className }: { size?: 40 | 44; classNam
       onClick={() => setTheme(nextTheme(theme))}
       aria-label={label}
       title={label}
-      className={cn("grid flex-none place-items-center rounded-full bg-card text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring", size === 44 ? "size-11" : "size-10", className)}
+      className={cn("grid flex-none place-items-center rounded-full bg-card text-foreground focus-visible:outline-2 focus-visible:outline-ring", size === 44 ? "size-11" : "size-10", className)}
     >
       <Icon className="size-5" strokeWidth={2} aria-hidden />
     </button>
