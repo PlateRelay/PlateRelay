@@ -20,7 +20,7 @@
 
 - 每个品牌一个目录：`platerelay_daemon/adapters/<brand>/`，接口和类型在 `platerelay_daemon/adapter_api/`。适配器跟 daemon 一起安装、一起定版本，v1 不用 entry point（Q251、DAE-ADP-01）。`adapters` 只能 import `adapter_api`，CI 用 import-linter 检查。
 - 品牌库的类型（比如 pybambu 的对象）不越过适配器边界（F-PRT-01）：适配器对外只用本节定义的类型。
-- 适配器只报"这台打印机现在是什么样"，不认识 `jobRef`；系统任务 / 外部任务的判断、`job.*` 事件的合成、`beforeStart` 都在 daemon 核心（Q258、DAE-ADP-02、DAE-ADP-03）。
+- 适配器只报“这台打印机现在是什么样”，不认识 `jobRef`；面板和外部来源的运行关联、`job.*` 事件、`runIdentity` 和 `beforeStart` 在 daemon 核心处理。来源不产生特殊任务类型；不知道的输入、操作者或物理时间留未知（R-JOB-01、Q515、DAE-ADP-02、DAE-ADP-03）。人工订单处置由面板按 R-PRT-31 执行，不增加适配器人工结果调用。
 - 适配器有"只读模式"：打开时拒绝一切会改变打印机状态的调用，抛 `ControlNotAllowed`。开发和调试默认打开（项目开发规则：除非用户在开发驱动时明确同意，否则不发控制命令）。
 
 ### IF-ADP-02 静态描述
@@ -76,15 +76,15 @@ class PrinterSession(Protocol):
 
     def events(self) -> AsyncIterator[DriverEvent]: ...  # 只有设备层面的变化（连接、状态、报错、存储）；
                                                           # job.* 由 daemon 核心比较快照合成（Q258）
-    async def snapshot(self) -> DeviceSnapshot: ...       # 合并后的完整状态；daemon 转成 MSG-SNAPSHOT
+    async def snapshot(self) -> DeviceSnapshot: ...       # 合并后的完整状态；daemon 转成 MSG-SNAPSHOT，不保证这是新收到的设备报告
     async def refresh(self) -> None: ...                  # 只读，拓竹 = pushall（R-PRT-12）
     async def ran_during_gap(self, since: datetime) -> bool | None: ...  # 看不到打印机的这段时间它跑没跑过东西；
                                                           # None = 证明不了，核心按跑过算，runSeq 加一（DAE-ADP-02）
 
     async def upload(self, local_file: Path, remote_name: str) -> RemoteFile: ...  # FTPS 等；重试由核心管（MSG-CMD-START）
     async def start(self, job: StartJob) -> CommandResult: ...      # 只发开打指令，文件已在打印机上
-    async def stop(self) -> CommandResult: ...                      # 停当前任务；核心先确认当前任务就是那个 jobRef（Q258）。
-                                                                    # 准备中和打印中都用它；没有单独的撤回（Q203、Q207）
+    async def stop(self) -> CommandResult: ...                      # 发送停止当前设备运行；核心先核对预期 jobRef/runIdentity，外部也必须核对。
+                                                                    # 固件不支持条件停止时无法保证核对与固件执行端到端原子。
     async def skip_parts(self, part_ids: list[int]) -> CommandResult: ...
     async def resolve_error(self, error_id: str, action: StandardErrorAction) -> CommandResult: ...
     async def control(self, action: str, args: dict) -> CommandResult: ...   # action 必须在 ControlSpec 里
@@ -114,15 +114,19 @@ class Discovery(Protocol):
 | --- | --- |
 | `OFFLINE` | 挂异常原因 `OFFLINE`，不论原来在什么状态（Q399） |
 | `NOT_READY`、`BUSY` | 不改状态，显示原因"打印机忙"；可用时派单拒绝（Q184、P-05） |
-| `IDLE` | 不改状态；工作（外部）时 → 待清板（S-PRN-T21） |
-| `PREPARING`、`PRINTING` | 我们的任务：任务阶段准备中 / 打印中（§4A），打印机仍是工作。别人的：外部任务（R-PRT-11） |
+| `IDLE` | 不能据此判任务成功或失败。核心须结合报告新鲜度、现场确认及旧启动请求作废事实，按 R-JOB-05、R-PRT-31 收束旧未知记录；原结果仍未知，清板要求不变 |
+| `PREPARING`、`PRINTING` | 对应普通任务阶段；没有匹配的已知运行则以外部来源建立普通任务，按运行身份去重 |
 | `PAUSED` | 任务阶段暂停中，原因 `USER`；打印机仍是工作 |
 | `ERROR_PAUSED` | 任务阶段暂停中，原因 `ERROR` 或 `RUNOUT`；挂异常原因 `ERROR` |
-| `FINISHED`、`FAILED`、`CANCELLED` | 只在**进入**这个状态时（上一次报的不是它）结束任务 → 待清板（INV-01），订单按事件走。拓竹打完后一直停在 FINISH，清完板也不变，所以停留在这个状态不算新事件；清板后不会被它拉回待清板 |
-| `FAULT` | 挂异常原因 `ERROR`；订单不自动判失败（P-03），等打印机确认或标记结果 |
+| `FINISHED`、`FAILED`、`CANCELLED` | 首次可靠确认属于同一次运行的固件终态时结束该任务，按 INV-01 待清板并映射订单；重连后的同次终态也要按持久记录去重，不要求必须亲眼观察状态边沿。拓竹打完后一直停在 FINISH，停留不算新结束，清板后不会因此再次待清板。已人工处置订单的旧未知任务晚到同次结果时只补历史，不回推订单、不改变当前打印机状态或重新触发待清板，也不影响新任务 |
+| `FAULT` | 挂异常原因 `ERROR`；不自动判打印失败，缺固件结束事实保持未知，不提供人工填写任务结果入口。订单业务出口另见 R-PRT-31 |
 | `UNKNOWN` | 不改状态，记日志 |
 
 准备中、打印中、暂停中、子阶段都只是任务进度，第二稿不再是打印机状态（文档 1 §4，Q396）。
+
+对账先读 daemon 持久结束记录，以及能匹配同次运行的固件末次终态；只有已实测验证可用的历史查询才能作为补充来源。不新增一个假定所有机型都支持的历史接口。仓库目前证实 X2D 的末次任务状态可保留到下一任务，重启后 MQTT 任务字段会清空；本机跨重启查询多次任务历史的能力尚未证实，不能据此宣称拓竹没有固件历史 API。Studio 云历史和 Farm Manager 软件侧记录也不是 LAN 历史查询能力的证据（Q517）。
+
+`snapshot()` 的缓存和 `ran_during_gap()` 的判断都不能单独证明旧任务成功、失败或已经不再继续。未知跟踪收束仅接受 R-PRT-31 的两种情况，来源写入 E-JOB 的 `closure_evidence`：当前可信的新鲜报告明确是另一执行；或者当前真实报告为空闲，且操作员确认现场旧执行不再继续。两者均须确认仍可能开打的旧待执行请求及流水线全部已取消或失效，并持久保证不会再发；已实际发送的开打不重放，不伪造为取消或未开打。没有待执行请求时核实台账即可，不为人工订单处置另发停止。同次准备、打印或暂停仍在上报时不受理；旧快照、超时、同名文件、掉线或相似时间均不能释放。原记录可 `ENDED`，但 `outcome` 仍为空，不伪造物理 `ended_at`；清板另按现有机制处理。
 
 ### IF-ADP-05 设备控制的通用状态规则
 
@@ -135,7 +139,7 @@ class Discovery(Protocol):
 | `light` | 联系得上就行 |
 | `temperature`、`fan` | 联系得上就行（R-ARB-08：有任务时也能调温度） |
 | `speed` | 打印中、暂停中 |
-| `stop` | 准备中、打印中、暂停中（要二次确认，F-PRT-05）；外部任务不带任务 ID（Q326） |
+| `stop` | 准备中、打印中、暂停中（要二次确认）；所有来源必须绑定用户所见预期运行身份，核心发送前复核，不允许无目标停止 |
 | `pause` | 打印中；准备中（打印机报了准备中之后，传文件期间不行，Q310） |
 | `resume` | 暂停中且原因是 `USER`（准备阶段的暂停也算，Q240、Q310）；恢复后准备阶段回准备中，不提前算开打；报错和断料的继续走"处理报错"（R-PRT-14） |
 | `filament` | 没在跑任务（空闲、停在打印完成 / 失败 / 已取消） |
@@ -144,7 +148,7 @@ class Discovery(Protocol):
 | `tray`（改料位耗材信息，设定值） | 联系得上就行；在跑任务时，当前任务正在用的料位不行；RFID 料位和空料位不行（R-DSP-14，Q348） |
 | `auto_refill`（自动续料开关，设定值命令，R-PRT-28） | 联系得上就行；字段等驱动实测（Q408） |
 
-离线时所有命令都发不出去。按钮只看打印机**上报的**状态，不看"预计会变成"的状态，也没有命令锁（INV-16，Q243）：这张表就是所有机型共用的那一张。
+离线时所有命令都发不出去；维护标记不等于离线或异常，不强制断开，控制仍看真实上报状态和能力。上表不是物理完成队列：普通命令只追踪有效期内送达与设备发送结果，不等待物理完成，不用固定延时猜完成。有冲突的受理校验与记录须原子化，跳过校验须合并已确认及已受理未确认意图，停止不能排在普通动作后等它物理完成（Q522、Q524）。
 
 ### IF-ADP-06 对照 Moonraker（F-PRT-02）
 
@@ -197,7 +201,16 @@ interface ObjectStore {
 | `end-photos/{jobId}.jpg` | 结束照片（R-CAM-11） | 永久保留（Q217） |
 | `timelapses/{jobId}/{part}` | 延时摄影 | CFG-FIL-02 |
 | `avatars/{userId}` | 头像 | 换头像时 |
-| `exports/{archiveId}.zip` | 归档导出 | 管理员手动删 |
+| `exports/{archiveId}.zip` | 后续归档导出，非 v1 完整备份 | 后续设计 |
+
+### 完整备份与对象一致性（R-OPS-05）
+
+- 手动导出、可配置定时备份、迁移前备份生成同一格式的**单个加密 ZIP**，不是数据库导出包、普通 ZIP 或一组下载链接，不新增远端备份目的地管理。
+- 先取得数据库一致性快照和对应对象清单。面板用 `get` 自动只读拉取快照仍需保留的实际对象：未过期模型、永久保留的元数据及预览、入库及结束照片、未过期延时摄影，以及恢复所需的其他被引用对象；不要求管理员逐个下载。导出期间保留清单对象，不能让并发清理或覆盖破坏一致性。
+- ZIP 含数据库快照、对象实际字节、对象键映射、必要部署配置及恢复解密材料，另含格式版本、应用版本、数据库版本、文件清单、大小和哈希。必需对象缺失、下载失败、大小或哈希不符即整次备份失败，不能报告可恢复成功。快照已记录过期且不需保留的模型不要求补回，不把打印机外部存储纳入对象拉取。
+- 独立备份密码由管理员另存，仅通过受保护的输入或秘密存储交给导出、定时备份流程，不进入包内、日志、命令行、普通请求持久载荷或发件箱。恢复所需配置秘密和解密材料仅在加密包内保护；包的解密不得依赖仅存原机的主密钥（IF-SEC、Q529）。
+- 恢复先验证密码、版本兼容、清单完整性和各文件哈希，再恢复到新部署提供连接的目标桶，不依赖原桶或已失效签名链接；恢复不向打印机存储上传或删除文件。缺必需对象或材料不能宣称完整恢复。
+- daemon 程序、私钥、打印机访问码和本机临时文件不备份。数据库中的 daemon 公钥注册身份可随快照恢复；原地址和身份仍有效才自动认证重连，否则更新地址、重新注册或填写访问码。恢复所有未完成命令作废、不重发，打印机先离线再对账，不自动开打（E-MIG-08）。
 
 ## 3. 文件解析与安全校验（IF-PARSE）
 
@@ -217,9 +230,9 @@ type Finding = { check: SafetyCheck["id"]; code: string; plate?: number; detail:
 ```
 
 - 跑在 worker 线程池里，不阻塞请求（F-SUB-02）。
-- 限值 = 适配器的 `SafetyLimits`，再用系统设置收紧（只能更严，F-SUB-03）。一个文件对应多个开放机型时，按文件里写的机型取限值。
-- 每条 `Finding` 的严重程度按 CFG-SUB-01 算：拒收 / 警告 / 忽略。`structure`、`dangerous` 固定拒收。
-- 派单时用同一套检查、按当前限值对这台打印机再跑一次（R-DSP-04）。
+- 限值 = 适配器的 `SafetyLimits`，组织设置只能收紧。温度或坐标超过设备硬限必须拒绝，不能降为警告、忽略或靠人工说明绕过（INV-11、Q526）。
+- 元数据一致性、组织额外收紧阈值等可配置项按 CFG-SUB-01 决定拒收、警告或忽略；结构、危险指令及设备硬限始终拒收。
+- 关联订单的派单与直接文件打印用同一套检查，按当前设备限值复核（R-DSP-04、R-JOB-02）。人工映射只能改建议，不能绕过物理限制、安全硬约束或配置为拦截的检查；仅警告级偏差可明确选择并填原因，默认申请者可见。
 - 解析加固（Q327）：
   - 流式读压缩包，不解压到磁盘。
   - 条目路径白名单：只认 `Metadata/`、`3D/`、`[Content_Types].xml`、`_rels/` 等已知位置，含 `..`、绝对路径、符号链接的条目算结构损坏。
@@ -237,7 +250,7 @@ interface CaptchaProvider {
 }
 ```
 
-一次挑战只能验一次，5 分钟过期。发短信或邮件验证码之前必须先过（R-ACC-02）。
+一次挑战只能验一次，5 分钟过期。短信验证码发送前必须通过人机验证（R-ACC-02）；邮件验证码按 CFG-ACC-03 配置决定（R-ACC-03），不一律强制。
 
 - **内置（默认，Q506）**：ALTCHA 式工作量证明。面板签发带签名、5 分钟过期、只能用一次的挑战；浏览器在 0 到上限之间找出让 SHA-256 命中的数。上限默认 150 000，只能在服务端配置里改，不进设置页。浏览器开两个预热的 Worker 分段求解；没有 Worker 时单线程。WebCrypto 只在安全上下文（https、localhost）里有，所以必须带纯 JS 或 WASM 的 SHA-256 兜底，用 http 加局域网 IP 打开面板也能用。
 - **外部**：Turnstile、reCAPTCHA、hCaptcha，或自定义（脚本地址、校验地址、令牌字段名、site key、密钥）。策略交给提供商。
@@ -305,12 +318,14 @@ interface MappingSuggester {
 
 interface WaitEstimator {
   /** R-QUE-04：只给区间。 */
-  estimate(input: { position: number; queue: QueueEntry[]; printers: PrinterAvailability[] }): { minSeconds: number; maxSeconds: number } | null;
+  estimate(input: { orderId: string; queue: QueueEntry[]; printers: PrinterAvailability[]; running: RunningEstimate[] }): { minSeconds: number; maxSeconds: number } | null;
 }
 ```
 
 - 颜色比较用 CIEDE2000（CFG-MAP-03、CFG-MAP-04）。
-- 每个策略的测试用例按文档 1 的规则编号命名，比如 `R-VER-07: 变短不前进`。
+- CFG-QUE-10 决定初次排序值按提交或首次通过分配，默认提交顺序；读取队列按持久 `sort_key`，不在纯函数里用时间重算覆盖人工调序。审核列表始终最早提交在前，政策切换由事务层确保无待审核或排队订单（Q521）。
+- 参考顺位按政策分别说明前方待审和已通过数量，不能承诺严格开打次序。等待估算仅让已通过订单成为确定执行负载，按兼容设备及耗材资源模拟队列，并计可估的当前运行剩余时间；不把不兼容设备拿来均摊，不预测审核、清板、换料或插队时间。数据不足返回 null，而非伪精确时刻（Q535）。
+- 策略测试以规则内容描述场景，比如“变短不前进”；设计编号只用于本文之间引用，不进入实现或测试。
 
 ## 9. 密钥（IF-SEC）
 
@@ -324,3 +339,5 @@ Q507。凭据分两类：
 - 同名环境变量存在时以环境变量为准，接口标明"由环境变量提供"，不能替换。
 - 任何接口都不返回密钥明文（INV-07）；审计只记"已替换"。
 - 每个适配器声明自己的配置字段（哪些是密钥、有没有主题、是否支持 Markdown），设置接口按声明校验。
+- 打印机访问码仅临时转交 daemon，面板不落库、不进日志，daemon 持久保存成功才 ACK；禁止将访问码放入 E-CMD 或通用可靠发件箱。短期摄像头令牌可重新签发，不入普通持久载荷（Q534）。
+- 完整备份会包含恢复业务集成密文所需的解密材料和必要配置秘密，必须封装在独立备份密码保护的加密 ZIP 中；备份密码不入包、日志或命令行。管理员另存该密码，包解密不依赖原机器唯一主密钥。不备份 daemon 私钥和访问码；目标部署的数据库及对象存储连接单独提供，不从备份擅自连接旧目标（R-OPS-05、Q529）。
