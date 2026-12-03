@@ -1,54 +1,62 @@
-import { MotionConfig } from "motion/react";
+import { useEffect } from "react";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
-import { AppShell } from "./components/AppShell";
-import { RequireAuth } from "./components/RequireAuth";
-import { ToastProvider } from "./components/Toast";
-import { LoginPage } from "./pages/login/LoginPage";
-import { OrderAdminPage } from "./pages/admin/OrderAdminPage";
-import { MyOrdersPage } from "./pages/orders/MyOrdersPage";
-import { OverviewPage } from "./pages/overview/OverviewPage";
-import { PrinterDetailPage } from "./pages/detail/PrinterDetailPage";
-import { PrintersPage } from "./pages/printers/PrintersPage";
-import { ScanPage } from "./pages/scan/ScanPage";
-import { SettingsPage } from "./pages/settings/SettingsPage";
-import { SubmitPage } from "./pages/submit/SubmitPage";
-import { TodoPage } from "./pages/todo/TodoPage";
+import { loadSession } from "@/lib/session";
+import { NotBuilt } from "@/pages/NotBuilt";
+import { ApplicantShell } from "@/shells/ApplicantShell";
+import { RequireSignIn } from "@/shells/RequireSignIn";
+
+/*
+ * One app: the applicant pages at the root, the console under /console (its code loads only when visited).
+ * Pages not yet built from the design show a placeholder.
+ */
+const consolePage = (title: Parameters<typeof NotBuilt>[0]["title"]) => ({ element: <NotBuilt title={title} /> });
 
 const router = createBrowserRouter([
-  { path: "/login", element: <LoginPage key="login" mode="login" /> },
-  { path: "/register", element: <LoginPage key="register" mode="register" /> },
+  { path: "/login", element: <NotBuilt /> },
+  { path: "/register", element: <NotBuilt /> },
+  { path: "/forgot-password", element: <NotBuilt /> },
   {
-    element: (
-      <RequireAuth>
-        <AppShell />
-      </RequireAuth>
-    ),
+    element: <ApplicantShell />,
     children: [
-      { path: "/", element: <OverviewPage /> },
-      { path: "/printers/:id", element: <PrinterDetailPage /> },
-      { path: "/submit", element: <SubmitPage /> },
-      { path: "/orders", element: <MyOrdersPage /> },
-      { path: "/todo", element: <TodoPage /> },
-      { path: "/scan", element: <ScanPage /> },
-      { path: "/review", element: <OrderAdminPage mode="review" /> },
-      { path: "/review/:id", element: <OrderAdminPage mode="review" /> },
-      { path: "/manage/orders", element: <OrderAdminPage mode="manage" /> },
-      { path: "/manage/orders/:id", element: <OrderAdminPage mode="manage" /> },
-      { path: "/manage/printers", element: <PrintersPage /> },
-      { path: "/settings", element: <SettingsPage /> },
-      { path: "/settings/:tab", element: <SettingsPage /> },
-      { path: "*", element: <Navigate to="/" replace /> },
+      { index: true, element: <NotBuilt title="overview" /> },
+      {
+        element: <RequireSignIn />,
+        children: [
+          { path: "submit", element: <NotBuilt title="submit" /> },
+          { path: "orders", element: <NotBuilt title="orders" /> },
+          { path: "orders/:orderId", element: <NotBuilt title="orders" /> },
+          { path: "notifications", element: <NotBuilt title="notifications" /> },
+          { path: "me/*", element: <NotBuilt title="me" /> },
+        ],
+      },
     ],
   },
+  {
+    path: "/console",
+    lazy: async () => ({ Component: (await import("@/shells/ConsoleShell")).ConsoleShell }),
+    children: [
+      { index: true, ...consolePage("overview") },
+      { path: "more", lazy: async () => ({ Component: (await import("@/pages/console/MorePage")).MorePage }) },
+      { path: "todo", ...consolePage("todo") },
+      { path: "review/*", ...consolePage("review") },
+      { path: "orders/*", ...consolePage("consoleOrders") },
+      { path: "printers/*", ...consolePage("printers") },
+      { path: "pickup/*", ...consolePage("pickup") },
+      { path: "catalog", ...consolePage("catalog") },
+      { path: "form", ...consolePage("form") },
+      { path: "announcements", ...consolePage("announcements") },
+      { path: "users/*", ...consolePage("users") },
+      { path: "daemons", ...consolePage("daemons") },
+      { path: "audit/*", ...consolePage("audit") },
+      { path: "settings/*", ...consolePage("settings") },
+    ],
+  },
+  { path: "*", element: <Navigate to="/" replace /> },
 ]);
 
 export function App() {
-  return (
-    /* reducedMotion="user" turns transform animations off when the OS asks for reduced motion */
-    <MotionConfig reducedMotion="user">
-      <ToastProvider>
-        <RouterProvider router={router} />
-      </ToastProvider>
-    </MotionConfig>
-  );
+  useEffect(() => {
+    void loadSession();
+  }, []);
+  return <RouterProvider router={router} />;
 }

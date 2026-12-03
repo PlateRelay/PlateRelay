@@ -1,447 +1,194 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+
+/* Dark mode follows the `dark` class on <html>, set before first paint by the script in index.html. */
+@custom-variant dark (&:is(.dark *));
 
 /*
- * Material 3 tokens. Values come from the user's Figma frame "PlateRelay Dashboard Admin"
- * (read through Figwright) and the MD3 HTML prototype built from it.
- * Dark is the default scheme; the OS light preference or data-theme="light" switches to light.
+ * Colours come from the design canvas, which uses the Tailwind palette throughout (neutral base).
+ * shadcn/ui variables first, then the few the canvas needs that shadcn has no name for.
+ * Values reference palette variables; only data from printers (filament colours) uses raw hex.
  */
 :root {
-  --md-surface: #141218;
-  --md-sc-low: #1d1b20;
-  --md-sc: #211f26;
-  --md-sc-high: #2b2930;
-  --md-sc-highest: #36343b;
-  --md-on-surface: #e6e0e9;
-  --md-on-variant: #cac4d0;
-  --md-outline: #938f99;
-  --md-outline-variant: #49454f;
-  --md-primary: #d0bcff;
-  --md-on-primary: #381e72;
-  --md-secondary-container: #4a4458;
-  --md-on-secondary-container: #e8def8;
-  --md-error: #f2b8b5;
-  --md-on-error: #601410;
-  --md-error-container: #8c1d18;
-  --md-drying: #ff7043;
-  --md-nozzle: #ff8d28;
-  --md-bed: #00c3d0;
-  --md-neutral-icon: #808080;
-  --md-active-dot: #34c759;
-  --md-strong: #ffffff;
-  --md-chip-ok-bg: #213a2d;
-  --md-chip-ok: #92d5ab;
-  --md-chip-warn-bg: #3e2d20;
-  --md-chip-warn: #f6ba78;
-  --md-chip-err-bg: #ff383c24;
-  --md-chip-err: #ff383c;
-  --md-banner-warn-bg: #3e2d20;
-  --md-banner-warn: #f6ba78;
-  --md-btn-stroke: #49454f59;
-  --md-dim: #1d1b20b8;
-  --md-cam-a: #3b3a40;
-  --md-cam-b: #111014;
-  color-scheme: dark;
+  --radius: 1rem;
+
+  --background: var(--color-neutral-100);
+  --foreground: var(--color-neutral-900);
+  --card: var(--color-white);
+  --card-foreground: var(--color-neutral-900);
+  --popover: var(--color-white);
+  --popover-foreground: var(--color-neutral-900);
+  --primary: var(--color-neutral-900);
+  --primary-foreground: var(--color-neutral-50);
+  --secondary: var(--color-neutral-100);
+  --secondary-foreground: var(--color-neutral-900);
+  --muted: var(--color-neutral-100);
+  --muted-foreground: var(--color-neutral-500);
+  --accent: var(--color-neutral-100);
+  --accent-foreground: var(--color-neutral-900);
+  --destructive: var(--color-red-700);
+  --border: var(--color-neutral-200);
+  --input: var(--color-neutral-500);
+  --ring: var(--color-neutral-400);
+
+  /* Between body text and muted text. */
+  --foreground-2: var(--color-neutral-700);
+  /* Weakest hints and placeholders. */
+  --faint: var(--color-neutral-400);
+  --border-strong: var(--color-neutral-300);
+  /* Progress track, disabled button fill. */
+  --track: var(--color-neutral-200);
+
+  /* Status families: text, tinted surface, dot. */
+  --status-ok: var(--color-green-700);
+  --status-ok-surface: var(--color-green-50);
+  --status-ok-dot: var(--color-green-500);
+  --status-busy: var(--color-blue-700);
+  --status-busy-surface: var(--color-blue-50);
+  --status-busy-dot: var(--color-blue-500);
+  --status-wait: var(--color-amber-700);
+  --status-wait-surface: var(--color-amber-50);
+  --status-wait-dot: var(--color-amber-600);
+  --status-alert: var(--color-red-700);
+  --status-alert-surface: var(--color-red-50);
+  --status-alert-dot: var(--color-red-500);
+  --status-idle: var(--color-neutral-600);
+  --status-idle-surface: var(--color-neutral-100);
+  --status-idle-dot: var(--color-neutral-400);
+
+  /* Temperatures: heating and cooling. */
+  --heat: var(--color-orange-500);
+  --cool: var(--color-cyan-500);
+
+  /* Model thumbnail placeholder, and the outline around very light or very dark filament swatches. */
+  --placeholder: var(--color-neutral-400);
+  --placeholder-face: var(--color-white);
+  --placeholder-side: var(--color-neutral-200);
+  --placeholder-glass: var(--color-neutral-50);
+  --swatch-edge-light: var(--color-neutral-400);
+  --swatch-edge-dark: transparent;
 }
 
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    --md-surface: #fef7ff;
-    --md-sc-low: #f7f2fa;
-    --md-sc: #f3edf7;
-    --md-sc-high: #ece6f0;
-    --md-sc-highest: #e6e0e9;
-    --md-on-surface: #1d1b20;
-    --md-on-variant: #49454f;
-    --md-outline: #79747e;
-    --md-outline-variant: #cac4d0;
-    --md-primary: #6750a4;
-    --md-on-primary: #ffffff;
-    --md-secondary-container: #e8def8;
-    --md-on-secondary-container: #1d192b;
-    --md-error: #b3261e;
-    --md-on-error: #ffffff;
-    --md-error-container: #f9dedc;
-    --md-drying: #d84315;
-    --md-nozzle: #e06d00;
-    --md-bed: #00838f;
-    --md-neutral-icon: #79747e;
-    --md-active-dot: #1e9e45;
-    --md-strong: #1d1b20;
-    --md-chip-ok-bg: #c9ecd5;
-    --md-chip-ok: #1b5e35;
-    --md-chip-warn-bg: #ffdfc2;
-    --md-chip-warn: #8a4b00;
-    --md-chip-err-bg: #ff383c1f;
-    --md-chip-err: #c4161b;
-    --md-banner-warn-bg: #ffe9d6;
-    --md-banner-warn: #8a4b00;
-    --md-btn-stroke: #79747e59;
-    --md-dim: #fef7ffc7;
-    color-scheme: light;
-  }
-}
+.dark {
+  --background: var(--color-neutral-950);
+  --foreground: var(--color-neutral-50);
+  --card: var(--color-neutral-900);
+  --card-foreground: var(--color-neutral-50);
+  --popover: var(--color-neutral-900);
+  --popover-foreground: var(--color-neutral-50);
+  --primary: var(--color-neutral-50);
+  --primary-foreground: var(--color-neutral-900);
+  --secondary: var(--color-neutral-800);
+  --secondary-foreground: var(--color-neutral-50);
+  --muted: var(--color-neutral-800);
+  --muted-foreground: var(--color-neutral-400);
+  --accent: var(--color-neutral-800);
+  --accent-foreground: var(--color-neutral-50);
+  --destructive: var(--color-red-400);
+  --border: var(--color-neutral-800);
+  --input: var(--color-neutral-500);
+  --ring: var(--color-neutral-500);
 
-:root[data-theme="light"] {
-  --md-surface: #fef7ff;
-  --md-sc-low: #f7f2fa;
-  --md-sc: #f3edf7;
-  --md-sc-high: #ece6f0;
-  --md-sc-highest: #e6e0e9;
-  --md-on-surface: #1d1b20;
-  --md-on-variant: #49454f;
-  --md-outline: #79747e;
-  --md-outline-variant: #cac4d0;
-  --md-primary: #6750a4;
-  --md-on-primary: #ffffff;
-  --md-secondary-container: #e8def8;
-  --md-on-secondary-container: #1d192b;
-  --md-error: #b3261e;
-  --md-on-error: #ffffff;
-  --md-error-container: #f9dedc;
-  --md-drying: #d84315;
-  --md-nozzle: #e06d00;
-  --md-bed: #00838f;
-  --md-neutral-icon: #79747e;
-  --md-active-dot: #1e9e45;
-  --md-strong: #1d1b20;
-  --md-chip-ok-bg: #c9ecd5;
-  --md-chip-ok: #1b5e35;
-  --md-chip-warn-bg: #ffdfc2;
-  --md-chip-warn: #8a4b00;
-  --md-chip-err-bg: #ff383c1f;
-  --md-chip-err: #c4161b;
-  --md-banner-warn-bg: #ffe9d6;
-  --md-banner-warn: #8a4b00;
-  --md-btn-stroke: #79747e59;
-  --md-dim: #fef7ffc7;
-  color-scheme: light;
+  --foreground-2: var(--color-neutral-300);
+  --faint: var(--color-neutral-500);
+  --border-strong: var(--color-neutral-700);
+  --track: var(--color-neutral-800);
+
+  --status-ok: var(--color-green-400);
+  --status-ok-surface: color-mix(in oklab, var(--color-green-500) 15%, transparent);
+  --status-ok-dot: var(--color-green-400);
+  --status-busy: var(--color-blue-400);
+  --status-busy-surface: color-mix(in oklab, var(--color-blue-500) 16%, transparent);
+  --status-busy-dot: var(--color-blue-400);
+  --status-wait: var(--color-amber-400);
+  --status-wait-surface: color-mix(in oklab, var(--color-amber-500) 15%, transparent);
+  --status-wait-dot: var(--color-amber-400);
+  --status-alert: var(--color-red-400);
+  --status-alert-surface: color-mix(in oklab, var(--color-red-500) 16%, transparent);
+  --status-alert-dot: var(--color-red-400);
+  --status-idle: var(--color-neutral-400);
+  --status-idle-surface: var(--color-neutral-800);
+  --status-idle-dot: var(--color-neutral-500);
+
+  --heat: var(--color-orange-400);
+  --cool: var(--color-cyan-400);
+
+  --placeholder: var(--color-neutral-500);
+  --placeholder-face: var(--color-neutral-700);
+  --placeholder-side: var(--color-neutral-900);
+  --placeholder-glass: var(--color-neutral-900);
+  --swatch-edge-light: transparent;
+  --swatch-edge-dark: var(--color-neutral-500);
 }
 
 @theme inline {
-  --color-*: initial;
-  --color-transparent: transparent;
-  --color-current: currentColor;
-  --color-white: #fff;
-  --color-black: #000;
-  --color-surface: var(--md-surface);
-  --color-sc-low: var(--md-sc-low);
-  --color-sc: var(--md-sc);
-  --color-sc-high: var(--md-sc-high);
-  --color-sc-highest: var(--md-sc-highest);
-  --color-on-surface: var(--md-on-surface);
-  --color-on-variant: var(--md-on-variant);
-  --color-outline: var(--md-outline);
-  --color-outline-variant: var(--md-outline-variant);
-  --color-primary: var(--md-primary);
-  --color-on-primary: var(--md-on-primary);
-  --color-secondary-container: var(--md-secondary-container);
-  --color-on-secondary-container: var(--md-on-secondary-container);
-  --color-error: var(--md-error);
-  --color-on-error: var(--md-on-error);
-  --color-error-container: var(--md-error-container);
-  --color-drying: var(--md-drying);
-  --color-nozzle: var(--md-nozzle);
-  --color-bed: var(--md-bed);
-  --color-neutral-icon: var(--md-neutral-icon);
-  --color-active-dot: var(--md-active-dot);
-  --color-strong: var(--md-strong);
-  --color-ok-bg: var(--md-chip-ok-bg);
-  --color-ok: var(--md-chip-ok);
-  --color-warn-bg: var(--md-chip-warn-bg);
-  --color-warn: var(--md-chip-warn);
-  --color-err-bg: var(--md-chip-err-bg);
-  --color-err: var(--md-chip-err);
-  --color-banner-warn-bg: var(--md-banner-warn-bg);
-  --color-banner-warn: var(--md-banner-warn);
-  --color-btn-stroke: var(--md-btn-stroke);
-  --color-dim: var(--md-dim);
-}
+  --font-sans: "Inter", "Noto Sans SC", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Maple Mono", ui-monospace, monospace;
 
-@theme {
-  /* Roboto for Latin, Noto Sans SC (思源黑体) for Chinese. Never Microsoft YaHei. */
-  --font-sans: "Roboto", "Noto Sans SC", "PingFang SC", system-ui, sans-serif;
-  --font-cjk: "Noto Sans SC", "PingFang SC", sans-serif;
-  /* Figma uses Inter for the large telemetry numbers */
-  --font-num: "Inter", "Roboto", sans-serif;
+  --radius-sm: calc(var(--radius) - 8px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 
-  /* MD3 type scale (only the roles the panel uses) */
-  --text-display: 36px;
-  --text-display--line-height: 44px;
-  --text-headline-l: 32px;
-  --text-headline-l--line-height: 40px;
-  --text-headline-s: 24px;
-  --text-headline-s--line-height: 32px;
-  --text-title-l: 22px;
-  --text-title-l--line-height: 28px;
-  --text-title-m: 16px;
-  --text-title-m--line-height: 24px;
-  --text-title-m--letter-spacing: 0.15px;
-  --text-label-l: 14px;
-  --text-label-l--line-height: 20px;
-  --text-label-l--letter-spacing: 0.1px;
-  --text-label-s: 11px;
-  --text-label-s--line-height: 16px;
-  --text-label-s--letter-spacing: 0.5px;
-  --text-body-m: 14px;
-  --text-body-m--line-height: 20px;
-  --text-body-m--letter-spacing: 0.25px;
-  --text-body-s: 12px;
-  --text-body-s--line-height: 16px;
-  --text-body-s--letter-spacing: 0.4px;
-  --text-note: 13px;
-  --text-note--line-height: 18px;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
 
-  /* MD3 motion tokens, mirrored in src/lib/motion.ts for Motion */
-  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --ease-standard-decelerate: cubic-bezier(0, 0, 0, 1);
-  --ease-standard-accelerate: cubic-bezier(0.3, 0, 1, 1);
-  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
-  --ease-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
-  --ease-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
-
-  --breakpoint-sm: 641px;
-  --breakpoint-md: 861px;
-  --breakpoint-lg: 961px;
-  --breakpoint-xl: 1101px;
+  --color-foreground-2: var(--foreground-2);
+  --color-faint: var(--faint);
+  --color-border-strong: var(--border-strong);
+  --color-track: var(--track);
+  --color-status-ok: var(--status-ok);
+  --color-status-ok-surface: var(--status-ok-surface);
+  --color-status-ok-dot: var(--status-ok-dot);
+  --color-status-busy: var(--status-busy);
+  --color-status-busy-surface: var(--status-busy-surface);
+  --color-status-busy-dot: var(--status-busy-dot);
+  --color-status-wait: var(--status-wait);
+  --color-status-wait-surface: var(--status-wait-surface);
+  --color-status-wait-dot: var(--status-wait-dot);
+  --color-status-alert: var(--status-alert);
+  --color-status-alert-surface: var(--status-alert-surface);
+  --color-status-alert-dot: var(--status-alert-dot);
+  --color-status-idle: var(--status-idle);
+  --color-status-idle-surface: var(--status-idle-surface);
+  --color-status-idle-dot: var(--status-idle-dot);
+  --color-heat: var(--heat);
+  --color-cool: var(--cool);
+  --color-placeholder: var(--placeholder);
+  --color-placeholder-face: var(--placeholder-face);
+  --color-placeholder-side: var(--placeholder-side);
+  --color-placeholder-glass: var(--placeholder-glass);
+  --color-swatch-edge-light: var(--swatch-edge-light);
+  --color-swatch-edge-dark: var(--swatch-edge-dark);
 }
 
 @layer base {
-  html,
-  body {
-    margin: 0;
+  * {
+    @apply border-border;
+  }
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
   }
   body {
-    background: var(--md-surface);
-    color: var(--md-on-surface);
-    font-family: var(--font-sans);
-    font-size: 14px;
-    line-height: 20px;
-    letter-spacing: 0.25px;
-    -webkit-font-smoothing: antialiased;
-  }
-  button {
-    font: inherit;
-    letter-spacing: inherit;
-    color: inherit;
-    cursor: pointer;
-  }
-  :focus-visible {
-    outline: 2px solid var(--md-primary);
-    outline-offset: 2px;
-  }
-  input[type="number"] {
-    appearance: textfield;
-  }
-  input[type="number"]::-webkit-inner-spin-button,
-  input[type="number"]::-webkit-outer-spin-button {
-    appearance: none;
-    margin: 0;
-  }
-  select option {
-    background: var(--md-sc-high);
-  }
-}
-
-/* Material Symbols Rounded, wght 400. FILL is switched per icon. */
-.ms {
-  font-family: "Material Symbols Rounded";
-  font-weight: normal;
-  font-style: normal;
-  font-size: 24px;
-  line-height: 1;
-  letter-spacing: normal;
-  text-transform: none;
-  display: inline-block;
-  white-space: nowrap;
-  word-wrap: normal;
-  direction: ltr;
-  flex: none;
-  user-select: none;
-  -webkit-font-smoothing: antialiased;
-  font-variation-settings:
-    "FILL" 0,
-    "wght" 400,
-    "GRAD" 0,
-    "opsz" 24;
-}
-.ms.fill {
-  font-variation-settings:
-    "FILL" 1,
-    "wght" 400,
-    "GRAD" 0,
-    "opsz" 24;
-}
-
-/* MD3 state layer: an overlay in the content colour, 8% hover, 10% focus and press */
-@utility state-layer {
-  position: relative;
-  isolation: isolate;
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    background: currentColor;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 150ms var(--ease-standard);
-    z-index: -1;
-  }
-  &:hover::before {
-    opacity: 0.08;
-  }
-  &:focus-visible::before,
-  &:active::before {
-    opacity: 0.1;
-  }
-  &:disabled::before,
-  &[aria-disabled="true"]::before {
-    display: none;
-  }
-}
-
-@utility tnum {
-  font-variant-numeric: tabular-nums;
-}
-
-@utility no-scrollbar {
-  scrollbar-width: none;
-  &::-webkit-scrollbar {
-    display: none;
-  }
-}
-
-@layer components {
-  /* MD3 wavy progress (4dp): height 12, stroke 4, wavelength 40, gap 6, track 4 r2, 4x4 stop dot */
-  .wave-fill {
-    --wave: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='12' viewBox='0 0 40 12'%3E%3Cpath d='M0 6 Q10 -2 20 6 T40 6' fill='none' stroke='black' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E");
-    -webkit-mask: var(--wave) repeat-x 0 center / 40px 12px;
-    mask: var(--wave) repeat-x 0 center / 40px 12px;
-    animation: wave-travel 1.6s linear infinite;
-  }
-  @keyframes wave-travel {
-    to {
-      -webkit-mask-position: 40px center;
-      mask-position: 40px center;
-    }
-  }
-
-  /* camera placeholder until real snapshots arrive */
-  .cam-ph {
-    background:
-      radial-gradient(120% 90% at 30% 120%, rgb(230 225 210 / 0.3), transparent 55%),
-      radial-gradient(60% 40% at 70% 30%, rgb(255 255 255 / 0.12), transparent 70%),
-      linear-gradient(170deg, var(--md-cam-a), var(--md-cam-b));
-  }
-  .cam-ph::before {
-    content: "";
-    position: absolute;
-    left: -10%;
-    right: -10%;
-    bottom: -30%;
-    height: 75%;
-    border-radius: 50%;
-    background: radial-gradient(closest-side, #2b2a2e, #18171a);
-    box-shadow: inset 0 5px 0 rgb(255 255 255 / 0.35);
-    transform: rotate(-8deg);
-  }
-  .cam-ph::after {
-    content: "";
-    position: absolute;
-    left: 62%;
-    top: 52%;
-    width: 22%;
-    height: 18%;
-    border-radius: 5px 12px 5px 5px;
-    background: linear-gradient(160deg, #fbfbfb, #c9c9c9);
-    box-shadow: 0 6px 14px rgb(0 0 0 / 0.45);
-    transform: skewX(-14deg);
-  }
-
-  /* MD3 indeterminate linear progress: two indicators, 4px gaps to the track */
-  .lind-1,
-  .lind-2 {
-    box-shadow:
-      -4px 0 0 var(--lind-gap),
-      4px 0 0 var(--lind-gap);
-  }
-  .lind-1 {
-    animation: lind-1 2s cubic-bezier(0.65, 0.815, 0.735, 0.395) infinite;
-  }
-  .lind-2 {
-    left: -200%;
-    right: 100%;
-    animation: lind-2 2s cubic-bezier(0.165, 0.84, 0.44, 1) 1s infinite;
-  }
-  @keyframes lind-1 {
-    0% {
-      left: -35%;
-      right: 100%;
-    }
-    60%,
-    100% {
-      left: 100%;
-      right: -90%;
-    }
-  }
-  @keyframes lind-2 {
-    0% {
-      left: -200%;
-      right: 100%;
-    }
-    60%,
-    100% {
-      left: 107%;
-      right: -8%;
-    }
-  }
-  @keyframes lind-pulse {
-    from {
-      opacity: 1;
-    }
-    to {
-      opacity: 0.35;
-    }
-  }
-
-  .scan-line {
-    animation: vscan 2.4s ease-in-out infinite alternate;
-  }
-  @keyframes vscan {
-    from {
-      top: 20%;
-    }
-    to {
-      top: 80%;
-    }
-  }
-
-  .spin {
-    animation: spin 0.8s linear infinite;
-  }
-  @keyframes spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .wave-fill,
-  .spin {
-    animation: none;
-  }
-  .lind-1 {
-    left: 0;
-    right: 0;
-    box-shadow: none;
-    animation: lind-pulse 1.6s ease-in-out infinite alternate;
-  }
-  .lind-2 {
-    display: none;
-  }
-  .scan-line {
-    animation: none;
-    top: 50%;
+    @apply bg-background font-sans text-foreground antialiased;
   }
 }

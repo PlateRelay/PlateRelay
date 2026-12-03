@@ -1,18 +1,14 @@
-/** Tonal initial avatar; the hue comes from the name so a person keeps the same colour everywhere. */
-export function Avatar({ name, size }: { name?: string | null; size: number }) {
-  const style = { width: size, height: size, fontSize: size * 0.45 };
-  const base = "inline-grid flex-none place-items-center rounded-full font-medium tracking-normal";
-  if (!name) {
-    return (
-      <span className={`${base} bg-sc-highest text-on-variant`} style={style} aria-hidden="true">
-        ?
-      </span>
-    );
-  }
-  const hue = [...name].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
+import { cn } from "@/lib/utils";
+
+/* People without a photo get the last character of their name on one of five colours, picked by the first character. */
+const COLOURS = ["bg-sky-500", "bg-violet-500", "bg-rose-500", "bg-teal-500", "bg-amber-500"];
+
+export function Avatar({ name, src, className }: { name: string; src?: string | null; className?: string }) {
+  if (src) return <img src={src} alt="" className={cn("size-8 flex-none rounded-full object-cover", className)} />;
+  const colour = COLOURS[name ? name.charCodeAt(0) % COLOURS.length : 0];
   return (
-    <span className={`${base} text-[#1d1b20]`} style={{ ...style, background: `hsl(${hue} 70% 82%)` }} aria-hidden="true">
-      {name[0]}
+    <span aria-hidden="true" className={cn("grid size-8 flex-none place-items-center rounded-full text-[13px] font-semibold text-white", colour, className)}>
+      {name.slice(-1)}
     </span>
   );
 }
