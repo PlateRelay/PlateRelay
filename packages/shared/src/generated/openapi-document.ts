@@ -52,6 +52,9 @@ export const openapiDocument: Record<string, unknown> = {
       "name": "notifications"
     },
     {
+      "name": "announcements"
+    },
+    {
       "name": "stream"
     }
   ],
@@ -459,6 +462,65 @@ export const openapiDocument: Record<string, unknown> = {
         }
       }
     },
+    "/auth/password-reset": {
+      "post": {
+        "operationId": "resetPassword",
+        "tags": [
+          "auth"
+        ],
+        "summary": "用邮箱验证码重置密码",
+        "x-permission": "public",
+        "description": "先用 sendOtp（purpose = RESET_PASSWORD，channel = EMAIL）发码。验证码对了就设新密码并直接登录，这个用户其他的会话全部作废。邮箱不存在和验证码不对一样返回 422 otp_invalid，不暴露邮箱是否注册过。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string"
+                  },
+                  "otp": {
+                    "type": "string"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 8
+                  }
+                },
+                "required": [
+                  "email",
+                  "otp",
+                  "password"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功，已登录",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/auth/oidc/{provider}/start": {
       "get": {
         "operationId": "oidcStart",
@@ -467,6 +529,7 @@ export const openapiDocument: Record<string, unknown> = {
         ],
         "summary": "跳转到外部登录",
         "x-permission": "public",
+        "description": "mode = link 时是给已登录的账户绑定这个提供方，要有会话；同一个外部账户已经绑在别的账户上时回调跳回界面并带上错误 identity_taken。",
         "parameters": [
           {
             "name": "provider",
@@ -474,6 +537,18 @@ export const openapiDocument: Record<string, unknown> = {
             "required": true,
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "name": "mode",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "login",
+                "link"
+              ],
+              "default": "login"
             }
           }
         ],
@@ -617,8 +692,9 @@ export const openapiDocument: Record<string, unknown> = {
         "tags": [
           "me"
         ],
-        "summary": "改密码",
+        "summary": "改密码或设置密码",
         "x-permission": "authenticated",
+        "description": "已有密码的要带 current 并核对；只用外部登录、还没设过密码的不带 current，直接设置。",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -640,7 +716,6 @@ export const openapiDocument: Record<string, unknown> = {
                   }
                 },
                 "required": [
-                  "current",
                   "next"
                 ],
                 "additionalProperties": false
@@ -698,6 +773,71 @@ export const openapiDocument: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Me"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/identities": {
+      "get": {
+        "operationId": "listMyIdentities",
+        "tags": [
+          "me"
+        ],
+        "summary": "登录方式：密码和已绑定的外部账户",
+        "x-permission": "authenticated",
+        "description": "列出所有启用的提供方，没绑的 identity 为 null。绑定走 oidcStart（mode = link）。",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginMethods"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/me/identities/{providerId}": {
+      "delete": {
+        "operationId": "unlinkIdentity",
+        "tags": [
+          "me"
+        ],
+        "summary": "解绑外部账户",
+        "x-permission": "authenticated",
+        "description": "这是账户剩下的唯一登录方式（没设密码、也没绑别的提供方）时返回 409 last_login_method；管理员要求必须绑定这个提供方时返回 409 binding_required。记审计。",
+        "parameters": [
+          {
+            "name": "providerId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginMethods"
                 }
               }
             }
@@ -2141,7 +2281,7 @@ export const openapiDocument: Record<string, unknown> = {
         ],
         "summary": "铲件入库",
         "x-permission": "order:store",
-        "description": "只要求订单是待入库。打印机在待清板时同一个事务里放行到可用；不在待清板时只入库订单，打印机状态不动。",
+        "description": "只要求订单是待入库。打印机在待清板时同一个事务里放行到可用；不在待清板时只入库订单，打印机状态不动。暂存位只能从布局里选，不在布局里返回 422 slot_unknown；已有待取件订单占着返回 409 slot_occupied。",
         "parameters": [
           {
             "$ref": "#/components/parameters/OrderId"
@@ -2165,7 +2305,8 @@ export const openapiDocument: Record<string, unknown> = {
                   },
                   "slot": {
                     "type": "string",
-                    "minLength": 1
+                    "pattern": "^[A-Z]-[1-9][0-9]*-[1-9][0-9]*$",
+                    "description": "区-排-格，如 A-2-3"
                   },
                   "bedCleared": {
                     "type": "string",
@@ -4563,6 +4704,32 @@ export const openapiDocument: Record<string, unknown> = {
         }
       }
     },
+    "/pickup/slots": {
+      "get": {
+        "operationId": "listStorageSlots",
+        "tags": [
+          "pickup"
+        ],
+        "summary": "暂存位布局和占用",
+        "x-permission": "order:store",
+        "description": "按设置里的布局列出每个区；occupied 只列有待取件订单占着的格子，其余都空着。布局改小后，被删格子里的订单仍在 orphaned 里列出。",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StorageSlots"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/pickup/{code}": {
       "get": {
         "operationId": "lookupPickup",
@@ -6067,6 +6234,213 @@ export const openapiDocument: Record<string, unknown> = {
                 }
               }
             }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/announcement": {
+      "get": {
+        "operationId": "getAnnouncement",
+        "tags": [
+          "announcements"
+        ],
+        "summary": "当前有效公告",
+        "x-permission": [
+          "guest",
+          "authenticated"
+        ],
+        "description": "同一时间最多一条有效公告（没撤下、没过期）；没有时返回 null。正文里的变量已经替换好。访客关掉公告只记在浏览器里，服务端不记。",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/Announcement"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "post": {
+        "operationId": "publishAnnouncement",
+        "tags": [
+          "announcements"
+        ],
+        "summary": "发布新公告",
+        "x-permission": "announcement:manage",
+        "description": "发布新的就在同一个事务里撤下旧的，所有人（包括关掉过旧公告的）都会重新看到。不发站内通知、邮件和飞书，不计入未读数。记审计。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "bodyMd": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Markdown 子集：加粗、斜体、链接、有序和无序列表、换行；不支持标题、图片、表格、代码块，原始 HTML 一律过滤。可以写 {{变量名}}"
+                  },
+                  "expiresAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "bodyMd",
+                  "expiresAt"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Announcement"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/announcement/{announcementId}": {
+      "patch": {
+        "operationId": "updateAnnouncement",
+        "tags": [
+          "announcements"
+        ],
+        "summary": "修改当前公告",
+        "x-permission": "announcement:manage",
+        "description": "改正文或过期时间不算新公告，关掉过的人不会重新看到；要让所有人重新看到就发布新的。已撤下或已过期返回 409 state_conflict。记审计。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnnouncementId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer"
+                  },
+                  "bodyMd": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "expiresAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "date-time"
+                  }
+                },
+                "required": [
+                  "version"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Announcement"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      },
+      "delete": {
+        "operationId": "withdrawAnnouncement",
+        "tags": [
+          "announcements"
+        ],
+        "summary": "撤下公告",
+        "x-permission": "announcement:manage",
+        "description": "撤下后不再返回，不留历史。记审计。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnnouncementId"
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/NoContent"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/announcement/{announcementId}/dismiss": {
+      "put": {
+        "operationId": "dismissAnnouncement",
+        "tags": [
+          "announcements"
+        ],
+        "summary": "关掉公告",
+        "x-permission": "authenticated",
+        "description": "按人记住，之后这条不再主动展示，在通知页仍能打开。重复调用无副作用。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/AnnouncementId"
+          }
+        ],
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/NoContent"
           },
           "default": {
             "$ref": "#/components/responses/Problem"
@@ -8134,7 +8508,6 @@ export const openapiDocument: Record<string, unknown> = {
           "name",
           "state",
           "stateSince",
-          "flags",
           "starred",
           "openToApplicants",
           "camera",
@@ -9502,6 +9875,196 @@ export const openapiDocument: Record<string, unknown> = {
         ],
         "additionalProperties": false
       },
+      "Announcement": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "body": {
+            "type": "string",
+            "description": "变量已替换的 Markdown，前端按允许的子集渲染"
+          },
+          "bodyMd": {
+            "type": "string",
+            "description": "原文，带 {{变量名}}，编辑用",
+            "x-requires": "announcement:manage"
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "dismissed": {
+            "type": "boolean",
+            "description": "本人是否关掉过；访客恒为 false"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "body",
+          "expiresAt",
+          "dismissed",
+          "createdAt",
+          "updatedAt",
+          "version"
+        ],
+        "additionalProperties": false
+      },
+      "StorageSlots": {
+        "type": "object",
+        "properties": {
+          "zones": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "zone": {
+                  "type": "string",
+                  "pattern": "^[A-Z]$"
+                },
+                "rows": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "cells": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "每排格数"
+                }
+              },
+              "required": [
+                "zone",
+                "rows",
+                "cells"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "occupied": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OccupiedSlot"
+            }
+          },
+          "orphaned": {
+            "type": "array",
+            "description": "编号已不在布局里、但还有待取件订单放着的格子",
+            "items": {
+              "$ref": "#/components/schemas/OccupiedSlot"
+            }
+          }
+        },
+        "required": [
+          "zones",
+          "occupied",
+          "orphaned"
+        ],
+        "additionalProperties": false
+      },
+      "OccupiedSlot": {
+        "type": "object",
+        "properties": {
+          "slot": {
+            "type": "string",
+            "description": "区-排-格，如 A-2-3"
+          },
+          "orderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "orderNumber": {
+            "type": "integer",
+            "description": "订单号，界面上显示成 #0027"
+          }
+        },
+        "required": [
+          "slot",
+          "orderId",
+          "orderNumber"
+        ],
+        "additionalProperties": false
+      },
+      "LoginMethods": {
+        "type": "object",
+        "properties": {
+          "hasPassword": {
+            "type": "boolean"
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "providerId": {
+                  "type": "string"
+                },
+                "displayName": {
+                  "type": "string"
+                },
+                "required": {
+                  "type": "boolean",
+                  "description": "管理员要求必须绑定；没绑的不能提交订单，绑了的不能解绑"
+                },
+                "identity": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "accountLabel": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "外部账户的显示名或邮箱"
+                        },
+                        "linkedAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        }
+                      },
+                      "required": [
+                        "accountLabel",
+                        "linkedAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "providerId",
+                "displayName",
+                "required",
+                "identity"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "hasPassword",
+          "providers"
+        ],
+        "additionalProperties": false
+      },
       "NotificationPref": {
         "type": "object",
         "properties": {
@@ -9558,6 +10121,15 @@ export const openapiDocument: Record<string, unknown> = {
         "schema": {
           "type": "integer",
           "minimum": 1
+        }
+      },
+      "AnnouncementId": {
+        "name": "announcementId",
+        "in": "path",
+        "required": true,
+        "schema": {
+          "type": "string",
+          "format": "uuid"
         }
       },
       "Limit": {

@@ -11,11 +11,14 @@
 | `issueCaptcha` | `POST /auth/captcha` |  |  |
 | `sendOtp` | `POST /auth/otp` | R-ACC-02、R-ACC-03、API-RATE-02 |  |
 | `register` | `POST /auth/register` | R-ACC-01 |  |
-| `oidcStart` | `GET /auth/oidc/{provider}/start` |  |  |
+| `resetPassword` | `POST /auth/password-reset` | R-ACC-10 |  |
+| `oidcStart` | `GET /auth/oidc/{provider}/start` | R-ACC-06 |  |
 | `oidcCallback` | `GET /auth/oidc/{provider}/callback` |  |  |
 | `getMe` | `GET /me` |  |  |
 | `updateMe` | `PATCH /me` |  |  |
-| `changePassword` | `PUT /me/password` |  |  |
+| `changePassword` | `PUT /me/password` | R-ACC-06、R-ACC-10 |  |
+| `listMyIdentities` | `GET /me/identities` | R-ACC-06、R-ACC-08 |  |
+| `unlinkIdentity` | `DELETE /me/identities/{providerId}` | R-ACC-06、R-ACC-07、R-ACC-08 |  |
 | `setAvatar` | `PUT /me/avatar` |  |  |
 | `getNotificationPrefs` | `GET /me/notification-prefs` | R-NTF-02 |  |
 | `setNotificationPrefs` | `PUT /me/notification-prefs` | R-NTF-02 |  |
@@ -41,7 +44,7 @@
 | `reconcileOrder` | `POST /orders/{orderId}/reconcile` | R-PRT-08 | S-ORD-T13、S-ORD-T14、S-ORD-T09 |
 | `printOrderOffline` | `POST /orders/{orderId}/offline-print` | R-DSP-19、R-DSP-02 | S-ORD-T08 |
 | `skipParts` | `POST /orders/{orderId}/skip-parts` | F-SUB-07、R-SKP-01、R-SKP-02、R-SKP-03、R-SKP-06 |  |
-| `storeOrder` | `POST /orders/{orderId}/store` | R-PCK-01、INV-12 | S-ORD-T16、S-PRN-T25 |
+| `storeOrder` | `POST /orders/{orderId}/store` | R-PCK-01、R-PCK-08、INV-12 | S-ORD-T16、S-PRN-T25 |
 | `failOrderOnStore` | `POST /orders/{orderId}/store-failed` | R-PCK-07、INV-12 | S-ORD-T23、S-PRN-T25 |
 | `disposeOrder` | `POST /orders/{orderId}/dispose` | R-PCK-05 | S-ORD-T21 |
 | `issuePickupCode` | `POST /orders/{orderId}/pickup-code` | R-PCK-04、API-RATE-05 |  |
@@ -80,6 +83,7 @@
 | `openCameraSession` | `POST /printers/{printerId}/camera/session` | R-CAM-01、R-CAM-02、R-CAM-06、R-CAM-07、API-CAM-01、API-CAM-02 |  |
 | `cameraSnapshot` | `GET /printers/{printerId}/camera/snapshot` | R-CAM-02、R-CAM-03、API-CAM-03 |  |
 | `listRedemptions` | `GET /pickup/redemptions` |  |  |
+| `listStorageSlots` | `GET /pickup/slots` | R-PCK-08、CFG-PCK-03 |  |
 | `lookupPickup` | `GET /pickup/{code}` | R-PCK-03 |  |
 | `redeemPickup` | `POST /pickup/{code}/redeem` | R-PCK-03、INV-05 | S-ORD-T17 |
 | `getOverview` | `GET /overview` | F-UI-01、R-VIS-02、R-VIS-03、R-VIS-04 |  |
@@ -111,4 +115,9 @@
 | `archivePeriod` | `POST /archive` | R-ARC-01、R-ARC-02、R-ARB-01、R-ARB-02 | S-ORD-T21、S-ORD-T22 |
 | `listNotifications` | `GET /notifications` |  |  |
 | `markNotificationsRead` | `POST /notifications/read` |  |  |
+| `getAnnouncement` | `GET /announcement` | R-ANN-02、R-TXT-01 |  |
+| `publishAnnouncement` | `POST /announcement` | R-ANN-01、R-ANN-03、R-ANN-05 |  |
+| `updateAnnouncement` | `PATCH /announcement/{announcementId}` | R-ANN-04、R-ANN-05 |  |
+| `withdrawAnnouncement` | `DELETE /announcement/{announcementId}` | R-ANN-01、R-ANN-04 |  |
+| `dismissAnnouncement` | `PUT /announcement/{announcementId}/dismiss` | R-ANN-04 |  |
 | `stream` | `GET /stream` | API-RT-01、API-RT-04、API-RT-06 |  |

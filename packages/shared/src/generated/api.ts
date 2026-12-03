@@ -132,6 +132,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 用邮箱验证码重置密码
+         * @description 先用 sendOtp（purpose = RESET_PASSWORD，channel = EMAIL）发码。验证码对了就设新密码并直接登录，这个用户其他的会话全部作废。邮箱不存在和验证码不对一样返回 422 otp_invalid，不暴露邮箱是否注册过。
+         */
+        post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/oidc/{provider}/start": {
         parameters: {
             query?: never;
@@ -139,7 +159,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 跳转到外部登录 */
+        /**
+         * 跳转到外部登录
+         * @description mode = link 时是给已登录的账户绑定这个提供方，要有会话；同一个外部账户已经绑在别的账户上时回调跳回界面并带上错误 identity_taken。
+         */
         get: operations["oidcStart"];
         put?: never;
         post?: never;
@@ -192,7 +215,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** 改密码 */
+        /**
+         * 改密码或设置密码
+         * @description 已有密码的要带 current 并核对；只用外部登录、还没设过密码的不带 current，直接设置。
+         */
         put: operations["changePassword"];
         post?: never;
         delete?: never;
@@ -213,6 +239,46 @@ export interface paths {
         put: operations["setAvatar"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/identities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 登录方式：密码和已绑定的外部账户
+         * @description 列出所有启用的提供方，没绑的 identity 为 null。绑定走 oidcStart（mode = link）。
+         */
+        get: operations["listMyIdentities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/identities/{providerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 解绑外部账户
+         * @description 这是账户剩下的唯一登录方式（没设密码、也没绑别的提供方）时返回 409 last_login_method；管理员要求必须绑定这个提供方时返回 409 binding_required。记审计。
+         */
+        delete: operations["unlinkIdentity"];
         options?: never;
         head?: never;
         patch?: never;
@@ -630,7 +696,7 @@ export interface paths {
         put?: never;
         /**
          * 铲件入库
-         * @description 只要求订单是待入库。打印机在待清板时同一个事务里放行到可用；不在待清板时只入库订单，打印机状态不动。
+         * @description 只要求订单是待入库。打印机在待清板时同一个事务里放行到可用；不在待清板时只入库订单，打印机状态不动。暂存位只能从布局里选，不在布局里返回 422 slot_unknown；已有待取件订单占着返回 409 slot_occupied。
          */
         post: operations["storeOrder"];
         delete?: never;
@@ -1283,6 +1349,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pickup/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 暂存位布局和占用
+         * @description 按设置里的布局列出每个区；occupied 只列有待取件订单占着的格子，其余都空着。布局改小后，被删格子里的订单仍在 orphaned 里列出。
+         */
+        get: operations["listStorageSlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pickup/{code}": {
         parameters: {
             query?: never;
@@ -1726,6 +1812,74 @@ export interface paths {
         put?: never;
         /** 归档本期 */
         post: operations["archivePeriod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/announcement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 当前有效公告
+         * @description 同一时间最多一条有效公告（没撤下、没过期）；没有时返回 null。正文里的变量已经替换好。访客关掉公告只记在浏览器里，服务端不记。
+         */
+        get: operations["getAnnouncement"];
+        put?: never;
+        /**
+         * 发布新公告
+         * @description 发布新的就在同一个事务里撤下旧的，所有人（包括关掉过旧公告的）都会重新看到。不发站内通知、邮件和飞书，不计入未读数。记审计。
+         */
+        post: operations["publishAnnouncement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/announcement/{announcementId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 撤下公告
+         * @description 撤下后不再返回，不留历史。记审计。
+         */
+        delete: operations["withdrawAnnouncement"];
+        options?: never;
+        head?: never;
+        /**
+         * 修改当前公告
+         * @description 改正文或过期时间不算新公告，关掉过的人不会重新看到；要让所有人重新看到就发布新的。已撤下或已过期返回 409 state_conflict。记审计。
+         */
+        patch: operations["updateAnnouncement"];
+        trace?: never;
+    };
+    "/announcement/{announcementId}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 关掉公告
+         * @description 按人记住，之后这条不再主动展示，在通知页仍能打开。重复调用无副作用。
+         */
+        put: operations["dismissAnnouncement"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2628,6 +2782,57 @@ export interface components {
             /** Format: date-time */
             readAt: string | null;
         };
+        Announcement: {
+            /** Format: uuid */
+            id: string;
+            /** @description 变量已替换的 Markdown，前端按允许的子集渲染 */
+            body: string;
+            /** @description 原文，带 {{变量名}}，编辑用 */
+            bodyMd?: string;
+            /** Format: date-time */
+            expiresAt: string | null;
+            /** @description 本人是否关掉过；访客恒为 false */
+            dismissed: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        StorageSlots: {
+            zones: {
+                zone: string;
+                rows: number;
+                /** @description 每排格数 */
+                cells: number;
+            }[];
+            occupied: components["schemas"]["OccupiedSlot"][];
+            /** @description 编号已不在布局里、但还有待取件订单放着的格子 */
+            orphaned: components["schemas"]["OccupiedSlot"][];
+        };
+        OccupiedSlot: {
+            /** @description 区-排-格，如 A-2-3 */
+            slot: string;
+            /** Format: uuid */
+            orderId: string;
+            /** @description 订单号，界面上显示成 #0027 */
+            orderNumber: number;
+        };
+        LoginMethods: {
+            hasPassword: boolean;
+            providers: {
+                providerId: string;
+                displayName: string;
+                /** @description 管理员要求必须绑定；没绑的不能提交订单，绑了的不能解绑 */
+                required: boolean;
+                identity: {
+                    /** @description 外部账户的显示名或邮箱 */
+                    accountLabel: string | null;
+                    /** Format: date-time */
+                    linkedAt: string;
+                } | null;
+            }[];
+        };
         NotificationPref: {
             event: string;
             /** @enum {string} */
@@ -2668,6 +2873,7 @@ export interface components {
         OrderId: string;
         PrinterId: string;
         VersionN: number;
+        AnnouncementId: string;
         Limit: number;
         Cursor: string;
         /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
@@ -2880,9 +3086,43 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    oidcStart: {
+    resetPassword: {
         parameters: {
             query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    email: string;
+                    otp: string;
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功，已登录 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    oidcStart: {
+        parameters: {
+            query?: {
+                mode?: "login" | "link";
+            };
             header?: never;
             path: {
                 provider: string;
@@ -2992,7 +3232,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    current: string;
+                    current?: string;
                     next: string;
                 };
             };
@@ -3027,6 +3267,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Me"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listMyIdentities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginMethods"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    unlinkIdentity: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                providerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginMethods"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -3812,6 +4099,7 @@ export interface operations {
                 "multipart/form-data": {
                     /** @enum {string} */
                     expectedStatus: "PRINTED";
+                    /** @description 区-排-格，如 A-2-3 */
                     slot: string;
                     /** @enum {string} */
                     bedCleared: "true";
@@ -5061,6 +5349,27 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listStorageSlots: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageSlots"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     lookupPickup: {
         parameters: {
             query?: never;
@@ -5865,6 +6174,128 @@ export interface operations {
                     };
                 };
             };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Announcement"] | null;
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    publishAnnouncement: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Markdown 子集：加粗、斜体、链接、有序和无序列表、换行；不支持标题、图片、表格、代码块，原始 HTML 一律过滤。可以写 {{变量名}} */
+                    bodyMd: string;
+                    /** Format: date-time */
+                    expiresAt: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Announcement"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    withdrawAnnouncement: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                announcementId: components["parameters"]["AnnouncementId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: components["responses"]["NoContent"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateAnnouncement: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                announcementId: components["parameters"]["AnnouncementId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    bodyMd?: string;
+                    /** Format: date-time */
+                    expiresAt?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Announcement"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    dismissAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                announcementId: components["parameters"]["AnnouncementId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: components["responses"]["NoContent"];
             default: components["responses"]["Problem"];
         };
     };
