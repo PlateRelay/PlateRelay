@@ -121,7 +121,7 @@ export class PrintersService {
 
   private async daemonFor(u: Uow, daemonId: string, keyFingerprint?: string) {
     const [d] = await u.tx.select().from(daemons).where(eq(daemons.id, daemonId));
-    if (!d || d.revokedAt) throw ruleViolation("no such daemon, or it was revoked", { rule: "daemon_unavailable" });
+    if (!d || d.deletedAt) throw ruleViolation("no such daemon, or it was deleted", { rule: "daemon_unavailable" });
     /* The browser encrypted the access code with this daemon's key; a different key means the daemon could not read it. */
     if (keyFingerprint !== undefined && keyFingerprint !== d.keyFingerprint) throw new Problem(409, "key_changed", "the daemon's key is not the one the access code was encrypted with", { keyFingerprint: d.keyFingerprint });
     return d;

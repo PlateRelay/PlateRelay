@@ -47,9 +47,9 @@ export class DaemonsService {
       protocolVersion: d.protocolVersion,
       platform: d.platform,
       lastSeenAt: d.lastSeenAt?.toISOString() ?? null,
-      revokedAt: d.revokedAt?.toISOString() ?? null,
-      keyAlertAt: null,
+      connectedIp: this.hub.ipOf(d.id),
       keyFingerprint: d.keyFingerprint,
+      keyReplacedAt: d.keyReplacedAt?.toISOString() ?? null,
       printerCount: n,
       needsUpgrade: false,
       version: d.version,
@@ -62,13 +62,9 @@ export class DaemonsService {
     return d;
   }
 
+  /** Deleted daemons keep their record but are no longer listed. */
   async list() {
-    return Promise.all((await this.db.select().from(daemons).orderBy(asc(daemons.createdAt))).map((d) => this.view(d)));
-  }
-
-  async publicKey(daemonId: string) {
-    const d = await this.get(daemonId);
-    return { publicKey: d.publicKey, keyFingerprint: d.keyFingerprint };
+    return Promise.all((await this.db.select().from(daemons).where(isNull(daemons.deletedAt)).orderBy(asc(daemons.createdAt))).map((d) => this.view(d)));
   }
 
   /** A one-time token, shown once inside the commands to run on the daemon's machine. Only its hash is kept. */
@@ -80,10 +76,14 @@ export class DaemonsService {
       await this.audit.record(ctx, { action: "daemon.enrollment.create", targetType: "daemon_enrollment", targetId: out[0].id, after: { name } }, tx);
       return out;
     });
+    return this.enrollmentView(row.id, token, expiresAt, name);
+  }
+
+  private enrollmentView(id: string, token: string, expiresAt: Date, name: string) {
     /* The token goes in through the environment, so it stays out of the process list and the shell history. */
     const run = `run --panel ${this.config.publicOrigin} --name ${JSON.stringify(name)}`;
     return {
-      id: row.id,
+      id,
       expiresAt: expiresAt.toISOString(),
       commands: {
         linux: `PLATERELAY_ENROLL_TOKEN=${token} platerelay-daemon ${run}`,
@@ -94,7 +94,7 @@ export class DaemonsService {
   }
 
   async rename(ctx: Ctx, daemonId: string, b: { version: number; name: string }) {
-    const d = await this.get(daemonId);
+    const d = await this.live(daemonId);
     if (d.version !== b.version) throw versionConflict(d.version);
     await this.db.transaction(async (tx) => {
       await tx
@@ -106,23 +106,54 @@ export class DaemonsService {
     return this.view(await this.get(daemonId));
   }
 
-  /** A revoked daemon is cut off at once and refused from then on; its printers become unreachable. */
-  async revoke(ctx: Ctx, daemonId: string, b: { version: number; reason: string }) {
-    const d = await this.get(daemonId);
+  /**
+   * A deleted daemon is cut off at once and refused from then on. The record stays; its printers
+   * go offline and are listed as "rebind" when another daemon adds printers, keeping their ids and history.
+   */
+  async remove(ctx: Ctx, daemonId: string, b: { version: number; reason: string }) {
+    const d = await this.live(daemonId);
     if (d.version !== b.version) throw versionConflict(d.version);
     await this.work.run(async (u) => {
       await u.tx
         .update(daemons)
-        .set({ revokedAt: d.revokedAt ?? new Date(), version: d.version + 1 })
+        .set({ deletedAt: new Date(), version: d.version + 1 })
         .where(eq(daemons.id, d.id));
       for (const { id } of await u.tx.select({ id: printers.id }).from(printers).where(eq(printers.daemonId, d.id)).for("update")) {
-        await addReason(u, id, "OFFLINE", { data: { why: "daemon_revoked" } });
+        await addReason(u, id, "OFFLINE", { data: { why: "daemon_deleted" } });
         await settlePrinter(u, id);
       }
-      await this.audit.record(ctx, { action: "daemon.revoke", targetType: "daemon", targetId: d.id, reason: b.reason }, u.tx);
+      await this.audit.record(ctx, { action: "daemon.delete", targetType: "daemon", targetId: d.id, reason: b.reason }, u.tx);
     });
-    this.hub.get(d.id)?.close(4403, "revoked");
-    return this.view(await this.get(daemonId));
+    this.hub.get(d.id)?.close(4403, "deleted");
+  }
+
+  /**
+   * Replacing the key voids the old one at once and hands out the same install command as adding a
+   * daemon, with the token tied to this daemon. Run on the same or another machine, the new key takes
+   * the old one's place; the daemon, its printers and their history stay as they are.
+   */
+  async rekey(ctx: Ctx, daemonId: string, b: { version: number; reason: string }) {
+    const d = await this.live(daemonId);
+    if (d.version !== b.version) throw versionConflict(d.version);
+    const token = newToken();
+    const expiresAt = new Date(Date.now() + ENROLLMENT_MS);
+    const row = await this.db.transaction(async (tx) => {
+      await tx
+        .update(daemons)
+        .set({ publicKey: null, keyFingerprint: null, keyReplacedAt: new Date(), version: d.version + 1 })
+        .where(eq(daemons.id, d.id));
+      const [out] = await tx.insert(daemonEnrollments).values({ tokenHash: sha256(token), expiresAt, daemonId: d.id, createdBy: userIdOf(ctx) }).returning();
+      await this.audit.record(ctx, { action: "daemon.rekey", targetType: "daemon", targetId: d.id, before: { keyFingerprint: d.keyFingerprint }, reason: b.reason }, tx);
+      return out;
+    });
+    this.hub.get(d.id)?.close(4403, "key replaced");
+    return this.enrollmentView(row.id, token, expiresAt, d.name);
+  }
+
+  private async live(daemonId: string): Promise<DaemonRow> {
+    const d = await this.get(daemonId);
+    if (d.deletedAt) throw notFound("daemon");
+    return d;
   }
 
   /* ───────── the daemon's side ───────── */
@@ -148,6 +179,18 @@ export class DaemonsService {
       if (!dev && !enrollment) throw new Problem(401, "bad_enrollment_token", "the enrollment token is wrong, used or expired");
       const [known] = await tx.select().from(daemons).where(eq(daemons.keyFingerprint, fingerprint));
       if (known && !dev) throw new Problem(409, "already_enrolled", "a daemon with this key is already enrolled");
+      /* A token made by replacing a key gives the new key to the daemon it was made for. */
+      if (enrollment?.daemonId) {
+        const [target] = await tx.select().from(daemons).where(eq(daemons.id, enrollment.daemonId)).for("update");
+        if (!target || target.deletedAt) throw new Problem(401, "bad_enrollment_token", "the daemon this token was made for has been deleted");
+        await tx
+          .update(daemons)
+          .set({ publicKey: b.publicKey, keyFingerprint: fingerprint, protocolVersion: b.protocolVersion, daemonVersion: b.daemonVersion, platform: b.platform, version: target.version + 1 })
+          .where(eq(daemons.id, target.id));
+        await tx.update(daemonEnrollments).set({ usedAt: new Date() }).where(eq(daemonEnrollments.id, enrollment.id));
+        await this.audit.record(SYSTEM, { action: "daemon.key_replaced", targetType: "daemon", targetId: target.id, after: { keyFingerprint: fingerprint, platform: b.platform } }, tx);
+        return { daemonId: target.id };
+      }
       const d = known ?? (await tx.insert(daemons).values({ name: b.name, publicKey: b.publicKey, keyFingerprint: fingerprint, protocolVersion: b.protocolVersion, daemonVersion: b.daemonVersion, platform: b.platform, createdBy: enrollment?.createdBy ?? null }).returning())[0];
       if (enrollment) await tx.update(daemonEnrollments).set({ usedAt: new Date(), daemonId: d.id }).where(eq(daemonEnrollments.id, enrollment.id));
       if (!known) await this.audit.record(SYSTEM, { action: "daemon.enroll", targetType: "daemon", targetId: d.id, after: { name: d.name, keyFingerprint: fingerprint, platform: d.platform } }, tx);
@@ -161,6 +204,7 @@ export class DaemonsService {
    * for one panel from being replayed to another.
    */
   verifySignature(d: DaemonRow, nonce: string, signatureBase64: string, origins: string[]): boolean {
+    if (!d.publicKey) return false;
     let key;
     try {
       key = createPublicKey({ key: Buffer.from(d.publicKey, "base64"), format: "der", type: "spki" });

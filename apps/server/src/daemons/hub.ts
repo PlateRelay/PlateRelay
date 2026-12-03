@@ -3,6 +3,8 @@ import { Injectable } from "@nestjs/common";
 export interface DaemonLink {
   daemonId: string;
   sessionId: string;
+  /** Where the connection comes from, shown to admins. */
+  ip: string | null;
   /** Sends one protocol message; false when the socket is no longer open. */
   send(type: string, body: unknown, id?: string): boolean;
   close(code: number, reason: string): void;
@@ -15,6 +17,10 @@ export class DaemonHub {
 
   isOnline(daemonId: string): boolean {
     return this.links.has(daemonId);
+  }
+
+  ipOf(daemonId: string): string | null {
+    return this.links.get(daemonId)?.ip ?? null;
   }
 
   get(daemonId: string): DaemonLink | undefined {

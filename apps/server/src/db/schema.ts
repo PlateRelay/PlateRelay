@@ -70,16 +70,23 @@ export const sessions = pgTable("sessions", {
 export const daemons = pgTable("daemons", {
   id: id(),
   name: text("name").notNull(),
-  /** RSA public key, SPKI DER as base64. The private key never leaves the daemon's machine. */
-  publicKey: text("public_key").notNull(),
+  /**
+   * RSA public key, SPKI DER as base64. The private key never leaves the daemon's machine.
+   * Empty between replacing the key and the daemon enrolling its new one.
+   */
+  publicKey: text("public_key"),
   /** SHA-256 of the SPKI DER, lowercase hex. Shown on both sides so an admin can compare them. */
-  keyFingerprint: text("key_fingerprint").notNull().unique(),
+  keyFingerprint: text("key_fingerprint").unique(),
   protocolVersion: text("protocol_version").notNull(),
   daemonVersion: text("daemon_version").notNull(),
   platform: text("platform").notNull(),
   lastSeenAt: at("last_seen_at"),
-  /** A revoked daemon is refused; its printers become unreachable. */
+  /** No longer read; kept until a later migration drops it. Deleting a daemon sets `deletedAt`. */
   revokedAt: at("revoked_at"),
+  /** A deleted daemon is refused; the record stays and its printers can be bound to another daemon. */
+  deletedAt: at("deleted_at"),
+  /** When the key was last replaced. */
+  keyReplacedAt: at("key_replaced_at"),
   createdBy: uuid("created_by").references(() => users.id),
   createdAt: now("created_at"),
   version: integer("version").notNull().default(1),
@@ -91,6 +98,7 @@ export const daemonEnrollments = pgTable("daemon_enrollments", {
   /** 15 minutes after it was issued. */
   expiresAt: at("expires_at").notNull(),
   usedAt: at("used_at"),
+  /** Set when used; set from the start when the token replaces the key of an existing daemon. */
   daemonId: uuid("daemon_id").references(() => daemons.id),
   createdBy: uuid("created_by").references(() => users.id),
   createdAt: now("created_at"),
