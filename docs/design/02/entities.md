@@ -43,8 +43,8 @@
 | --- | --- | --- | --- | --- |
 | `AVAILABLE` | S-PRN-AVAILABLE | | `OFFLINE` | S-RSN-OFFLINE |
 | `WORKING` | S-PRN-WORKING | | `ERROR` | S-RSN-ERROR |
-| `ATTENTION` | S-PRN-ATTENTION | | `MAINTENANCE` | S-RSN-MAINT |
-| `CLEARING_REQUIRED` | S-PRN-CLEARING | | `JUDGE` | S-RSN-JUDGE |
+| `ATTENTION` | S-PRN-ATTENTION | | `JUDGE` | S-RSN-JUDGE |
+| `CLEARING_REQUIRED` | S-PRN-CLEARING | | | |
 | | | | `SEND_FAILED` | S-RSN-SEND |
 | | | | `DAEMON_UPGRADE` | S-RSN-UPGRADE |
 
@@ -55,14 +55,14 @@
 | `role` | `APPLICANT` `STAFF` `ADMIN` | E-USER（Q95；访客不是角色，是没登录） |
 | `pause_reason` | `USER` `ERROR` `RUNOUT` | E-PRN（R-PRT-03） |
 | `printer_event_kind` | `PAUSED` `RESUMED` `ERROR` `HMS` `CONNECTION_DOWN` `CONNECTION_UP` `REFILL` | E-PEVT（R-PRT-26） |
-| `version_kind` | `SUBMIT` `REPLACE` `REVISION` `RESTORE` | E-VER（R-VER-01、02、06） |
-| `version_state` | `PENDING` `APPROVED` `REJECTED` `WITHDRAWN` `REPLACED` | E-VER |
+| `version_kind` | `SUBMIT` `REVISION` `RESTORE` | E-VER（首次通过前不替换文件） |
+| `version_state` | `PENDING` `APPROVED` `REJECTED` `WITHDRAWN` | E-VER |
 | `colour_pref` | `EXACT` `SIMILAR` `ANY` | E-ORD（一致 / 相近 / 无所谓） |
 | `process_node` | `SUBMIT` `REVIEW` `QUEUE` `PRINT` `STORE` `PICKUP` | E-REC（Q146） |
 | `job_phase` | `TRANSFERRING` `PREPARING` `PRINTING` `PAUSED` `ENDED` | E-JOB（文档 1 §4A，S-JOB-*） |
 | `job_outcome` | `SEND_FAILED` `START_FAILED` `STOPPED_BEFORE_START` `FAILED` `FINISHED` | E-JOB |
-| `job_kind` | `SYSTEM` `OFFLINE` | E-JOB（`OFFLINE` = 线下打印，文档 1 R-DSP-19，Q480） |
-| `command_status` | `QUEUED` `SENT` `ACCEPTED` `REJECTED` `EXPIRED` `FAILED` `DONE` | E-CMD（投递进度） |
+| `job_source` | `PANEL` `EXTERNAL` | E-JOB；仅区分发起来源，不改变任务类型或生命周期 |
+| `command_status` | `QUEUED` `SENT` `ACCEPTED` `REJECTED` `EXPIRED` `FAILED` `DONE` | E-CMD；投递和技术进度，不是物理完成状态 |
 | `command_class` | `CONTROL` `SETPOINT` `READ` | E-CMD（R-CMD 控制命令 / 设定值命令 / 只读命令） |
 | `actor_type` | `USER` `SYSTEM` `DAEMON` `PRINTER` | E-REC、E-AUD |
 
@@ -87,7 +87,7 @@
 | E-CHK | `file_checks` | 文件解析和安全校验结果 |
 | E-ORD | `orders` | 订单（一盘） |
 | E-VER | `order_versions` | 订单的不可变文件版本 |
-| E-JOB | `print_jobs` | 打印任务：一次派单产生的一次打印尝试（含映射） |
+| E-JOB | `print_jobs` | 一次单盘执行，含该次执行的传输，可不关联订单 |
 | E-CMD | `daemon_commands` | 发给 daemon 的命令 |
 | E-PCK | `pickup_codes` | 取件码 |
 | E-REC | `order_records` | 订单时间线记录 |
@@ -101,7 +101,7 @@
 | E-NPREF | `notification_prefs` | 个人通知设置 |
 | E-TL | `timelapses` | 延时摄影 |
 | E-IDEM | `idempotency_keys` | 幂等记录 |
-| E-ARC | `archives` | 归档本期的记录 |
+| E-ARC | `archives` | 后续归档设计，非 v1 |
 | E-ANN | `announcements` | 公告（文档 1 §5.15） |
 | E-ANND | `announcement_dismissals` | 谁关掉了哪条公告 |
 
@@ -134,6 +134,7 @@
 | `created_at` | timestamptz | |
 
 - 最后一个没停用的 `ADMIN` 不能改角色、不能停用（INV-13）：在同一个事务里锁住所有管理员行再检查。
+- 注册时对非空协议/隐私文本校验同意，只留 `terms_accepted_at`；不存文本快照、同意版本或独立同意记录，不能靠注册时间还原当时文案。
 
 ### E-EXTID `external_identities`
 
@@ -193,13 +194,12 @@
 | `open_to_applicants` | bool | 开放给申请者，新加的默认关 |
 | `state` | printer_state | 由 E-PRSN 有没有行、当前任务和打印机上报一起决定，转换只有文档 1 S-PRN-T20–T26；因任务进出工作、待清板只能经打印任务映射表改（文档 1 §4A） |
 | `state_since` | timestamptz | |
-| `current_job_id` | uuid? | 当前系统任务；`CLEARING_REQUIRED` 时指向刚结束的那个；`ATTENTION` 时可能有（任务照常推进） |
-| `external_running` | bool | 打印机上报在跑一个不是当前系统任务的任务（`WORKING` 外部，R-PRT-11） |
+| `current_job_id` | uuid? | 当前普通任务，不因面板或外部来源而区分；`CLEARING_REQUIRED` 时指向最近结束且尚待清板的任务；`ATTENTION` 时也可有任务 |
 | `bed_type` | text? | 打印机报的板型；报不了时为空（R-DSP-09） |
 | `access_code_set_at` | timestamptz? | 访问码最近一次交给守护进程并确认的时间。访问码本身面板不存（Q510，MSG-ACCESS） |
 | `starred` | bool | 概况页置顶 |
 | `disabled_at` | timestamptz? | 停用时间（R-PRT-20，Q229）。有值时概况页、派单都不显示，不在 MSG-ASSIGN 列表里；记录都保留，清空即重新启用 |
-| `taken_over_at`、`taken_over_by`、`taken_over_reason` | timestamptz?、uuid?、text? | 手动接管（文档 1 R-PRT-29，Q483）。有值时挂 `OFFLINE` 原因，MSG-ASSIGN 里带 `takenOver: true`。恢复时清空 |
+| `maintenance_since`、`maintenance_by`、`maintenance_reason` | timestamptz?、uuid?、text? | 独立维护标记（R-PRT-30、Q524），不在 E-PRSN 中，不伪装离线、不强制断开设备；任务结束和入库均不自动清除 |
 | `version` | int | E-GEN-04；只管配置字段，状态字段走 E-GEN-05 |
 | `created_at` | timestamptz | |
 
@@ -207,10 +207,11 @@
 
 - `state = 'ATTENTION'` ⇔ 这台打印机在 E-PRSN 里至少有一行。暂停原因记在 E-JOB 上（`pause_reason`），不在打印机上。
 - 移到别的 daemon 只能由管理员显式操作（INV-09、F-PRT-12）。
+- 维护只退出公共推荐和普通接单；操作员、管理员仍可明确选择打印，须检查真实异常、当前执行、清板与安全条件。维护不取消已有任务；移除标记且无运行任务时，需清板确认后放行。
 
 ### E-PRSN `printer_reasons`
 
-`id`、`printer_id`、`reason`（`attention_reason`）、`since`、`job_id?`、`note?`（维护原因、解除异常的原因）、`data jsonb`、`by?`。每个原因一行，`unique (printer_id, reason, coalesce(job_id, '00000000-0000-0000-0000-000000000000'))`。任务结束时去掉这个任务的 `ERROR`、`JUDGE` 行（文档 1 §4A.2）；最后一行去掉时打印机按 S-PRN-T23 / T24 离开异常。解除异常（R-PRT-27）一次删掉这台打印机除 `OFFLINE` 以外的所有行（Q420）。
+`id`、`printer_id`、`reason`（`attention_reason`）、`since`、`job_id?`、`note?`（解除异常的原因）、`data jsonb`、`by?`。每个原因一行，`unique (printer_id, reason, coalesce(job_id, '00000000-0000-0000-0000-000000000000'))`。已知任务结束时按文档 1 §4A.2 处理对应异常；未知结局不能靠解除异常改写。最后一行去掉时打印机按 S-PRN-T23 / T24 离开异常。解除异常（R-PRT-27）不删除真实 `OFFLINE`，不修改维护标记，不人工填写任务结果。
 
 | 原因 | `data` |
 | --- | --- |
@@ -258,9 +259,9 @@
 
 `id`、`sha256`、`object_key`、`file_name`、`size_bytes`、`uploaded_by`、`uploaded_at`、`submitted_at?`、`purged_at?`。
 
-- 过了 CFG-SUB-07（默认 2 小时）没提交的删掉（R-SUB-10，`submitted_at` 为空且超时）；用户被停用时不提前删（Q415）。
+- 未提交也未受理执行的临时上传超过 CFG-SUB-07（默认 2 小时）清理；直接打印已受理后成为任务引用，不再当临时上传删（R-SUB-10）。用户被停用时不提前删（Q415）。
 - 上传前数这个人没提交、而且校验没被拒的文件，到了 CFG-SUB-08 − 1 个就要人机验证（R-SUB-13，Q236）。
-- 过期按订单算（E-ORD `files_expire_at`，R-FIL-01）。文件对象只在没有任何有效引用时才删：所有引用它的订单版本（含能恢复的旧版本）都过期了，也没有没结束的打印任务用它。删了写 `purged_at`；预览图和元数据留着（Q314）。
+- 文件保留默认 45 天，管理员自填天数，0 表示永久；永久对应 `files_expire_at = null`。订单按每次失败或进入终态时写入的到期时刻，无订单任务按记录结束时刻计算；参数变化不回溯，重打或未知结局人工重新排队后清空订单到期时刻。删除前须确认所有有效订单版本和任务引用的保留都已结束，且没有当前活跃执行使用它；未知结局但仍是当前执行的记录也受保护。订单、审计、元数据、预览和照片不随模型对象删除（R-FIL-01、E-JOB、Q528）。
 - 复用和清理在同一把锁里做（锁这一行 `files`，`select … for update`）：清理拿锁后重新确认没有引用再删；复用拿锁后看到 `purged_at` 不为空或正在删，就当新文件重新上传，不复用（Q314）。
 - 同一个用户上传同一个哈希时复用已有行；不同用户之间不共用，免得能推断出别人传过什么（Q179）。
 
@@ -282,12 +283,12 @@
 | 列 | 类型 | 说明 |
 | --- | --- | --- |
 | `id` | uuid | Q140 |
-| `number` | bigint | 给人看的编号，全局递增，`#1234`；归档也不重置，不复用 |
+| `number` | bigint | 给人看的编号，全局递增，后续归档也不重置、不复用 |
 | `owner_id` | uuid | |
-| `status` | order_status | 存在订单上，不在读取时推算；已派单、打印中、失败、待入库只能经打印任务映射表改（文档 1 §4A） |
-| `sort_key` | bigint? | 排序值（INV-10）。第一次审核通过时分配（R-REV-01）；离开队列也保留，重打、开打前停止、文件下发失败都用它回原位 |
+| `status` | order_status | 存在订单上，不在读取时推算；任务驱动的状态按文档 1 §4A 映射，补关联只应用已有阶段和已知结果。未知结局订单可按 R-PRT-31 走 S-ORD-T24 或 S-ORD-T25，不修改任务结局、不增加订单状态 |
+| `sort_key` | bigint? | 持久排序值（INV-10、R-QUE-06）：默认提交顺序在首次提交分配，按首次通过顺序则首次通过分配；不靠时间每次重算。重打、未知结局人工重新排队、开打前停止、传输失败均回原排序值 |
 | `active_version_id` | uuid | 会被打印的版本 |
-| `pending_version_id` | uuid? | 等重审的版本；只在 `PENDING_REVIEW` 且 `sort_key` 不为空时有值 |
+| `pending_version_id` | uuid? | 首次通过后提交的待重审版本；是否冻结由已有通过版本判断，不能只看排序值 |
 | `colour_pref` | colour_pref | |
 | `bed_type` | text? | 申请者自选的板型（CFG-QUE-09）；空 = 按切片 |
 | `form_version_id` | uuid | 提交时的表单版本 |
@@ -301,20 +302,21 @@
 | `store_photo_key` | text? | 入库照片 |
 | `submitted_at` | timestamptz | |
 | `closed_at` | timestamptz? | 进终态或进失败的时间；文件保留期从这里算（R-FIL-01、R-FIL-02）。重打时清空 |
-| `archived_at` | timestamptz? | 归档本期时留在失败的订单记下归档时间；有值就不能重打（R-ARC-02、R-PRT-09） |
-| `reprint_declined_at`、`reprint_declined_by`、`reprint_declined_reason` | timestamptz?、uuid?、text? | 操作员点了"不重打，请申请者重新提交"（R-PRT-18，Q224）。有值时不能重打、不进操作员待办；管理员撤销时三列一起清空（R-PRT-19）。只在失败时有值 |
-| `files_expire_at` | timestamptz? | 订单进终态或进失败时按当时的 CFG-FIL-01 算好存下（`closed_at` + 保留天数），之后改参数不影响已经算好的（P-04，Q324）；重打时清空。过了这个时间，这张订单的文件就过期，不能下载、不能重打（R-FIL-01、R-FIL-02、R-PRT-10）。文件对象是否真删看 E-FILE（Q314） |
+| `reprint_declined_at`、`reprint_declined_by`、`reprint_declined_reason` | timestamptz?、uuid?、text? | 操作员点了“不重打，请申请者重新提交”（R-PRT-18）。管理员撤销时三列一起清空（R-PRT-19）；不依赖归档标记 |
+| `files_expire_at` | timestamptz? | 进终态或每次失败时按当时 CFG-FIL-01 算好；默认 45 天，0 为永久（空值），参数变化不回溯。重打清空。到期不能下载/重打，实际共享文件删除仍按 E-FILE 的全部引用判断 |
 
 约束：
 
-- 冻结 = `status = 'PENDING_REVIEW' and sort_key is not null`，不另存一列。
-- `pending_version_id` 不为空 ⇒ `status = 'PENDING_REVIEW'`。
+- 冻结 = `status = 'PENDING_REVIEW' and pending_version_id is not null`，表明已有通过版本、正在重审；首次待审即便有排序值也不冻结。
+- `pending_version_id` 不为空 ⇒ `status = 'PENDING_REVIEW'`，并且本订单存在已通过版本。
 - 两个版本指针都只能指向本订单的版本（复合外键 `(version_id, order_id)`）。
 - 队列索引：`(status, sort_key)`。
 
 **排序值的分配**（Q159）：用 `bigint`，相邻两单之间留 2^20 的间隔。插到两单之间取中点；没有空隙时在排队锁里把整个队列重新编号，重新编号只改数字、不改先后顺序，记一条审计。拖拽（R-QUE-02）和后退 N 位（R-VER-12）都只改 `sort_key`。
 
-谁在什么时候做了什么（审核人、取消人、核销人……）不放订单表，查 E-REC。
+排序政策存在 E-SET 的订单分区（CFG-QUE-10）：`SUBMITTED`（默认）或 `FIRST_APPROVED`；只有没有待审核或排队订单时可切换。按提交顺序的待审不阻塞已通过订单，较早提交的订单后来通过可排在仍未派出的后单前，不撤回已派任务。审核列表始终按最早提交在前；打印排序值不用于替代审核列表顺序（Q521）。
+
+谁在什么时候做了什么（审核人、取消人、核销人……）不放订单表，查 E-REC。未知结局订单的“确认已打印”和“重新排队”也用既有记录保存处理人、处理时间和选择，并关联原 `job_id`（R-PRT-31、Q517）；不新增人工任务结果、质量表单或重复的处置状态字段。
 
 ### E-VER `order_versions`
 
@@ -322,13 +324,13 @@
 | --- | --- |
 | `id` | |
 | `order_id`、`n` | `n` 从 1 开始；`(order_id, n)` 唯一。界面显示"第 N 版" |
-| `kind` | `SUBMIT` / `REPLACE`（第一次审核前替换，R-VER-01）/ `REVISION` / `RESTORE`（R-VER-06） |
+| `kind` | `SUBMIT` / `REVISION` / `RESTORE`（R-VER-06）；首次通过前换文件须取消旧单再新提交 |
 | `restored_from_id?` | `RESTORE` 时指向被恢复的版本；只能是曾经 `APPROVED` 的版本（R-VER-06） |
-| `state` | `PENDING` / `APPROVED` / `REJECTED` / `WITHDRAWN` / `REPLACED` |
-| `file_id`、`plate_index`、`plate_count`、`plate_name` | 一单一盘（INV-03） |
-| `model_id`、`model_name`、`nozzles`、`filaments`、`print_seconds`、`weight_grams` | 从 E-CHK 复制过来，之后不再变 |
-| `thumbnail_key`、`parts`、`parts_top_key`、`parts_pick_key` | 预览图和跳过零件用的零件信息 |
-| `delta_seconds?`、`places_back?` | 提交这个版本时算好的时长差和后退位数（R-VER-07）；`places_back = -1` 表示排到队尾 |
+| `state` | `PENDING` / `APPROVED` / `REJECTED` / `WITHDRAWN` |
+| `file_id`、`plate_index`、`plate_count`、`plate_name` | 一单一盘（INV-03），不可变的输入引用 |
+| `model_id`、`model_name`、`nozzles`、`filaments`、`print_seconds`、`weight_grams` | 从 E-CHK 复制的不可变快照，重新解析不覆盖已有版本 |
+| `thumbnail_key`、`parts`、`parts_top_key`、`parts_pick_key` | 不可变输入的预览和原始零件元数据；实际跳过状态只在 E-JOB，不在订单/版本重复存 |
+| `delta_seconds?`、`places_back?` | 每次只相对上一个通过版本计算时长差和后退位数（R-VER-07），不累计；`places_back = -1` 表示队尾，变短不前进 |
 | `counted` | 是否计入修改次数；撤回修改时退回（R-VER-05） |
 | `model_switch` | 是否算一次换机型（R-VER-10） |
 | `created_at` | |
@@ -339,39 +341,39 @@
 
 ### E-JOB `print_jobs`
 
-派单是动作，打印任务是它产生的东西（Q218）：一次派单新建一个任务 = 把某个版本发到某台打印机的一次尝试。重打、开打前停止或文件下发失败后再派，都是新的一行，旧的留着。打印机事件先落到当前任务上，任务的阶段变化按文档 1 §4A.2 的映射表在同一个事务里推动订单和打印机；订单和打印机的那几个状态不能绕过映射表直接写。
+一次受理的单盘执行产生一个普通任务（R-JOB-01、Q515）：包含为这次执行下载和上传文件，以及准备、打印、暂停、结束。面板的前置上传、解析、提交和排队不建任务；打印请求明确发起并受理才建。设备屏幕或其他软件发起的运行被观察到时也建同一种任务，只标来源 `EXTERNAL`。重打是新任务，旧记录不覆盖。阶段变化与关联订单、打印机的业务映射在同一事务里写入。
 
 | 列 | 说明 |
 | --- | --- |
-| `id` | 也是发给 daemon 的任务标识 `jobRef`（MSG-CMD-START） |
-| `attempt` | 这个订单的第几次打印，从 1 开始 |
-| `kind` | `job_kind`。`OFFLINE` 的任务不是任何打印机的 `current_job_id`，不在 MSG-ASSIGN 里，没有 `start_command_id`、`mapping`、`bed_type`、`safety_limits`，打印机事件不落到它上面；`printer_id` 可空，有值也只作记录（文档 1 §4A 线下任务，Q480） |
-| `phase` | `job_phase`（文档 1 §4A.1） |
-| `phase_since` | |
-| `paused_from?` | `PREPARING` 或 `PRINTING`：只在 `phase = PAUSED` 时有值，恢复时回到它（文档 1 §4A，Q240） |
-| `order_id`、`version_id`、`printer_id` | |
-| `dispatched_by`、`dispatched_at` | |
-| `suggested` | 是不是系统建议的那一单（R-DSP-02） |
-| `bypassed_order_ids` | uuid[]，这次越过的排队中订单（R-DSP-02） |
-| `bed_type` | 这次确认的板型（R-DSP-09） |
-| `mapping` | jsonb，见下 |
-| `mapping_settings_version` | 当时"映射"分区的设置版本（R-DSP-13） |
-| `safety_limits` | jsonb，复核时用的限值（R-DSP-04） |
-| `start_command_id` | E-CMD |
-| `prepared_at?` | 打印机自己第一次报这个 jobRef 准备中的时间（`job.staged` 不算）。不是阶段，只给 R-CMD-04 判断"开打到没到"用（Q223）；不决定任务结束后打印机去哪，一律待清板（Q370） |
-| `started_at?`、`ended_at?` | 打印机报的开始和结束 |
-| `outcome?` | `job_outcome`，`phase = ENDED` 时有值。这个任务上有停止命令且打印机报告没开打就停下 → `STOPPED_BEFORE_START`，优先于开打失败的原因（Q214）。"开打可能没到"时操作员发的停止、传文件时被停（daemon 回 `beforeStart: true`）也走这条（R-CMD-04、MSG-CMD-START）。daemon 报传输失败或 `printer_busy` → `SEND_FAILED`。结束后不再改，同一个 jobRef 再跑起来按外部任务处理（R-PRT-11，Q393） |
-| `pause_reason?` | `pause_reason`，`phase = PAUSED` 时有值（R-PRT-03） |
-| `paused_ms` | 暂停累计 |
-| `end_progress?` | 0–100，任务结束时打印机最后报的进度；`phase = ENDED` 时写，之后不改。槽位扣减本来就用它（R-DSP-17），存下来让以后能算失败和中途停止的用量（Q473） |
-| `skipped_parts` | int[]，已跳过的零件 ID，以打印机上报为准（R-SKP-04）；重打是新任务，从空开始（R-SKP-07） |
-| `end_photo_key?`、`end_photo_at?` | 结束照片（R-CAM-11）：打印完成、失败或停止时拍的一张，永久保留 |
-| `fail_reason?` | 失败原因：停止时选的原因，或打印机报的原因 |
-| `store_failed_at?`、`store_failed_by?`、`store_fail_reason?` | 入库时改判失败（文档 1 R-PCK-07，Q485）。`outcome` 不改 |
+| `id` | 普通任务标识；面板发起时也是 daemon 的 `jobRef`，外部任务不伪造一个曾发出的开打命令 |
+| `source` | `job_source`，`PANEL` 或 `EXTERNAL`，不是两种任务生命周期 |
+| `run_identity?` | daemon 确认的设备运行身份，跨重连稳定；尚在传输、设备身份未知时为空，不能用文件名或重连次数冒充 |
+| `attempt?` | 关联订单后该订单的第几次执行；未关联为空，补关联时分配 |
+| `order_id?`、`version_id?` | 可空且成对；自动派单关联当前通过版本；执行中或结束后按 R-JOB-03 补关联，版本必须属于该订单且实际文件匹配 |
+| `printer_id` | 执行所在设备；外部任务也属于观察到的真实设备 |
+| `file_id?`、`plate_index?`、`input_metadata?` | 本次执行不可变的文件、盘及解析元数据引用或快照；外部内容未知留空，不伪造哈希、文件或安全复核。已关联版本的输入也不随订单当前版本变化 |
+| `parts?` | 本次输入的原始零件清单，可引用不可变版本/文件解析元数据；未知为 null，不造空清单 |
+| `skipped_parts?` | 固件确认的已跳过零件 ID；未知为 null，已知且未跳过为 []。与任务结果完全独立，未决意图只存 E-CMD |
+| `phase`、`phase_since` | `job_phase`；`ENDED` 表示本记录已收束，是否已知物理结束和结局仍看下列事实字段 |
+| `paused_from?`、`pause_reason?`、`paused_ms` | 暂停前阶段、固件暂停原因与累计时间；不确定数据不补造 |
+| `dispatched_by?`、`dispatched_at?`、`observed_at` | 面板发起人和受理时间可空，首次观察时间必存；外部操作者或真实开始时间未知不推断 |
+| `suggested?`、`bypassed_order_ids?` | 面板订单派单的建议和越过信息；其他来源可空 |
+| `bed_type?`、`mapping?`、`mapping_settings_version?`、`safety_limits?` | 面板执行复核时的输入；外部没有的数据留空，补关联不伪称曾经过复核 |
+| `start_command_id?` | 面板开打命令 E-CMD，外部为空 |
+| `prepared_at?`、`started_at?`、`ended_at?` | 固件可确认的物理时间；未知留空，`job.staged`/观察时间不冒充物理时间 |
+| `outcome?` | `job_outcome`；`FINISHED` 和 `FAILED` 只能来自固件（Q516）。传输等技术结束可记 `SEND_FAILED`，不得当作固件打印失败。停止前未开打等结论也须有对应明确事实。未知保持空，R-PRT-31 的人工订单处置不能填此字段；晚到的同次可靠固件结果可补齐原任务历史 |
+| `closed_at?`、`closure_reason?`、`closure_evidence?` | 记录收束时间、原因与来源依据；技术结束或按 R-JOB-05 确认旧执行不再继续时可将 `phase` 收束为 `ENDED`，不冒充物理 `ended_at`。`NO_LONGER_CURRENT` 的依据引用当前报告及接收时间、运行身份，以及仍可能开打的旧待执行请求及流水线的持久作废记录；没有待执行请求时引用命令台账核实结果。空闲分支另引用操作员的现场确认记录。沿用已有报告、命令和审计，不建独立证据模型 |
+| `linked_at?`、`linked_by?`、`link_basis?` | 补关联时间、人、匹配依据；自动核对与操作员确认须区分。补关联只推动业务归属和已有阶段，不重发开打、不重放扣料或拍照等副作用 |
+| `files_expire_at?` | 无订单任务从记录结束按 CFG-FIL-01 计算；0 天表示永久。关联订单后引用按有效保留规则一起判断，不能提前删活跃任务文件 |
+| `end_progress?` | 固件最后确认的结束进度，未知为空；耗材结算只执行一次，补关联不重算扣减 |
+| `end_photo_key?`、`end_photo_at?` | 结束照片永久保留，不用于改写任务结果 |
+| `fail_reason?` | 固件或技术失败原因，也可记录停止原因；不存人工任务成功失败、质量验收或入库改判字段 |
 
-约束：`phase = 'ENDED'` ⇔ `outcome` 不为空。
+约束：非 `ENDED` 记录不能有 `outcome`；`ENDED` 允许 `outcome = null`，但必须有 `closed_at` 和收束依据。确认旧执行现在不会继续，不等于确认过去成功或失败。收束须满足 R-JOB-05、R-PRT-31：当前可信的新鲜报告明确为另一运行；或者当前真实报告为空闲且操作员确认现场旧执行不再继续。两种情况都须确认仍可能开打的旧待执行请求及流水线全部已取消或失效，并持久保证不会再发；已实际发送的开打不重放，不要求把它伪造为取消或未开打。根本没有待执行请求时核实台账即可，不需要为处置订单再发停止。同次准备、打印或暂停仍在上报时不能收束；只有旧快照、超时、掉线、同名文件或相似时间不够，看不清或旧待执行下发未作废则继续待核对。
 
-索引：`(printer_id, dispatched_at desc, id desc)`，给打印机详情的"打印记录"翻页用（Q221）。
+对账先读取 daemon 持久结束记录和能匹配同一次运行的固件末次终态；已经验证可用的固件历史查询也可作为来源。不能用文件名或旧快照猜结局。按 R-PRT-31 人工处理订单后，原任务仍可补齐可靠的同次固件历史结果，但不得据此使订单回跳、重放开打、扣料或拍照，不修改当前打印机状态、不重新触发待清板，也不得干扰新任务。是否已人工处置由关联原 `job_id` 的 E-REC 记录判断，不另加任务结果或业务状态字段（Q517）。
+
+索引：`(printer_id, observed_at desc, id desc)`，供详情打印记录翻页。相同 `(printer_id, run_identity)` 在身份已知时唯一；重连和补关联不能给同一次设备运行建第二条任务（R-JOB-04）。
 
 `mapping` 的结构：
 
@@ -393,8 +395,8 @@
 
 约束：
 
-- 一台打印机同一时间最多一个没结束的打印任务：`unique (printer_id) where phase <> 'ENDED'`（INV-02）。
-- 一个订单同一时间最多一个没结束的打印任务：`unique (order_id) where phase <> 'ENDED'`。
+- 一台打印机同一时间最多一个当前执行：`unique (printer_id) where phase <> 'ENDED'`（INV-02、R-JOB-04）。已据明确证据收束为 `ENDED`、但 `outcome` 仍未知的历史记录不占用新执行。
+- 一个已关联订单同一时间最多一个当前执行：`unique (order_id) where phase <> 'ENDED' and order_id is not null`。补关联须锁订单、打印机和任务：目标已通过且仍排队、没有另一活跃执行、实际文件匹配；不依赖订单当前版本覆盖旧任务输入。关联不改变外部设备文件所有权，也不将其纳入可删除清单。
 
 ### E-CMD `daemon_commands`
 
@@ -407,14 +409,16 @@
 | `payload` | jsonb，不含任何凭据 |
 | `requested_by?` | 用户；系统发起的为空 |
 | `created_at`、`expires_at` | 有效期见 MSG-CMD-TTL |
-| `status` | `QUEUED` → `SENT` → `ACCEPTED` / `REJECTED` / `EXPIRED` / `FAILED` → `DONE`：投递进度，daemon 回什么记什么 |
+| `status` | `QUEUED` 为待投递，`SENT` 为面板已投递；`ACCEPTED` 仅开打流水线受理传输，拒绝/过期/失败记对应值；普通动作返回发送结果 `sent` 后记 `DONE`，不表示物理完成 |
 | `result` | jsonb，daemon 回报的原样结果（含固件拒绝原因，R-PRT-15） |
 | `finished_at?` | |
 
-`ACCEPTED` 只表示打印机收下了命令；业务状态只跟着打印机上报的事件走（P-01）。
+普通动作的 `command.result: sent` 只表示 daemon 已调用一次设备发送成功，落 `result` 并收束为 `DONE`，不表示固件受理或物理执行完成；`ACCEPTED` 仅表示 `job.start` 流水线已受理传输。任务的物理阶段和打印结局只跟随固件事实，只读或技术完成与物理结果分开。未知订单的人工业务处置不写命令结果（Q517、Q522）。
 
-- 没有命令锁，不限制同一台打印机同时有几条控制命令（Q243）；`unlock_at`、`unlocked_at`、`unlocked_by` 和锁的唯一索引已删除。
-- 不记命令"执行了没有"（Q215）：订单和打印机状态只跟着打印机上报的事件走（P-01）。
+- 不建全设备物理完成等待队列，不因普通动作未完成让停止排队；命令投递由有效期和同 ID 持久去重保障，不用固定延时猜动作已完成。
+- 有冲突的受理校验和命令记录必须原子化。跳过零件将已确认和已受理未确认的意图合并检查，防并发绕过申请者不能停止或全跳的边界；意图不是实际跳过状态。
+- 停止命令记录用户所见的 `expectedJobId`（有系统任务时）及 `expectedRunIdentity`；所有来源都绑定预期运行，面板受理及 daemon 发送前再次核对，过时拒绝。固件不支持条件停止时不宣称端到端原子保证（Q523）。
+- `payload`、结果、审计和幂等响应均不得持久保存打印机访问码或短期摄像头令牌。访问码仅临时转交，daemon 持久保存成功后才 ACK；这种秘密消息不进入普通可靠发件箱 E-CMD，失败需重新提供。摄像头令牌可重新签发（Q534）。
 
 ### E-PCK `pickup_codes`
 
@@ -427,7 +431,7 @@
 
 ### E-REC `order_records`
 
-订单时间线（R-NTE-01）。只追加（E-GEN-10）。
+订单时间线（R-NTE-01）。只追加（E-GEN-10）。R-PRT-31 的两种订单处置复用 `actor_type`、`actor_id`、`at` 和 `kind` 记录处理人、时间和选择；`job_id` 指向原未知任务，`from_status` 和 `to_status` 记录 S-ORD-T24 或 S-ORD-T25 的实际转换。`kind` 区分“确认已打印”和“重新排队”，不是任务结果。同步写 E-AUD 的动作审计，不另要求原因或质量判断；旧任务晚到结果仅补历史时保留原人工处理记录。
 
 | 列 | 说明 |
 | --- | --- |
@@ -444,7 +448,7 @@
 
 ### E-TL `timelapses`
 
-`id`、`job_id`、`object_key`、`size_bytes`、`sha256`、`content_type`、`part`（一次打印可能分成几个文件）、`created_at`。随订单文件一起过期，保留天数 CFG-FIL-02（R-CAM-04）。
+`id`、`job_id`、`object_key`、`size_bytes`、`sha256`、`content_type`、`part`（一次打印可能分成几个文件）、`created_at`。独立按 CFG-FIL-02 保留（R-CAM-04）；模型保留期 0 按无限解释，不作普通数字上限比较；不把录像默认扩大为永久。
 
 ## 7. 配置
 
@@ -503,7 +507,7 @@
 
 ### E-NPREF `notification_prefs`
 
-`user_id`、`event`、`channel`、`enabled`，主键 `(user_id, event, channel)`。没有行时用系统默认（CFG-NTF-01）；"驳回"和"可取件"的站内通知不能关（R-NTF-02），写入时校验。
+`user_id`、`event`、`channel`、`enabled`，主键 `(user_id, event, channel)`。无行时用系统默认（CFG-NTF-01）；“驳回”和“可取件”站内通知不能关闭，管理员默认也不能消除它们。外部渠道按渠道配置。控制台只展示待办、不复制站内通知，新待办外部推送一次（R-NTF-02）。
 
 ### E-ANN `announcements`
 
@@ -531,11 +535,11 @@
 
 ### E-IDEM `idempotency_keys`
 
-`principal`（`user:<id>` 或 `daemon:<id>`）、`method`、`route`（路由模板）、`key`、`request_hash`、`status_code`、`response jsonb`、`created_at`、`expires_at`（24 小时）。主键 `(principal, method, route, key)`。规则见 API-IDEM。
+`principal`（`user:<id>` 或 `daemon:<id>`）、`method`、`route`（路由模板）、`key`、`request_hash`、`status_code`、`response jsonb`、`created_at`、`expires_at`（24 小时）。主键 `(principal, method, route, key)`；`request_hash` 覆盖具体目标路径（含资源 ID）、语义查询参数、内容类型及请求内容。JSON 规范化，multipart 对文件内容计算哈希并包含全部语义字段，而非只哈希路由模板/JSON。响应不得保存秘密（见 E-CMD）。规则见 API-IDEM。
 
 ### E-ARC `archives`
 
-`id`、`by`、`at`、`cancelled_count`、`disposed_count`、`export_key?`。归档本期本身只改订单状态（R-ARC-02），这张表只记做过几次、导出文件在哪。
+**后续设计，非 v1。** `id`、`by`、`at`、`cancelled_count`、`disposed_count`、`export_key?`。仅后续启用归档时按 R-ARC-02 记录；v1 不写归档标记、不用其限制重打/流转，不依赖此表。
 
 ## 9. 数据库迁移
 
@@ -546,6 +550,6 @@
 | E-MIG-03 | expand 只加东西：新表、新的可空列或带默认值的列、新索引（`CONCURRENTLY`）、新枚举值。上一版代码在新 schema 上照常能跑。 |
 | E-MIG-04 | contract 只删东西或收紧约束，必须和引入它的 expand 至少隔一个已发布版本，并且确认代码里已经没有地方在读写旧列。 |
 | E-MIG-05 | 改名 = expand 新列 + 双写 + 回填 + 下一版 contract 旧列；不直接 `RENAME`。 |
-| E-MIG-06 | 迁移前自动备份数据库，备份成功才迁移（F-OPS-03）。回滚 = 装回上一版程序；因为只有 expand，上一版能直接在新 schema 上跑，不需要反向迁移。 |
+| E-MIG-06 | 迁移前生成 R-OPS-05 的完整加密 ZIP 备份，一致性快照及全部必需对象校验成功才继续迁移；只备数据库不算完整成功。回滚 = 装回上一版程序；expand 阶段上一版能直接在新 schema 上跑，不需要反向迁移。 |
 | E-MIG-07 | 触发器、检查约束、部分唯一索引（INV-02、INV-04、INV-06）写在迁移里，CI 用真 PostgreSQL 跑迁移和这些约束的测试。 |
-| E-MIG-08 | 恢复备份用命令行（F-OPS-03）。恢复完、面板启动前，同一个命令里：所有打印机挂离线（S-RSN-OFFLINE）；所有没做完的 E-CMD（`QUEUED` `SENT` `ACCEPTED`）改为 `EXPIRED`，永不重发；记下"恢复到的时间"，管理员看到横幅；对象存储里没有 E-FILE 记录的文件交给没提交上传的清理（CFG-SUB-07）（R-OPS-01，Q237）。 |
+| E-MIG-08 | 恢复用命令行（F-OPS-03、R-OPS-05），验证单个加密 ZIP 的密码、版本、清单和全部对象哈希，恢复 DB、实际对象和必要配置及解密材料；目标存储连接由新部署提供，不依赖原桶。启动前作废所有未完成 E-CMD，恢复握手使 daemon 旧的未发开打流水线作废；已发送指令不重放、不自动停止真实运行。打印机先挂离线再对账、不自动开打，未知结局不改成功或失败，显示恢复时间。daemon 程序、私钥、访问码和临时文件不在包内；原地址与已备注册身份仍可用才自动认证重连，地址变化需更新，daemon 丢失或注册晚于快照需重新注册或提供访问码。对象清理按恢复后的引用和保留规则，不触碰外部打印机文件（Q529）。 |

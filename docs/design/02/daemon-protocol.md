@@ -1,6 +1,6 @@
 # 2.3 · daemon 协议
 
-> 属于 [文档 2](README.md)。编号 `MSG-`。本文的消息定义落成 `packages/shared/schema/daemon/v1/` 下的 JSON Schema（Q141），TypeScript 和 Python 两边都从 Schema 生成类型；Schema 和本文不一致时，先改本文再改 Schema。
+> 属于 [文档 2](README.md)。编号 `MSG-`。本文定义目标协议；`packages/shared/schema/daemon/v1/` 下的 JSON Schema、生成类型及实现尚未同步本轮普通任务、运行身份、命令送达、秘密消息隔离及未知结局订单人工处置等变更。本轮只修订设计，不表示现有 Schema 已支持这些字段和消息；后续应先按本文同步 Schema，再生成 TypeScript / Python 类型并实现。
 
 ## 1. 总体
 
@@ -49,7 +49,7 @@ daemon                                  面板
 | MSG-AUTH-01 | `hello`：`{ daemonId, protocolVersion, daemonVersion, platform, bootId, adapters: [{ brand, version }] }`。`bootId` 是 daemon 进程每次启动生成的 UUID。 |
 | MSG-AUTH-02 | `challenge`：`{ nonce, serverTime }`，`nonce` 是 32 字节随机数的 base64，只能用一次，30 秒内有效。 |
 | MSG-AUTH-03 | `auth`：`{ signature }`。签名算法 RSA-PSS（SHA-256，盐长 32），签的内容是 UTF-8 字符串 `"platerelay-daemon-auth/v1\n" + daemonId + "\n" + nonce + "\n" + 面板的 origin`。带上 origin，签名就不能拿到别的面板去用。 |
-| MSG-AUTH-04 | `welcome`：`{ sessionId, protocolVersion, serverTime, heartbeatSeconds, httpToken, httpTokenExpiresAt, printers: [MSG-ASSIGN 的条目], config: MSG-CFG }`。`httpToken` 用来调 MSG-HTTP 的接口，和这条连接同生共死，到期前面板在控制通道上发 `token.renew` 换新的。 |
+| MSG-AUTH-04 | `welcome`：`{ sessionId, protocolVersion, recoveryGeneration, serverTime, heartbeatSeconds, httpToken, httpTokenExpiresAt, printers: [MSG-ASSIGN 的条目], config: MSG-CFG }`。`httpToken` 仅留内存，用于 MSG-HTTP，与本连接同生共死，到期前 `token.renew` 换新。`recoveryGeneration` 是面板命令恢复代次：正常重连保持不变，每次恢复备份后生成新 UUID，不沿用备份旧值；daemon 持久化代次并按恢复规则作废旧流水线。 |
 | MSG-AUTH-05 | 失败时面板用关闭码断开：`4401` 签名不对、`4403` 守护进程已删除或公钥已作废（更换密钥中）、`4409` 同一个 daemon 有了更新的连接（新的顶掉旧的，审计记"连接被替换"和新旧 IP；不告警，R-OPS-02、Q510）、`4426` 协议版本不兼容。 |
 | MSG-AUTH-06 | daemon 断线后按指数退避重连：1 秒起，翻倍，最长 60 秒，加 ±20% 随机抖动（Q175）。收到 `4403` 不再重连。 |
 
@@ -76,9 +76,9 @@ daemon                                  面板
 | 编号 | 约定 |
 | --- | --- |
 | MSG-ENV-01 | 每条消息都有唯一 `id`（F-DMN-03）。 |
-| MSG-ENV-02 | 需要确认的消息：除了 `ack`、`ping`、`pong`、`printer.snapshot` 以外的全部。接收方处理完（面板是提交了数据库事务）才回 `ack { id }`。 |
-| MSG-ENV-03 | 发送方把没收到 `ack` 的消息留在发件箱里，重连后按原顺序重发。daemon 的发件箱落盘（重启不丢），最多留 24 小时或 10000 条，超了丢最老的并记日志（Q176）。面板的发件箱就是 E-CMD。 |
-| MSG-ENV-04 | 接收方按 `id` 去重：面板记 24 小时内处理过的 ID（E-IDEM 的 daemon 部分）。daemon 收到命令后、**开始执行之前**，先把命令 ID 写进硬盘，留到这条命令的 `expiresAt` 过去为止（之后再来只会回 `expired`），保证同一条命令最多执行一次，daemon 重启也一样（Q206、R-CMD-08）。重复的消息直接回 `ack`，不再处理。 |
+| MSG-ENV-02 | 需要确认的消息：除了 `ack`、`ping`、`pong`、`printer.snapshot` 以外的全部。接收方处理完（面板是提交数据库事务）才回 `ack { id }`。访问码必须由 daemon 成功保存到专用凭据存储后才 ACK（MSG-ACCESS），不能收到消息就确认。ACK 只确认消息处理，不确认设备物理动作完成。 |
+| MSG-ENV-03 | 普通消息：发送方把没收到 `ack` 的消息留在发件箱，重连后按原顺序重发。daemon 的普通发件箱落盘，最多留 24 小时或 10000 条，超了丢最老的并记日志（Q176）；面板的普通命令发件箱是 E-CMD。**秘密载荷例外**：`printer.access_code`、带令牌的 `welcome` / `token.renew` / `camera.open` 等不进普通持久载荷、E-CMD、发件箱或日志；必要的消息 ID、状态等非秘密元数据可持久化。访问码仅在当前认证会话内存中等 ACK、重试；会话结束未确认则提示管理员重新填写，不能从普通发件箱恢复秘密。短期 HTTP / 摄像头令牌重连后重新签发，不补投旧令牌。 |
+| MSG-ENV-04 | 接收方按 `id` 去重：面板记 24 小时内处理过的 ID（E-IDEM 的 daemon 部分）。daemon 收到命令后、**发送给设备之前**，先把命令 ID 及必要的受理记录写盘，留到 `expiresAt` 过去为止（之后再来只会回 `expired`），同一命令只调用一次设备发送；重启后即使不确定是否已发送也不重发（Q206、R-CMD-08）。重复消息回 ACK 和已有结果，不重复处理。`job.start` 的传输流水线另按 MSG-CMD-START，不把下载重试误算成再次开打。 |
 | MSG-ENV-05 | `printer.snapshot` 不确认、不重发，因为下一份会覆盖它；断线期间只发最新一份。 |
 | MSG-ENV-06 | 同一台打印机的消息带 `bootId` 和 `seq`（这台打印机在这次启动里单调递增）。面板丢掉 `seq` 比已处理的还小的快照；事件按 `seq` 顺序处理，中间有缺口时等重发，等 10 秒还没到就要一份快照对账（Q177）。 |
 
@@ -104,7 +104,8 @@ daemon                                  面板
   "substage": null,
   "job": {
     "jobRef": "0192…",
-    "external": false,
+    "runIdentity": "0192…",
+    "source": "PANEL",
     "name": "pr-a1b2c3d4e5f6.gcode.3mf",
     "percent": 37,
     "remainingSeconds": 3120,
@@ -127,12 +128,14 @@ daemon                                  面板
 
 - `state` 用适配器的标准状态（IF-ADP-03），不是面板的打印机状态；换算规则在面板（IF-ADP-04）。
 - `substage` 是标准子阶段（驱动草稿 §3），界面只在准备中显示（R-VIS-11）。
-- `pendingStarts` 是 daemon 手里还没发出开打指令的任务（`stage`：`QUEUED`、`DOWNLOADING`、`UPLOADING`），已经停下（持久化了"不再开打"）的不列。对账靠它认出"任务还在进行"（MSG-RECON-02 第 ①，Q308）。
-- `job.jobRef` 是这次的打印任务 ID（E-JOB）；`external: true` 表示不是系统下发的（MSG-JOBREF）。
-- `deviceBoot` 是适配器给的"打印机这次开机"的标识（如从运行时长推出的开机时刻），拿不到就省略。第二稿起对账不再用它推断（Q394），只显示在打印机详情和事件日志里。
-- `runSeq` 是 daemon 给这台打印机记的运行序号，写在硬盘上，只增不减：每看到打印机开始一次运行（系统任务或外部任务，进入准备中或打印中）加一；daemon 有一段时间看不到打印机（局域网断开、daemon 自己重启），回来时证明不了这段时间它没跑过东西的，也加一（适配器能证明没跑过时不加，标准等驱动实测定）。第二稿起只用于 daemon 自己的开打前检查和"开打可能没到"时确认没开打（MSG-CMD-START，Q361、Q363），对账不再用它（Q398）。daemon 丢了本地状态时从一个比面板下发的已知值更大的数重新开始。
+- `pendingStarts` 是 daemon 已受理、尚未发开打指令的普通任务（`stage`：`QUEUED`、`DOWNLOADING`、`UPLOADING`）；这里的队列仅限本次执行的文件传输，不是普通设备动作的物理完成队列。持久化为不再开打的不列。对账靠它认出任务仍在进行。
+- `job.jobRef` 是普通打印任务 ID（E-JOB），可有关联订单，也可无订单；`source: PANEL | EXTERNAL` 只说明面板发起或设备外部发起，不是不同任务类型（R-JOB-01）。一次已受理的面板执行包括为该次执行的下载、上传、准备、打印和暂停；面板前置上传、解析、排队不产生任务。
+- `job.runIdentity` 是本次真实设备运行的稳定关联标识，对应 E-JOB `run_identity`，daemon 在观察到新运行时持久化，并与 `jobRef` 绑定；优先利用固件运行标识，不能仅凭文件名认定同一次运行。重连沿用已知绑定，不能每次生成新任务；无法判定是否新运行时保持待核对，不用猜测创建重复任务（R-JOB-04）。尚在传输、未观察到设备运行时留空，不伪造身份。停止前用它核对用户所见运行（MSG-CMD）。它不等同于 `runSeq`。
+- `deviceBoot` 是适配器给的打印机本次开机标识，拿不到省略，只显示在详情和事件日志，不用它猜任务结局。
+- `runSeq` 是 daemon 持久化的保守运行序号：确认一次新运行就加一；失去视线后证明不了期间未运行也加一，用来阻止在可能未清板时开打。这样的保守递增不证明发生了新运行，不能据此创建新任务或判旧任务失败。daemon 丢失本地状态时从大于面板已知值的数开始；适配器能否证明期间未运行仍待实测。
 - `trays[].rfidUid` 是 RFID 卷的唯一号，非 RFID 卷省略；面板拿它和材质、颜色、有没有料一起判断换料（文档 1 R-DSP-16）。`remainingPercent` 是打印机自己估的余量，照传但面板不用来算（误差太大，Q409）。
 - 拿不到的字段省略，不填假值。
+- 本次任务原始零件清单可引用不可变文件/版本解析元数据，固件确认的 `skippedParts` 属于本任务（R-JOB-06）。清单或跳过状态未知时不伪造空列表；未确认跳过意图仅留命令记录，重打新任务不覆盖旧任务数据。
 
 ### MSG-EVT `printer.event`
 
@@ -147,15 +150,13 @@ daemon                                  面板
 | `connection.up` | | 记事件日志，然后按 MSG-RECON 对账，对完去掉 `OFFLINE` |
 | `connection.down` | `{ reason }` | 挂 `OFFLINE`（S-PRN-T22），记事件日志 |
 | `job.staged` | | 文件已经放到打印机上 |
-| `job.started` | | S-ORD-T11 |
+| `job.started` | `{ runIdentity, source }` | 推进本次普通任务；有关联订单时再推进订单（S-ORD-T11）。外部新运行也建立普通任务，但不自动控制或读取其文件 |
 | `job.paused` | `{ reason: "USER" \| "ERROR" \| "RUNOUT" }` | 任务进暂停中（R-PRT-03）；`ERROR`、`RUNOUT` 挂 `ERROR` 原因；记事件日志 |
 | `job.resumed` | | 任务回到暂停前的阶段，去掉这个任务的 `ERROR` 原因（可能 S-PRN-T23）；记事件日志 |
-| `job.finished` | | S-ORD-T12、S-PRN-T21 |
-| `job.failed` | `{ reason, beforeStart }` | 开打前：任务以 `START_FAILED` 结束，S-ORD-T09（R-PRT-23）；开打后：S-ORD-T13 |
-| `job.cancelled` | `{ commandId?, beforeStart }` | 带面板停止命令的 ID = 面板发的停止生效了；没有 = 有人在打印机屏幕上停的。订单去向只看 `beforeStart`：开打前停下 → S-ORD-T09，开打后 → S-ORD-T13 |
-| `job.parts_skipped` | `{ partIds }` | 打印机上报的已跳过列表，写进 E-JOB `skipped_parts`，记一条"跳过零件"记录（R-SKP-04、R-SKP-06） |
-| `external.started` | `{ name }` | R-PRT-11：可用、待清板进工作（外部，S-PRN-T20、T26）；异常保持异常，只显示进度。一个已结束任务的 jobRef 又跑起来也报成这个（Q393） |
-| `external.ended` | `{ result }` | 工作（外部）→ 待清板（S-PRN-T21）；异常时不变，原因去掉后按 T24 进待清板 |
+| `job.finished` | `{ runIdentity }` | 仅由固件明确成功上报产生；推进任务及已关联订单（S-ORD-T12、S-PRN-T21）。已按 R-PRT-31 人工处置的旧任务仅补历史，不再推进订单或当前打印机状态（Q516、Q517） |
+| `job.failed` | `{ runIdentity, reason, beforeStart? }` | 仅由固件明确失败上报产生；能确认开打前则 `START_FAILED`（S-ORD-T09），已开打则 S-ORD-T13；阶段无法确认时保留未知阶段，不猜物理时间。已按 R-PRT-31 人工处置的旧任务仅补历史，不再推进订单或当前打印机状态（Q516、Q517） |
+| `job.cancelled` | `{ runIdentity?, commandId?, beforeStart }` | 已发开打后的取消必须有固件取消事实；`commandId` 仅在可确认关联时填写。开打前由 daemon 确认不再开打的终止是技术结果 `STOPPED_BEFORE_START`，不是固件打印失败。有关联订单时开打前回原位、开打后按 S-ORD-T13；已按 R-PRT-31 人工处置的旧任务仅补历史，不再推进订单或当前打印机状态 |
+| `job.parts_skipped` | `{ runIdentity, partIds }` | 只把固件确认的已跳过列表写进本次 E-JOB `skipped_parts`，记跳过记录（R-SKP-04、R-SKP-06）；与任务成功失败完全独立，未确认意图不写入此列表 |
 | `error.raised` | `{ error: ActiveError }` | 记 E-PERR 和事件日志；需要人处理的（暂停类）挂 `ERROR` 原因（R-PRT-03）；信息级 HMS（如存储快满）只显示，不挂原因（Q400） |
 | `error.cleared` | `{ errorId, clearedBy: "PANEL" \| "DEVICE" \| "UNKNOWN" }` | 更新 E-PERR；外部任务或空闲时挂上的 `ERROR` 原因，打印机上没有待处理的暂停类报错时去掉（Q429） |
 | `filament.refilled` | `{ fromSlot, toSlot }` | 固件自动续料换了槽，只记事件日志，不暂停、不挂原因（R-PRT-28，Q407）。字段等驱动实测（Q408） |
@@ -171,13 +172,14 @@ daemon                                  面板
 
 | `status` | 含义 |
 | --- | --- |
-| `accepted` | 打印机收下了命令。**不代表做完**，结果看后面的事件（P-01） |
-| `done` | 命令本身就是结果（刷新、开关灯、上传完成） |
-| `rejected` | daemon 没执行：不在白名单（INV-14）、状态不允许、参数不对。`code` 说明原因 |
-| `expired` | 收到时已经过期（MSG-CMD-TTL），没执行 |
-| `failed` | 执行了但失败了。`message` 是固件或打印机原样返回的内容（R-PRT-15） |
+| `accepted` | daemon 已受理 `job.start` 传输流水线；不代表已向打印机开打，更不代表物理完成 |
+| `sent` | 普通设备动作已调用一次设备发送且本地发送成功；不保证固件接受或物理执行，不能据此推进任务阶段 |
+| `done` | 只读查询或 daemon 技术工作已完成（如列目录、文件上传）；不表示设备物理动作完成 |
+| `rejected` | daemon 没发送：不在白名单（INV-14）、状态不允许、目标运行已变化或参数不对，`code` 说明原因 |
+| `expired` | 受理时已经过期（MSG-CMD-TTL），没发送 |
+| `failed` | 发送调用或技术流水线失败；可用的固件错误原文照传（R-PRT-15），但不能把命令失败当成打印任务失败 |
 
-一条命令可能先回 `accepted` 再回 `done` 或 `failed`；最后一次为准。
+普通设备动作只返回一次发送结果，不等物理完成，也不等待上一条动作完成才发送下一条。`job.start` 可先报受理及传输进度、再报发送或技术失败；任务的准备、打印、暂停、成功和失败另看固件事件。
 
 ### MSG-DISC `discovery.report`
 
@@ -198,35 +200,35 @@ daemon                                  面板
                  "currentJobRef": "…", "cleanupJobRefs": ["…"], "knownRunSeq": 17 }] }
 ```
 
-- `currentJobRef` 是面板记的这台打印机的当前任务（没有为 null）；`cleanupJobRefs` 是已结束、但打印机上可能还留着文件（3mf、延时摄影）要收尾的任务。**是不是系统任务以面板为准**（Q228）。
+- `currentJobRef` 是面板记的当前普通任务（没有为 null）；`cleanupJobRefs` 是已结束且仍有本系统文件要收尾的任务。订单关联、来源和文件清理所有权是独立事实；仅列出任务 ID 不构成删文件授权（MSG-JOBREF-02）。
 - `knownRunSeq` 是面板见过的这台打印机最大的 `runSeq`；daemon 丢了本地状态时从比它大的数重新开始（见 MSG-SNAPSHOT 的 `runSeq`）。面板还没见过时省略。
 - 停用的打印机（E-PRN `disabled_at`）不在列表里（R-PRT-20）。
-- 手动接管的打印机（E-PRN `taken_over_at`，R-PRT-29，Q483）照样在列表里，带 `takenOver: true`。daemon 断开它，不再收它的报文、不执行给它的命令；把这台打印机手里还没发开打的任务记为不再开打（和 `job.stop` 的不再开打记录一样）；**不删**本地清单、结束记录和发件箱。`takenOver` 变回 false 后照常重连，发快照对账。
+- 维护是独立管理标记（R-PRT-30），不从分配列表移除，不断开连接、不取消已有任务，继续上报和按能力、真实状态提供控制及摄像头；面板负责退出公共推荐和默认接单。详情显式发起的普通任务只可越过维护标记，不能越过真实异常、占用、清板或安全检查。
 
 - 列表里没有的打印机，daemon 断开它、删掉它的本地状态。
 - 列表里不带访问码。daemon 本地没有某台打印机的访问码时回 `printer.event { kind: "connection.down", data: { reason: "access_code_missing" } }`，面板提示重填。
 
 ### MSG-ACCESS `printer.access_code`
 
-管理员添加打印机或重填访问码时，面板经这条已认证的连接把访问码交给 daemon：`{ printerId, accessCode }`，daemon 回 `ack` 后面板记 E-PRN `access_code_set_at`（Q510）。
+管理员添加打印机或重填访问码时，面板经当前已认证连接转交 `{ printerId, accessCode }`。daemon 先成功写入专用凭据存储，再回 `ack`；面板收到该 ACK 才记 E-PRN `access_code_set_at`（Q510、Q534）。保存失败不确认成功。
 
-- 面板只在转交时经手，不落库、不进日志、不进审计（审计只记"访问码已更新"）（INV-07）。
-- daemon 加密存在本机：Windows 用 DPAPI，Linux 是权限 0600 的文件，Docker 放在挂载卷里；不进日志。
+- 面板只在转交时内存经手，不落库、不进日志、普通 E-CMD、持久发件箱或审计载荷；审计仅记“访问码已更新”（INV-07）。未确认而会话丢失时须重新填写，不承诺跨断线自动恢复这条秘密消息。
+- daemon 单独保存：Windows 用 DPAPI，Linux 用权限 0600 的文件，Docker 放挂载卷，不进普通 SQLite 载荷或日志。ACK 后面板立即丢弃内存中的访问码。
 - 守护进程删除后，打印机被别的守护进程重新绑定时要重填访问码。
 
 ### MSG-CMD `command`
 
 ```json
-{ "commandId": "…", "printerId": "…", "kind": "job.start", "expiresAt": "2026-11-04T12:01:00Z", "params": {} }
+{ "commandId": "…", "printerId": "…", "recoveryGeneration": "…", "kind": "job.start", "expiresAt": "2026-11-04T12:01:00Z", "params": {} }
 ```
 
 | `kind` | `params` | 有效期（送达） | 类 | 什么上报算"状态变了" | 对应 |
 | --- | --- | --- | --- | --- | --- |
 | `job.start` | `{ jobRef, expectedRunSeq, file: { fileId, sha256, sizeBytes }, plateIndex, bedType, mapping: [{ sliceSlot, extruder, unit, slot }], timelapse }` | 60 秒 | 控制 | 打印机进入准备中、开始打印或报开打前失败；传文件见 MSG-CMD-START | S-ORD-T08 |
-| `job.stop` | `{ jobRef }` 或 `{ external: true }` | 60 秒 | 控制 | 打印机上报这个 `jobRef` 的任务结束（`job.cancelled`、`job.failed`、`job.finished`）。`external: true` 是外部任务时的停止，停掉打印机上正在跑的任务，以打印机上报结束为准（Q326）。传文件、准备中和打印中都用它；没有单独的撤回命令（Q203、Q207）。传文件期间收到：见 MSG-CMD-START，daemon 直接回 `job.cancelled { beforeStart: true }`（Q223） | R-PRT-04、R-PRT-05 |
-| `job.skip_parts` | `{ jobRef, partIds }` | 60 秒 | 控制 | 打印机上报的已跳过列表变了 | F-SUB-07 |
-| `error.resolve` | `{ errorId, action }` | 60 秒 | 控制；动作是"停止"时按 `job.stop` 处理 | 这条报错从上报里消失，或打印机状态变了 | R-PRT-14 |
-| `control` | `{ action, args }`，`action` 必须在这台打印机的静态命令清单里（IF-ADP-02） | 30 秒 | 按动作的 `category`：`light` `temperature` `fan` `speed` 是设定值，其余（`pause` `resume` `filament` `dry` `motion`）是控制 | 控制：打印机上报的状态变了；设定值：界面短暂保持刚设的值，之后显示上报的值（R-CMD-06） | R-PRT-15 |
+| `job.stop` | 已观察运行：`{ jobRef, expectedRunIdentity }`；尚未开打：`{ jobRef }` | 60 秒 | 控制 | 面板先核对用户所见任务及运行，daemon 发送前再次核对 `jobRef` 和 `expectedRunIdentity`；外部任务也必须携带预期运行身份，不再允许无目标的 `{ external: true }`。目标已变化或不能确认时拒绝。设备结束只看固件事件；传输中停止见 MSG-CMD-START | R-PRT-04、R-PRT-05 |
+| `job.skip_parts` | `{ jobRef, partIds }` | 60 秒 | 控制 | 发送不等于已跳过；仅固件确认后更新任务跳过列表 | F-SUB-07、R-JOB-06 |
+| `error.resolve` | `{ errorId, action, jobRef?, expectedRunIdentity? }` | 60 秒 | 控制；动作是“停止”时必须按 `job.stop` 携带和复核目标运行 | 报错消失或状态改变仍看固件，不等其物理完成才回发送结果 | R-PRT-14 |
+| `control` | `{ action, args }`，`action` 必须在静态命令清单（IF-ADP-02）；若动作是停止，必须改走带目标运行的 `job.stop` | 30 秒 | 按动作的 `category`：`light` `temperature` `fan` `speed` 是设定值，其余（`pause` `resume` `filament` `dry` `motion`）是控制 | 只追踪送达和一次发送，不等物理完成；设定值短暂保持用户目标值后显示真实上报（R-CMD-06） | R-PRT-15 |
 | `refresh` | `{}` | 10 秒 | 只读 | — | R-PRT-12（拓竹 = 一次 `pushall`，只读） |
 | `storage.list` | `{}` | 10 秒 | 只读 | — | R-PRT-22、F-PRT-11。回 `done`，`data = { media: [{ medium, present, freeBytes, totalBytes }], files: [{ medium, name, sizeBytes, modifiedAt, system }] }`；`system` 按 MSG-JOBREF-02 判断。只列，不删不下载 |
 | `camera.open` | H.264 机型：`{ srtUrl, rtspsUrl, publishToken, latencyMs, expiresAt }`；JPEG 帧机型：`{ framesUrl }` | 30 秒 | 只读 | — | MSG-MEDIA、R-CAM-06 |
@@ -237,30 +239,31 @@ daemon                                  面板
 
 **MSG-CMD-TTL**（Q143）：
 
-- 有效期指"必须在这之前开始执行"。`job.start` 排队和下载文件的时间不算在内，进了下载队列就算开始执行（DAE-XFER-02，Q254）。
-- daemon 按 `welcome.serverTime` 算出和面板的时钟差，用面板的时间判断过期。收到时已经过期的，回 `expired`，不执行。这样断线很久之后，积压的旧"开打"不会突然被执行。
-- daemon 回 `expired` 是事实（它保证过期的命令永远不再执行）：`job.start` = 文件下发失败，订单回原位（R-DSP-08）；`job.stop` = 这次停止没执行，停止按钮照常可点（R-CMD-05）。
-- 面板自己算出过了 `expiresAt` 但没收到回复，**不算事实**：daemon 可能在过期前已经执行、只是回复还在它的发件箱里（MSG-ENV-03）。这时只把 `status` 记成 `EXPIRED` 方便排查，订单和打印机状态等打印机上报。
+- 有效期是可靠投递至 daemon 并受理的截止时间，不是设备物理动作完成期限。`job.start` 在有效期内受理进入下载队列后，传输仍属本次任务，不因排队过期（DAE-XFER-02）。
+- daemon 按 `welcome.serverTime` 计算时钟差，以面板时间判断过期；已过期的命令不受理、不发送，回 `expired`，避免断线后执行积压旧命令。
+- daemon 明确回 `expired` 才能确认该命令没发送：`job.start` 记录技术终止、`outcome` 留空，有关联订单时回原位（R-DSP-08）；`job.stop` 只说明此次停止没发送，不能结束任务。
+- 面板自行发现超过 `expiresAt` 而未收到回复，不证明命令没发送或任务结束；可记录送达超时用于排查，业务仍等事实。恢复备份时所有未完成命令另按恢复规则作废，不重发。
 
-**MSG-CMD-STATE**（R-CMD-01–08、Q215、Q243；替代已删除的 MSG-CMD-LOCK）：
+**MSG-CMD-STATE**（R-CMD-01–08、Q215、Q243、Q522、Q523；替代已删除的 MSG-CMD-LOCK）：
 
-- 面板只追踪命令送达（`status`），不判断命令"执行了没有"。订单和打印机状态只跟着打印机上报的事件走（P-01）。
-- **没有命令锁**：按钮能不能点只看打印机上报的状态（IF-ADP-05），不看预计状态，也不因上一条命令还没结果而挡住。反向命令只在打印机上报了它要反转的状态之后才出现（INV-16）。
-- 两个人同时点会发出两条；打印机已在那个状态时重复的暂停、继续、停止应当被固件忽略，待真机验证（驱动草稿 §11）。
-- 设定值命令（R-CMD-06）：`params` 一律是目标值，不用切换或加减；连发以最后一条为准。
-- 面板永远不自动发反向命令或再发。同一 `commandId` 从发件箱补投不算再发，daemon 保证最多执行一次（MSG-ENV-04、R-CMD-08）。
-- daemon 回 `failed` 或 `rejected` 时，前端把原因原样显示（R-PRT-15）。
+- 面板只追踪命令送达及 daemon 一次发送结果，不把已发送当成设备已执行。任务阶段和打印成功失败只跟固件事实走（P-01）；传输中止等 daemon 技术结束另行记录，不冒充固件结果。
+- 不建全设备物理完成等待队列，不用固定延时猜动作完成，也不因一条普通动作尚未完成锁住后续动作；停止不能排在普通动作后等待其物理完成。动作是否允许依据真实状态和权限，不依据预计状态。
+- 有冲突的受理校验和记录应原子化。跳过请求同时校验固件确认列表与已受理未确认意图，并持久化命令记录，避免并发绕过申请者不能停止或全跳的边界；意图不冒充已跳过。
+- 重复暂停、继续、交叉运动等固件如何处理仍待真机验证，不能宣称固件必然忽略或安全串行。本轮没有执行控制试验，不把未实测能力写成保证。
+- 设定值命令用目标值而非切换/加减；设备最终值看真实上报，不保证固件按送达顺序完成。温度、坐标超过适配器设备硬限必须拒绝，组织配置只能收紧，不能改成警告或忽略。
+- 相同命令 ID 的可靠补投不重复发送给设备；面板不自动发反向命令。`failed` / `rejected` 原因反馈给操作人，并保留审计，不广播“某人刚点了命令”。
+- 所有停止（含报错动作）都核对预期任务与运行身份。面板、daemon 的两次校验能拒绝已知过时目标，但若固件只有无条件停止，校验后到固件执行间仍有竞态；不得宣称固件支持原子目标停止。
 
-**MSG-CMD-START**（传文件，Q205）：
+**MSG-CMD-START**（传文件，Q205、Q515、Q517）：
 
-- daemon 收到 `job.start`、进了下载队列就回 `accepted`。同时最多下载 2 个文件（固定值，DAE-XFER-01，Q388），不做本机缓存，每次派单都重新下载；文件放到打印机上、开打指令已发出后发 `job.staged`。
-- 下载（MSG-HTTP-02）和 FTPS 上传各自最多试 3 次，间隔 5 秒、15 秒、45 秒；每次尝试的超时是 CFG-CMD-02（默认 3 分钟，经 MSG-CFG 下发），从真正开始传起算，排队时间不算。每次重试覆盖上一次没传完的文件（它在 daemon 的清单里，INV-15），传完核对大小和 SHA-256，对不上也算一次失败。
-- 重试都在同一条 `job.start` 里，不产生新命令；**开打指令发出之后不再重试任何一步**。
-- 发开打指令之前，daemon 先确认打印机没在跑任务：空闲，或停在上一次的打印完成 / 失败 / 已取消（`IDLE` `FINISHED` `FAILED` `CANCELLED`）都可以发；只有准备中、打印中、暂停中（`PREPARING` `PRINTING` `PAUSED`）回 `rejected`（`code: printer_busy`）（Q239），什么都不发，按文件下发失败处理。`job.start` 带着面板派单时见到的 `expectedRunSeq`：发开打指令前 daemon 的 `runSeq` 已经不是这个值（派单后打印机跑过东西，哪怕现在停在打印完成），或传文件期间 daemon 有一段时间看不到打印机，同样什么都不发，回 `rejected`（`code: printer_used`），按文件下发失败处理，免得在没清的板子上开打（Q363）。面板结束任务时打印机状态跟最新上报走：在跑外部任务就进工作（外部），否则进待清板（S-PRN-T21），不回可用（Q317、Q370）；`printer_busy` 和 `printer_used` 不挂文件下发失败原因，其他传输失败挂 `SEND_FAILED`（Q400）。开打前不再另外向面板确认任务还在：压力测试里这一步和面板结束任务时发的 `job.stop` 都去掉也不出错，靠的是上面这条"打印机自派单以来没跑过别的任务"的检查，这条不能删（去掉后单个故障就能让系统任务打在没清板的板上）。`job.stop` 照常发。
-- 传文件期间（开打指令还没发）收到这个 `jobRef` 的 `job.stop`：daemon 中止下载或上传，删掉自己传了一半的文件（INV-15），把"这个 `jobRef` 不再发开打"和命令 ID 一样先写进硬盘（R-CMD-08），然后回 `job.cancelled { commandId, beforeStart: true }`。面板把任务结束为 `STOPPED_BEFORE_START`，订单回原位。开打指令只有 daemon 发，所以这里以 daemon 为准，不用等打印机（Q223）。
-- 开打指令已经发出（`job.staged`）之后收到这个 `jobRef` 的 `job.stop`，而打印机没有在跑它：如果从文件放上打印机起 daemon 一直连着这台打印机，而且 `runSeq` 没变（打印机什么都没跑过），daemon 删掉自己放上去的文件（迟到的开打指令也就打不起来），把"这个 `jobRef` 不再发开打"写进硬盘，回 `job.cancelled { commandId, beforeStart: true }`，同一个 `jobRef` 只回一次。中途断过视线或 `runSeq` 变了的，daemon 不下结论，由打印机上报或人标记结果（R-CMD-04、R-PRT-08，Q361）。**带 `jobRef` 的停止，只有打印机当前正在跑这个 `jobRef` 时才发给打印机**；否则只把"这个 `jobRef` 不再发开打"写进硬盘，什么都不发给打印机。拓竹的停止不分任务，发了会停掉正在跑的外部任务（Q425）。面板标记为没开打时发的 `job.stop`（R-PRT-08）也按这一条记下不再开打。
-- daemon 在发开打指令之前先落盘"发起打印"（DAE-JOB-02）。传文件期间 daemon 重启：没落过"发起打印"的，重启后删掉半截文件、写下不再开打，回 `failed`（`code: daemon_restarted`），按文件下发失败处理；落过的不重发，等打印机上报或对账（DAE-JOB-03，Q422）。
-- 重试用完回 `failed`，按文件下发失败处理（R-DSP-08）。每次尝试记在 `command.result.data.attempts`：`[{ step: "download" | "upload", error, at }]`。进度用 `command.result.data.step`：`queued` → `download` → `upload`。
+- 面板发起普通执行并受理时建立任务；可选订单关联由面板保存，daemon 不要求存在订单。daemon 收到 `job.start` 后持久化命令和流水线参数、进入下载队列，再回 `accepted`。同时最多下载 2 个文件，不做本机缓存；本次下载和上传均属于同一任务。只接收本轮支持的 `.gcode.3mf`。
+- 下载（MSG-HTTP-02）与 FTPS 上传按既有重试预算进行（各自最多 3 次、间隔 5 秒、15 秒、45 秒；单次超时 CFG-CMD-02，从真正传输开始计）。只覆盖本次本系统拥有的半成品，传完核对大小和 SHA-256。
+- 传输重试不产生新任务或新命令；开打指令最多发送一次，发送之后不再重试传输或开打。文件已放到打印机且开打发送调用成功后报 `job.staged` 和发送结果，不代表固件已开始打印。
+- 开打前检查真实状态、清板和安全条件，并复核 `expectedRunSeq`：正在准备、打印、暂停则 `printer_busy`；运行序号变更或传输期间失去视线则 `printer_used`，不发送开打。任务记录技术结束，`outcome` 留空；有关联订单才回原位。当前设备仍在其他运行就保持工作，否则待清板，不自动回可用；`printer_busy` / `printer_used` 不挂传输异常，其他传输失败挂 `SEND_FAILED`。
+- 尚未发开打指令时收到匹配 `jobRef` 的停止：中止下载和上传、持久化“不再开打”及命令 ID，再报 `job.cancelled { commandId, beforeStart: true }`。这是 daemon 能证明的技术结束 `STOPPED_BEFORE_START`，不是打印失败；只清理本系统拥有的临时文件，有关联订单才回原位。
+- 开打指令可能已发送后，目标正在运行时必须按预期运行身份复核才发送停止；目标已改变或无法确认时不向设备发送无目标停止，只持久化不再开打。仅当适配器能提供明确、经验证的未开打及不会迟到开打证据时才记录开打前技术结束；删除文件本身不能当成固件不会迟到开打的保证。否则继续等固件事实，缺结局保持未知（R-JOB-05）。不提供人工填任务成功、失败或“没开打”的入口；订单可在满足 MSG-RECON-03 安全条件后按 R-PRT-31 处置。
+- 发送开打前先持久化 `startIssuedAt`（仅表示指令可能已发送，不是物理开打时间）。传输期间 daemon 重启：没该记录则确认未发送，清理自有半成品并记录 `daemon_restarted` 技术终止；有记录则不重发、不猜结局，等固件和对账（DAE-JOB-03）。
+- 重试耗尽回 `failed`，只记录传输技术失败，任务 `outcome` 留空，有关联订单按 R-DSP-08 回原位；绝不合成 `job.failed`。`command.result.data.attempts` 保存 `{ step: download | upload, error, at }`，`data.step` 报 `queued` → `download` → `upload`。
 
 **MSG-CMD-WL**（INV-14）：daemon 只执行上表里的命令类型，`control` 只执行适配器静态清单里的动作。别的一律 `rejected`。
 
@@ -276,29 +279,41 @@ daemon                                  面板
 
 | 编号 | 约定 |
 | --- | --- |
-| MSG-JOBREF-01 | 打印任务的 ID（E-JOB）就是 `jobRef`，一次派单一个。daemon 放到打印机上的文件名带上它：`pr-<jobRef 后 12 位十六进制>.gcode.3mf`。用后 12 位是因为 UUIDv7 的前 8 位是时间戳，大约 65 秒才变一次，一分钟内派的单会撞名；后 12 位是随机部分（Q219）。拓竹的任务名也用同一个后缀；daemon 清单里仍记完整的 `jobRef`。 |
-| MSG-JOBREF-02 | daemon 在本机留一份清单，记它放进打印机或从打印机下载过的每个文件和对应的 `jobRef`（F-PRT-11）。清单只是缓存，**是不是系统任务以面板为准**（Q228）：打印机上正在打的任务或存储里的 `pr-<后 12 位>` 文件对得上清单，或对得上 MSG-ASSIGN 下发的 `currentJobRef` / `cleanupJobRefs` = 系统任务；都对不上 = 外部任务（`external: true`，F-PRT-08）。对上面板下发的、但清单里没有的（如打印机刚移到新 daemon，或 daemon 重装丢了清单），daemon 把文件收进自己的清单再按系统任务处理。 |
-| MSG-JOBREF-03 | daemon 只删清单里的文件（INV-15），按 MSG-JOBREF-02 收进清单的也算：任务结束后删它下发的 3mf；延时摄影上传并核对成功后删原文件（F-PRT-10）。 |
-| MSG-RECON-01 | 重连后，daemon 先给每台打印机发一份快照，面板拿快照和自己的记录对（R-PRT-07）。 |
-| MSG-RECON-02 | 对账只有三种结果（文档 1 R-PRT-07，Q398），自上而下检查，命中就停： |
+| MSG-JOBREF-01 | `jobRef` 是普通 E-JOB 的 ID，一次已受理执行一个（R-JOB-01）。面板发起的任务在受理时取得 ID；外部运行在首次明确观察时由 daemon 持久化 UUIDv7 及运行绑定并上报，面板按打印机和稳定运行身份幂等接入，不能因重连或补关联重复建任务。系统上传的文件名为 `pr-<jobRef 后 12 位十六进制>.gcode.3mf`，清单仍记完整 ID；名称仅辅助定位，不独自证明运行身份或文件所有权。 |
+| MSG-JOBREF-02 | daemon 持久化本系统实际传入打印机的文件清单及任务、路径、传输来源；面板可下发可核实的系统传输所有权记录以恢复清单。仅凭 `currentJobRef` / `cleanupJobRefs`、文件名前缀或订单关联不能认领文件。外部运行也有普通 `jobRef`，未知哈希、操作者、真实时间留空，不能为补关联下载外部文件；由操作员在面板确认匹配并留审计（R-JOB-03）。 |
+| MSG-JOBREF-03 | 只清理有系统所有权证据的清单文件（INV-15）：本系统传入的 3mf 在不再使用后清理，属于本系统任务且有所有权证据的延时摄影在上传核对成功后清理。外部文件不下载、不删除；外部任务补关联订单不改变所有权。清单丢失且无可核实传输记录时，不猜测删除。 |
+| MSG-RECON-01 | 重连后先发每台打印机快照；面板按稳定运行身份、`jobRef`、持久化运行绑定及固件事实对账（R-PRT-07、R-JOB-04），同一次运行不重复建任务。真实连通恢复即可去掉 `OFFLINE`，缺结局另作待核对，不能伪装离线。对账先补取 daemon 已持久化的结束记录，再检查能匹配同一次运行的固件末次终态；只有已验证可用的历史查询才能作为额外来源。普通断线不直接转成人工处置。 |
+| MSG-RECON-02 | 对账按下表处理；打印成功失败只能来自可归属到该运行的固件明确结局，缺证据保留未知（R-JOB-05、Q516）。不能把订单人工处置当成固件结局或技术未开打结果。 |
 
 | 面板记录 | 快照 | 处理 |
 | --- | --- | --- |
-| 有当前任务 | ① 同一个任务还在进行：打印机在跑这个 `jobRef`（准备中、打印中、暂停中），或快照 `pendingStarts` 里还有它，或这个任务的 `job.start` 还没有任何 `command.result`（还在面板发件箱里或 daemon 还没回，等 `accepted` 或 `expired`，Q427） | 去掉 `OFFLINE`，按快照经 §4A.2 把任务推进到当前阶段（补记 `prepared_at`、补"开始打印"、暂停和报错挂原因、恢复去掉原因）。打印机期间重启过也一样按事实走（Q394） |
-| 有当前任务 | ② 有明确结局：daemon 清单里有这个 `jobRef` 的结束记录（清单丢了按 MSG-JOBREF-02 认领）；或打印机最后一个任务就是它（任务名或文件后缀对得上）并停在打印完成或失败；或 daemon 回过 `job.cancelled { beforeStart: true }` | 按事实结束任务（§4A.2）。停在失败、但面板从没见过它开打的，分不清是开打前还是开打后失败，不算明确结局，走 ③（Q366） |
-| 有当前任务 | ③ 其他一切 | 挂 `JUDGE`，打印机留在异常，由操作员标记结果（R-PRT-08）。不按"找不到痕迹""运行序号""开机标识"去推断（Q392、Q394） |
-| 没有当前任务 | 打印机在跑一个任务 | 去掉 `OFFLINE` 后进工作（外部，R-PRT-11）；还有别的原因就留在异常 |
-| 没有当前任务 | 打印机没在跑任务 | 去掉 `OFFLINE`；没有别的原因就进待清板（S-PRN-T24）。断线前是可用也一样：夜里有人动过机器也不会漏（Q399） |
+| 有当前任务 | ① 同一次运行仍在准备、打印或暂停，或 `pendingStarts` 仍有它，或 `job.start` 仍待送达或受理确认 | 保持同一任务、按真实阶段推进；仅补观察时间，未获真实物理时间不能伪造。可选订单关联不影响此判断；此时不能按 R-PRT-31 受理人工处置 |
+| 有当前任务 | ② 有该运行的固件明确结束记录，或 daemon 可证明的开打前技术终止 | 幂等登记事实；固件成功或失败写 `outcome`，技术终止只写技术原因。能确认结果但不能确认物理阶段和时间的字段继续留空；已有明确固件结局不走未知结局人工入口 |
+| 有当前任务 | ③ 缺明确结局且不能确认仍是当前运行 | 保持 `outcome = null`，挂待核对原因 `JUDGE`（S-RSN-JUDGE），真实连通恢复仍可去掉 `OFFLINE`。不因空闲、文件名、`runSeq` 或 `deviceBoot` 猜结果。只有满足 MSG-RECON-03 才可收束旧跟踪并按 R-PRT-31 处置订单；无证据时继续阻止派单，不自动退单或放行 |
+| 没有当前任务，或按 MSG-RECON-03 确认旧任务已非当前 | 观察到可区分的新运行 | 先按稳定运行身份去重，必要时建立 `source = EXTERNAL` 的普通任务；不自动关联原订单、不控制外部运行，不把旧任务判失败 |
+| 没有当前任务 | 打印机没在运行 | 去掉真实 `OFFLINE`，无其他异常则待清板（S-PRN-T24）；维护标记保持。不能据此补历史结局 |
 
-一个已结束任务的 `jobRef` 又在打印机上跑起来，在线和对账时都当外部任务（Q393），不挂回原订单。
+**MSG-RECON-03：未知结局的旧执行释放与订单处置**（R-PRT-31、Q517）：
 
-对完账之后，daemon 发件箱里补发的、`seq` 比这份快照更旧的打印机事件直接丢弃：快照已经是更新的事实，旧的准备中或开打再放一遍会被当成外部任务开始。任务结束记录（`job.finished`、`job.failed`、`job.cancelled`）除外，不论新旧都照常处理（R-PRT-07，Q368）。
+- 必须先有设备当前可信、新鲜的状态报告，不能使用断线前缓存。仍可能发送开打的旧待执行请求及流水线必须全部取消或明确失效，并通过既有命令台账、不再开打标记及恢复规则持久确认不会再发；已实际发送或可能已发送的开打绝不重放，也不能改记为取消或未开打。若台账已确认没有旧待执行请求，无须为了处置订单再发一次停止。只看到送达超时或面板本地 `expiresAt` 已过不够，在有效期内已受理的流水线不会自行过期。确需取消尚未开打的请求时，沿用匹配 `jobRef` 的停止和技术终止流程，不另建人工任务结局命令。
+- 在上述条件下，只有两种情况可确认旧执行不再继续：固件明确报告当前是另一次可区分的运行；或设备当前真实报告空闲，且操作员或管理员确认现场旧执行不会继续。固件仍报告旧运行处于准备、打印或暂停时拒绝人工处置；需要停止该运行时沿用带预期运行身份的既有停止流程，不能把发送停止当成已经结束。当前身份看不清、状态不新鲜或仍有可能发送开打的旧请求未作废时继续待核对。只有旧快照、超时、同名文件、掉线或相似时间都不能释放。
+- 通过检查只证明旧执行现在不再继续，不证明过去打印成功或失败。旧跟踪记录可收束为 `ENDED`，记 `closed_at`、`closure_reason` 和 `closure_evidence`，未知的 `outcome`、实际 `started_at`、实际 `ended_at` 仍留空，已有可信字段不覆盖。这些字段只留存上述状态、现场确认和取消事实，不另建证据系统。
+- 对结局仍未知且处于已派单或打印中的关联订单，操作员或管理员可“确认已打印”转待入库（S-ORD-T24），或“重新排队”回原排序值（S-ORD-T25）；记录处理人、处理时间和选择，沿用既有备注及审计，不新增必填质量判断或原因。这是面板的订单业务动作，不发送 `job.finished`、`job.failed`，也不伪造固件取消或未开打结果。不得把旧 `reconcileOrder.outcome` 当成本动作的现有契约；新增动作仍待契约同步。
+- 人工处置不自动停止当前不同运行、不自动确认清板，也不自动重发开打。只移除旧执行造成的待核对和占用；若另一运行仍在工作，保留其占用；否则仍须满足现有清板、异常与安全条件才能再派单。
 
-v1 的对账表（十几行，含重启、无痕迹、运行序号、迟到的开打几行）已删除（Q392–Q394、Q398）。
+同一个文件或旧 `jobRef` 名称再次运行，只有明确证明是新一次运行才建立新的普通任务；不覆盖旧结果、不自动挂回原订单。无法区分重连观察和新运行时先待核对，不凭名称重复建任务。
 
-daemon 在本机记下每个任务的结束事件（直到面板 `ack`），所以"断线期间打完了"大多数时候能对上；只有 daemon 自己也重启丢了状态时才需要人标记结果。
+补关联只是面板业务归属变化，按任务已有阶段或固件结局推动订单，不给 daemon 再发 `job.start`、不重放扣料/照片等副作用，也不改变清理所有权。完全未被系统观察的打印不由此自动补出。
 
-在线时打印机报了当前任务的结束（`job.finished`、`job.failed`、`job.cancelled`），不管面板把这个任务记在哪个阶段都照常结束，和对账时一样（Q376）。
+对账后旧阶段事件不能倒退当前阶段；同一运行的结束事件和固件确认跳过事实即使迟到也须幂等接收，分别补足所属任务，不能误当新运行。首次收到能归属同一次运行的固件终态即可对账，不要求亲眼看到状态切换；持续停在同一末次终态不产生新结束。daemon 的结束记录保留到面板 ACK；两边都缺结局时任务仍未知。R-PRT-31 已人工处置的订单不因旧任务的晚到结局回跳，不重复开打、扣料或拍照，不重新改变当前打印机的清板状态，也不干扰新任务；可靠固件结局只补旧任务历史，人工处理记录独立保留。
+
+已实测范围仅能支持：X2D 的末次任务状态保留到下一任务，打印机重启后 MQTT 任务字段会清空；本机跨重启的多任务历史查询尚未证实，不能断言拓竹不存在历史 API。Studio 云端历史不等于 LAN 历史接口，Farm Manager 的软件侧记录也不能证明固件提供该能力或保证补回缺失结局。
+
+### 面板备份恢复后的连接
+
+完整加密面板备份不含 daemon 程序、SQLite、私钥、访问码、本机临时文件，也不碰打印机存储（R-OPS-05）。恢复后的面板先把设备标为待重连/离线，作废全部未完成命令且不重发，不自动开打。原面板地址及快照中的注册公钥身份仍可用、daemon 本机私钥和配置仍在时，daemon 可按既有认证自动重连；地址变化须更新配置，daemon 丢失或注册晚于快照则需重新注册并按本机凭据是否仍在补填访问码。不能承诺每次无人工操作。
+
+恢复对账仍按 MSG-RECON：先确认真实当前运行身份，不因备份较旧重建同一次运行；只接受能归属的固件结局和可证明的技术事实。历史缺结局保持未知，不能靠恢复补成功/失败或重放过期控制。命令带 `recoveryGeneration`，daemon 仅受理与当前认证会话一致的代次；发现代次改变时，先持久化作废所有旧代次未发送命令、尚未发开打的传输流水线并清理其自有临时文件，再确认恢复握手完成。已经可能发过开打的任务不重放，也不自动停止真实运行，转入对账。开打发送前须有有效的当前控制会话并复核代次；控制通道断开时不继续发新的开打，等重连确认，不能让旧下载完成后绕过恢复作废。
 
 ## 10. HTTP 接口（MSG-HTTP）
 
@@ -309,8 +324,8 @@ daemon 在本机记下每个任务的结束事件（直到面板 `ack`），所�
 | MSG-HTTP-01 | `POST /daemon/v1/enroll` | 注册（MSG-ENR），用一次性令牌，不用 `httpToken` |
 | MSG-HTTP-02 | `GET /daemon/v1/files/{fileId}?jobRef=` | 下载要打印的文件。只有派给这个 daemon 的打印机、还没结束的任务能下载。daemon 下完核对 SHA-256 |
 | MSG-HTTP-03 | `PUT /daemon/v1/snapshots/{printerId}` | 上传最新一张抓拍（`image/jpeg`），请求头 `X-Captured-At`。频率和错峰见 MSG-SNAP。面板只留内存里最新一张（R-CAM-03） |
-| MSG-HTTP-04 | `PUT /daemon/v1/timelapses/{jobRef}/{part}` | 上传延时摄影。请求头带 `X-Content-SHA256`；面板写进对象存储、核对大小和哈希，成功才返回 `201`，daemon 收到 `201` 才删打印机里的原文件（F-PRT-10） |
-| MSG-HTTP-05 | `PUT /daemon/v1/end-photos/{jobRef}` | 上传结束照片（`image/jpeg`，请求头 `X-Captured-At`）。daemon 在发 `job.finished`、`job.failed`、`job.cancelled` 时自己立刻拍，不等面板命令（R-CAM-11）；不走抓拍的替换队列，失败按退避重试，直到面板返回 `201`。照片和待上传记录跟结束记录一起落盘（DAE-STO-03），收到 `201` 才删；结束事件的 `ack` 不算（Q319） |
+| MSG-HTTP-04 | `PUT /daemon/v1/timelapses/{jobRef}/{part}` | 仅收集有系统所有权证据的延时摄影，外部文件不下载。请求头 `X-Content-SHA256`；面板写对象存储、核对大小和哈希后返回 `201`，daemon 收到才删对应系统自有原文件（F-PRT-10） |
+| MSG-HTTP-05 | `PUT /daemon/v1/end-photos/{jobRef}` | 上传结束照片（`image/jpeg`，请求头 `X-Captured-At`）。daemon 实时观察到结束并发 `job.finished`、`job.failed`、`job.cancelled` 时自己立刻拍，不等面板命令（R-CAM-11）；不走抓拍的替换队列，失败按退避重试，直到面板返回 `201`。照片和待上传记录跟结束记录一起落盘（DAE-STO-03），收到 `201` 才删；结束事件的 `ack` 不算（Q319）。未知记录收束和订单人工处置不触发结束照片；历史补账不补拍，只继续既有照片的原上传重试，不能把新运行的现场照片充作旧任务结束照片（Q517） |
 
 ## 11. 媒体通道（MSG-MEDIA）
 
@@ -344,5 +359,5 @@ daemon 在本机记下每个任务的结束事件（直到面板 `ack`），所�
 | --- | --- |
 | MSG-SCH-01 | 每种消息一个 JSON Schema（2020-12）文件，放在 `packages/shared/schema/daemon/v1/`，`$id` 带协议主版本。 |
 | MSG-SCH-02 | TypeScript 类型用 `json-schema-to-typescript` 生成，Python 用 `datamodel-code-generator` 生成 pydantic v2 模型（Q157）。生成的文件提交进仓库，CI 检查它们和 Schema 一致。 |
-| MSG-SCH-03 | 两边收到消息都先按 Schema 校验，不合格的回 `ack` 并记日志，不处理（不让一条坏消息卡住整个队列）。 |
+| MSG-SCH-03 | 两边收到消息先按 Schema 校验；普通坏消息 ACK 后丢弃，只记消息 ID、类型与脱敏错误，避免卡住队列。访问码等秘密坏消息只返回脱敏校验拒绝，不回成功 ACK；成功确认必须满足专用保存条件。不记录原始载荷，避免泄漏访问码、令牌。 |
 | MSG-SCH-04 | 协议一致性测试：仓库里放一组录好的消息样本（含拓竹真机录的），两边的生成代码都要能解析。 |
