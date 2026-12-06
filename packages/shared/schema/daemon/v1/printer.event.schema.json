@@ -56,7 +56,7 @@
           "properties": {
             "reason": {
               "type": "string",
-              "description": "如 access_code_missing（daemon 本机没有这台的访问码，面板提示重填）、access_code_rejected、silent（连着但太久没收到报文）"
+              "description": "如 access_code_missing（daemon 本机无该打印机访问码）、access_code_rejected、silent（连接保持但超过静默超时未收到报文）"
             }
           },
           "required": [
@@ -97,7 +97,7 @@
           "type": "object"
         }
       },
-      "description": "文件已经放到打印机上，开打指令已调用一次发送。不代表固件已经开始打印。",
+      "description": "文件已放到打印机上，开打指令已调用一次发送。不表示固件已开始打印。",
       "required": [
         "printerId",
         "bootId",
@@ -143,7 +143,7 @@
           ]
         }
       },
-      "description": "观察到一次设备运行开始。面板发起的任务和外部运行都报这个；外部运行的 jobRef 由 daemon 生成，面板按打印机和运行身份幂等接入，重连不重复建任务。",
+      "description": "观察到设备运行开始。适用所有 source；EXTERNAL 的 jobRef 由 daemon 生成。面板按打印机与 runIdentity 幂等处理，重连不重复建立任务。",
       "required": [
         "printerId",
         "bootId",
@@ -268,7 +268,7 @@
           ]
         }
       },
-      "description": "固件明确报告这次运行打完。只来自固件，不由 daemon 推断。迟到的同一次运行结束要幂等接收。",
+      "description": "固件明确报告该运行完成。仅来自固件，daemon 不推断。同一运行的迟到结束事件幂等处理。",
       "required": [
         "printerId",
         "bootId",
@@ -307,11 +307,11 @@
             },
             "reason": {
               "type": "string",
-              "description": "固件给的失败原因原文或代码"
+              "description": "固件失败原因原文或代码"
             },
             "beforeStart": {
               "type": "boolean",
-              "description": "true = 能确认开打前就失败了；false = 已开打；确认不了就省略"
+              "description": "true：确认开打前失败；false：已开打；无法确认时省略"
             }
           },
           "required": [
@@ -320,7 +320,7 @@
           ]
         }
       },
-      "description": "固件明确报告这次运行失败。只来自固件；文件传输等技术失败走 command.result，不报这个。",
+      "description": "固件明确报告该运行失败。仅来自固件；文件传输等技术失败经 command.result 报告，不产生本事件。",
       "required": [
         "printerId",
         "bootId",
@@ -356,15 +356,15 @@
           "properties": {
             "runIdentity": {
               "$ref": "common.schema.json#/$defs/RunIdentity",
-              "description": "已观察到设备运行时必填；开打前停下的没有"
+              "description": "已观察到设备运行时必填；开打前终止时省略"
             },
             "commandId": {
               "$ref": "common.schema.json#/$defs/Uuid",
-              "description": "能确认是面板哪条停止命令生效时才填；没有不代表一定是在屏幕上停的"
+              "description": "可确认对应的面板停止命令时填写；省略不表示由设备端停止"
             },
             "beforeStart": {
               "type": "boolean",
-              "description": "true = daemon 能证明没发出开打就停下了（技术结束，不是打印失败）；false = 已发开打后固件报告取消"
+              "description": "true：daemon 可证明未发送开打即终止（技术结束，不属打印失败）；false：发送开打后固件报告取消"
             }
           },
           "required": [
@@ -372,7 +372,7 @@
           ]
         }
       },
-      "description": "任务被停止。开打后的取消必须有固件取消事实。",
+      "description": "任务被停止。开打后的取消须有固件取消事实。",
       "required": [
         "printerId",
         "bootId",
@@ -423,7 +423,7 @@
           ]
         }
       },
-      "description": "这次运行里固件确认跳过的零件变了。只写固件确认的，已发送但没确认的跳过请求不算。",
+      "description": "该运行中固件确认跳过的零件发生变化。仅含固件确认项；已发送未确认的跳过请求不计入。",
       "required": [
         "printerId",
         "bootId",

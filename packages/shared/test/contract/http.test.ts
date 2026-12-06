@@ -12,7 +12,19 @@ describe("接口操作表", () => {
 
 describe("validateRequestBody", () => {
   it("合契约的请求体通过", () => {
-    expect(validateRequestBody("stopPrint", { expectedState: "WORKING", reason: "喷头堵了", expectedJobId: "0192f3c1-7b2e-7c4a-9d1e-3f5a6b7c8d9e" })).toMatchObject({ ok: true });
+    expect(
+      validateRequestBody("stopPrint", {
+        expectedState: "WORKING",
+        reason: "喷头堵了",
+        expectedJobId: "0192f3c1-7b2e-7c4a-9d1e-3f5a6b7c8d9e",
+        expectedRunIdentity: "0192f3c1-7b2e-7c4a-9d1e-3f5a6b7c8d0e",
+      }),
+    ).toMatchObject({ ok: true });
+  });
+
+  it("停止必须指明目标运行", () => {
+    const result = validateRequestBody("stopPrint", { expectedState: "WORKING", reason: "喷头堵了", expectedJobId: "0192f3c1-7b2e-7c4a-9d1e-3f5a6b7c8d9e" });
+    expect(result.ok).toBe(false);
   });
 
   it("类型不对时指出是哪个字段", () => {

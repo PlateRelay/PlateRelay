@@ -17,7 +17,7 @@
     "JobSource": {
       "title": "JobSource",
       "type": "string",
-      "description": "任务是谁发起的：PANEL = 面板受理的打印请求；EXTERNAL = 在打印机屏幕或其他软件上发起、被 daemon 观察到的运行。两者是同一种任务，只是来源不同。",
+      "description": "任务来源。PANEL：面板受理的打印请求；EXTERNAL：设备屏幕或其他软件发起、经 daemon 观察到的运行。两者生命周期相同。",
       "enum": [
         "PANEL",
         "EXTERNAL"
@@ -26,12 +26,12 @@
     "RunIdentity": {
       "type": "string",
       "minLength": 1,
-      "description": "一次真实设备运行的稳定标识。daemon 第一次观察到这次运行时生成并落盘，和 jobRef 绑定；能拿到固件自己的运行标识时以它为依据，不能只凭文件名认定是同一次运行。断线重连沿用同一个值。对面板是不透明字符串，只做相等比较；和 runSeq 无关。"
+      "description": "设备运行的稳定标识。daemon 首次观察到该运行时生成并持久化，与 jobRef 绑定；固件提供运行标识时以其为依据；不得仅凭文件名判定同一运行。重连后沿用。面板视为不透明字符串，仅做相等比较。与 runSeq 无关。"
     },
     "RecoveryGeneration": {
       "type": "string",
       "format": "uuid",
-      "description": "面板命令的恢复代次。正常重连不变；面板每次从备份恢复后换一个新值。daemon 只受理和当前会话代次一致的命令，发现代次变了就先作废旧代次还没发出的命令和还没开打的传输。"
+      "description": "面板命令的恢复代次。正常重连不变；面板每次从备份恢复后生成新值。daemon 仅受理与当前会话代次一致的命令；代次变化时，先持久化作废旧代次未发送的命令与未开打的传输流水线并清理其自有临时文件。已可能发送的开打不重放，不自动停止运行。"
     },
     "NormalizedState": {
       "type": "string",
@@ -208,7 +208,7 @@
           "anyOf": [
             {
               "$ref": "common.schema.json#/$defs/Uuid",
-              "description": "面板记的这台打印机的当前任务（面板发起或外部来源都算），没有为 null"
+              "description": "面板记录的当前任务（任一 source）；无则为 null"
             },
             {
               "type": "null"
@@ -220,14 +220,14 @@
           "items": {
             "$ref": "common.schema.json#/$defs/Uuid"
           },
-          "description": "已结束、但打印机上可能还留着本系统文件要收尾的任务。只列出任务不等于授权删除文件，删除仍要 daemon 自己的传输清单作证"
+          "description": "已结束且打印机上可能留有本系统文件待清理的任务。不构成删除授权；删除以 daemon 自有传输清单为依据"
         },
         "knownRunSeq": {
           "type": "integer",
           "description": "面板已知的这台打印机的最大运行序号；daemon 丢了本地状态时从比它大的数重新开始"
         }
       },
-      "description": "分配给这个 daemon 的一台打印机。不带访问码：访问码只经 printer.access_code 单独转交，daemon 本机没有时报 connection.down（access_code_missing）。处于维护中的打印机照样在列表里，照常连接和上报。",
+      "description": "分配给该 daemon 的打印机。不含访问码：访问码仅经 printer.access_code 转交；daemon 本机缺少时报 connection.down（access_code_missing）。维护中的打印机仍在列表中，照常连接与上报。",
       "required": [
         "printerId",
         "brand",

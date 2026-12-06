@@ -28,7 +28,7 @@ class Timestamp(RootModel[AwareDatetime]):
 
 class JobSource(StrEnum):
     """
-    任务是谁发起的：PANEL = 面板受理的打印请求；EXTERNAL = 在打印机屏幕或其他软件上发起、被 daemon 观察到的运行。两者是同一种任务，只是来源不同。
+    任务来源。PANEL：面板受理的打印请求；EXTERNAL：设备屏幕或其他软件发起、经 daemon 观察到的运行。两者生命周期相同。
     """
 
     PANEL = "PANEL"
@@ -39,7 +39,7 @@ class RunIdentity(RootModel[str]):
     root: Annotated[
         str,
         Field(
-            description="一次真实设备运行的稳定标识。daemon 第一次观察到这次运行时生成并落盘，和 jobRef 绑定；能拿到固件自己的运行标识时以它为依据，不能只凭文件名认定是同一次运行。断线重连沿用同一个值。对面板是不透明字符串，只做相等比较；和 runSeq 无关。",
+            description="设备运行的稳定标识。daemon 首次观察到该运行时生成并持久化，与 jobRef 绑定；固件提供运行标识时以其为依据；不得仅凭文件名判定同一运行。重连后沿用。面板视为不透明字符串，仅做相等比较。与 runSeq 无关。",
             min_length=1,
         ),
     ]
@@ -49,7 +49,7 @@ class RecoveryGeneration(RootModel[UUID]):
     root: Annotated[
         UUID,
         Field(
-            description="面板命令的恢复代次。正常重连不变；面板每次从备份恢复后换一个新值。daemon 只受理和当前会话代次一致的命令，发现代次变了就先作废旧代次还没发出的命令和还没开打的传输。"
+            description="面板命令的恢复代次。正常重连不变；面板每次从备份恢复后生成新值。daemon 仅受理与当前会话代次一致的命令；代次变化时，先持久化作废旧代次未发送的命令与未开打的传输流水线并清理其自有临时文件。已可能发送的开打不重放，不自动停止运行。"
         ),
     ]
 
@@ -152,7 +152,7 @@ class ActiveError(BaseModel):
 
 class AssignedPrinter(BaseModel):
     """
-    分配给这个 daemon 的一台打印机。不带访问码：访问码只经 printer.access_code 单独转交，daemon 本机没有时报 connection.down（access_code_missing）。处于维护中的打印机照样在列表里，照常连接和上报。
+    分配给该 daemon 的打印机。不含访问码：访问码仅经 printer.access_code 转交；daemon 本机缺少时报 connection.down（access_code_missing）。维护中的打印机仍在列表中，照常连接与上报。
     """
 
     printerId: Uuid
@@ -163,7 +163,7 @@ class AssignedPrinter(BaseModel):
     cleanupJobRefs: Annotated[
         list[Uuid],
         Field(
-            description="已结束、但打印机上可能还留着本系统文件要收尾的任务。只列出任务不等于授权删除文件，删除仍要 daemon 自己的传输清单作证"
+            description="已结束且打印机上可能留有本系统文件待清理的任务。不构成删除授权；删除以 daemon 自有传输清单为依据"
         ),
     ]
     knownRunSeq: Annotated[
@@ -230,7 +230,7 @@ class Challenge(BaseModel):
 
 class CommandStatus(StrEnum):
     """
-    accepted = daemon 已受理 job.start 的传输流水线，还没开打；sent = 设备动作已调用一次发送且本地发送成功，不保证固件接受或执行，不能据此推进任务阶段；done = 只读查询或 daemon 自己的技术工作做完了（如列目录），不表示设备动作完成；rejected = daemon 没发送（不在白名单、状态不允许、目标运行变了、参数不对）；expired = 受理时已过期，没发送，也保证以后不再发送；failed = 发送调用或传输流水线失败，不等于打印失败。一条命令可能先回 accepted 再回 sent 或 failed，以最后一次为准。任务的开始、结束只看固件事件。
+    accepted：job.start 的传输流水线已受理，未开打。sent：设备动作已调用一次发送且本地发送成功；不保证固件接受或执行，不推进任务阶段。done：只读查询或 daemon 技术工作已完成（如列目录）；不表示设备动作完成。rejected：未发送（不在白名单、状态不允许、目标运行已变、参数无效）。expired：受理时已过期，未发送，且此后不再发送。failed：发送调用或传输流水线失败；不等于打印失败。同一命令可先回 accepted 再回 sent 或 failed，以最后一次为准。任务开始与结束仅依据固件事件。
     """
 
     accepted = "accepted"
@@ -250,7 +250,7 @@ class CommandResult(BaseModel):
     status: Annotated[
         CommandStatus,
         Field(
-            description="accepted = daemon 已受理 job.start 的传输流水线，还没开打；sent = 设备动作已调用一次发送且本地发送成功，不保证固件接受或执行，不能据此推进任务阶段；done = 只读查询或 daemon 自己的技术工作做完了（如列目录），不表示设备动作完成；rejected = daemon 没发送（不在白名单、状态不允许、目标运行变了、参数不对）；expired = 受理时已过期，没发送，也保证以后不再发送；failed = 发送调用或传输流水线失败，不等于打印失败。一条命令可能先回 accepted 再回 sent 或 failed，以最后一次为准。任务的开始、结束只看固件事件。",
+            description="accepted：job.start 的传输流水线已受理，未开打。sent：设备动作已调用一次发送且本地发送成功；不保证固件接受或执行，不推进任务阶段。done：只读查询或 daemon 技术工作已完成（如列目录）；不表示设备动作完成。rejected：未发送（不在白名单、状态不允许、目标运行已变、参数无效）。expired：受理时已过期，未发送，且此后不再发送。failed：发送调用或传输流水线失败；不等于打印失败。同一命令可先回 accepted 再回 sent 或 failed，以最后一次为准。任务开始与结束仅依据固件事件。",
             title="CommandStatus",
         ),
     ]
@@ -301,7 +301,7 @@ class JobStartParams(BaseModel):
 
 class JobStartCommand(BaseModel):
     """
-    下载文件、放到打印机上并开打，这些都属于同一个任务；不要求任务关联订单。进了下载队列就回 accepted。下载和上传各自最多试 3 次；开打指令最多发送一次，发出之后不再重试任何一步。只接受 .gcode.3mf。
+    下载文件、上传至打印机并开打，均属同一任务；不要求关联订单。仅接受 .gcode.3mf。进入下载队列即回 accepted。下载与上传各自最多尝试 3 次；开打指令至多发送一次，发送后不再重试任何步骤。
     """
 
     commandId: Uuid
@@ -311,7 +311,7 @@ class JobStartCommand(BaseModel):
     expiresAt: Annotated[
         Timestamp,
         Field(
-            description="送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
+            description="送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
         ),
     ]
     params: Annotated[JobStartParams, Field(title="JobStartParams")]
@@ -322,14 +322,14 @@ class JobStopParams(BaseModel):
     expectedRunIdentity: Annotated[
         RunIdentity | None,
         Field(
-            description="用户看到的那次设备运行。已观察到运行的任务必填（外部来源也一样）；还在传文件、没开打的任务省略"
+            description="目标运行。已观察到运行的任务必填（任一 source）；传输中、未开打的任务省略"
         ),
     ] = None
 
 
 class JobStopCommand(BaseModel):
     """
-    停止一个任务，传文件、准备中、打印中、暂停中都用它。还没发开打：中止传输、落盘不再开打，报 job.cancelled（beforeStart = true）。已在运行：发送前再核对 jobRef 和 expectedRunIdentity，对不上或确认不了就 rejected（job_mismatch），不向打印机发无目标的停止。固件只支持无条件停止时，核对和固件执行之间仍有竞态。
+    停止任务；适用于传输、准备、打印、暂停。未发送开打：中止传输，持久化不再开打，报 job.cancelled（beforeStart = true）。已在运行：发送前核对 jobRef 与 expectedRunIdentity，不一致或无法确认时回 rejected（job_mismatch），不发送无目标停止。固件仅支持无条件停止时，核对与执行之间不保证原子。
     """
 
     commandId: Uuid
@@ -339,7 +339,7 @@ class JobStopCommand(BaseModel):
     expiresAt: Annotated[
         Timestamp,
         Field(
-            description="送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
+            description="送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
         ),
     ]
     params: Annotated[JobStopParams, Field(title="JobStopParams")]
@@ -349,14 +349,14 @@ class JobSkipPartsParams(BaseModel):
     jobRef: Uuid
     expectedRunIdentity: Annotated[
         RunIdentity,
-        Field(description="要跳过零件的那次运行；和打印机当前运行对不上就 rejected"),
+        Field(description="目标运行；与当前运行不一致时回 rejected（job_mismatch）"),
     ]
     partIds: list[int]
 
 
 class JobSkipPartsCommand(BaseModel):
     """
-    打印中跳过零件。发送不等于已跳过，以固件确认（job.parts_skipped）为准。
+    跳过零件。发送不表示已跳过；以固件确认（job.parts_skipped）为准。
     """
 
     commandId: Uuid
@@ -366,7 +366,7 @@ class JobSkipPartsCommand(BaseModel):
     expiresAt: Annotated[
         Timestamp,
         Field(
-            description="送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
+            description="送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
         ),
     ]
     params: Annotated[JobSkipPartsParams, Field(title="JobSkipPartsParams")]
@@ -376,18 +376,17 @@ class ErrorResolveParams(BaseModel):
     errorId: str
     action: StandardErrorAction
     jobRef: Annotated[
-        Uuid | None,
-        Field(description="动作会终止任务（如 STOP、ABORT_OPERATION）时必填"),
+        Uuid | None, Field(description="终止任务的动作（如 STOP、ABORT_OPERATION）必填")
     ] = None
     expectedRunIdentity: Annotated[
         RunIdentity | None,
-        Field(description="动作会终止任务且已观察到运行时必填，核对规则同 job.stop"),
+        Field(description="终止任务的动作且已观察到运行时必填；核对规则同 job.stop"),
     ] = None
 
 
 class ErrorResolveCommand(BaseModel):
     """
-    对一条报错选一个动作。会终止任务的动作必须带目标运行，核对规则同 job.stop。
+    对报错执行一个标准动作。终止任务的动作须带目标运行，核对规则同 job.stop。
     """
 
     commandId: Uuid
@@ -397,7 +396,7 @@ class ErrorResolveCommand(BaseModel):
     expiresAt: Annotated[
         Timestamp,
         Field(
-            description="送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
+            description="送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
         ),
     ]
     params: Annotated[ErrorResolveParams, Field(title="ErrorResolveParams")]
@@ -406,9 +405,7 @@ class ErrorResolveCommand(BaseModel):
 class ControlParams(BaseModel):
     action: Annotated[
         str,
-        Field(
-            description="必须在这台打印机机型的静态命令清单里；停止不走这里，改用带目标运行的 job.stop"
-        ),
+        Field(description="须在该机型静态命令清单中。停止不经此命令，使用 job.stop"),
     ]
     args: Annotated[
         dict[str, Any], Field(description="设定值一律是目标值，不用切换或加减")
@@ -427,7 +424,7 @@ class ControlCommand(BaseModel):
     expiresAt: Annotated[
         Timestamp,
         Field(
-            description="送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
+            description="送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
         ),
     ]
     params: Annotated[ControlParams, Field(title="ControlParams")]
@@ -445,7 +442,7 @@ class RefreshCommand(BaseModel):
     expiresAt: Annotated[
         Timestamp,
         Field(
-            description="送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
+            description="送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
         ),
     ]
     params: dict[str, Any]
@@ -463,7 +460,7 @@ class StorageListCommand(BaseModel):
     expiresAt: Annotated[
         Timestamp,
         Field(
-            description="送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
+            description="送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
         ),
     ]
     params: dict[str, Any]
@@ -493,7 +490,7 @@ class CameraOpenCommand(BaseModel):
     expiresAt: Annotated[
         Timestamp,
         Field(
-            description="送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
+            description="送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
         ),
     ]
     params: VideoStreamParams | JpegFramesParams
@@ -511,7 +508,7 @@ class CameraCloseCommand(BaseModel):
     expiresAt: Annotated[
         Timestamp,
         Field(
-            description="送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
+            description="送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
         ),
     ]
     params: dict[str, Any]
@@ -533,7 +530,7 @@ class SnapshotModeCommand(BaseModel):
     expiresAt: Annotated[
         Timestamp,
         Field(
-            description="送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
+            description="送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
         ),
     ]
     params: Annotated[SnapshotModeParams, Field(title="SnapshotModeParams")]
@@ -560,7 +557,7 @@ class SnapshotNowCommand(BaseModel):
     expiresAt: Annotated[
         Timestamp,
         Field(
-            description="送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
+            description="送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
         ),
     ]
     params: Annotated[SnapshotNowParams, Field(title="SnapshotNowParams")]
@@ -582,7 +579,7 @@ class TimelapseCollectCommand(BaseModel):
     expiresAt: Annotated[
         Timestamp,
         Field(
-            description="送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
+            description="送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
         ),
     ]
     params: Annotated[TimelapseCollectParams, Field(title="TimelapseCollectParams")]
@@ -618,7 +615,7 @@ class Command(
         | SnapshotNowCommand
         | TimelapseCollectCommand,
         Field(
-            description="面板发给 daemon 的命令。daemon 只执行这里列出的类型，别的一律 rejected。同一个 commandId 最多向设备发送一次：发送前先把它写进硬盘，daemon 重启后即使不确定是否已发送也不重发。recoveryGeneration 和当前会话不一致的命令回 rejected（stale_generation）。camera.open 带短期推流令牌，不进持久发件箱或日志，断线后重新签发、不补投旧令牌；其他命令不带秘密。",
+            description="面板发给 daemon 的命令。仅执行此处列出的类型，其他回 rejected（unsupported_command）。同一 commandId 至多向设备发送一次：发送前持久化受理记录；重启后无法确认是否已发送时不重发。recoveryGeneration 与当前会话不一致时回 rejected（stale_generation）。camera.open 含短期推流令牌，不进入持久发件箱或日志，断线后重新签发，不补投；其他命令不含秘密。",
             title="Command",
         ),
     ]
@@ -718,13 +715,12 @@ class Pong(BaseModel):
 
 class PrinterAccessCode(BaseModel):
     """
-    管理员添加打印机或重填访问码时，面板经当前已认证的连接转交访问码。这是秘密消息：面板只在内存里经手，不落库、不进命令台账、发件箱、日志或审计载荷；daemon 先成功写进本机专用凭据存储，再回 ack，保存失败不回 ack。会话断开时还没确认的，面板提示管理员重填，不跨断线重发。
+    经当前认证连接转交打印机访问码（添加打印机、重填访问码时）。秘密消息：面板仅在内存中持有，不写入数据库、命令记录、发件箱、日志或审计载荷。daemon 成功写入本机专用凭据存储后回 ack；保存失败不回 ack，校验失败仅返回脱敏拒绝。会话结束前未确认的不跨断线重发，须重新提交。
     """
 
     printerId: Uuid
     accessCode: Annotated[
-        str,
-        Field(description="打印机的局域网访问码，明文只在这条消息里出现", min_length=1),
+        str, Field(description="打印机局域网访问码；明文仅出现在本消息中", min_length=1)
     ]
 
 
@@ -744,7 +740,7 @@ class ConnectionDownData(BaseModel):
     reason: Annotated[
         str,
         Field(
-            description="如 access_code_missing（daemon 本机没有这台的访问码，面板提示重填）、access_code_rejected、silent（连着但太久没收到报文）"
+            description="如 access_code_missing（daemon 本机无该打印机访问码）、access_code_rejected、silent（连接保持但超过静默超时未收到报文）"
         ),
     ]
 
@@ -763,7 +759,7 @@ class ConnectionDownEvent(BaseModel):
 
 class JobStagedEvent(BaseModel):
     """
-    文件已经放到打印机上，开打指令已调用一次发送。不代表固件已经开始打印。
+    文件已放到打印机上，开打指令已调用一次发送。不表示固件已开始打印。
     """
 
     printerId: Uuid
@@ -781,7 +777,7 @@ class JobStartedData(BaseModel):
 
 class JobStartedEvent(BaseModel):
     """
-    观察到一次设备运行开始。面板发起的任务和外部运行都报这个；外部运行的 jobRef 由 daemon 生成，面板按打印机和运行身份幂等接入，重连不重复建任务。
+    观察到设备运行开始。适用所有 source；EXTERNAL 的 jobRef 由 daemon 生成。面板按打印机与 runIdentity 幂等处理，重连不重复建立任务。
     """
 
     printerId: Uuid
@@ -834,7 +830,7 @@ class JobFinishedData(BaseModel):
 
 class JobFinishedEvent(BaseModel):
     """
-    固件明确报告这次运行打完。只来自固件，不由 daemon 推断。迟到的同一次运行结束要幂等接收。
+    固件明确报告该运行完成。仅来自固件，daemon 不推断。同一运行的迟到结束事件幂等处理。
     """
 
     printerId: Uuid
@@ -847,18 +843,16 @@ class JobFinishedEvent(BaseModel):
 
 class JobFailedData(BaseModel):
     runIdentity: RunIdentity
-    reason: Annotated[str, Field(description="固件给的失败原因原文或代码")]
+    reason: Annotated[str, Field(description="固件失败原因原文或代码")]
     beforeStart: Annotated[
         bool | None,
-        Field(
-            description="true = 能确认开打前就失败了；false = 已开打；确认不了就省略"
-        ),
+        Field(description="true：确认开打前失败；false：已开打；无法确认时省略"),
     ] = None
 
 
 class JobFailedEvent(BaseModel):
     """
-    固件明确报告这次运行失败。只来自固件；文件传输等技术失败走 command.result，不报这个。
+    固件明确报告该运行失败。仅来自固件；文件传输等技术失败经 command.result 报告，不产生本事件。
     """
 
     printerId: Uuid
@@ -872,25 +866,23 @@ class JobFailedEvent(BaseModel):
 class JobCancelledData(BaseModel):
     runIdentity: Annotated[
         RunIdentity | None,
-        Field(description="已观察到设备运行时必填；开打前停下的没有"),
+        Field(description="已观察到设备运行时必填；开打前终止时省略"),
     ] = None
     commandId: Annotated[
         Uuid | None,
-        Field(
-            description="能确认是面板哪条停止命令生效时才填；没有不代表一定是在屏幕上停的"
-        ),
+        Field(description="可确认对应的面板停止命令时填写；省略不表示由设备端停止"),
     ] = None
     beforeStart: Annotated[
         bool,
         Field(
-            description="true = daemon 能证明没发出开打就停下了（技术结束，不是打印失败）；false = 已发开打后固件报告取消"
+            description="true：daemon 可证明未发送开打即终止（技术结束，不属打印失败）；false：发送开打后固件报告取消"
         ),
     ]
 
 
 class JobCancelledEvent(BaseModel):
     """
-    任务被停止。开打后的取消必须有固件取消事实。
+    任务被停止。开打后的取消须有固件取消事实。
     """
 
     printerId: Uuid
@@ -908,7 +900,7 @@ class JobPartsSkippedData(BaseModel):
 
 class JobPartsSkippedEvent(BaseModel):
     """
-    这次运行里固件确认跳过的零件变了。只写固件确认的，已发送但没确认的跳过请求不算。
+    该运行中固件确认跳过的零件发生变化。仅含固件确认项；已发送未确认的跳过请求不计入。
     """
 
     printerId: Uuid
@@ -1045,21 +1037,17 @@ class SnapshotJob(BaseModel):
     jobRef: Annotated[
         Uuid,
         Field(
-            description="打印任务 ID。面板发起的任务用受理时的 ID；外部运行由 daemon 第一次观察到时生成并落盘"
+            description="任务 ID。PANEL：受理时的 ID；EXTERNAL：daemon 首次观察到时生成并持久化"
         ),
     ]
     runIdentity: Annotated[
         RunIdentity | None,
-        Field(
-            description="这次设备运行的稳定标识；还没观察到设备真正开始运行时省略，不伪造。停止命令用它核对目标"
-        ),
+        Field(description="尚未观察到设备运行时省略。用于停止命令的目标核对"),
     ] = None
     source: JobSource
     name: Annotated[
         str | None,
-        Field(
-            description="打印机上的任务名或文件名，只用于显示，不能据此认定是哪次运行"
-        ),
+        Field(description="打印机上的任务名或文件名；仅用于显示，不作为运行判定依据"),
     ] = None
     percent: Annotated[int | None, Field(ge=0, le=100)] = None
     remainingSeconds: Annotated[int | None, Field(ge=0)] = None
@@ -1067,7 +1055,7 @@ class SnapshotJob(BaseModel):
     totalLayers: Annotated[int | None, Field(ge=0)] = None
     skippedParts: Annotated[
         list[int] | None,
-        Field(description="固件确认已跳过的零件；不知道时省略，不当成空列表"),
+        Field(description="固件确认已跳过的零件；未知时省略，不以空列表代替"),
     ] = None
 
 
@@ -1151,7 +1139,7 @@ class PrinterSnapshot(BaseModel):
     pendingStarts: Annotated[
         list[PendingStart] | None,
         Field(
-            description="daemon 已受理、还没发出开打指令的任务，只含这次执行的文件传输；已经落盘为不再开打的不列。对账靠它认出任务还在进行。"
+            description="daemon 已受理、尚未发送开打指令的任务（处于本次执行的文件传输中）。已持久化为不再开打的不列。用于对账识别进行中的任务。"
         ),
     ] = None
     temps: Annotated[
@@ -1182,7 +1170,7 @@ class PrinterSnapshot(BaseModel):
     runSeq: Annotated[
         int,
         Field(
-            description="daemon 给这台打印机记的保守运行序号，落盘、只增不减：每看到打印机开始一次运行加一；有一段时间看不到打印机、证明不了它没跑过东西的也加一。只用于开打前检查（防止在可能没清板时开打），不能据此建新任务或判旧任务失败，也不是运行身份。",
+            description="daemon 为该打印机维护的保守运行序号，持久化，单调递增：观察到一次新运行加一；失去观察期间无法证明未运行也加一。仅用于开打前检查（防止在可能未清板时开打）；不作为建立任务、判定旧任务失败或运行身份的依据。",
             ge=0,
         ),
     ]

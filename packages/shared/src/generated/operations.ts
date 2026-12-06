@@ -340,46 +340,18 @@ export const operations = {
     ],
     "hasJsonBody": false
   },
-  "reconcileOrder": {
+  "resolveUnknownOrder": {
     "method": "POST",
-    "path": "/orders/{orderId}/reconcile",
-    "tag": "orders",
-    "permissions": [
-      "printer:operate"
-    ],
-    "hasJsonBody": true
-  },
-  "printOrderOffline": {
-    "method": "POST",
-    "path": "/orders/{orderId}/offline-print",
+    "path": "/orders/{orderId}/resolve-unknown",
     "tag": "orders",
     "permissions": [
       "order:dispatch"
     ],
     "hasJsonBody": true
   },
-  "skipParts": {
-    "method": "POST",
-    "path": "/orders/{orderId}/skip-parts",
-    "tag": "orders",
-    "permissions": [
-      "order:skip-parts:own",
-      "order:skip-parts:any"
-    ],
-    "hasJsonBody": true
-  },
   "storeOrder": {
     "method": "POST",
     "path": "/orders/{orderId}/store",
-    "tag": "orders",
-    "permissions": [
-      "order:store"
-    ],
-    "hasJsonBody": false
-  },
-  "failOrderOnStore": {
-    "method": "POST",
-    "path": "/orders/{orderId}/store-failed",
     "tag": "orders",
     "permissions": [
       "order:store"
@@ -469,6 +441,15 @@ export const operations = {
     ],
     "hasJsonBody": true
   },
+  "printFile": {
+    "method": "POST",
+    "path": "/printers/{printerId}/print-file",
+    "tag": "queue",
+    "permissions": [
+      "order:dispatch"
+    ],
+    "hasJsonBody": true
+  },
   "listPrinters": {
     "method": "GET",
     "path": "/printers",
@@ -541,41 +522,23 @@ export const operations = {
     ],
     "hasJsonBody": true
   },
-  "enterMaintenance": {
-    "method": "POST",
-    "path": "/printers/{printerId}/maintenance/enter",
+  "setMaintenance": {
+    "method": "PUT",
+    "path": "/printers/{printerId}/maintenance",
     "tag": "printers",
     "permissions": [
       "printer:maintenance"
     ],
     "hasJsonBody": true
   },
-  "exitMaintenance": {
-    "method": "POST",
-    "path": "/printers/{printerId}/maintenance/exit",
-    "tag": "printers",
-    "permissions": [
-      "printer:maintenance"
-    ],
-    "hasJsonBody": true
-  },
-  "takeOverPrinter": {
-    "method": "POST",
-    "path": "/printers/{printerId}/takeover",
-    "tag": "printers",
-    "permissions": [
-      "printer:operate"
-    ],
-    "hasJsonBody": true
-  },
-  "endTakeover": {
+  "clearMaintenance": {
     "method": "DELETE",
-    "path": "/printers/{printerId}/takeover",
+    "path": "/printers/{printerId}/maintenance",
     "tag": "printers",
     "permissions": [
-      "printer:operate"
+      "printer:maintenance"
     ],
-    "hasJsonBody": true
+    "hasJsonBody": false
   },
   "setPrinterAccessCode": {
     "method": "PUT",
@@ -713,6 +676,43 @@ export const operations = {
       "printer:camera:snapshot"
     ],
     "hasJsonBody": false
+  },
+  "getJob": {
+    "method": "GET",
+    "path": "/jobs/{jobId}",
+    "tag": "jobs",
+    "permissions": [
+      "printer:operate"
+    ],
+    "hasJsonBody": false
+  },
+  "linkJobOrder": {
+    "method": "POST",
+    "path": "/jobs/{jobId}/link",
+    "tag": "jobs",
+    "permissions": [
+      "order:dispatch"
+    ],
+    "hasJsonBody": true
+  },
+  "skipJobParts": {
+    "method": "POST",
+    "path": "/jobs/{jobId}/skip-parts",
+    "tag": "jobs",
+    "permissions": [
+      "order:skip-parts:own",
+      "order:skip-parts:any"
+    ],
+    "hasJsonBody": true
+  },
+  "closeUnknownJob": {
+    "method": "POST",
+    "path": "/jobs/{jobId}/close",
+    "tag": "jobs",
+    "permissions": [
+      "printer:operate"
+    ],
+    "hasJsonBody": true
   },
   "listRedemptions": {
     "method": "GET",
@@ -988,14 +988,32 @@ export const operations = {
     ],
     "hasJsonBody": false
   },
-  "archivePeriod": {
-    "method": "POST",
-    "path": "/archive",
+  "listBackups": {
+    "method": "GET",
+    "path": "/backups",
     "tag": "admin",
     "permissions": [
       "settings:manage"
     ],
-    "hasJsonBody": true
+    "hasJsonBody": false
+  },
+  "createBackup": {
+    "method": "POST",
+    "path": "/backups",
+    "tag": "admin",
+    "permissions": [
+      "settings:manage"
+    ],
+    "hasJsonBody": false
+  },
+  "downloadBackup": {
+    "method": "GET",
+    "path": "/backups/{backupId}/file",
+    "tag": "admin",
+    "permissions": [
+      "settings:manage"
+    ],
+    "hasJsonBody": false
   },
   "getAnnouncement": {
     "method": "GET",
