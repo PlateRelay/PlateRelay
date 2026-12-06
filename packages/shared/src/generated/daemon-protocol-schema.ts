@@ -17,6 +17,25 @@ export const daemonProtocolSchema: Record<string, unknown> = {
       "format": "date-time",
       "description": "RFC 3339 UTC 时间"
     },
+    "JobSource": {
+      "title": "JobSource",
+      "type": "string",
+      "description": "任务是谁发起的：PANEL = 面板受理的打印请求；EXTERNAL = 在打印机屏幕或其他软件上发起、被 daemon 观察到的运行。两者是同一种任务，只是来源不同。",
+      "enum": [
+        "PANEL",
+        "EXTERNAL"
+      ]
+    },
+    "RunIdentity": {
+      "type": "string",
+      "minLength": 1,
+      "description": "一次真实设备运行的稳定标识。daemon 第一次观察到这次运行时生成并落盘，和 jobRef 绑定；能拿到固件自己的运行标识时以它为依据，不能只凭文件名认定是同一次运行。断线重连沿用同一个值。对面板是不透明字符串，只做相等比较；和 runSeq 无关。"
+    },
+    "RecoveryGeneration": {
+      "type": "string",
+      "format": "uuid",
+      "description": "面板命令的恢复代次。正常重连不变；面板每次从备份恢复后换一个新值。daemon 只受理和当前会话代次一致的命令，发现代次变了就先作废旧代次还没发出的命令和还没开打的传输。"
+    },
     "NormalizedState": {
       "type": "string",
       "description": "适配器上报的标准设备状态，不是面板的打印机状态；换算只在面板做。",
@@ -188,19 +207,11 @@ export const daemonProtocolSchema: Record<string, unknown> = {
           "type": "string",
           "description": "打印机在局域网里的地址"
         },
-        "accessCodeCipher": {
-          "type": "string",
-          "description": "浏览器用 daemon 公钥加密的访问码密文（base64）。面板解不开，只是转交；daemon 只在内存里解密，不落盘、不进日志。"
-        },
-        "keyFingerprint": {
-          "type": "string",
-          "description": "加密时用的 daemon 公钥指纹；对不上说明 daemon 换过密钥，要重填访问码"
-        },
         "currentJobRef": {
           "anyOf": [
             {
               "$ref": "#/$defs/Uuid",
-              "description": "面板记的这台打印机的当前任务，没有为 null"
+              "description": "面板记的这台打印机的当前任务（面板发起或外部来源都算），没有为 null"
             },
             {
               "type": "null"
@@ -212,21 +223,19 @@ export const daemonProtocolSchema: Record<string, unknown> = {
           "items": {
             "$ref": "#/$defs/Uuid"
           },
-          "description": "已结束、但打印机上可能还留着文件要收尾的任务"
+          "description": "已结束、但打印机上可能还留着本系统文件要收尾的任务。只列出任务不等于授权删除文件，删除仍要 daemon 自己的传输清单作证"
         },
         "knownRunSeq": {
           "type": "integer",
           "description": "面板已知的这台打印机的最大运行序号；daemon 丢了本地状态时从比它大的数重新开始"
         }
       },
-      "description": "分配给这个 daemon 的一台打印机。是不是系统任务以面板下发的为准。",
+      "description": "分配给这个 daemon 的一台打印机。不带访问码：访问码只经 printer.access_code 单独转交，daemon 本机没有时报 connection.down（access_code_missing）。处于维护中的打印机照样在列表里，照常连接和上报。",
       "required": [
         "printerId",
         "brand",
         "serial",
         "host",
-        "accessCodeCipher",
-        "keyFingerprint",
         "currentJobRef",
         "cleanupJobRefs"
       ]
@@ -343,19 +352,20 @@ export const daemonProtocolSchema: Record<string, unknown> = {
           "type": "string",
           "enum": [
             "accepted",
+            "sent",
             "done",
             "rejected",
             "expired",
             "failed"
           ],
-          "description": "accepted = 打印机收下了，不代表做完，结果看后面的事件；done = 命令本身就是结果；rejected = daemon 没执行；expired = 收到时已过期，没执行，也保证以后不再执行；failed = 执行了但失败。一条命令可能先回 accepted 再回 done 或 failed，以最后一次为准。"
+          "description": "accepted = daemon 已受理 job.start 的传输流水线，还没开打；sent = 设备动作已调用一次发送且本地发送成功，不保证固件接受或执行，不能据此推进任务阶段；done = 只读查询或 daemon 自己的技术工作做完了（如列目录），不表示设备动作完成；rejected = daemon 没发送（不在白名单、状态不允许、目标运行变了、参数不对）；expired = 受理时已过期，没发送，也保证以后不再发送；failed = 发送调用或传输流水线失败，不等于打印失败。一条命令可能先回 accepted 再回 sent 或 failed，以最后一次为准。任务的开始、结束只看固件事件。"
         },
         "code": {
           "type": [
             "string",
             "null"
           ],
-          "description": "机器可读的原因，如 unsupported_command、printer_busy、daemon_restarted"
+          "description": "机器可读的原因，如 unsupported_command、printer_busy、printer_used、job_mismatch、stale_generation、daemon_restarted、stream_unavailable"
         },
         "message": {
           "type": [
@@ -376,7 +386,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
     },
     "Command": {
       "title": "Command",
-      "description": "面板发给 daemon 的命令。daemon 只执行这里列出的类型，别的一律 rejected。同一个 commandId 最多执行一次：执行前先把它写进硬盘，daemon 重启也一样。",
+      "description": "面板发给 daemon 的命令。daemon 只执行这里列出的类型，别的一律 rejected。同一个 commandId 最多向设备发送一次：发送前先把它写进硬盘，daemon 重启后即使不确定是否已发送也不重发。recoveryGeneration 和当前会话不一致的命令回 rejected（stale_generation）。camera.open 带短期推流令牌，不进持久发件箱或日志，断线后重新签发、不补投旧令牌；其他命令不带秘密。",
       "oneOf": [
         {
           "title": "JobStartCommand",
@@ -391,9 +401,12 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             "kind": {
               "const": "job.start"
             },
+            "recoveryGeneration": {
+              "$ref": "#/$defs/RecoveryGeneration"
+            },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+              "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
             },
             "params": {
               "title": "JobStartParams",
@@ -475,10 +488,11 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               ]
             }
           },
-          "description": "下载文件、放到打印机上并开打。进了下载队列就算开始执行。下载和上传各自最多试 3 次；开打指令发出之后不再重试任何一步。",
+          "description": "下载文件、放到打印机上并开打，这些都属于同一个任务；不要求任务关联订单。进了下载队列就回 accepted。下载和上传各自最多试 3 次；开打指令最多发送一次，发出之后不再重试任何一步。只接受 .gcode.3mf。",
           "required": [
             "commandId",
             "printerId",
+            "recoveryGeneration",
             "kind",
             "expiresAt",
             "params"
@@ -497,43 +511,35 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             "kind": {
               "const": "job.stop"
             },
+            "recoveryGeneration": {
+              "$ref": "#/$defs/RecoveryGeneration"
+            },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+              "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
             },
             "params": {
-              "oneOf": [
-                {
-                  "title": "StopJobParams",
-                  "type": "object",
-                  "properties": {
-                    "jobRef": {
-                      "$ref": "#/$defs/Uuid"
-                    }
-                  },
-                  "required": [
-                    "jobRef"
-                  ]
+              "title": "JobStopParams",
+              "type": "object",
+              "properties": {
+                "jobRef": {
+                  "$ref": "#/$defs/Uuid"
                 },
-                {
-                  "title": "StopExternalParams",
-                  "type": "object",
-                  "properties": {
-                    "external": {
-                      "const": true
-                    }
-                  },
-                  "required": [
-                    "external"
-                  ]
+                "expectedRunIdentity": {
+                  "$ref": "#/$defs/RunIdentity",
+                  "description": "用户看到的那次设备运行。已观察到运行的任务必填（外部来源也一样）；还在传文件、没开打的任务省略"
                 }
+              },
+              "required": [
+                "jobRef"
               ]
             }
           },
-          "description": "停止任务。传文件、准备中、打印中都用它；只在打印机正在跑这个任务时才发给打印机。external = 停掉打印机上正在跑的外部任务。",
+          "description": "停止一个任务，传文件、准备中、打印中、暂停中都用它。还没发开打：中止传输、落盘不再开打，报 job.cancelled（beforeStart = true）。已在运行：发送前再核对 jobRef 和 expectedRunIdentity，对不上或确认不了就 rejected（job_mismatch），不向打印机发无目标的停止。固件只支持无条件停止时，核对和固件执行之间仍有竞态。",
           "required": [
             "commandId",
             "printerId",
+            "recoveryGeneration",
             "kind",
             "expiresAt",
             "params"
@@ -552,9 +558,12 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             "kind": {
               "const": "job.skip_parts"
             },
+            "recoveryGeneration": {
+              "$ref": "#/$defs/RecoveryGeneration"
+            },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+              "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
             },
             "params": {
               "title": "JobSkipPartsParams",
@@ -562,6 +571,10 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               "properties": {
                 "jobRef": {
                   "$ref": "#/$defs/Uuid"
+                },
+                "expectedRunIdentity": {
+                  "$ref": "#/$defs/RunIdentity",
+                  "description": "要跳过零件的那次运行；和打印机当前运行对不上就 rejected"
                 },
                 "partIds": {
                   "type": "array",
@@ -572,14 +585,16 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               },
               "required": [
                 "jobRef",
+                "expectedRunIdentity",
                 "partIds"
               ]
             }
           },
-          "description": "打印中跳过零件。",
+          "description": "打印中跳过零件。发送不等于已跳过，以固件确认（job.parts_skipped）为准。",
           "required": [
             "commandId",
             "printerId",
+            "recoveryGeneration",
             "kind",
             "expiresAt",
             "params"
@@ -598,9 +613,12 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             "kind": {
               "const": "error.resolve"
             },
+            "recoveryGeneration": {
+              "$ref": "#/$defs/RecoveryGeneration"
+            },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+              "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
             },
             "params": {
               "title": "ErrorResolveParams",
@@ -611,6 +629,14 @@ export const daemonProtocolSchema: Record<string, unknown> = {
                 },
                 "action": {
                   "$ref": "#/$defs/StandardErrorAction"
+                },
+                "jobRef": {
+                  "$ref": "#/$defs/Uuid",
+                  "description": "动作会终止任务（如 STOP、ABORT_OPERATION）时必填"
+                },
+                "expectedRunIdentity": {
+                  "$ref": "#/$defs/RunIdentity",
+                  "description": "动作会终止任务且已观察到运行时必填，核对规则同 job.stop"
                 }
               },
               "required": [
@@ -619,10 +645,11 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               ]
             }
           },
-          "description": "对一条报错选一个动作。动作是停止时按 job.stop 处理。",
+          "description": "对一条报错选一个动作。会终止任务的动作必须带目标运行，核对规则同 job.stop。",
           "required": [
             "commandId",
             "printerId",
+            "recoveryGeneration",
             "kind",
             "expiresAt",
             "params"
@@ -641,9 +668,12 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             "kind": {
               "const": "control"
             },
+            "recoveryGeneration": {
+              "$ref": "#/$defs/RecoveryGeneration"
+            },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+              "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
             },
             "params": {
               "title": "ControlParams",
@@ -651,7 +681,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               "properties": {
                 "action": {
                   "type": "string",
-                  "description": "必须在这台打印机机型的静态命令清单里"
+                  "description": "必须在这台打印机机型的静态命令清单里；停止不走这里，改用带目标运行的 job.stop"
                 },
                 "args": {
                   "type": "object",
@@ -668,6 +698,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
           "required": [
             "commandId",
             "printerId",
+            "recoveryGeneration",
             "kind",
             "expiresAt",
             "params"
@@ -686,9 +717,12 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             "kind": {
               "const": "refresh"
             },
+            "recoveryGeneration": {
+              "$ref": "#/$defs/RecoveryGeneration"
+            },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+              "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
             },
             "params": {
               "type": "object",
@@ -700,6 +734,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
           "required": [
             "commandId",
             "printerId",
+            "recoveryGeneration",
             "kind",
             "expiresAt",
             "params"
@@ -718,9 +753,12 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             "kind": {
               "const": "storage.list"
             },
+            "recoveryGeneration": {
+              "$ref": "#/$defs/RecoveryGeneration"
+            },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+              "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
             },
             "params": {
               "type": "object",
@@ -732,6 +770,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
           "required": [
             "commandId",
             "printerId",
+            "recoveryGeneration",
             "kind",
             "expiresAt",
             "params"
@@ -750,9 +789,12 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             "kind": {
               "const": "camera.open"
             },
+            "recoveryGeneration": {
+              "$ref": "#/$defs/RecoveryGeneration"
+            },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+              "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
             },
             "params": {
               "oneOf": [
@@ -803,6 +845,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
           "required": [
             "commandId",
             "printerId",
+            "recoveryGeneration",
             "kind",
             "expiresAt",
             "params"
@@ -821,9 +864,12 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             "kind": {
               "const": "camera.close"
             },
+            "recoveryGeneration": {
+              "$ref": "#/$defs/RecoveryGeneration"
+            },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+              "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
             },
             "params": {
               "type": "object",
@@ -835,6 +881,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
           "required": [
             "commandId",
             "printerId",
+            "recoveryGeneration",
             "kind",
             "expiresAt",
             "params"
@@ -853,9 +900,12 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             "kind": {
               "const": "snapshot.mode"
             },
+            "recoveryGeneration": {
+              "$ref": "#/$defs/RecoveryGeneration"
+            },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+              "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
             },
             "params": {
               "title": "SnapshotModeParams",
@@ -875,6 +925,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
           "required": [
             "commandId",
             "printerId",
+            "recoveryGeneration",
             "kind",
             "expiresAt",
             "params"
@@ -893,9 +944,12 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             "kind": {
               "const": "snapshot.now"
             },
+            "recoveryGeneration": {
+              "$ref": "#/$defs/RecoveryGeneration"
+            },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+              "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
             },
             "params": {
               "title": "SnapshotNowParams",
@@ -919,6 +973,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
           "required": [
             "commandId",
             "printerId",
+            "recoveryGeneration",
             "kind",
             "expiresAt",
             "params"
@@ -937,9 +992,12 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             "kind": {
               "const": "timelapse.collect"
             },
+            "recoveryGeneration": {
+              "$ref": "#/$defs/RecoveryGeneration"
+            },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+              "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
             },
             "params": {
               "title": "TimelapseCollectParams",
@@ -958,6 +1016,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
           "required": [
             "commandId",
             "printerId",
+            "recoveryGeneration",
             "kind",
             "expiresAt",
             "params"
@@ -1156,6 +1215,25 @@ export const daemonProtocolSchema: Record<string, unknown> = {
       "properties": {},
       "required": []
     },
+    "PrinterAccessCode": {
+      "title": "PrinterAccessCode",
+      "description": "管理员添加打印机或重填访问码时，面板经当前已认证的连接转交访问码。这是秘密消息：面板只在内存里经手，不落库、不进命令台账、发件箱、日志或审计载荷；daemon 先成功写进本机专用凭据存储，再回 ack，保存失败不回 ack。会话断开时还没确认的，面板提示管理员重填，不跨断线重发。",
+      "type": "object",
+      "properties": {
+        "printerId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "accessCode": {
+          "type": "string",
+          "minLength": 1,
+          "description": "打印机的局域网访问码，明文只在这条消息里出现"
+        }
+      },
+      "required": [
+        "printerId",
+        "accessCode"
+      ]
+    },
     "PrinterEvent": {
       "title": "PrinterEvent",
       "description": "打印机上的一个离散事件。面板靠事件推进状态，用快照对账。同一台打印机的事件按 seq 顺序处理。",
@@ -1212,7 +1290,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               "properties": {
                 "reason": {
                   "type": "string",
-                  "description": "如 access_code_key_mismatch"
+                  "description": "如 access_code_missing（daemon 本机没有这台的访问码，面板提示重填）、access_code_rejected、silent（连着但太久没收到报文）"
                 }
               },
               "required": [
@@ -1253,7 +1331,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               "type": "object"
             }
           },
-          "description": "文件已经放到打印机上，开打指令已发出。",
+          "description": "文件已经放到打印机上，开打指令已调用一次发送。不代表固件已经开始打印。",
           "required": [
             "printerId",
             "bootId",
@@ -1283,16 +1361,30 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               "$ref": "#/$defs/Uuid"
             },
             "data": {
-              "type": "object"
+              "title": "JobStartedData",
+              "type": "object",
+              "properties": {
+                "runIdentity": {
+                  "$ref": "#/$defs/RunIdentity"
+                },
+                "source": {
+                  "$ref": "#/$defs/JobSource"
+                }
+              },
+              "required": [
+                "runIdentity",
+                "source"
+              ]
             }
           },
-          "description": "打印机报告开始打印。",
+          "description": "观察到一次设备运行开始。面板发起的任务和外部运行都报这个；外部运行的 jobRef 由 daemon 生成，面板按打印机和运行身份幂等接入，重连不重复建任务。",
           "required": [
             "printerId",
             "bootId",
             "seq",
             "kind",
-            "jobRef"
+            "jobRef",
+            "data"
           ]
         },
         {
@@ -1398,16 +1490,26 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               "$ref": "#/$defs/Uuid"
             },
             "data": {
-              "type": "object"
+              "title": "JobFinishedData",
+              "type": "object",
+              "properties": {
+                "runIdentity": {
+                  "$ref": "#/$defs/RunIdentity"
+                }
+              },
+              "required": [
+                "runIdentity"
+              ]
             }
           },
-          "description": "打印机报告打完。",
+          "description": "固件明确报告这次运行打完。只来自固件，不由 daemon 推断。迟到的同一次运行结束要幂等接收。",
           "required": [
             "printerId",
             "bootId",
             "seq",
             "kind",
-            "jobRef"
+            "jobRef",
+            "data"
           ]
         },
         {
@@ -1434,21 +1536,25 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               "title": "JobFailedData",
               "type": "object",
               "properties": {
+                "runIdentity": {
+                  "$ref": "#/$defs/RunIdentity"
+                },
                 "reason": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "固件给的失败原因原文或代码"
                 },
                 "beforeStart": {
                   "type": "boolean",
-                  "description": "true = 开打前就失败了"
+                  "description": "true = 能确认开打前就失败了；false = 已开打；确认不了就省略"
                 }
               },
               "required": [
-                "reason",
-                "beforeStart"
+                "runIdentity",
+                "reason"
               ]
             }
           },
-          "description": "打印机报告任务失败。",
+          "description": "固件明确报告这次运行失败。只来自固件；文件传输等技术失败走 command.result，不报这个。",
           "required": [
             "printerId",
             "bootId",
@@ -1482,13 +1588,17 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               "title": "JobCancelledData",
               "type": "object",
               "properties": {
+                "runIdentity": {
+                  "$ref": "#/$defs/RunIdentity",
+                  "description": "已观察到设备运行时必填；开打前停下的没有"
+                },
                 "commandId": {
                   "$ref": "#/$defs/Uuid",
-                  "description": "带着 = 面板发的停止生效了；没有 = 有人在打印机屏幕上停的"
+                  "description": "能确认是面板哪条停止命令生效时才填；没有不代表一定是在屏幕上停的"
                 },
                 "beforeStart": {
                   "type": "boolean",
-                  "description": "true = 没开打就停下了。订单去向只看这个字段"
+                  "description": "true = daemon 能证明没发出开打就停下了（技术结束，不是打印失败）；false = 已发开打后固件报告取消"
                 }
               },
               "required": [
@@ -1496,7 +1606,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               ]
             }
           },
-          "description": "任务被停止。",
+          "description": "任务被停止。开打后的取消必须有固件取消事实。",
           "required": [
             "printerId",
             "bootId",
@@ -1530,105 +1640,30 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               "title": "JobPartsSkippedData",
               "type": "object",
               "properties": {
+                "runIdentity": {
+                  "$ref": "#/$defs/RunIdentity"
+                },
                 "partIds": {
                   "type": "array",
                   "items": {
                     "type": "integer"
                   },
-                  "description": "打印机上报的已跳过零件的完整列表"
+                  "description": "固件确认已跳过的零件的完整列表"
                 }
               },
               "required": [
+                "runIdentity",
                 "partIds"
               ]
             }
           },
-          "description": "已跳过的零件变了。",
+          "description": "这次运行里固件确认跳过的零件变了。只写固件确认的，已发送但没确认的跳过请求不算。",
           "required": [
             "printerId",
             "bootId",
             "seq",
             "kind",
             "jobRef",
-            "data"
-          ]
-        },
-        {
-          "title": "ExternalStartedEvent",
-          "type": "object",
-          "properties": {
-            "printerId": {
-              "$ref": "#/$defs/Uuid"
-            },
-            "bootId": {
-              "$ref": "#/$defs/Uuid"
-            },
-            "seq": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "kind": {
-              "const": "external.started"
-            },
-            "data": {
-              "title": "ExternalStartedData",
-              "type": "object",
-              "properties": {
-                "name": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "name"
-              ]
-            }
-          },
-          "description": "打印机开始跑一个不是系统下发的任务。一个已结束任务又跑起来也报成这个。",
-          "required": [
-            "printerId",
-            "bootId",
-            "seq",
-            "kind",
-            "data"
-          ]
-        },
-        {
-          "title": "ExternalEndedEvent",
-          "type": "object",
-          "properties": {
-            "printerId": {
-              "$ref": "#/$defs/Uuid"
-            },
-            "bootId": {
-              "$ref": "#/$defs/Uuid"
-            },
-            "seq": {
-              "type": "integer",
-              "minimum": 0
-            },
-            "kind": {
-              "const": "external.ended"
-            },
-            "data": {
-              "title": "ExternalEndedData",
-              "type": "object",
-              "properties": {
-                "result": {
-                  "type": "string",
-                  "description": "FINISHED / FAILED / CANCELLED"
-                }
-              },
-              "required": [
-                "result"
-              ]
-            }
-          },
-          "description": "外部任务结束。",
-          "required": [
-            "printerId",
-            "bootId",
-            "seq",
-            "kind",
             "data"
           ]
         },
@@ -1864,15 +1899,18 @@ export const daemonProtocolSchema: Record<string, unknown> = {
           "properties": {
             "jobRef": {
               "$ref": "#/$defs/Uuid",
-              "description": "系统任务的打印任务 ID；外部任务没有"
+              "description": "打印任务 ID。面板发起的任务用受理时的 ID；外部运行由 daemon 第一次观察到时生成并落盘"
             },
-            "external": {
-              "type": "boolean",
-              "description": "true = 不是系统下发的任务"
+            "runIdentity": {
+              "$ref": "#/$defs/RunIdentity",
+              "description": "这次设备运行的稳定标识；还没观察到设备真正开始运行时省略，不伪造。停止命令用它核对目标"
+            },
+            "source": {
+              "$ref": "#/$defs/JobSource"
             },
             "name": {
               "type": "string",
-              "description": "打印机上的任务名或文件名"
+              "description": "打印机上的任务名或文件名，只用于显示，不能据此认定是哪次运行"
             },
             "percent": {
               "type": "integer",
@@ -1896,12 +1934,13 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               "items": {
                 "type": "integer"
               },
-              "description": "打印机上报的已跳过零件"
+              "description": "固件确认已跳过的零件；不知道时省略，不当成空列表"
             }
           },
           "description": "打印机正在跑或刚结束的任务，没有为 null。",
           "required": [
-            "external"
+            "jobRef",
+            "source"
           ]
         },
         "pendingStarts": {
@@ -1928,7 +1967,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               "stage"
             ]
           },
-          "description": "daemon 手里还没发出开打指令的任务；已经停下、不会再开打的不列。对账靠它认出任务还在进行。"
+          "description": "daemon 已受理、还没发出开打指令的任务，只含这次执行的文件传输；已经落盘为不再开打的不列。对账靠它认出任务还在进行。"
         },
         "temps": {
           "type": "object",
@@ -2092,7 +2131,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
         "runSeq": {
           "type": "integer",
           "minimum": 0,
-          "description": "daemon 给这台打印机记的运行序号，落盘、只增不减：每看到打印机开始一次运行加一；有一段时间看不到打印机、证明不了它没跑过东西的也加一。只用于开打前检查和确认任务没开打。"
+          "description": "daemon 给这台打印机记的保守运行序号，落盘、只增不减：每看到打印机开始一次运行加一；有一段时间看不到打印机、证明不了它没跑过东西的也加一。只用于开打前检查（防止在可能没清板时开打），不能据此建新任务或判旧任务失败，也不是运行身份。"
         }
       },
       "required": [
@@ -2168,6 +2207,9 @@ export const daemonProtocolSchema: Record<string, unknown> = {
           "type": "string",
           "pattern": "^\\d+\\.\\d+$"
         },
+        "recoveryGeneration": {
+          "$ref": "#/$defs/RecoveryGeneration"
+        },
         "serverTime": {
           "$ref": "#/$defs/Timestamp"
         },
@@ -2195,6 +2237,8 @@ export const daemonProtocolSchema: Record<string, unknown> = {
       "required": [
         "sessionId",
         "protocolVersion",
+        "recoveryGeneration",
+        "serverTime",
         "heartbeatSeconds",
         "httpToken",
         "httpTokenExpiresAt",
@@ -2288,6 +2332,13 @@ export const daemonMessages = [
     "type": "printers.assign",
     "schema": "printers.assign.schema.json",
     "title": "PrintersAssign",
+    "direction": "panel-to-daemon",
+    "needsAck": true
+  },
+  {
+    "type": "printer.access_code",
+    "schema": "printer.access_code.schema.json",
+    "title": "PrinterAccessCode",
     "direction": "panel-to-daemon",
     "needsAck": true
   },

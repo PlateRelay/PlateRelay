@@ -43,15 +43,18 @@
       "properties": {
         "jobRef": {
           "$ref": "common.schema.json#/$defs/Uuid",
-          "description": "系统任务的打印任务 ID；外部任务没有"
+          "description": "打印任务 ID。面板发起的任务用受理时的 ID；外部运行由 daemon 第一次观察到时生成并落盘"
         },
-        "external": {
-          "type": "boolean",
-          "description": "true = 不是系统下发的任务"
+        "runIdentity": {
+          "$ref": "common.schema.json#/$defs/RunIdentity",
+          "description": "这次设备运行的稳定标识；还没观察到设备真正开始运行时省略，不伪造。停止命令用它核对目标"
+        },
+        "source": {
+          "$ref": "common.schema.json#/$defs/JobSource"
         },
         "name": {
           "type": "string",
-          "description": "打印机上的任务名或文件名"
+          "description": "打印机上的任务名或文件名，只用于显示，不能据此认定是哪次运行"
         },
         "percent": {
           "type": "integer",
@@ -75,12 +78,13 @@
           "items": {
             "type": "integer"
           },
-          "description": "打印机上报的已跳过零件"
+          "description": "固件确认已跳过的零件；不知道时省略，不当成空列表"
         }
       },
       "description": "打印机正在跑或刚结束的任务，没有为 null。",
       "required": [
-        "external"
+        "jobRef",
+        "source"
       ]
     },
     "pendingStarts": {
@@ -107,7 +111,7 @@
           "stage"
         ]
       },
-      "description": "daemon 手里还没发出开打指令的任务；已经停下、不会再开打的不列。对账靠它认出任务还在进行。"
+      "description": "daemon 已受理、还没发出开打指令的任务，只含这次执行的文件传输；已经落盘为不再开打的不列。对账靠它认出任务还在进行。"
     },
     "temps": {
       "type": "object",
@@ -271,7 +275,7 @@
     "runSeq": {
       "type": "integer",
       "minimum": 0,
-      "description": "daemon 给这台打印机记的运行序号，落盘、只增不减：每看到打印机开始一次运行加一；有一段时间看不到打印机、证明不了它没跑过东西的也加一。只用于开打前检查和确认任务没开打。"
+      "description": "daemon 给这台打印机记的保守运行序号，落盘、只增不减：每看到打印机开始一次运行加一；有一段时间看不到打印机、证明不了它没跑过东西的也加一。只用于开打前检查（防止在可能没清板时开打），不能据此建新任务或判旧任务失败，也不是运行身份。"
     }
   },
   "required": [

@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://platerelay.dev/schema/daemon/v1/printer.access_code.schema.json",
+  "title": "PrinterAccessCode",
+  "description": "管理员添加打印机或重填访问码时，面板经当前已认证的连接转交访问码。这是秘密消息：面板只在内存里经手，不落库、不进命令台账、发件箱、日志或审计载荷；daemon 先成功写进本机专用凭据存储，再回 ack，保存失败不回 ack。会话断开时还没确认的，面板提示管理员重填，不跨断线重发。",
+  "type": "object",
+  "properties": {
+    "printerId": {
+      "$ref": "common.schema.json#/$defs/Uuid"
+    },
+    "accessCode": {
+      "type": "string",
+      "minLength": 1,
+      "description": "打印机的局域网访问码，明文只在这条消息里出现"
+    }
+  },
+  "required": [
+    "printerId",
+    "accessCode"
+  ]
+}

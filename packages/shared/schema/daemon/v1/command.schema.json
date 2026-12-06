@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://platerelay.dev/schema/daemon/v1/command.schema.json",
   "title": "Command",
-  "description": "面板发给 daemon 的命令。daemon 只执行这里列出的类型，别的一律 rejected。同一个 commandId 最多执行一次：执行前先把它写进硬盘，daemon 重启也一样。",
+  "description": "面板发给 daemon 的命令。daemon 只执行这里列出的类型，别的一律 rejected。同一个 commandId 最多向设备发送一次：发送前先把它写进硬盘，daemon 重启后即使不确定是否已发送也不重发。recoveryGeneration 和当前会话不一致的命令回 rejected（stale_generation）。camera.open 带短期推流令牌，不进持久发件箱或日志，断线后重新签发、不补投旧令牌；其他命令不带秘密。",
   "oneOf": [
     {
       "title": "JobStartCommand",
@@ -17,9 +17,12 @@
         "kind": {
           "const": "job.start"
         },
+        "recoveryGeneration": {
+          "$ref": "common.schema.json#/$defs/RecoveryGeneration"
+        },
         "expiresAt": {
           "$ref": "common.schema.json#/$defs/Timestamp",
-          "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+          "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
         },
         "params": {
           "title": "JobStartParams",
@@ -101,10 +104,11 @@
           ]
         }
       },
-      "description": "下载文件、放到打印机上并开打。进了下载队列就算开始执行。下载和上传各自最多试 3 次；开打指令发出之后不再重试任何一步。",
+      "description": "下载文件、放到打印机上并开打，这些都属于同一个任务；不要求任务关联订单。进了下载队列就回 accepted。下载和上传各自最多试 3 次；开打指令最多发送一次，发出之后不再重试任何一步。只接受 .gcode.3mf。",
       "required": [
         "commandId",
         "printerId",
+        "recoveryGeneration",
         "kind",
         "expiresAt",
         "params"
@@ -123,43 +127,35 @@
         "kind": {
           "const": "job.stop"
         },
+        "recoveryGeneration": {
+          "$ref": "common.schema.json#/$defs/RecoveryGeneration"
+        },
         "expiresAt": {
           "$ref": "common.schema.json#/$defs/Timestamp",
-          "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+          "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
         },
         "params": {
-          "oneOf": [
-            {
-              "title": "StopJobParams",
-              "type": "object",
-              "properties": {
-                "jobRef": {
-                  "$ref": "common.schema.json#/$defs/Uuid"
-                }
-              },
-              "required": [
-                "jobRef"
-              ]
+          "title": "JobStopParams",
+          "type": "object",
+          "properties": {
+            "jobRef": {
+              "$ref": "common.schema.json#/$defs/Uuid"
             },
-            {
-              "title": "StopExternalParams",
-              "type": "object",
-              "properties": {
-                "external": {
-                  "const": true
-                }
-              },
-              "required": [
-                "external"
-              ]
+            "expectedRunIdentity": {
+              "$ref": "common.schema.json#/$defs/RunIdentity",
+              "description": "用户看到的那次设备运行。已观察到运行的任务必填（外部来源也一样）；还在传文件、没开打的任务省略"
             }
+          },
+          "required": [
+            "jobRef"
           ]
         }
       },
-      "description": "停止任务。传文件、准备中、打印中都用它；只在打印机正在跑这个任务时才发给打印机。external = 停掉打印机上正在跑的外部任务。",
+      "description": "停止一个任务，传文件、准备中、打印中、暂停中都用它。还没发开打：中止传输、落盘不再开打，报 job.cancelled（beforeStart = true）。已在运行：发送前再核对 jobRef 和 expectedRunIdentity，对不上或确认不了就 rejected（job_mismatch），不向打印机发无目标的停止。固件只支持无条件停止时，核对和固件执行之间仍有竞态。",
       "required": [
         "commandId",
         "printerId",
+        "recoveryGeneration",
         "kind",
         "expiresAt",
         "params"
@@ -178,9 +174,12 @@
         "kind": {
           "const": "job.skip_parts"
         },
+        "recoveryGeneration": {
+          "$ref": "common.schema.json#/$defs/RecoveryGeneration"
+        },
         "expiresAt": {
           "$ref": "common.schema.json#/$defs/Timestamp",
-          "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+          "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
         },
         "params": {
           "title": "JobSkipPartsParams",
@@ -188,6 +187,10 @@
           "properties": {
             "jobRef": {
               "$ref": "common.schema.json#/$defs/Uuid"
+            },
+            "expectedRunIdentity": {
+              "$ref": "common.schema.json#/$defs/RunIdentity",
+              "description": "要跳过零件的那次运行；和打印机当前运行对不上就 rejected"
             },
             "partIds": {
               "type": "array",
@@ -198,14 +201,16 @@
           },
           "required": [
             "jobRef",
+            "expectedRunIdentity",
             "partIds"
           ]
         }
       },
-      "description": "打印中跳过零件。",
+      "description": "打印中跳过零件。发送不等于已跳过，以固件确认（job.parts_skipped）为准。",
       "required": [
         "commandId",
         "printerId",
+        "recoveryGeneration",
         "kind",
         "expiresAt",
         "params"
@@ -224,9 +229,12 @@
         "kind": {
           "const": "error.resolve"
         },
+        "recoveryGeneration": {
+          "$ref": "common.schema.json#/$defs/RecoveryGeneration"
+        },
         "expiresAt": {
           "$ref": "common.schema.json#/$defs/Timestamp",
-          "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+          "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
         },
         "params": {
           "title": "ErrorResolveParams",
@@ -237,6 +245,14 @@
             },
             "action": {
               "$ref": "common.schema.json#/$defs/StandardErrorAction"
+            },
+            "jobRef": {
+              "$ref": "common.schema.json#/$defs/Uuid",
+              "description": "动作会终止任务（如 STOP、ABORT_OPERATION）时必填"
+            },
+            "expectedRunIdentity": {
+              "$ref": "common.schema.json#/$defs/RunIdentity",
+              "description": "动作会终止任务且已观察到运行时必填，核对规则同 job.stop"
             }
           },
           "required": [
@@ -245,10 +261,11 @@
           ]
         }
       },
-      "description": "对一条报错选一个动作。动作是停止时按 job.stop 处理。",
+      "description": "对一条报错选一个动作。会终止任务的动作必须带目标运行，核对规则同 job.stop。",
       "required": [
         "commandId",
         "printerId",
+        "recoveryGeneration",
         "kind",
         "expiresAt",
         "params"
@@ -267,9 +284,12 @@
         "kind": {
           "const": "control"
         },
+        "recoveryGeneration": {
+          "$ref": "common.schema.json#/$defs/RecoveryGeneration"
+        },
         "expiresAt": {
           "$ref": "common.schema.json#/$defs/Timestamp",
-          "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+          "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
         },
         "params": {
           "title": "ControlParams",
@@ -277,7 +297,7 @@
           "properties": {
             "action": {
               "type": "string",
-              "description": "必须在这台打印机机型的静态命令清单里"
+              "description": "必须在这台打印机机型的静态命令清单里；停止不走这里，改用带目标运行的 job.stop"
             },
             "args": {
               "type": "object",
@@ -294,6 +314,7 @@
       "required": [
         "commandId",
         "printerId",
+        "recoveryGeneration",
         "kind",
         "expiresAt",
         "params"
@@ -312,9 +333,12 @@
         "kind": {
           "const": "refresh"
         },
+        "recoveryGeneration": {
+          "$ref": "common.schema.json#/$defs/RecoveryGeneration"
+        },
         "expiresAt": {
           "$ref": "common.schema.json#/$defs/Timestamp",
-          "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+          "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
         },
         "params": {
           "type": "object",
@@ -326,6 +350,7 @@
       "required": [
         "commandId",
         "printerId",
+        "recoveryGeneration",
         "kind",
         "expiresAt",
         "params"
@@ -344,9 +369,12 @@
         "kind": {
           "const": "storage.list"
         },
+        "recoveryGeneration": {
+          "$ref": "common.schema.json#/$defs/RecoveryGeneration"
+        },
         "expiresAt": {
           "$ref": "common.schema.json#/$defs/Timestamp",
-          "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+          "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
         },
         "params": {
           "type": "object",
@@ -358,6 +386,7 @@
       "required": [
         "commandId",
         "printerId",
+        "recoveryGeneration",
         "kind",
         "expiresAt",
         "params"
@@ -376,9 +405,12 @@
         "kind": {
           "const": "camera.open"
         },
+        "recoveryGeneration": {
+          "$ref": "common.schema.json#/$defs/RecoveryGeneration"
+        },
         "expiresAt": {
           "$ref": "common.schema.json#/$defs/Timestamp",
-          "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+          "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
         },
         "params": {
           "oneOf": [
@@ -429,6 +461,7 @@
       "required": [
         "commandId",
         "printerId",
+        "recoveryGeneration",
         "kind",
         "expiresAt",
         "params"
@@ -447,9 +480,12 @@
         "kind": {
           "const": "camera.close"
         },
+        "recoveryGeneration": {
+          "$ref": "common.schema.json#/$defs/RecoveryGeneration"
+        },
         "expiresAt": {
           "$ref": "common.schema.json#/$defs/Timestamp",
-          "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+          "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
         },
         "params": {
           "type": "object",
@@ -461,6 +497,7 @@
       "required": [
         "commandId",
         "printerId",
+        "recoveryGeneration",
         "kind",
         "expiresAt",
         "params"
@@ -479,9 +516,12 @@
         "kind": {
           "const": "snapshot.mode"
         },
+        "recoveryGeneration": {
+          "$ref": "common.schema.json#/$defs/RecoveryGeneration"
+        },
         "expiresAt": {
           "$ref": "common.schema.json#/$defs/Timestamp",
-          "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+          "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
         },
         "params": {
           "title": "SnapshotModeParams",
@@ -501,6 +541,7 @@
       "required": [
         "commandId",
         "printerId",
+        "recoveryGeneration",
         "kind",
         "expiresAt",
         "params"
@@ -519,9 +560,12 @@
         "kind": {
           "const": "snapshot.now"
         },
+        "recoveryGeneration": {
+          "$ref": "common.schema.json#/$defs/RecoveryGeneration"
+        },
         "expiresAt": {
           "$ref": "common.schema.json#/$defs/Timestamp",
-          "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+          "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
         },
         "params": {
           "title": "SnapshotNowParams",
@@ -545,6 +589,7 @@
       "required": [
         "commandId",
         "printerId",
+        "recoveryGeneration",
         "kind",
         "expiresAt",
         "params"
@@ -563,9 +608,12 @@
         "kind": {
           "const": "timelapse.collect"
         },
+        "recoveryGeneration": {
+          "$ref": "common.schema.json#/$defs/RecoveryGeneration"
+        },
         "expiresAt": {
           "$ref": "common.schema.json#/$defs/Timestamp",
-          "description": "必须在这之前开始执行；收到时已过期的回 expired，不执行"
+          "description": "送达并受理的截止时间（按面板时间）；收到时已过期的回 expired，不执行。不是设备动作完成的期限"
         },
         "params": {
           "title": "TimelapseCollectParams",
@@ -584,6 +632,7 @@
       "required": [
         "commandId",
         "printerId",
+        "recoveryGeneration",
         "kind",
         "expiresAt",
         "params"

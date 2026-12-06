@@ -86,6 +86,13 @@
       "needsAck": true
     },
     {
+      "type": "printer.access_code",
+      "schema": "printer.access_code.schema.json",
+      "title": "PrinterAccessCode",
+      "direction": "panel-to-daemon",
+      "needsAck": true
+    },
+    {
       "type": "command",
       "schema": "command.schema.json",
       "title": "Command",

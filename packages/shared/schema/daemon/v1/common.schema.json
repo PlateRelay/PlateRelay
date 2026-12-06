@@ -14,6 +14,25 @@
       "format": "date-time",
       "description": "RFC 3339 UTC 时间"
     },
+    "JobSource": {
+      "title": "JobSource",
+      "type": "string",
+      "description": "任务是谁发起的：PANEL = 面板受理的打印请求；EXTERNAL = 在打印机屏幕或其他软件上发起、被 daemon 观察到的运行。两者是同一种任务，只是来源不同。",
+      "enum": [
+        "PANEL",
+        "EXTERNAL"
+      ]
+    },
+    "RunIdentity": {
+      "type": "string",
+      "minLength": 1,
+      "description": "一次真实设备运行的稳定标识。daemon 第一次观察到这次运行时生成并落盘，和 jobRef 绑定；能拿到固件自己的运行标识时以它为依据，不能只凭文件名认定是同一次运行。断线重连沿用同一个值。对面板是不透明字符串，只做相等比较；和 runSeq 无关。"
+    },
+    "RecoveryGeneration": {
+      "type": "string",
+      "format": "uuid",
+      "description": "面板命令的恢复代次。正常重连不变；面板每次从备份恢复后换一个新值。daemon 只受理和当前会话代次一致的命令，发现代次变了就先作废旧代次还没发出的命令和还没开打的传输。"
+    },
     "NormalizedState": {
       "type": "string",
       "description": "适配器上报的标准设备状态，不是面板的打印机状态；换算只在面板做。",
@@ -185,19 +204,11 @@
           "type": "string",
           "description": "打印机在局域网里的地址"
         },
-        "accessCodeCipher": {
-          "type": "string",
-          "description": "浏览器用 daemon 公钥加密的访问码密文（base64）。面板解不开，只是转交；daemon 只在内存里解密，不落盘、不进日志。"
-        },
-        "keyFingerprint": {
-          "type": "string",
-          "description": "加密时用的 daemon 公钥指纹；对不上说明 daemon 换过密钥，要重填访问码"
-        },
         "currentJobRef": {
           "anyOf": [
             {
               "$ref": "common.schema.json#/$defs/Uuid",
-              "description": "面板记的这台打印机的当前任务，没有为 null"
+              "description": "面板记的这台打印机的当前任务（面板发起或外部来源都算），没有为 null"
             },
             {
               "type": "null"
@@ -209,21 +220,19 @@
           "items": {
             "$ref": "common.schema.json#/$defs/Uuid"
           },
-          "description": "已结束、但打印机上可能还留着文件要收尾的任务"
+          "description": "已结束、但打印机上可能还留着本系统文件要收尾的任务。只列出任务不等于授权删除文件，删除仍要 daemon 自己的传输清单作证"
         },
         "knownRunSeq": {
           "type": "integer",
           "description": "面板已知的这台打印机的最大运行序号；daemon 丢了本地状态时从比它大的数重新开始"
         }
       },
-      "description": "分配给这个 daemon 的一台打印机。是不是系统任务以面板下发的为准。",
+      "description": "分配给这个 daemon 的一台打印机。不带访问码：访问码只经 printer.access_code 单独转交，daemon 本机没有时报 connection.down（access_code_missing）。处于维护中的打印机照样在列表里，照常连接和上报。",
       "required": [
         "printerId",
         "brand",
         "serial",
         "host",
-        "accessCodeCipher",
-        "keyFingerprint",
         "currentJobRef",
         "cleanupJobRefs"
       ]
