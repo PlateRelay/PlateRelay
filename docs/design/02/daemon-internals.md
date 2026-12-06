@@ -1,6 +1,6 @@
 # 2.5 · daemon 内部结构
 
-> 属于 [文档 2](README.md)。编号 `DAE-`。对外消息看 [daemon-protocol.md](daemon-protocol.md)（MSG-），适配器接口看 [interfaces.md](interfaces.md)（IF-ADP）；本文只写 daemon 进程内部的分块、持久化、打包和测试。本轮普通任务、稳定运行身份、送达与发送结果、秘密消息隔离、恢复及未知结局订单人工处置流程是目标设计，JSON Schema、生成类型及实现尚未同步；不把文档中的新增字段或流程当作已经落地。
+> 属于 [文档 2](README.md)。编号 `DAE-`。对外消息看 [daemon-protocol.md](daemon-protocol.md)（MSG-），适配器接口看 [interfaces.md](interfaces.md)（IF-ADP）；本文只写 daemon 进程内部的分块、持久化、打包和测试。本轮普通任务、稳定运行身份、送达与发送结果、秘密消息隔离、恢复及未知结局订单人工处置流程的 JSON Schema 与生成类型已同步；daemon 实现另行跟进，未实现前不视为已落地。
 
 ## 1. 进程模型（DAE-PROC）
 
@@ -26,7 +26,7 @@ platerelay_daemon/
   adapter_api/  适配器接口、标准类型、一致性测试（IF-ADP）
   adapters/
     bambu/      拓竹，内置 pybambu（_vendor/）
-    fake/       模拟打印机（DAE-TST-01）
+    sim/        模拟打印机驱动（DAE-TST-01）；设备本体为独立进程 platerelay_sim
   schema/       从 packages/shared/schema/daemon/v1 生成的 pydantic 模型（MSG-SCH-02）
   cli/          run、doctor、status
 ```
@@ -126,9 +126,9 @@ platerelay_daemon/
 
 | 编号 | 约定 |
 | --- | --- |
-| DAE-TST-01 | `adapters/fake` 是一台**模拟打印机**，有完整状态机：收下 start 后走准备、打印、完成，时间可加速；暂停、继续、停止、跳过零件都有反应。脚本可注入：报错、断料、断线、断电重启（`deviceBoot` 变）、开打前失败、固件拒绝、FTPS 传到一半断开（Q260）；第二稿起还要能模拟：断线期间跑了别的任务（测 `runSeq`）、固件自动续料（`filament.refilled`）、RFID 卷和换卷（`rfidUid`）。 |
+| DAE-TST-01 | `adapters/sim` 是独立驱动，配套独立进程的设备本体 `platerelay_sim`（不进生产安装包）；核心对它无特殊处理。设备本体是一台**模拟打印机**，有完整状态机：收下 start 后走准备、打印、完成，时间可加速；暂停、继续、停止、跳过零件都有反应。脚本可注入：报错、断料、断线、断电重启（`deviceBoot` 变）、开打前失败、固件拒绝、FTPS 传到一半断开（Q260）；第二稿起还要能模拟：断线期间跑了别的任务（测 `runSeq`）、固件自动续料（`filament.refilled`）、RFID 卷和换卷（`rfidUid`）。 |
 | DAE-TST-02 | 回放模式：用录下来的真机报文（X2D 等）测拓竹适配器的状态换算（IF-ADP-08、MSG-SCH-04）。 |
 | DAE-TST-03 | 假面板：按 JSON Schema 收发消息，daemon 的单元和集成测试对着它跑。 |
 | DAE-TST-04 | 崩溃注入设计：命令 ID 写盘后、设备发送前后杀进程，断言不重复发送；结束记录提交后重启应补事件；发起记录前后重启，前者是 `outcome` 留空的技术失败、后者不重发开打且不伪造结局。另覆盖同一运行重连去重、已受理跳过意图并发保护、过时外部运行停止拒绝、访问码保存成功前不 ACK、秘密不进普通发件箱、备份恢复作废未完成命令。未知结局场景应覆盖：旧运行仍在活动、报告不新鲜或仍可能发送开打的旧请求未作废时不释放；明确另一运行，或新鲜空闲且有现场确认时可收束未知历史；已发送的旧开打不重放、不伪造取消，台账确认没有旧待执行请求时不再发停止；订单人工处置不造固件结束事件、不自动清板或开打；晚到可靠固件结局只补旧历史、不回跳订单或重放副作用。上述是待实现测试要求，本轮未运行。 |
-| DAE-TST-05 | 面板联调用真 daemon + fake 适配器，可以起多台模拟打印机；面板那边不另写假 daemon，只有一条代码路径。 |
+| DAE-TST-05 | 面板联调用真 daemon + sim 驱动，可以起多台模拟打印机；面板那边不另写假 daemon，只有一条代码路径。 |
 | DAE-TST-06 | 真机上的控制命令只在用户开发驱动、当时明确同意时才验证（项目开发规则）。 |

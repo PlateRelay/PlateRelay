@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | [entities.md](entities.md) | 实体、字段、约束、索引、数据库迁移 | `E-` |
 | [http-api.md](http-api.md) | HTTP 接口的通用约定：认证、错误、分页、幂等、并发、实时推送、权限声明 | `API-` |
-| [openapi.yaml](../../../packages/shared/schema/openapi.yaml) | 已编码接口的路径、参数、请求体和响应唯一来源（OpenAPI 3.1）。本轮设计尚未同步，不能用旧接口定义反向覆盖本轮结论 | 操作 ID |
+| [openapi.yaml](../../../packages/shared/schema/openapi.yaml) | 接口的路径、参数、请求体和响应唯一来源（OpenAPI 3.1），已按本轮设计同步；契约与设计冲突时以设计为准修正契约 | 操作 ID |
 | [api-rules.md](api-rules.md) | main 已有且仍成立的接口与设计规则对照，以及尚未编码或已移出 v1 的能力说明；不是新增接口已实现的声明 | — |
 | [daemon-protocol.md](daemon-protocol.md) | daemon 和面板之间的协议：注册、认证、消息信封、消息清单、命令、媒体通道 | `MSG-` |
 | [interfaces.md](interfaces.md) | 可插拔接口：打印机适配器、对象存储、文件解析、人机验证、通知渠道、外部登录、排队策略、密钥存放 | `IF-` |
@@ -46,9 +46,32 @@
 | 写操作没有幂等键 | 所有写操作带 `Idempotency-Key` | Q138 |
 | 停止请求可以撤销；已派单可以撤回 | 停止不能撤销、派单后不能取消/修改；普通命令只追踪投递/发送结果，不等待物理完成。有冲突的受理检查与记录须原子化，停止不能排在普通动作后等物理完成 | R-CMD、INV-16、API-ASYNC |
 
-### 本轮新增设计与尚未同步契约
+### 本轮新增设计与契约同步
 
-以下差异以当前 main 的 `openapi.yaml` 为 HTTP 基线；daemon 消息仍以现有 JSON Schema 为已编码基线。本轮**没有**修改这些契约文件。api-rules 的现有操作须以 main 中的真实操作 ID、方法和路径逐项对照，不能按旧分支关系推断接口是否存在。未列为现有操作的动作，其路径、`operationId` 以及请求和响应仍待契约代码定义，不提供兼容别名。
+下表左列为修订前的契约状态，右列为设计目标；第三列为同步后的契约位置。契约在首次正式发布前原地修改 v1 与 daemon 协议 1.0，不保留废弃别名；API-COMPAT 自首次正式发布起执行。
+
+| 修订前契约 | 设计目标 | 同步后契约 |
+| --- | --- | --- |
+| `reconcileOrder`、`printOrderOffline`、`failOrderOnStore`、`takeOverPrinter`、`endTakeover`、`archivePeriod` | 删除 | 已删除 |
+| 无未知结局订单处置 | R-PRT-31 | `resolveUnknownOrder`；`OrderDetail.unknownOutcome`；待办 `UNKNOWN_OUTCOME` |
+| 无未知跟踪收束 | R-JOB-05 | `closeUnknownJob`；`Job.closure` |
+| `enterMaintenance`、`exitMaintenance`；异常原因 `MAINTENANCE` | 独立维护标记（R-PRT-30） | `setMaintenance`、`clearMaintenance`；`PrinterCardFields.maintenance`；`AttentionReason` 去掉 `MAINTENANCE`；`dispatchOrder`、`printFile` 的 `maintenanceConfirmed` |
+| `releasePrinter` 带人工 `outcome` | R-PRT-27 | `releasePrinter` 仅 `expectedState`、`reason` |
+| 无普通打印请求的无订单分支 | R-JOB-02 | `printFile`；`getDispatchOptions` 增加 `fileId`、`plate` |
+| 无任务视图、补关联、任务级零件 | R-JOB-01、R-JOB-03、R-JOB-06 | `Job` schema；`getJob`、`linkJobOrder`、`skipJobParts`；`listPrinterJobs`、`OrderDetail.printJobs` 改用 `Job`；删除订单级 `skipParts` |
+| 订单任务视图 `offline`、`storeFailed`、归档阻止原因；打印机 `takenOver`、`maintenanceReason`、`currentDispatchId` | 删除 | 已删除；`reprintBlockedReason` 为 `file_expired`、`declined`、`job_active` |
+| `reprintOrder` 仅 `FAILED` | R-PRT-09 | `expectedStatus` 为 `FAILED` 或 `PRINTED` |
+| `stopPrint` 外部任务无目标 | R-PRT-04、API-CONC-02 | 必带 `expectedJobId`、`expectedRunIdentity`；`resolveError` 终止类动作同 |
+| `storeOrder`、`confirmBedCleared` 不核对目标任务 | INV-12、R-PCK-01、R-PCK-02 | 必带 `expectedJobId` |
+| 无备份接口 | R-OPS-05 | `listBackups`、`createBackup`、`downloadBackup`；`Backup` schema；备份密码仅由部署配置提供 |
+| 无排序政策切换约束 | R-QUE-06 | `saveSettingsSection` orders 分区：`queue_not_empty` |
+| SSE 命令广播 | API-RT-04 | `stream` 说明：`command.updated` 仅推送发起会话 |
+| daemon 快照 `job.external`；`external.started`、`external.ended` | R-JOB-01、MSG-SNAPSHOT | `job.source`、`job.runIdentity`；外部运行使用 `job.*` 事件 |
+| `job.stop` 的 `{ external: true }` | MSG-CMD | `job.stop` 为 `{ jobRef, expectedRunIdentity? }`；`job.skip_parts`、`error.resolve` 带目标运行 |
+| 无 `recoveryGeneration`、`sent` | MSG-AUTH-04、MSG-CMD-RESULT | `welcome` 与全部命令带 `recoveryGeneration`；`command.result` 增加 `sent` |
+| 分配列表带访问码密文 | MSG-ACCESS | 新增 `printer.access_code`；`AssignedPrinter` 去掉 `accessCodeCipher`、`keyFingerprint` |
+
+以下为同步前的差异原文，保留作记录。
 
 | 现有契约或待补能力 | 修订后的设计目标 |
 | --- | --- |
@@ -67,4 +90,4 @@
 | `archivePeriod` 仍在 OpenAPI；部分旧设计依赖归档标记 | 归档仅保留后续设计，非 v1；v1 重打与流转不得依赖归档字段或操作（Q531） |
 | 幂等、验证码、SSE 和秘密投递的旧文字与实现仍需对齐 | 指纹含真实目标、语义查询及 multipart 文件内容；邮件验证码按配置、短信必做人机验证；保留详情在场但移除命令点击广播；访问码和短期令牌不进入一般持久发件箱，访问码只由 daemon 持久保存（Q525、Q534） |
 
-上述“需同步”包括相关响应枚举、字段裁剪、错误码、权限声明、操作说明和生成类型；本轮不改 YAML/JSON，不声明实现已完成。业务角色枚举 `APPLICANT` / `STAFF` / `ADMIN` 不变，自然语言分别称申请者、操作员、管理员。
+上述“需同步”包括相关响应枚举、字段裁剪、错误码、权限声明、操作说明和生成类型，已随契约同步完成；面板服务端与 daemon 的实现另行跟进。业务角色枚举 `APPLICANT` / `STAFF` / `ADMIN` 不变，自然语言分别称申请者、操作员、管理员。

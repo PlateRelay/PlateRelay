@@ -21,7 +21,8 @@
 - 每个品牌一个目录：`platerelay_daemon/adapters/<brand>/`，接口和类型在 `platerelay_daemon/adapter_api/`。适配器跟 daemon 一起安装、一起定版本，v1 不用 entry point（Q251、DAE-ADP-01）。`adapters` 只能 import `adapter_api`，CI 用 import-linter 检查。
 - 品牌库的类型（比如 pybambu 的对象）不越过适配器边界（F-PRT-01）：适配器对外只用本节定义的类型。
 - 适配器只报“这台打印机现在是什么样”，不认识 `jobRef`；面板和外部来源的运行关联、`job.*` 事件、`runIdentity` 和 `beforeStart` 在 daemon 核心处理。来源不产生特殊任务类型；不知道的输入、操作者或物理时间留未知（R-JOB-01、Q515、DAE-ADP-02、DAE-ADP-03）。人工订单处置由面板按 R-PRT-31 执行，不增加适配器人工结果调用。
-- 适配器有"只读模式"：打开时拒绝一切会改变打印机状态的调用，抛 `ControlNotAllowed`。开发和调试默认打开（项目开发规则：除非用户在开发驱动时明确同意，否则不发控制命令）。
+- 适配器有"只读模式"：打开时拒绝一切会改变打印机状态的调用，抛 `ControlNotAllowed`。开关为 daemon 本机配置中每台打印机的 `readOnly`，默认 `false`，不由面板下发；本地开发和调试真机时设为 `true`（项目开发规则：除非用户在开发驱动时明确同意，否则不发控制命令）。
+- 版本：daemon 版本标识发布包；适配器接口版本（`adapter_api` 中的常量）标识核心与适配器之间的接口，适配器声明所需接口版本，不匹配时 daemon 拒绝加载该适配器；每个适配器另有自身 `version`，经 `hello.adapters` 上报，用于排查。适配器随 daemon 一起发布，v1 不单独发布适配器（DAE-ADP-01）。
 
 ### IF-ADP-02 静态描述
 
@@ -71,12 +72,14 @@ class SafetyLimits:
 class PrinterSession(Protocol):
     """一台打印机的一次连接。daemon 为每台分配到的打印机建一个。"""
 
-    async def connect(self, host: str, serial: str, access_code: SecretStr) -> None: ...
+    # 会话由 Adapter.open(PrinterTarget) 创建；PrinterTarget = { host, serial, access_code: Callable[[], str] }，
+    # 访问码在用到时调用取得，不存进会话字段、不落盘、不进日志
+    async def connect(self) -> None: ...
     async def close(self) -> None: ...
 
     def events(self) -> AsyncIterator[DriverEvent]: ...  # 只有设备层面的变化（连接、状态、报错、存储）；
                                                           # job.* 由 daemon 核心比较快照合成（Q258）
-    async def snapshot(self) -> DeviceSnapshot: ...       # 合并后的完整状态；daemon 转成 MSG-SNAPSHOT，不保证这是新收到的设备报告
+    def snapshot(self) -> DeviceSnapshot: ...             # 合并后的完整状态，返回缓存，不发起网络请求；daemon 转成 MSG-SNAPSHOT，不保证这是新收到的设备报告
     async def refresh(self) -> None: ...                  # 只读，拓竹 = pushall（R-PRT-12）
     async def ran_during_gap(self, since: datetime) -> bool | None: ...  # 看不到打印机的这段时间它跑没跑过东西；
                                                           # None = 证明不了，核心按跑过算，runSeq 加一（DAE-ADP-02）
@@ -103,6 +106,8 @@ class Discovery(Protocol):
     """被动监听局域网广播，只听不发（F-PRT-12）。"""
     def listen(self) -> AsyncIterator[DiscoveredPrinter]: ...
 ```
+
+`DeviceSnapshot.job`（`DeviceJob`）含 `device_run_id: str | None`：固件提供的运行标识，适配器原样转交，核心视为不透明字符串，用作 `runIdentity` 的依据；另含 `device_started_at: datetime | None`：固件报告的开打时间。固件不提供时为 `None`，核心按无法判定处理，不以文件名或任务名代替。拓竹的取值字段待真机录制确认。
 
 `StartJob = { remote_file, task_name, plate_index, bed_type, mapping, timelapse }`，`remote_file` 和 `task_name` 由核心按 MSG-JOBREF-01 起名（`pr-<jobRef 后 12 位>`），适配器不认识 `jobRef`（Q258）。适配器负责把 `mapping` 翻译成品牌自己的格式（拓竹是 `ams_mapping`），不改切片里定好的挤出机分配（R-DSP-11）。
 
@@ -174,9 +179,9 @@ class Discovery(Protocol):
 
 ### IF-ADP-08 测试
 
-- `adapters/fake` 是一台带完整状态机的模拟打印机，能注入报错、断料、断线、重启、固件拒绝、传输中断，用来测控制类流程（DAE-TST-01，Q260）。
+- 模拟打印机是独立驱动 `adapters/sim`，配套独立进程的设备本体 `platerelay_sim`（局域网接口加现场操作接口，可同时运行多台），不随 daemon 生产安装包发布。核心对 `sim` 无特殊处理（含访问码流程）。它是一台带完整状态机的模拟打印机，能注入报错、断料、断线、重启、固件拒绝、传输中断，用来测控制类流程（DAE-TST-01，Q260）。
 - 品牌适配器另用录下来的真机消息回放，测状态换算（MSG-SCH-04、DAE-TST-02）。
-- 一致性测试套件对所有适配器跑同一组用例：状态换算、事件顺序、白名单拒绝、只读模式拒绝、文件清单只删自己的。
+- 一致性测试套件对所有适配器（`bambu`、`sim`）跑同一组用例：状态换算、事件顺序、白名单拒绝、只读模式拒绝、文件清单只删自己的。
 
 ## 2. 对象存储（IF-STO）
 
@@ -208,8 +213,9 @@ interface ObjectStore {
 - 手动导出、可配置定时备份、迁移前备份生成同一格式的**单个加密 ZIP**，不是数据库导出包、普通 ZIP 或一组下载链接，不新增远端备份目的地管理。
 - 先取得数据库一致性快照和对应对象清单。面板用 `get` 自动只读拉取快照仍需保留的实际对象：未过期模型、永久保留的元数据及预览、入库及结束照片、未过期延时摄影，以及恢复所需的其他被引用对象；不要求管理员逐个下载。导出期间保留清单对象，不能让并发清理或覆盖破坏一致性。
 - ZIP 含数据库快照、对象实际字节、对象键映射、必要部署配置及恢复解密材料，另含格式版本、应用版本、数据库版本、文件清单、大小和哈希。必需对象缺失、下载失败、大小或哈希不符即整次备份失败，不能报告可恢复成功。快照已记录过期且不需保留的模型不要求补回，不把打印机外部存储纳入对象拉取。
-- 独立备份密码由管理员另存，仅通过受保护的输入或秘密存储交给导出、定时备份流程，不进入包内、日志、命令行、普通请求持久载荷或发件箱。恢复所需配置秘密和解密材料仅在加密包内保护；包的解密不得依赖仅存原机的主密钥（IF-SEC、Q529）。
-- 恢复先验证密码、版本兼容、清单完整性和各文件哈希，再恢复到新部署提供连接的目标桶，不依赖原桶或已失效签名链接；恢复不向打印机存储上传或删除文件。缺必需对象或材料不能宣称完整恢复。
+- 独立备份密码由管理员另存，仅通过受保护的输入或秘密存储交给导出、定时备份流程，不进入包内、日志、命令行、普通请求持久载荷或发件箱。v1 由部署秘密文件提供（Docker secret 或环境变量指向的文件），手动导出与定时备份共用，不经 HTTP 传输；设置页只显示是否已配置，未配置时两种备份均不可用。
+- PostgreSQL 快照用单一只读事务的一致性导出（如 `pg_dump`），面板在线导出不停机；部署须提供不低于数据库服务器大版本的导出客户端。恢复所需配置秘密和解密材料仅在加密包内保护；包的解密不得依赖仅存原机的主密钥（IF-SEC、Q529）。
+- 恢复仅经命令行，面板停止时执行；先验证密码、版本兼容、清单完整性和各文件哈希，目标数据库与存储桶须为空（非空即拒绝，不合并），再原样恢复到新部署提供连接的目标桶，不依赖原桶或已失效签名链接；恢复不向打印机存储上传或删除文件。缺必需对象或材料不能宣称完整恢复。
 - daemon 程序、私钥、打印机访问码和本机临时文件不备份。数据库中的 daemon 公钥注册身份可随快照恢复；原地址和身份仍有效才自动认证重连，否则更新地址、重新注册或填写访问码。恢复所有未完成命令作废、不重发，打印机先离线再对账，不自动开打（E-MIG-08）。
 
 ## 3. 文件解析与安全校验（IF-PARSE）

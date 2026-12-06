@@ -1,6 +1,6 @@
 # 2.2 · HTTP 接口约定
 
-> 属于 [文档 2](README.md)。编号 `API-`。现有接口具体定义在 [openapi.yaml](../../../packages/shared/schema/openapi.yaml)；本轮设计尚未同步契约代码，差异见 [README](README.md#和现有代码的差异)。下面的通用约定及新增设计动作不能被解释为现有契约已经具备该能力。
+> 属于 [文档 2](README.md)。编号 `API-`。现有接口具体定义在 [openapi.yaml](../../../packages/shared/schema/openapi.yaml)；本轮设计已同步契约，变更见 [README](README.md#本轮新增设计与契约同步)。
 
 ## 1. 基本
 
@@ -76,6 +76,17 @@
 | 409 | `idempotency_in_progress` | 同一个幂等键的上一个请求还没处理完 |
 | 409 | `printer_unreachable` | 打印机的 daemon 不在线，命令发不出去 |
 | 409 | `printer_not_available` | 打印机不是可用（工作、异常、待清板）或已停用，不能派单（R-DSP-15，Q233、Q396），`params.state`、`params.reasons`（异常原因列表），停用时 `params.state` 为 `DISABLED` |
+| 409 | `printer_in_maintenance` | 打印机有维护标记，打印请求未带 `maintenanceConfirmed = true`（R-PRT-30） |
+| 409 | `still_running` | 未知结局处置或收束：固件仍报告同一运行处于准备、打印或暂停（R-PRT-31） |
+| 409 | `status_unclear` | 未知结局处置或收束：无当前新鲜报告（R-PRT-31） |
+| 409 | `site_confirmation_required` | 未知结局处置或收束：报告空闲但未带现场确认（R-PRT-31） |
+| 409 | `pending_start_not_voided` | 未知结局处置或收束：仍有未作废的待执行开打请求（R-PRT-31） |
+| 409 | `job_already_linked` | 补关联的任务已关联订单（R-JOB-03） |
+| 409 | `file_not_ready` | 无订单打印的上传文件尚未完成解析与校验 |
+| 409 | `queue_not_empty` | 切换排序政策时仍有待审核或排队中订单（R-QUE-06） |
+| 409 | `access_code_not_confirmed` | 访问码转交在 daemon 确认前连接断开，须重新提交（MSG-ACCESS） |
+| 409 | `backup_password_missing` | 部署未配置备份密码（R-OPS-05） |
+| 409 | `backup_in_progress` | 已有备份在进行 |
 | 410 | `file_expired` | 文件已过保留期被删（R-PRT-10、R-FIL-01） |
 | 413 | `payload_too_large` | 上传超过上限 |
 | 415 | `unsupported_file` | 不是 `.gcode.3mf`（R-SUB-01） |
@@ -88,6 +99,11 @@
 | 422 | `order_started` | 订单已经开始打印或之后，不能修改或取消（R-VER-08、R-CAN-04），`params.current` 是当前状态 |
 | 422 | `reprint_not_allowed` | 只有失败、待入库且符合 R-PRT-09、R-PRT-10 的订单能由操作员、管理员重打；过期文件、已标不重打等拒绝，不再有 v1 归档阻止原因（Q518） |
 | 422 | `skip_all_parts` | 申请者的请求与已确认跳过及已受理未确认意图合计将全跳，须原子检查；有停止权限者按对应停止/全跳规则处理 |
+| 422 | `file_rejected` | 无订单打印的上传文件校验拒收（R-SUB-02） |
+| 422 | `file_mismatch` | 补关联时系统核对任务文件与订单通过版本不一致（R-JOB-03） |
+| 422 | `match_unconfirmed` | 补关联时系统无法核对且未带操作员确认（R-JOB-03） |
+| 422 | `parts_unknown` | 跳过零件时任务零件清单未知（R-SKP-02） |
+| 422 | `order_not_stored` | 确认清板时该任务的关联订单仍待入库，须经入库（R-PCK-02） |
 | 422 | `rule_violation` | 其他违反业务规则、前端不需要单独文案的情况，`detail` 写明是哪条限制 |
 | 428 | `idempotency_key_required` | 写请求没带幂等键 |
 | 429 | `rate_limited` | 限频，带 `Retry-After` |
@@ -196,7 +212,8 @@ openapi.yaml 按下面的分组（tag）组织：
 | pickup | `/pickup/*` | R-PCK |
 | overview | `/overview`、`/resources`、`/todo` | F-UI-01、R-SUB-11 |
 | catalog | `/catalog/*` | §9.2 耗材目录 |
-| admin | `/users/*`、`/invites/*`、`/daemons/*`、`/form`、`/settings/*`、`/audit` | §9；归档仅后续，不属 v1 |
+| jobs | `/jobs/*` | §4A、R-JOB |
+| admin | `/users/*`、`/invites/*`、`/daemons/*`、`/form`、`/settings/*`、`/audit`、`/backups/*` | §9、R-OPS-05；归档仅后续，不属 v1 |
 | notifications | `/notifications/*` | R-NTF |
 | stream | `/stream` | API-RT |
 
@@ -213,9 +230,9 @@ Q511。面板一般放在反向代理后面（自带的 Caddy，或者已有的 
 | API-DEPLOY-05 | 自己配 Nginx 时要做到：透传 `Host` 和 `X-Forwarded-*`；WebSocket 升级；SSE 不缓冲、超时放长；`client_max_body_size` 不小于上传上限（API-FILE-01，默认 200 MB）；实况的 WHEP 和 LL-HLS 路径也要代理。部署文档给出自带 Caddy 和自配 Nginx 两份完整配置。 |
 
 
-## 15. 尚未同步契约的设计动作
+## 15. 本轮新增设计动作
 
-以下描述本轮 v1 目标，不分配虚构的现有 `operationId`；具体路径以及请求和响应 schema 必须在后续契约代码同步时定义（R-JOB-*、R-PRT-30、R-PRT-31、R-OPS-05）。
+以下为本轮 v1 目标（R-JOB-*、R-PRT-30、R-PRT-31、R-OPS-05）。对应操作：普通打印请求 `dispatchOrder`、`printFile`；任务 `getJob`、`linkJobOrder`、`skipJobParts`、`closeUnknownJob`；未知结局订单 `resolveUnknownOrder`；维护 `setMaintenance`、`clearMaintenance`；备份 `listBackups`、`createBackup`、`downloadBackup`。映射见 [api-rules.md](api-rules.md)。
 
 - **普通打印请求**：操作员、管理员可选择合格订单，自动带当前审核通过版本及盘并关联；也可上传 `.gcode.3mf` 发起无订单打印。两者均先解析并复核安全条件、当前占用和清板要求，受理才创建普通任务，包含为本次执行进行的传输。维护下的明确选择仅越过维护标记，不规定界面布局，不新增纯 `.gcode`（Q515、Q524）。
 - **任务查询、零件与补关联**：所有来源共用任务视图，订单、版本、已知文件和物理时间可空；零件清单和已跳过状态取任务，不复制“实际零件”到订单。任务进行中或结束后可关联仍排队且已通过、无另一活跃任务的订单，实际文件须对应通过版本。系统可核对则自动核对，外部未知内容可由操作员确认并记录人、时间和依据；不是补做系统安全复核。只映射已有阶段及已知结局，不开打、不重放扣料或拍照等副作用，不改变外部文件所有权（Q515、Q516）。
