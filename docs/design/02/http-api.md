@@ -104,6 +104,7 @@
 | 422 | `match_unconfirmed` | 补关联时系统无法核对且未带操作员确认（R-JOB-03） |
 | 422 | `parts_unknown` | 跳过零件时任务零件清单未知（R-SKP-02） |
 | 422 | `order_not_stored` | 确认清板时该任务的关联订单仍待入库，须经入库（R-PCK-02） |
+| 422 | `recipient_missing` | 测试通知或测试短信时，当前用户在该渠道没有收件方（未填邮箱、未绑定飞书或手机号） |
 | 422 | `rule_violation` | 其他违反业务规则、前端不需要单独文案的情况，`detail` 写明是哪条限制 |
 | 428 | `idempotency_key_required` | 写请求没带幂等键 |
 | 429 | `rate_limited` | 限频，带 `Retry-After` |

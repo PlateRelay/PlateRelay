@@ -26,10 +26,12 @@ platerelay_daemon/
   adapter_api/  适配器接口、标准类型、一致性测试（IF-ADP）
   adapters/
     bambu/      拓竹，内置 pybambu（_vendor/）
-    sim/        模拟打印机驱动（DAE-TST-01）；设备本体为独立进程 platerelay_sim
-  schema/       从 packages/shared/schema/daemon/v1 生成的 pydantic 模型（MSG-SCH-02）
-  cli/          run、doctor、status
+    sim/        模拟打印机驱动（DAE-TST-01）
+  protocol/     消息模型与消息清单；_generated/ 由 packages/shared/schema/daemon/v1 生成（MSG-SCH-02），不手改
+  cli/          run、doctor、status、upgrade
 ```
+
+仓库中 `daemon/` 是标准 Python 应用：hatchling 构建，`[project.scripts]` 提供 `platerelay-daemon` 命令；包的 `__init__` 只做导出；本机目录用 `platformdirs` 解析（DAE-PKG-07 的安装目录优先）。模拟打印机的设备本体 `platerelay_sim` 是同一 uv 工作区中的独立项目 `daemon/sim/`；安装与服务文件在 `daemon/deploy/`。CI 对 daemon 运行 ruff、pyright、import-linter、pytest。
 
 | 编号 | 模块 | 负责 | 对应 |
 | --- | --- | --- | --- |
@@ -47,7 +49,7 @@ platerelay_daemon/
 
 | 编号 | 约定 |
 | --- | --- |
-| DAE-ADP-01 | 适配器放在 daemon 包里，跟 daemon 一起安装、一起定版本；v1 不用 entry point，"daemon 版本"就是"驱动版本"（Q251）。有了第二个品牌或社区驱动，再把 `adapter_api` 拆成独立的包。 |
+| DAE-ADP-01 | 适配器放在 daemon 包里，跟 daemon 一起安装、一起发布；v1 不用 entry point（Q251）。版本各自独立：daemon 版本标识发布包；协议版本标识与面板的消息（MSG-SCH）；适配器接口版本是 `adapter_api` 中的常量，适配器声明所需接口版本，不匹配时拒绝加载该适配器；每个适配器另有自身 `version`，经 `hello.adapters` 上报（IF-ADP）。有了第二个品牌或社区驱动，再把 `adapter_api` 拆成独立的包。 |
 | DAE-ADP-02 | **适配器只说“打印机现在是什么样”**：协议收发、增量合并、原始状态换算、`ActiveError`、`deviceBoot`、可用的固件运行身份、任务名、文件列表，以及一次开打、停止或控制发送调用。它不认识订单或业务 `jobRef`。设备硬温度限和坐标限由适配器声明，越限必拒绝。能否证明失去视线期间未运行、能否确认迟到开打不会再发生、重复动作及交叉动作如何执行，均需驱动实测，未知就不提供保证。普通动作只报告发送调用结果，不等待物理动作完成。末次终态只有能匹配同一次运行才能补历史；本机跨重启的多任务历史查询尚未证实，不断言不存在，也不以 Studio 云历史或 Farm Manager 软件侧记录代替能力验证。 |
 | DAE-ADP-03 | **业务判断在核心 printer worker**：把可用运行信息绑定到普通任务；同一真实运行重连沿用 `jobRef` 和 `runIdentity`，不能仅凭名称或保守 `runSeq` 变化重复建任务。固件明确成功或失败才能合成相应事件；未见活动不等于结束。核心维护 `pendingStarts`、结束记录、`bootId`、`seq`、限流、命令台账和不再开打标记；停止发送前复核用户所见运行身份，但固件无条件停止时不宣称端到端原子停止。外部运行只是 `source = EXTERNAL` 的普通任务，未知文件信息和时间留空。R-PRT-31 的人工选择只改变订单，不由核心合成 `job.finished` 或 `job.failed`（R-JOB-01、R-JOB-04、R-JOB-05、Q516、Q517、Q523）。 |
 
@@ -104,12 +106,14 @@ platerelay_daemon/
 
 | 编号 | 约定 |
 | --- | --- |
-| DAE-PKG-01 | 原生安装（Windows、Linux、树莓派）用 uv：安装脚本装 uv，uv 下载固定版本的独立 Python（python-build-standalone），按 `uv.lock` 装依赖；daemon 的 wheel 和 ffmpeg 从发布页下载，核对 sha256（F-DMN-07，Q256）。不用系统 Python，也不用 PyInstaller（Windows 杀毒误报、arm64 要单独构建）。 |
-| DAE-PKG-02 | 服务：Linux 是 systemd unit；Windows 是 WinSW 注册的服务。Windows 服务用什么账户运行（影响 DPAPI 用机器范围还是用户范围）实现时定。 |
+| DAE-PKG-01 | 原生安装（Windows、Linux、树莓派）用 CI 预构建的可整体搬动压缩包，每个平台一个：linux-x86_64、linux-aarch64、windows-x86_64。包内含固定版本的独立 Python（python-build-standalone）、按 `uv.lock` 装好依赖的 venv、daemon、ffmpeg，Windows 包另含 WinSW；单包约 35–45 MB。安装时只解压，不在现场装依赖。包内 Python 以隔离模式（`-I`）运行，不读系统 Python 的环境变量和 site 目录，与已有 Python 互不影响（F-DMN-07，Q256）。不用系统 Python，也不用 PyInstaller（Windows 杀毒误报、arm64 要单独构建）；Nuitka standalone 留作以后的选项。 |
+| DAE-PKG-02 | 服务：Linux 是 systemd unit，以专用用户 `platerelay` 运行，日志进 journald；Windows 是 WinSW 注册的服务。Windows 服务用什么账户运行（影响 DPAPI 用机器范围还是用户范围）实现时定。 |
 | DAE-PKG-03 | Docker：基础镜像 `python:3.12-slim`，依赖按同一个 `uv.lock` 装，buildx 出 amd64 和 arm64，发布到 GHCR，每个版本固定 tag，面板给的命令带镜像 digest。非 root 运行，`network_mode: host`（F-DMN-06），`/data` 卷放 SQLite、私钥、下载中的临时文件。面板生成 compose 片段，注册令牌走环境变量 `PLATERELAY_ENROLL_TOKEN`。 |
 | DAE-PKG-04 | Docker 只支持 Linux 主机，含树莓派。Windows 和 macOS 的 Docker Desktop 跑在虚拟机里，host 网络和组播到不了局域网，不支持；Windows 一律装原生服务（Q257）。 |
-| DAE-PKG-05 | 升级只由人执行（NG-10、F-DMN-07）：原生是面板给的命令，换 wheel 和锁文件后重启服务；Docker 是 `docker compose pull && docker compose up -d`。文档写明不要用 Watchtower 一类自动更新。 |
-| DAE-PKG-06 | 下载源：安装脚本（`install.sh`、`install.ps1`）、wheel、`uv.lock`、ffmpeg 都按版本发布在同一个下载源上，默认 GitHub 发布页，也可以是项目自己的站点或国内镜像。面板不提供脚本下载，只按"下载源 + daemon 版本"拼出安装命令，所以面板升级和脚本维护互不牵连。下载源是面板设置里的一项，默认 GitHub，现场访问 GitHub 不稳时改成镜像。脚本本身靠 HTTPS 和固定版本号保证；脚本下载的 wheel、ffmpeg 照旧核对 sha256（DAE-PKG-01），sha256 写在脚本里，所以换成镜像也不降低校验。 |
+| DAE-PKG-05 | 升级只由人执行（NG-10、F-DMN-07），不做自动更新。原生：执行面板给的升级命令（`platerelay-daemon upgrade`）→ 下载新压缩包并核对 sha256 → 解压到 `app.new/` → 用新程序自检 → 有文件传输进行中则拒绝 → 停服务，`app/` 改名为 `app.prev/`，`app.new/` 改名为 `app/` → 启动；启动或自检失败回滚到 `app.prev/`。`config/`、`data/` 不随升级替换。Docker 是 `docker compose pull && docker compose up -d`。文档写明不要用 Watchtower 一类自动更新。 |
+| DAE-PKG-06 | 下载源：安装脚本（`install.sh`、`install.ps1`）和各平台压缩包按版本发布在同一个下载源上，默认 GitHub 发布页，也可以是项目自己的站点或国内镜像。面板不提供脚本下载，只按"下载源 + daemon 版本"拼出安装或升级命令，所以面板升级和脚本维护互不牵连。下载源是面板设置里的一项，默认 GitHub，现场访问 GitHub 不稳时改成镜像。完整性：CI 为每个发布文件生成 SHA-256 清单；面板拼出的命令带上脚本和压缩包的 `--sha256`，脚本核对不符即中止，所以换成镜像也不降低校验。不用私钥签名；可选附加 GitHub 免密钥构建来源证明（build provenance attestation）。 |
+| DAE-PKG-07 | 安装目录：Linux 默认 `/opt/platerelay`，安装脚本 `--dir` 可改；Windows 为 `C:\ProgramData\PlateRelay`；Docker 只挂载数据目录 `/data`（DAE-PKG-03）。原生安装的结构为 `daemon/app/`（程序，升级时整体替换）、`daemon/bin/`、`daemon/config/daemon.toml`、`daemon/data/`（`daemon.db`、`keys/`、`secrets/`、`spool/`）；面板另在 `panel/`。Linux 上 `data/` 权限 700，`config/` 权限 640，属主为 `platerelay`。daemon 主目录按 `--home` → 环境变量 `PLATERELAY_HOME` → 安装位置的顺序确定。 |
+| DAE-PKG-08 | 生产安装包只含 daemon 和内置适配器。模拟打印机设备本体（`platerelay_sim`）、测试和 `tools/printer_mcp` 调试工具不进安装包。 |
 
 ## 8. 排查（DAE-OPS）
 

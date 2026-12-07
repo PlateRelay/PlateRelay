@@ -70,6 +70,10 @@
 | `job.stop` 的 `{ external: true }` | MSG-CMD | `job.stop` 为 `{ jobRef, expectedRunIdentity? }`；`job.skip_parts`、`error.resolve` 带目标运行 |
 | 无 `recoveryGeneration`、`sent` | MSG-AUTH-04、MSG-CMD-RESULT | `welcome` 与全部命令带 `recoveryGeneration`；`command.result` 增加 `sent` |
 | 分配列表带访问码密文 | MSG-ACCESS | 新增 `printer.access_code`；`AssignedPrinter` 去掉 `accessCodeCipher`、`keyFingerprint` |
+| 任务无最后进度 | 未知结局页显示最后一次上报的进度和时间（画布） | `Job.lastProgress` |
+| 密钥只有 `set`、`fromEnv` | 设置页显示密钥更新时间和末 4 位（画布） | `SettingsSection.secrets.*.updatedAt`、`hint` |
+| 无通知渠道、短信服务测试 | F-NTF-01、IF-NTF；设置页测试按钮（画布） | `testNotificationChannel`、`testSms`；`TestResult` schema；错误码 `recipient_missing` |
+| 无站点图标、登录提供方图标上传 | 站点和账户分区的图标（画布） | `uploadSettingsImage`；`PublicSettings.siteIconUrl`；`AuthMethods.oidc[].iconUrl`、`LoginMethods.providers[].iconUrl` |
 
 以下为同步前的差异原文，保留作记录。
 

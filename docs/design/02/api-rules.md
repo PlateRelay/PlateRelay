@@ -111,6 +111,9 @@
 | `getSettings` | `GET /settings` |  |  |
 | `saveSettingsSection` | `PUT /settings/{section}` | F-OPS-06、P-04、R-QUE-06 |  |
 | `testStorage` | `POST /settings/data/storage-test` | IF-SEC |  |
+| `testNotificationChannel` | `POST /settings/notifications/test` | IF-NTF、F-NTF-01 |  |
+| `testSms` | `POST /settings/accounts/sms-test` | R-ACC-02、API-RATE-02 |  |
+| `uploadSettingsImage` | `POST /settings/images` | F-OPS-06 |  |
 | `listAudit` | `GET /audit` |  |  |
 | `listBackups` | `GET /backups` | R-OPS-05 |  |
 | `createBackup` | `POST /backups` | R-OPS-05、F-OPS-03 |  |
