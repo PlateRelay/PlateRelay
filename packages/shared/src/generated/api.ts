@@ -1839,6 +1839,76 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/notifications/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 发送测试通知
+         * @description 经指定通知渠道向当前用户发送一条测试消息。不写站内通知，不记发送历史。
+         *     配置：带 values、secrets 时用请求中的配置（可为未保存的编辑内容），不带的项取已保存值；不保存。由环境变量提供的密钥以环境变量为准。
+         *     内容：带 event 时用该事件的模板渲染（template 存在时用 template，可为未保存内容），变量取示例值；不带时发送固定测试文本。
+         *     收件方：邮件为当前用户邮箱；飞书为当前用户绑定的飞书账户。
+         *     结果：200 返回投递结果，渠道拒绝或连接失败时 ok = false，detail 为原因。
+         *     错误：404 not_found（channelId 不存在且未带完整配置）；422 recipient_missing（当前用户在该渠道无收件方）；422 validation_failed；429 rate_limited。
+         */
+        post: operations["testNotificationChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/accounts/sms-test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 发送测试短信
+         * @description 经短信服务向当前用户绑定的手机号发送一条验证码模板短信，验证码为随机示例值，不可用于验证。不需要人机验证，按发送短信限频。
+         *     配置：带 values、secrets 时用请求中的配置（可为未保存的编辑内容），不带的项取已保存值；不保存。
+         *     结果：200 返回投递结果，服务商拒绝或连接失败时 ok = false，detail 为原因。
+         *     错误：422 recipient_missing（当前用户未绑定手机号）；422 validation_failed；429 rate_limited。
+         */
+        post: operations["testSms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 上传设置用图片
+         * @description 上传站点图标或登录提供方图标。接受 PNG、JPEG、WebP，不接受 SVG；服务端重新编码，去除元数据。
+         *     结果：返回 imageId；在 site 分区（站点图标）或 accounts 分区（登录提供方图标）的 values 中引用后随该分区保存生效。未被任何已保存设置引用的图片 24 小时后删除。
+         *     错误：413 payload_too_large；415 unsupported_file；422 validation_failed（无法解码）。
+         */
+        post: operations["uploadSettingsImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/audit": {
         parameters: {
             query?: never;
@@ -2678,6 +2748,14 @@ export interface components {
              * @description 固件确认的结束时间；未知为 null（含经收束的未知任务）
              */
             endedAt: string | null;
+            /** @description 打印机最近一次上报的本任务进度；固件确认结束后保留结束前最后一次。未收到进度时为 null。不表示任务仍在运行 */
+            lastProgress: {
+                percent: number;
+                layer: number | null;
+                totalLayers: number | null;
+                /** Format: date-time */
+                reportedAt: string;
+            } | null;
             /** @description 收束记录。技术结束或确认运行不会继续时存在；不表示打印成功或失败 */
             closure?: {
                 /** Format: date-time */
@@ -2709,6 +2787,12 @@ export interface components {
                  */
                 url: string;
             } | null;
+        };
+        /** @description 外部服务测试结果 */
+        TestResult: {
+            ok: boolean;
+            /** @description 失败时的原因 */
+            detail: string | null;
         };
         /** @description 一份完整加密备份 */
         Backup: {
@@ -2859,6 +2943,11 @@ export interface components {
             oidc: {
                 id: string;
                 displayName: string;
+                /**
+                 * Format: uri
+                 * @description 提供方图标；未设置时为 null
+                 */
+                iconUrl: string | null;
             }[];
             emailDomains: string[] | null;
             setupRequired: boolean;
@@ -2956,6 +3045,13 @@ export interface components {
                     set: boolean;
                     /** @description 由同名环境变量提供，以环境变量为准，不能通过接口替换 */
                     fromEnv: boolean;
+                    /**
+                     * Format: date-time
+                     * @description 经接口最近一次替换的时间；未设置或 fromEnv = true 时为 null
+                     */
+                    updatedAt: string | null;
+                    /** @description 密钥末 4 位，用于辨认；未设置、fromEnv = true 或密钥短于 12 位时为 null */
+                    hint: string | null;
                 };
             };
             /** @description 只读信息，不能通过接口修改，如对象存储的提供商、Endpoint、Bucket，外部登录的回调地址 */
@@ -2969,6 +3065,11 @@ export interface components {
         };
         PublicSettings: {
             orgName: string;
+            /**
+             * Format: uri
+             * @description 站点图标；未设置时为 null，界面用默认图标
+             */
+            siteIconUrl: string | null;
             timezone: string;
             defaultLocale: string;
             overviewPublic: boolean;
@@ -3049,6 +3150,11 @@ export interface components {
             providers: {
                 providerId: string;
                 displayName: string;
+                /**
+                 * Format: uri
+                 * @description 提供方图标；未设置时为 null
+                 */
+                iconUrl: string | null;
                 /** @description 管理员要求必须绑定；没绑的不能提交订单，绑了的不能解绑 */
                 required: boolean;
                 identity: {
@@ -6288,10 +6394,126 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["TestResult"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    testNotificationChannel: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description 通知渠道标识；新建未保存的渠道用前端临时标识并带完整配置 */
+                    channelId: string;
+                    /** @description 渠道配置，键同 notifications 分区中该渠道的参数 */
+                    values?: {
+                        [key: string]: unknown;
+                    };
+                    /** @description 渠道密钥，仅本次使用，不保存 */
+                    secrets?: {
+                        [key: string]: string;
+                    };
+                    /** @description 通知事件标识 */
+                    event?: string;
+                    /** @description 该事件的模板内容 */
+                    template?: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description 投递结果 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestResult"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    testSms: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description 短信服务配置，键同 accounts 分区中短信服务的参数 */
+                    values?: {
+                        [key: string]: unknown;
+                    };
+                    /** @description 短信服务密钥，仅本次使用，不保存 */
+                    secrets?: {
+                        [key: string]: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description 投递结果 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestResult"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    uploadSettingsImage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 已上传 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": {
-                        ok: boolean;
-                        /** @description 失败时的原因 */
-                        detail: string | null;
+                        /** Format: uuid */
+                        imageId: string;
+                        /**
+                         * Format: uri
+                         * @description 预览链接
+                         */
+                        url: string;
                     };
                 };
             };

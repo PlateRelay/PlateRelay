@@ -979,6 +979,33 @@ export const operations = {
     ],
     "hasJsonBody": false
   },
+  "testNotificationChannel": {
+    "method": "POST",
+    "path": "/settings/notifications/test",
+    "tag": "admin",
+    "permissions": [
+      "settings:manage"
+    ],
+    "hasJsonBody": true
+  },
+  "testSms": {
+    "method": "POST",
+    "path": "/settings/accounts/sms-test",
+    "tag": "admin",
+    "permissions": [
+      "settings:manage"
+    ],
+    "hasJsonBody": true
+  },
+  "uploadSettingsImage": {
+    "method": "POST",
+    "path": "/settings/images",
+    "tag": "admin",
+    "permissions": [
+      "settings:manage"
+    ],
+    "hasJsonBody": false
+  },
   "listAudit": {
     "method": "GET",
     "path": "/audit",

@@ -5920,22 +5920,202 @@ export const openapiDocument: Record<string, unknown> = {
             "content": {
               "application/json": {
                 "schema": {
+                  "$ref": "#/components/schemas/TestResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/settings/notifications/test": {
+      "post": {
+        "operationId": "testNotificationChannel",
+        "tags": [
+          "admin"
+        ],
+        "summary": "发送测试通知",
+        "x-permission": "settings:manage",
+        "description": "经指定通知渠道向当前用户发送一条测试消息。不写站内通知，不记发送历史。\n配置：带 values、secrets 时用请求中的配置（可为未保存的编辑内容），不带的项取已保存值；不保存。由环境变量提供的密钥以环境变量为准。\n内容：带 event 时用该事件的模板渲染（template 存在时用 template，可为未保存内容），变量取示例值；不带时发送固定测试文本。\n收件方：邮件为当前用户邮箱；飞书为当前用户绑定的飞书账户。\n结果：200 返回投递结果，渠道拒绝或连接失败时 ok = false，detail 为原因。\n错误：404 not_found（channelId 不存在且未带完整配置）；422 recipient_missing（当前用户在该渠道无收件方）；422 validation_failed；429 rate_limited。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "channelId": {
+                    "type": "string",
+                    "description": "通知渠道标识；新建未保存的渠道用前端临时标识并带完整配置"
+                  },
+                  "values": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "渠道配置，键同 notifications 分区中该渠道的参数"
+                  },
+                  "secrets": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": "渠道密钥，仅本次使用，不保存"
+                  },
+                  "event": {
+                    "type": "string",
+                    "description": "通知事件标识"
+                  },
+                  "template": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "该事件的模板内容"
+                  }
+                },
+                "required": [
+                  "channelId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "投递结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/settings/accounts/sms-test": {
+      "post": {
+        "operationId": "testSms",
+        "tags": [
+          "admin"
+        ],
+        "summary": "发送测试短信",
+        "x-permission": "settings:manage",
+        "description": "经短信服务向当前用户绑定的手机号发送一条验证码模板短信，验证码为随机示例值，不可用于验证。不需要人机验证，按发送短信限频。\n配置：带 values、secrets 时用请求中的配置（可为未保存的编辑内容），不带的项取已保存值；不保存。\n结果：200 返回投递结果，服务商拒绝或连接失败时 ok = false，detail 为原因。\n错误：422 recipient_missing（当前用户未绑定手机号）；422 validation_failed；429 rate_limited。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "values": {
+                    "type": "object",
+                    "additionalProperties": true,
+                    "description": "短信服务配置，键同 accounts 分区中短信服务的参数"
+                  },
+                  "secrets": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": "短信服务密钥，仅本次使用，不保存"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "投递结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestResult"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/settings/images": {
+      "post": {
+        "operationId": "uploadSettingsImage",
+        "tags": [
+          "admin"
+        ],
+        "summary": "上传设置用图片",
+        "x-permission": "settings:manage",
+        "description": "上传站点图标或登录提供方图标。接受 PNG、JPEG、WebP，不接受 SVG；服务端重新编码，去除元数据。\n结果：返回 imageId；在 site 分区（站点图标）或 accounts 分区（登录提供方图标）的 values 中引用后随该分区保存生效。未被任何已保存设置引用的图片 24 小时后删除。\n错误：413 payload_too_large；415 unsupported_file；422 validation_failed（无法解码）。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "contentMediaType": "image/*"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "已上传",
+            "content": {
+              "application/json": {
+                "schema": {
                   "type": "object",
                   "properties": {
-                    "ok": {
-                      "type": "boolean"
+                    "imageId": {
+                      "type": "string",
+                      "format": "uuid"
                     },
-                    "detail": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "description": "失败时的原因"
+                    "url": {
+                      "type": "string",
+                      "format": "uri",
+                      "description": "预览链接"
                     }
                   },
                   "required": [
-                    "ok",
-                    "detail"
+                    "imageId",
+                    "url"
                   ],
                   "additionalProperties": false
                 }
@@ -8930,6 +9110,43 @@ export const openapiDocument: Record<string, unknown> = {
             "format": "date-time",
             "description": "固件确认的结束时间；未知为 null（含经收束的未知任务）"
           },
+          "lastProgress": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "打印机最近一次上报的本任务进度；固件确认结束后保留结束前最后一次。未收到进度时为 null。不表示任务仍在运行",
+            "properties": {
+              "percent": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "layer": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "totalLayers": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "reportedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "percent",
+              "layer",
+              "totalLayers",
+              "reportedAt"
+            ],
+            "additionalProperties": false
+          },
           "closure": {
             "type": [
               "object",
@@ -9054,9 +9271,31 @@ export const openapiDocument: Record<string, unknown> = {
           "dispatchedAt",
           "startedAt",
           "endedAt",
+          "lastProgress",
           "parts",
           "skippedParts",
           "endPhoto"
+        ],
+        "additionalProperties": false
+      },
+      "TestResult": {
+        "type": "object",
+        "description": "外部服务测试结果",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "detail": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "失败时的原因"
+          }
+        },
+        "required": [
+          "ok",
+          "detail"
         ],
         "additionalProperties": false
       },
@@ -9622,11 +9861,20 @@ export const openapiDocument: Record<string, unknown> = {
                 },
                 "displayName": {
                   "type": "string"
+                },
+                "iconUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uri",
+                  "description": "提供方图标；未设置时为 null"
                 }
               },
               "required": [
                 "id",
-                "displayName"
+                "displayName",
+                "iconUrl"
               ],
               "additionalProperties": false
             }
@@ -9960,11 +10208,28 @@ export const openapiDocument: Record<string, unknown> = {
                 "fromEnv": {
                   "type": "boolean",
                   "description": "由同名环境变量提供，以环境变量为准，不能通过接口替换"
+                },
+                "updatedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time",
+                  "description": "经接口最近一次替换的时间；未设置或 fromEnv = true 时为 null"
+                },
+                "hint": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "密钥末 4 位，用于辨认；未设置、fromEnv = true 或密钥短于 12 位时为 null"
                 }
               },
               "required": [
                 "set",
-                "fromEnv"
+                "fromEnv",
+                "updatedAt",
+                "hint"
               ],
               "additionalProperties": false
             }
@@ -10013,6 +10278,14 @@ export const openapiDocument: Record<string, unknown> = {
           "orgName": {
             "type": "string"
           },
+          "siteIconUrl": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "description": "站点图标；未设置时为 null，界面用默认图标"
+          },
           "timezone": {
             "type": "string"
           },
@@ -10028,6 +10301,7 @@ export const openapiDocument: Record<string, unknown> = {
         },
         "required": [
           "orgName",
+          "siteIconUrl",
           "timezone",
           "defaultLocale",
           "overviewPublic",
@@ -10317,6 +10591,14 @@ export const openapiDocument: Record<string, unknown> = {
                 "displayName": {
                   "type": "string"
                 },
+                "iconUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uri",
+                  "description": "提供方图标；未设置时为 null"
+                },
                 "required": {
                   "type": "boolean",
                   "description": "管理员要求必须绑定；没绑的不能提交订单，绑了的不能解绑"
@@ -10353,6 +10635,7 @@ export const openapiDocument: Record<string, unknown> = {
               "required": [
                 "providerId",
                 "displayName",
+                "iconUrl",
                 "required",
                 "identity"
               ],
