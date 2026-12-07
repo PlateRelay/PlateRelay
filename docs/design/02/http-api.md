@@ -88,7 +88,7 @@
 | 409 | `backup_password_missing` | 部署未配置备份密码（R-OPS-05） |
 | 409 | `backup_in_progress` | 已有备份在进行 |
 | 410 | `file_expired` | 文件已过保留期被删（R-PRT-10、R-FIL-01） |
-| 413 | `payload_too_large` | 上传超过上限 |
+| 413 | `payload_too_large` | 上传超过上限，`params.maxBytes` 是该类上传的上限（API-FILE-01） |
 | 415 | `unsupported_file` | 不是 `.gcode.3mf`（R-SUB-01） |
 | 422 | `validation_failed` | 参数校验失败，带 `errors` |
 | 422 | `captcha_required` | 这次请求需要先过人机验证（R-ACC-02–04；上传见 R-SUB-13） |
@@ -170,7 +170,7 @@
 
 | 编号 | 约定 |
 | --- | --- |
-| API-FILE-01 | 上传：`POST /files`，`multipart/form-data`，单个文件上限默认 200 MB，部署时可以用环境变量改（Q155）。返回文件 ID，解析和安全校验在后台跑（F-SUB-02），完成后推 `file.checked`，也可以轮询 `GET /files/{id}/check`。 |
+| API-FILE-01 | 上传：`POST /files`，`multipart/form-data`，单个文件上限默认 200 MB，部署时可以用环境变量改（Q155）；图片（头像、入库照片、设置用图片）上限默认 15 MB，同样可用环境变量改。两项上限经公开设置 `uploadLimits` 下发，前端按此值在上传前拦截，代码中不写死上限。返回文件 ID，解析和安全校验在后台跑（F-SUB-02），完成后推 `file.checked`，也可以轮询 `GET /files/{id}/check`。 |
 | API-FILE-02 | 下载（模型文件、预览图、入库照片、延时摄影）：接口返回 `302` 跳到对象存储的短期签名链接，有效 5 分钟（Q154）；对象存储桶不公开。 |
 | API-FILE-03 | 看延时摄影每次都记审计（F-PRT-10）。 |
 | API-CAM-01 | 实况：`POST /printers/{id}/camera/session` 申请观看。H.264 机型返回 WebRTC（WHEP）地址和 LL-HLS 地址（"自动"时前端先试 WebRTC，不通换 LL-HLS），带一次性令牌；JPEG 帧机型返回一个 WebSocket 地址（Q162、Q173、MSG-MEDIA）。播放器：WHEP 用 mediamtx 自带的读取脚本，LL-HLS 用 hls.js。浏览器关掉播放器或页面时连接断开，面板据此算观众数。用户被停用或改角色时，他手上的观看令牌立刻作废、连接断开（API-AUTH-04，Q235）。 |

@@ -1,9 +1,9 @@
 import { Body, Controller, Param, Query, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
-import { FileInterceptor } from "@nestjs/platform-express";
 import type { Response } from "express";
 import { type Ctx, ReqCtx } from "../common/ctx.js";
 import { Op } from "../common/op.js";
 import { validationFailed } from "../common/problem.js";
+import { UploadInterceptor } from "../common/upload.js";
 import { FilesService } from "../files/files.service.js";
 import { OrdersService } from "../orders/orders.service.js";
 import { PickupService } from "../orders/pickup.service.js";
@@ -11,8 +11,6 @@ import type { OrderStatus } from "../orders/records.js";
 import { DispatchService } from "../printers/dispatch.service.js";
 import { type Judgement, PrintersService } from "../printers/printers.service.js";
 
-const MAX_UPLOAD_BYTES = 200 * 1024 * 1024;
-const MAX_PHOTO_BYTES = 15 * 1024 * 1024;
 type Upload = { originalname: string; buffer: Buffer; mimetype: string } | undefined;
 
 /* Browsers send multipart file names as Latin-1 bytes; they are UTF-8 underneath. */
@@ -31,7 +29,7 @@ export class OrdersController {
   /* ───────── files ───────── */
 
   @Op("uploadFile", 202)
-  @UseInterceptors(FileInterceptor("file", { limits: { fileSize: MAX_UPLOAD_BYTES, files: 1 } }))
+  @UseInterceptors(UploadInterceptor("file", "modelFileBytes"))
   upload(@ReqCtx() ctx: Ctx, @UploadedFile() file: Upload) {
     if (!file) throw validationFailed([{ path: "/file", code: "required" }]);
     return this.files.upload(ctx, fileNameOf(file), file.buffer);
@@ -142,7 +140,7 @@ export class OrdersController {
 
   /** Storing needs all three: where it was put, a photo of it, and the tick that the bed is clear. */
   @Op("storeOrder")
-  @UseInterceptors(FileInterceptor("photo", { limits: { fileSize: MAX_PHOTO_BYTES, files: 1 } }))
+  @UseInterceptors(UploadInterceptor("photo", "imageBytes"))
   store(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: { expectedStatus?: string; slot?: string; bedCleared?: string }, @UploadedFile() photo: Upload) {
     const errors = [];
     if (b.expectedStatus !== "PRINTED") errors.push({ path: "/expectedStatus", code: "const" });

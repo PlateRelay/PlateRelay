@@ -2,7 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { strToU8, zipSync, type Zippable } from "fflate";
 import { describe, expect, it } from "vitest";
-import { checkUpload, Gcode3mfError, MAX_PLATES, MAX_UPLOAD_BYTES, parseGcode3mf } from "../src/index";
+import { checkUpload, Gcode3mfError, MAX_PLATES, parseGcode3mf } from "../src/index";
 
 /*
  * Fixtures are the metadata files of two real Bambu Studio 02.08.02.61 exports
@@ -118,12 +118,14 @@ describe("parseGcode3mf", () => {
   });
 
   it("rejects wrong extensions and oversized files before unzipping", () => {
-    expect(code(() => checkUpload("part.3mf", 10))).toBe("bad-extension");
-    expect(code(() => checkUpload("part.gcode", 10))).toBe("bad-extension");
-    expect(code(() => checkUpload("PART.GCODE.3MF", 10))).toBe("no error");
-    expect(code(() => checkUpload("part.gcode.3mf", MAX_UPLOAD_BYTES))).toBe("no error");
-    expect(code(() => checkUpload("part.gcode.3mf", MAX_UPLOAD_BYTES + 1))).toBe("too-large");
+    const limit = 1000;
+    expect(code(() => checkUpload("part.3mf", 10, limit))).toBe("bad-extension");
+    expect(code(() => checkUpload("part.gcode", 10, limit))).toBe("bad-extension");
+    expect(code(() => checkUpload("PART.GCODE.3MF", 10, limit))).toBe("no error");
+    expect(code(() => checkUpload("part.gcode.3mf", limit, limit))).toBe("no error");
+    expect(code(() => checkUpload("part.gcode.3mf", limit + 1, limit))).toBe("too-large");
     expect(code(() => parseGcode3mf(build("p2s-single", [1]), { fileName: "part.stl" }))).toBe("bad-extension");
+    expect(code(() => parseGcode3mf(build("p2s-single", [1]), { maxBytes: 10 }))).toBe("too-large");
   });
 
   it("rejects data that is not a zip", () => {

@@ -24,6 +24,8 @@ export interface AppConfig {
   daemonHeartbeatSeconds: number;
   /** Development only: a one-time daemon enrollment token created at start, so a daemon can enroll without the admin page. */
   devEnrollToken: string | null;
+  /** Upload size limits in bytes; sent to clients in the public settings. A reverse proxy's body limit must not be lower. */
+  uploadLimits: { modelFileBytes: number; imageBytes: number };
 }
 
 export const APP_CONFIG = Symbol("APP_CONFIG");
@@ -51,7 +53,19 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     publicOrigin: (env.PLATERELAY_PUBLIC_ORIGIN || `http://localhost:${Number(env.PORT) || 3000}`).replace(/\/+$/, ""),
     daemonHeartbeatSeconds: 15,
     devEnrollToken: env.NODE_ENV !== "production" ? env.PLATERELAY_DEV_ENROLL_TOKEN || null : null,
+    uploadLimits: {
+      modelFileBytes: megabytes(env, "PLATERELAY_UPLOAD_MAX_MB", 200),
+      imageBytes: megabytes(env, "PLATERELAY_IMAGE_MAX_MB", 15),
+    },
   };
+}
+
+function megabytes(env: NodeJS.ProcessEnv, key: string, fallback: number): number {
+  const raw = env[key];
+  if (!raw) return fallback * 1024 * 1024;
+  const mb = Number(raw);
+  if (!Number.isFinite(mb) || mb <= 0) throw new Error(`${key} must be a positive number of megabytes, not ${raw}`);
+  return Math.floor(mb * 1024 * 1024);
 }
 
 /**

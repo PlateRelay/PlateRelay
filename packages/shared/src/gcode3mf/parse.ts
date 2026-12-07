@@ -16,8 +16,6 @@ import { blocks, metadata, tags } from "./xml.js";
  * with a size cap, and the G-code itself is never decompressed here.
  */
 
-export const MAX_UPLOAD_BYTES = 200 * 1024 * 1024;
-
 const MAX_CONFIG_BYTES = 4 * 1024 * 1024;
 const MAX_PNG_BYTES = 8 * 1024 * 1024;
 /**
@@ -30,7 +28,7 @@ export const MAX_PLATES = 64;
 
 export type Gcode3mfErrorCode =
   | "bad-extension" // file name does not end in .gcode.3mf
-  | "too-large" // over MAX_UPLOAD_BYTES
+  | "too-large" // over the deployment's upload limit
   | "not-zip" // not a readable zip archive
   | "not-sliced" // a 3MF without sliced plates (a project file, not an export)
   | "bad-metadata"; // slice metadata is missing pieces or malformed
@@ -125,13 +123,17 @@ export interface ParseOptions {
   fileName?: string;
   /** Read plate preview PNGs (default true). */
   thumbnails?: boolean;
+  /** Upload limit from the deployment config (public settings `uploadLimits.modelFileBytes`); unchecked when absent. */
+  maxBytes?: number;
 }
 
-/** Cheap checks to run before reading the upload at all. */
-export function checkUpload(fileName: string, sizeBytes: number): void {
+/** Cheap checks to run before reading the upload at all; `maxBytes` comes from the deployment config. */
+export function checkUpload(fileName: string, sizeBytes: number, maxBytes: number): void {
   if (!/\.gcode\.3mf$/i.test(fileName)) throw new Gcode3mfError("bad-extension", "只接受 .gcode.3mf 文件");
-  if (sizeBytes > MAX_UPLOAD_BYTES) throw new Gcode3mfError("too-large", `文件超过 ${MAX_UPLOAD_BYTES / 1024 / 1024} MB 上限`);
+  if (sizeBytes > maxBytes) throw new Gcode3mfError("too-large", `文件超过 ${formatMiB(maxBytes)} 上限`);
 }
+
+const formatMiB = (bytes: number) => `${Math.round((bytes / 1024 / 1024) * 10) / 10} MB`;
 
 const SLICE_INFO = "Metadata/slice_info.config";
 const MODEL_SETTINGS = "Metadata/model_settings.config";
@@ -146,8 +148,7 @@ const finiteOrNull = (n: number) => (Number.isFinite(n) ? n : null);
 const bool = (s: string | undefined) => s === "true" || s === "1";
 
 export function parseGcode3mf(data: Uint8Array, opts: ParseOptions = {}): Gcode3mfInfo {
-  if (opts.fileName !== undefined) checkUpload(opts.fileName, data.byteLength);
-  else if (data.byteLength > MAX_UPLOAD_BYTES) checkUpload(".gcode.3mf", data.byteLength);
+  checkUpload(opts.fileName ?? ".gcode.3mf", data.byteLength, opts.maxBytes ?? Infinity);
   const wantThumbs = opts.thumbnails ?? true;
 
   const names = new Set<string>();

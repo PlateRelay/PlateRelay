@@ -313,7 +313,7 @@ export interface paths {
         put?: never;
         /**
          * 上传 .gcode.3mf
-         * @description 返回时校验通常还没完成，等 file.checked 推送或轮询。这个人手上没提交的文件达到设置的个数（默认从第 3 个起；校验被拒的和已提交的不算）时要带 captcha（先调 issueCaptcha），没带返回 422 captcha_required，和登录一样。没提交的文件过了设置的保留时间（默认 2 小时）自动删除，没有删除接口。
+         * @description 返回时校验通常还没完成，等 file.checked 推送或轮询。大小上限见 getPublicSettings 的 uploadLimits.modelFileBytes，超限返回 413 payload_too_large。这个人手上没提交的文件达到设置的个数（默认从第 3 个起；校验被拒的和已提交的不算）时要带 captcha（先调 issueCaptcha），没带返回 422 captcha_required，和登录一样。没提交的文件过了设置的保留时间（默认 2 小时）自动删除，没有删除接口。
          */
         post: operations["uploadFile"];
         delete?: never;
@@ -1899,7 +1899,7 @@ export interface paths {
         /**
          * 上传设置用图片
          * @description 上传站点图标或登录提供方图标。接受 PNG、JPEG、WebP，不接受 SVG；服务端重新编码，去除元数据。
-         *     结果：返回 imageId；在 site 分区（站点图标）或 accounts 分区（登录提供方图标）的 values 中引用后随该分区保存生效。未被任何已保存设置引用的图片 24 小时后删除。
+         *     结果：返回 imageId；在 site 分区（站点图标）或 accounts 分区（登录提供方图标）的 values 中引用后随该分区保存生效。未被任何已保存设置引用的图片按未提交文件保留时长删除。
          *     错误：413 payload_too_large；415 unsupported_file；422 validation_failed（无法解码）。
          */
         post: operations["uploadSettingsImage"];
@@ -3074,6 +3074,13 @@ export interface components {
             defaultLocale: string;
             overviewPublic: boolean;
             guestStream: boolean;
+            /** @description 上传大小上限，由部署配置提供。前端按此值在上传前拦截；服务端超限返回 413 payload_too_large，params.maxBytes 为对应上限 */
+            uploadLimits: {
+                /** @description .gcode.3mf 文件（uploadFile） */
+                modelFileBytes: number;
+                /** @description 图片（头像、入库照片、设置用图片） */
+                imageBytes: number;
+            };
         };
         AuditEntry: {
             id: number;
