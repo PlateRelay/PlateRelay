@@ -5,8 +5,8 @@
   "body": {
     "commandId": "0192f3c1-7b2e-7c4a-9d1e-3f5a6b7c8d04",
     "status": "rejected",
-    "code": "printer_busy",
-    "message": null,
+    "code": "not_allowed_in_state",
+    "message": "printer_busy",
     "data": {}
   }
 }

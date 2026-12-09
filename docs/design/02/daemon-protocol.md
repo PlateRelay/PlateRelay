@@ -192,19 +192,21 @@ daemon                                  面板
 | `expired` | 受理时已经过期（MSG-CMD-TTL），没发送 |
 | `failed` | 发送调用或技术流水线失败；可用的固件错误原文照传（R-PRT-15），但不能把命令失败当成打印任务失败 |
 
-`code`（Q563）。`accepted`、`sent`、`done` 时为 null；新增值先加进本表：
+`code`（Q563）。除下表 `done` / `not_running` 外，`accepted`、`sent`、`done` 时为 null；新增值先加进本表：
 
 | `status` | `code` | 意思 |
 | --- | --- | --- |
 | `rejected` | `unsupported_command` | 不认识的命令类型或不在白名单（MSG-VER-04、INV-14） |
-| `rejected` | `not_allowed_in_state` | 打印机当前状态或模式不允许（IF-ADP-05） |
+| `rejected` | `not_allowed_in_state` | 打印机当前状态或模式不允许（IF-ADP-05）；`message` 写具体哪种，如 `printer_busy`、`printer_used` |
 | `rejected` | `run_mismatch` | 目标运行已变化（API-CONC-02） |
-| `rejected` | `invalid_params` | 参数不对或超过设备限值 |
+| `rejected` | `invalid_params` | 参数不对、超过设备限值，或这台打印机不归这个 daemon |
 | `expired` | `expired` | 受理时已经过期（MSG-CMD-TTL） |
 | `failed` | `device_rejected` | 固件拒绝；厂商错误码放 `data.vendorCode`，原文放 `message`（R-PRT-15） |
 | `failed` | `send_failed` | 发送调用失败：连接断开、超时 |
-| `failed` | `transfer_failed` | 传文件重试耗尽（DAE-XFER） |
+| `failed` | `transfer_failed` | 传文件重试耗尽，或 daemon 在发起打印前重启（DAE-XFER、Q422） |
 | `failed` | `stream_unavailable` | 机型不支持实况或拉流失败（MSG-MEDIA-07） |
+| `failed` | `internal` | daemon 自身出错 |
+| `done` | `not_running` | 停止的目标没在打印机上跑：只记下不再开打，什么都没发给打印机 |
 
 普通设备动作只返回一次发送结果，不等物理完成，也不等待上一条动作完成才发送下一条。`job.start` 可先报受理及传输进度、再报发送或技术失败；任务的准备、打印、暂停、成功和失败另看固件事件。
 

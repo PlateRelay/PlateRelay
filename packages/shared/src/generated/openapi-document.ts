@@ -6,7 +6,7 @@ export const openapiDocument: Record<string, unknown> = {
   "info": {
     "title": "PlateRelay API",
     "version": "1.0.0-draft",
-    "description": "接口契约，设计先行、手写，是接口的唯一来源。服务端的请求校验和前端客户端都从这里生成。\n\n- `x-permission`：调用这个接口需要的权限节点，或 public / guest / authenticated。数组表示满足任意一个；`order:submit` 出现在需要\"本人\"的操作上时，服务端还会检查订单所有者。\n- `x-requires`：字段级权限裁剪，没权限时字段不出现。",
+    "description": "接口契约，设计先行、手写，是接口的唯一来源。服务端的请求校验和前端客户端都从这里生成。\n\n- `x-permission`：调用这个接口需要的权限节点，或 public / guest / authenticated。数组表示满足任意一个；`order:submit` 出现在需要\"本人\"的操作上时，服务端还会检查订单所有者。\n- `x-requires`：字段级权限裁剪，没权限时字段不出现。\n- 错误一律是 `application/problem+json`，`code` 取自 `ProblemCode`，前端按它查文案；`type` 固定为 `about:blank`。500 只带 `requestId`，完整诊断按请求 ID 在系统日志里查。\n- 每个响应带 `X-Request-Id` 和 `X-PlateRelay-Version`（面板的构建版本）。前端发现版本和自己加载时不同，提示用户刷新，不自动刷新。\n- 健康检查 `GET /healthz` 不在 `/api/v1` 下，见该接口。",
     "license": {
       "name": "GPL-3.0-only",
       "identifier": "GPL-3.0-only"
@@ -6013,6 +6013,91 @@ export const openapiDocument: Record<string, unknown> = {
         }
       }
     },
+    "/settings/services": {
+      "get": {
+        "operationId": "listServiceStatus",
+        "tags": [
+          "admin"
+        ],
+        "summary": "各外部服务最近一次成功和失败",
+        "x-permission": "settings:manage",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ServiceStatus"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/settings/services/{service}/test": {
+      "post": {
+        "operationId": "testService",
+        "tags": [
+          "admin"
+        ],
+        "summary": "测试一个外部服务的连接",
+        "x-permission": "settings:manage",
+        "description": "用当前保存的配置连一次，结果同时更新这个服务的最近一次成功或失败。邮件会发一封测试邮件给当前管理员。",
+        "parameters": [
+          {
+            "name": "service",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "storage:{后端 ID}、smtp、sms、feishu、oidc:{提供方 ID}、captcha"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "测试结果",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "detail": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "失败时的完整原因"
+                    }
+                  },
+                  "required": [
+                    "ok",
+                    "detail"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/settings/data/storage-test": {
       "post": {
         "operationId": "testStorage",
@@ -6021,7 +6106,8 @@ export const openapiDocument: Record<string, unknown> = {
         ],
         "summary": "测试对象存储连接",
         "x-permission": "settings:manage",
-        "description": "对象存储只走环境变量配置，这里只做连接测试，不能修改。",
+        "deprecated": true,
+        "description": "由 testService 取代（service 填 storage:{后端 ID}）。",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -6155,6 +6241,110 @@ export const openapiDocument: Record<string, unknown> = {
           },
           "default": {
             "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/system-logs": {
+      "get": {
+        "operationId": "listSystemLogs",
+        "tags": [
+          "admin"
+        ],
+        "summary": "系统日志",
+        "x-permission": "system:logs",
+        "description": "面板的警告和错误，按最近一次出现倒序。只读，没有“标记已处理”；最后出现 30 天后自动删除。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Limit"
+          },
+          {
+            "$ref": "#/components/parameters/Cursor"
+          },
+          {
+            "name": "level",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "WARN",
+                "ERROR"
+              ]
+            }
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "requestId",
+            "in": "query",
+            "description": "只返回最近一次上下文里带这个请求 ID 的条目",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SystemLogEntry"
+                      }
+                    },
+                    "nextCursor": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "nextCursor"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "servers": [
+        {
+          "url": "/"
+        }
+      ],
+      "get": {
+        "operationId": "healthCheck",
+        "tags": [
+          "admin"
+        ],
+        "summary": "健康检查",
+        "x-permission": "public",
+        "description": "给容器编排和反向代理用。数据库可用回 200，否则 503；响应不带任何细节。",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "正常"
+          },
+          "503": {
+            "description": "不可用"
           }
         }
       }
@@ -6599,20 +6789,21 @@ export const openapiDocument: Record<string, unknown> = {
         "properties": {
           "type": {
             "type": "string",
-            "format": "uri"
+            "const": "about:blank"
           },
           "title": {
-            "type": "string"
+            "type": "string",
+            "description": "等于 code"
           },
           "status": {
             "type": "integer"
           },
           "code": {
-            "type": "string",
-            "description": "英文错误码，前端靠它查文案"
+            "$ref": "#/components/schemas/ProblemCode"
           },
           "detail": {
-            "type": "string"
+            "type": "string",
+            "description": "英文说明：哪条业务限制、当前是什么状态。只写业务层原因，不写文件路径、主机、异常或堆栈。申请者界面不显示，控制台折叠显示"
           },
           "params": {
             "type": "object",
@@ -6627,7 +6818,8 @@ export const openapiDocument: Record<string, unknown> = {
               "type": "object",
               "properties": {
                 "path": {
-                  "type": "string"
+                  "type": "string",
+                  "description": "JSON Pointer，如 /plates/0/filaments/1"
                 },
                 "code": {
                   "type": "string"
@@ -6651,6 +6843,157 @@ export const openapiDocument: Record<string, unknown> = {
           "status",
           "code",
           "requestId"
+        ],
+        "additionalProperties": false
+      },
+      "ProblemCode": {
+        "type": "string",
+        "description": "错误码。按类型决定运行日志级别和谁看到什么：\n- 输入错误（只在请求摘要里）：bad_request、validation_failed、unsupported_file、payload_too_large、captcha_required、idempotency_key_required、bad_credentials、username_taken、bad_public_key、pickup_code_invalid\n- 业务冲突（info）：state_conflict、job_mismatch、version_conflict、idempotency_key_reused、idempotency_in_progress、printer_not_available、file_expired、model_not_supported、queue_limit_reached、revision_limit_reached、order_dispatched、order_started、reprint_not_allowed、skip_all_parts、rule_violation、camera_limit、already_enrolled、key_changed、bed_type_mismatch、mapping_blocked、mapping_reason_required\n- 认证与权限：unauthenticated、forbidden、origin_rejected（warn）、rate_limited、bad_enrollment_token\n- 依赖不可用（warn；申请者只看到通用提示和请求 ID）：printer_unreachable、stream_unavailable、storage_full、maintenance、parse_busy\n- 内部缺陷（error）：internal\n客户端遇到不认识的值按 internal 处理。",
+        "enum": [
+          "bad_request",
+          "validation_failed",
+          "unsupported_file",
+          "payload_too_large",
+          "captcha_required",
+          "idempotency_key_required",
+          "bad_credentials",
+          "username_taken",
+          "bad_public_key",
+          "pickup_code_invalid",
+          "state_conflict",
+          "job_mismatch",
+          "version_conflict",
+          "idempotency_key_reused",
+          "idempotency_in_progress",
+          "printer_not_available",
+          "file_expired",
+          "model_not_supported",
+          "queue_limit_reached",
+          "revision_limit_reached",
+          "order_dispatched",
+          "order_started",
+          "reprint_not_allowed",
+          "skip_all_parts",
+          "rule_violation",
+          "camera_limit",
+          "already_enrolled",
+          "key_changed",
+          "bed_type_mismatch",
+          "mapping_blocked",
+          "mapping_reason_required",
+          "unauthenticated",
+          "forbidden",
+          "origin_rejected",
+          "rate_limited",
+          "bad_enrollment_token",
+          "printer_unreachable",
+          "stream_unavailable",
+          "storage_full",
+          "maintenance",
+          "parse_busy",
+          "internal"
+        ]
+      },
+      "SystemLogEntry": {
+        "type": "object",
+        "description": "系统日志的一行：同一个问题（来源 + 错误码或异常类型 + 出错位置）只占一行，累计次数。",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "WARN",
+              "ERROR"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "description": "panel，或外部服务键（同 ServiceStatus.service）"
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "firstSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastSeenAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "lastContext": {
+            "type": "object",
+            "description": "最近一次的上下文：requestId、userId、printerId、daemonId、commandId、jobId、version、err（type、message、stack）。写入前已打码，不含任何秘密。",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "id",
+          "level",
+          "source",
+          "code",
+          "message",
+          "firstSeenAt",
+          "lastSeenAt",
+          "count",
+          "lastContext"
+        ],
+        "additionalProperties": false
+      },
+      "ServiceStatus": {
+        "type": "object",
+        "description": "一个外部服务最近一次成功和失败。失败说明是完整诊断，不含秘密。",
+        "properties": {
+          "service": {
+            "type": "string",
+            "description": "storage:{后端 ID}、smtp、sms、feishu、oidc:{提供方 ID}、captcha"
+          },
+          "lastSuccessAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lastFailureAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lastFailureCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lastFailureMessage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "service",
+          "lastSuccessAt",
+          "lastFailureAt",
+          "lastFailureCode",
+          "lastFailureMessage"
         ],
         "additionalProperties": false
       },

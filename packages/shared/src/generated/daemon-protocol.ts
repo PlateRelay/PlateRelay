@@ -41,6 +41,10 @@ export type ErrorSeverity = ("fatal" | "error" | "warning" | "info")
  */
 export type CommandStatus = ("accepted" | "done" | "rejected" | "expired" | "failed")
 /**
+ * 机器可读的原因。rejected：unsupported_command 不认识或不在白名单；not_allowed_in_state 打印机当前状态或模式不允许（message 写具体哪种，如 printer_busy、printer_used）；run_mismatch 目标运行已变化；invalid_params 参数不对、超设备限值或这台打印机不归这个 daemon。expired：expired。failed：device_rejected 固件拒绝，message 照传原文；send_failed 发送调用失败；transfer_failed 传文件重试耗尽或 daemon 在发起打印前重启；stream_unavailable 拉不到实况；internal daemon 自身出错。done：not_running 停止的目标没在打印机上跑，只记下不再开打，什么都没发给打印机。其余情况为 null。
+ */
+export type CommandResultCode = ("unsupported_command" | "not_allowed_in_state" | "run_mismatch" | "invalid_params" | "expired" | "device_rejected" | "send_failed" | "transfer_failed" | "stream_unavailable" | "internal" | "not_running" | null)
+/**
  * 面板发给 daemon 的命令。daemon 只执行这里列出的类型，别的一律 rejected。同一个 commandId 最多执行一次：执行前先把它写进硬盘，daemon 重启也一样。
  * 
  * This interface was referenced by `DaemonProtocol`'s JSON-Schema
@@ -55,6 +59,10 @@ export type SnapshotReason = ("FIRST_VIEWER" | "ERROR")
  * via the `definition` "PrinterEvent".
  */
 export type PrinterEvent = (ConnectionUpEvent | ConnectionDownEvent | JobStagedEvent | JobStartedEvent | JobPausedEvent | JobResumedEvent | JobFinishedEvent | JobFailedEvent | JobCancelledEvent | JobPartsSkippedEvent | ExternalStartedEvent | ExternalEndedEvent | ErrorRaisedEvent | ErrorClearedEvent | FilamentRefilledEvent | TimelapseReadyEvent)
+/**
+ * access_code_missing 本机没有能用的访问码，要人重填；auth_failed 打印机拒绝了访问码；unreachable 连不上（端口被拒、建连超时、连上后太久没有报文）；tls_failed 加密连接建立失败；lan_mode_required 打印机没开局域网或开发者模式；disabled 打印机已停用；unknown 其他。具体原因只写 daemon 本机日志。
+ */
+export type ConnectionDownReason = ("access_code_missing" | "auth_failed" | "unreachable" | "tls_failed" | "lan_mode_required" | "disabled" | "unknown")
 export type PauseReason = ("USER" | "ERROR" | "RUNOUT")
 export type ErrorClearedBy = ("PANEL" | "DEVICE" | "UNKNOWN")
 /**
@@ -263,10 +271,7 @@ serverTime: Timestamp
 export interface CommandResult {
 commandId: Uuid
 status: CommandStatus
-/**
- * 机器可读的原因，如 unsupported_command、printer_busy、daemon_restarted
- */
-code?: (string | null)
+code?: CommandResultCode
 /**
  * 固件或打印机原样返回的内容
  */
@@ -669,10 +674,7 @@ kind: "connection.down"
 data: ConnectionDownData
 }
 export interface ConnectionDownData {
-/**
- * 如 access_code_key_mismatch
- */
-reason: string
+reason: ConnectionDownReason
 }
 /**
  * 文件已经放到打印机上，开打指令已发出。
