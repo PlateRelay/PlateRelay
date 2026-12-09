@@ -96,16 +96,26 @@ async def test_save_failure_is_rejected_not_acked(panel, sim, harness):
     path.with_name(path.name + ".tmp").mkdir()
 
     ack = await panel.send_access_code(printer_id, CODE)
-    assert ack["rejected"] == "store_failed"
+    assert ack["rejected"]["reason"] == "store_failed"
+    # 管理员能看出是哪个文件、什么错误，但看不到访问码
+    assert "IsADirectoryError" in ack["rejected"]["detail"] or "FileExistsError" in ack["rejected"]["detail"]
+    assert "access-codes.json.tmp" in ack["rejected"]["detail"]
+    assert CODE not in ack["rejected"]["detail"]
     assert daemon.access_codes.get(printer_id) is None
 
 
 async def test_invalid_access_code_message_is_rejected(panel, sim, harness, caplog):
     printer_id = panel.add_printer(sim.address, sim.printer.config.serial)
     await harness.start()
-    message_id = await panel.send("printer.access_code", {"printerId": printer_id, "accessCode": ""})
+    caplog.set_level(logging.DEBUG)
+    too_long = "S3CRET" * 20
+    message_id = await panel.send("printer.access_code", {"printerId": printer_id, "accessCode": too_long})
     ack = await panel.wait_for(lambda: next((item for item in panel.acks if item["id"] == message_id), None))
-    assert ack["rejected"] == "invalid"
+    assert ack["rejected"]["reason"] == "invalid"
+    assert ack["rejected"]["detail"].startswith("accessCode: ")
+    assert "64" in ack["rejected"]["detail"]
+    assert "S3CRET" not in ack["rejected"]["detail"]
+    assert "S3CRET" not in caplog.text
 
 
 async def test_unassigned_printer_forgets_its_access_code(panel, sim, harness):

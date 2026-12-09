@@ -102,18 +102,22 @@ class Daemon:
             return ""
         return code
 
-    async def on_access_code(self, body: v1.PrinterAccessCode) -> bool:
-        """先写进凭据存储，成功了才算收到；连接用的是旧访问码的打印机按新的重连。"""
+    async def on_access_code(self, body: v1.PrinterAccessCode) -> str | None:
+        """先写进凭据存储，成功了才算收到；连接用的是旧访问码的打印机按新的重连。
+
+        成功返回 None；失败返回给管理员看的诊断（不含访问码）。
+        """
         printer_id = str(body.printerId.root)
         try:
             self.access_codes.put(printer_id, body.accessCode)
         except Exception as error:
-            LOGGER.error("打印机 %s 的访问码保存失败：%s", printer_id, type(error).__name__)
-            return False
+            detail = f"{type(error).__name__}: {error}".replace(body.accessCode, "***")
+            LOGGER.error("打印机 %s 的访问码保存失败：%s", printer_id, detail)
+            return detail
         worker = self.workers.get(printer_id)
         if worker is not None:
             await worker.reconnect()
-        return True
+        return None
 
     # 面板来的消息
 

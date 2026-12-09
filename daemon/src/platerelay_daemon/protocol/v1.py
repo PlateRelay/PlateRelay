@@ -165,13 +165,33 @@ class DaemonConfig(BaseModel):
     ]
 
 
-class Rejected(StrEnum):
+class Reason(StrEnum):
     """
-    只用于 printer.access_code：invalid 是消息不合契约，store_failed 是 daemon 没能把访问码写进本机凭据存储。面板收到后不记访问码已更新，提示管理员重填。不带任何访问码内容。
+    invalid：消息不合契约；store_failed：daemon 没能把访问码写进本机凭据存储
     """
 
     invalid = "invalid"
     store_failed = "store_failed"
+
+
+class Rejected(BaseModel):
+    """
+    只用于 printer.access_code：没有处理成功。面板收到后不记访问码已更新，把 detail 原样显示给控制台里的管理员，提示重填或排查守护进程所在的电脑。
+    """
+
+    reason: Annotated[
+        Reason,
+        Field(
+            description="invalid：消息不合契约；store_failed：daemon 没能把访问码写进本机凭据存储"
+        ),
+    ]
+    detail: Annotated[
+        str,
+        Field(
+            description="给管理员看的完整诊断，如出错的字段和规则、系统错误码、文件路径。绝不包含访问码本身。",
+            max_length=2000,
+        ),
+    ]
 
 
 class Ack(BaseModel):
@@ -183,7 +203,7 @@ class Ack(BaseModel):
     rejected: Annotated[
         Rejected | None,
         Field(
-            description="只用于 printer.access_code：invalid 是消息不合契约，store_failed 是 daemon 没能把访问码写进本机凭据存储。面板收到后不记访问码已更新，提示管理员重填。不带任何访问码内容。"
+            description="只用于 printer.access_code：没有处理成功。面板收到后不记访问码已更新，把 detail 原样显示给控制台里的管理员，提示重填或排查守护进程所在的电脑。"
         ),
     ] = None
 
