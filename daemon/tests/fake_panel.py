@@ -35,6 +35,7 @@ class FakePanel:
         self.printers: list[dict[str, Any]] = []
         self.files: dict[str, bytes] = {}
         self.received: list[tuple[str, dict[str, Any]]] = []
+        self.acks: list[dict[str, Any]] = []
         self.acking = True
         self.download_failures = 0
         self.download_delay = 0.0
@@ -74,7 +75,6 @@ class FakePanel:
         printer_id = str(uuid.uuid4())
         self.printers.append({
             "printerId": printer_id, "brand": "sim", "serial": serial, "host": host,
-            "accessCodeCipher": "unused", "keyFingerprint": "unused",
             "currentJobRef": None, "cleanupJobRefs": [], **extra,
         })
         return printer_id
@@ -103,6 +103,11 @@ class FakePanel:
             "bedType": "textured_pei", "mapping": [{"sliceSlot": 0, "extruder": 1, "unit": 0, "slot": 0}], "timelapse": False,
         })
         return job_ref, command_id
+
+    async def send_access_code(self, printer_id: str, access_code: str) -> dict[str, Any]:
+        """把访问码交给 daemon，等它回确认（成功或拒绝）。"""
+        message_id = await self.send("printer.access_code", {"printerId": printer_id, "accessCode": access_code})
+        return await self.wait_for(lambda: next((ack for ack in self.acks if ack["id"] == message_id), None))
 
     async def drop_connection(self) -> None:
         if self._socket is not None:
@@ -203,7 +208,12 @@ class FakePanel:
             if message_type == "ping":
                 await socket.send_json({"id": new_id(), "type": "pong", "ts": now(), "body": {}})
                 continue
-            if message_type in ("ack", "pong"):
+            if message_type == "ack":
+                async with self._arrived:
+                    self.acks.append(frame["body"])
+                    self._arrived.notify_all()
+                continue
+            if message_type == "pong":
                 continue
             if needs_ack(message_type):
                 if not self.acking:

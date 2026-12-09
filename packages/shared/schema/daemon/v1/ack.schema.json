@@ -2,12 +2,20 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://platerelay.dev/schema/daemon/v1/ack.schema.json",
   "title": "Ack",
-  "description": "接收方处理完一条需要确认的消息后回。重复收到的消息也直接回 ack，不再处理。",
+  "description": "接收方处理完一条需要确认的消息后回。重复收到的消息也直接回 ack，不再处理。带 rejected 的 ack 表示没有处理成功，目前只用于 printer.access_code。",
   "type": "object",
   "properties": {
     "id": {
       "$ref": "common.schema.json#/$defs/Uuid",
       "description": "被确认的那条消息的 id"
+    },
+    "rejected": {
+      "type": "string",
+      "enum": [
+        "invalid",
+        "store_failed"
+      ],
+      "description": "只用于 printer.access_code：invalid 是消息不合契约，store_failed 是 daemon 没能把访问码写进本机凭据存储。面板收到后不记访问码已更新，提示管理员重填。不带任何访问码内容。"
     }
   },
   "required": [

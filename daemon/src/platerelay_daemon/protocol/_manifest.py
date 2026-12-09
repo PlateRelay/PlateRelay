@@ -17,6 +17,7 @@ MESSAGES: dict[str, tuple[str, str, bool]] = {
     "command.result": ("CommandResult", "daemon-to-panel", True),
     "discovery.report": ("DiscoveryReport", "daemon-to-panel", True),
     "printers.assign": ("PrintersAssign", "panel-to-daemon", True),
+    "printer.access_code": ("PrinterAccessCode", "panel-to-daemon", True),
     "command": ("Command", "panel-to-daemon", True),
     "config.update": ("ConfigUpdate", "panel-to-daemon", True),
     "token.renew": ("TokenRenew", "panel-to-daemon", True),

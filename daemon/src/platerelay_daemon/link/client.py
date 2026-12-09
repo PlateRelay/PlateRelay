@@ -44,6 +44,7 @@ CLOSE_UPGRADE_REQUIRED = 4426
 HANDSHAKE_TIMEOUT = 30
 RECONNECT_MAX_SECONDS = 60
 REMEMBERED_IDS = 5000
+ACCESS_CODE = "printer.access_code"
 
 
 def new_id() -> str:
@@ -70,6 +71,7 @@ def check_panel_url(panel_url: str, allow_insecure_localhost: bool) -> None:
 class LinkHandler(Protocol):
     async def on_welcome(self, welcome: v1.Welcome) -> None: ...
     async def on_message(self, message_type: str, body: BaseModel) -> None: ...
+    async def on_access_code(self, body: v1.PrinterAccessCode) -> bool: ...
     async def on_disconnected(self) -> None: ...
 
 
@@ -247,6 +249,11 @@ class PanelLink:
             await self._ack(socket, error.message_id)
             return
         except InvalidBody as error:
+            if error.message_type == ACCESS_CODE:
+                # 带秘密的消息：不记内容，也不能当成功确认，回一个拒绝让面板提示重填
+                LOGGER.warning("访问码消息 %s 不合契约，已拒绝", error.message_id)
+                await self._ack(socket, error.message_id, rejected="invalid")
+                return
             LOGGER.warning("消息 %s（%s）不合契约，确认后不处理", error.message_id, error.message_type)
             await self._ack(socket, error.message_id)
             return
@@ -260,6 +267,9 @@ class PanelLink:
             return
         if message_type == "pong":
             return
+        if isinstance(parsed.body, v1.PrinterAccessCode):
+            await self._on_access_code(socket, message_id, parsed.body)
+            return
         if isinstance(parsed.body, v1.TokenRenew):
             self._http_token = parsed.body.httpToken
         elif message_id in self._seen:
@@ -267,13 +277,29 @@ class PanelLink:
         elif self.handler is not None:
             await self.handler.on_message(message_type, parsed.body)
         if needs_ack(message_type):
-            self._seen[message_id] = None
-            while len(self._seen) > REMEMBERED_IDS:
-                self._seen.popitem(last=False)
+            self._remember(message_id)
             await self._ack(socket, message_id)
 
-    async def _ack(self, socket: aiohttp.ClientWebSocketResponse, message_id: str) -> None:
-        await socket.send_str(json.dumps(_frame("ack", {"id": message_id})))
+    async def _on_access_code(self, socket: aiohttp.ClientWebSocketResponse, message_id: str, body: v1.PrinterAccessCode) -> None:
+        """访问码写进本机凭据存储成功才确认；失败回拒绝，也不记成已处理，面板重发时再试。"""
+        if message_id not in self._seen:
+            saved = self.handler is not None and await self.handler.on_access_code(body)
+            if not saved:
+                await self._ack(socket, message_id, rejected="store_failed")
+                return
+            self._remember(message_id)
+        await self._ack(socket, message_id)
+
+    def _remember(self, message_id: str) -> None:
+        self._seen[message_id] = None
+        while len(self._seen) > REMEMBERED_IDS:
+            self._seen.popitem(last=False)
+
+    async def _ack(self, socket: aiohttp.ClientWebSocketResponse, message_id: str, *, rejected: str | None = None) -> None:
+        body: dict[str, Any] = {"id": message_id}
+        if rejected is not None:
+            body["rejected"] = rejected
+        await socket.send_str(json.dumps(_frame("ack", body)))
 
     # 大文件不走控制通道
 

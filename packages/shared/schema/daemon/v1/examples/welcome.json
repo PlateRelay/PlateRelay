@@ -15,8 +15,6 @@
         "brand": "bambu",
         "serial": "00M00A000000000",
         "host": "192.168.0.106",
-        "accessCodeCipher": "Y2lwaGVy",
-        "keyFingerprint": "ab:cd:ef",
         "currentJobRef": null,
         "cleanupJobRefs": [],
         "knownRunSeq": 17

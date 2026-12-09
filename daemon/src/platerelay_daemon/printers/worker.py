@@ -121,6 +121,18 @@ class PrinterWorker:
         self._recover_unfinished_starts()
         self._task = asyncio.create_task(self._supervise(), name=f"printer-{self.printer_id}")
 
+    async def reconnect(self) -> None:
+        """访问码换了：只断开设备连接再按新的连上，进行中的下载、上传和本地记录都不动。"""
+        if self._task is not None:
+            self._task.cancel()
+            with contextlib.suppress(asyncio.CancelledError, Exception):
+                await self._task
+        if self.session is not None:
+            with contextlib.suppress(Exception):
+                await self.session.close()
+            self.session = None
+        self._task = asyncio.create_task(self._supervise(), name=f"printer-{self.printer_id}")
+
     async def stop(self) -> None:
         for pipeline in list(self.pipelines.values()):
             pipeline.abort()
@@ -137,7 +149,7 @@ class PrinterWorker:
         return PrinterTarget(
             host=self.assignment.host,
             serial=self.assignment.serial,
-            access_code=lambda: self.daemon.access_code(self.assignment),
+            access_code=lambda: self.daemon.access_code(self.assignment) or "",
         )
 
     async def _supervise(self) -> None:
@@ -160,9 +172,9 @@ class PrinterWorker:
             delay = min(delay * 2, 60)
 
     async def _serve(self) -> None:
-        if not self.daemon.key_matches(self.assignment):
-            # 访问码是用别的公钥加密的（daemon 换过密钥），解不开，要人重填
-            self._emit("connection.down", data={"reason": "access_code_key_mismatch"})
+        if self.daemon.access_code(self.assignment) is None:
+            # 本机没有访问码（新绑到这台 daemon、换了机器或凭据文件丢了），等管理员重填
+            self._emit("connection.down", data={"reason": "access_code_missing"})
             await asyncio.Event().wait()
         self.session = self._adapter.open(self._target())
         await self.session.connect()

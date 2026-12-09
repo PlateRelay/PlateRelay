@@ -185,14 +185,6 @@
           "type": "string",
           "description": "打印机在局域网里的地址"
         },
-        "accessCodeCipher": {
-          "type": "string",
-          "description": "浏览器用 daemon 公钥加密的访问码密文（base64）。面板解不开，只是转交；daemon 只在内存里解密，不落盘、不进日志。"
-        },
-        "keyFingerprint": {
-          "type": "string",
-          "description": "加密时用的 daemon 公钥指纹；对不上说明 daemon 换过密钥，要重填访问码"
-        },
         "currentJobRef": {
           "anyOf": [
             {
@@ -216,14 +208,12 @@
           "description": "面板已知的这台打印机的最大运行序号；daemon 丢了本地状态时从比它大的数重新开始"
         }
       },
-      "description": "分配给这个 daemon 的一台打印机。是不是系统任务以面板下发的为准。",
+      "description": "分配给这个 daemon 的一台打印机。是不是系统任务以面板下发的为准。不带访问码：访问码由 printer.access_code 单独交给 daemon 保存。",
       "required": [
         "printerId",
         "brand",
         "serial",
         "host",
-        "accessCodeCipher",
-        "keyFingerprint",
         "currentJobRef",
         "cleanupJobRefs"
       ]
@@ -283,12 +273,20 @@
     },
     "Ack": {
       "title": "Ack",
-      "description": "接收方处理完一条需要确认的消息后回。重复收到的消息也直接回 ack，不再处理。",
+      "description": "接收方处理完一条需要确认的消息后回。重复收到的消息也直接回 ack，不再处理。带 rejected 的 ack 表示没有处理成功，目前只用于 printer.access_code。",
       "type": "object",
       "properties": {
         "id": {
           "$ref": "#/$defs/Uuid",
           "description": "被确认的那条消息的 id"
+        },
+        "rejected": {
+          "type": "string",
+          "enum": [
+            "invalid",
+            "store_failed"
+          ],
+          "description": "只用于 printer.access_code：invalid 是消息不合契约，store_failed 是 daemon 没能把访问码写进本机凭据存储。面板收到后不记访问码已更新，提示管理员重填。不带任何访问码内容。"
         }
       },
       "required": [
@@ -1208,6 +1206,26 @@
       "properties": {},
       "required": []
     },
+    "PrinterAccessCode": {
+      "title": "PrinterAccessCode",
+      "description": "管理员添加打印机或重填访问码时，面板经已认证的连接把访问码交给 daemon。daemon 写进本机凭据存储成功后才回 ack，失败回带 rejected 的 ack。面板只在内存里经手、等确认，不落库、不进发件箱和日志；连接断了没确认就要管理员重填。",
+      "type": "object",
+      "properties": {
+        "printerId": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "accessCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "打印机访问码明文。只在这条消息里出现，任何一方都不得写日志。"
+        }
+      },
+      "required": [
+        "printerId",
+        "accessCode"
+      ]
+    },
     "PrinterEvent": {
       "title": "PrinterEvent",
       "description": "打印机上的一个离散事件。面板靠事件推进状态，用快照对账。同一台打印机的事件按 seq 顺序处理。",
@@ -1264,7 +1282,7 @@
               "properties": {
                 "reason": {
                   "type": "string",
-                  "description": "如 access_code_key_mismatch"
+                  "description": "如 access_code_missing（本机没有这台打印机的访问码，要管理员重填）、unreachable"
                 }
               },
               "required": [

@@ -56,7 +56,7 @@
           "properties": {
             "reason": {
               "type": "string",
-              "description": "如 access_code_key_mismatch"
+              "description": "如 access_code_missing（本机没有这台打印机的访问码，要管理员重填）、unreachable"
             }
           },
           "required": [
