@@ -172,7 +172,7 @@ daemon                                  面板
 | `unreachable` | 地址连不上或端口不通 | 查打印机电源、网络和 IP |
 | `tls_failed` | 加密连接建立失败 | 查固件版本 |
 | `lan_mode_required` | 打印机没开局域网模式或开发者模式 | 在打印机上打开 |
-| `silent` | 连接还在，但太久没收到报文（MSG-HB-03） | 查打印机是否卡死 |
+| `timeout` | 连接还在，但超过适配器声明的时限没收到任何报文（MSG-HB-03）；建连本身超时算 `unreachable` | 查打印机是否卡死 |
 | `disabled` | 打印机已停用（R-PRT-20） | — |
 | `unknown` | 其他 | 看 daemon 本机日志 |
 
