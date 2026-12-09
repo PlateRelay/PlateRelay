@@ -13,6 +13,7 @@
 | API-BASE-05 | 枚举值和 [entities.md §2](entities.md#2-枚举) 一致。客户端必须能处理不认识的枚举值（按"未知"显示），这样加新值不算破坏兼容（API-COMPAT-01）。 |
 | API-BASE-06 | 服务端只返回用户自己填写的文字（备注、原因、名字），不返回界面文案。界面文案、错误提示都由前端按 `code` 查 i18n（F-UI-02）。 |
 | API-BASE-07 | 每个响应带 `X-Request-Id`。请求里带的值只有在 20–200 个字符、只含字母数字和 `+` `/` `=` `-` `_` 时才沿用，否则丢掉；没带或被丢掉时服务端生成一个 UUIDv7。审计日志记下它（Q541）。 |
+| API-BASE-08 | 每个响应带 `X-PlateRelay-Version`，值是面板的构建版本。前端发现它和自己加载时的版本不同，提示有新版本、由用户自己刷新，不自动刷新；错误页和系统日志也带这个版本（Q578、Q579）。 |
 
 ## 2. 认证
 
@@ -44,7 +45,7 @@
 
 ```json
 {
-  "type": "https://platerelay.dev/errors/state_conflict",
+  "type": "about:blank",
   "title": "state_conflict",
   "status": 409,
   "code": "state_conflict",
@@ -57,10 +58,24 @@
 - `code`：英文错误码，前端靠它查文案。
 - 响应里没有规则编号字段（Q358）：文档编号只用来在文档之间互相引用，不进代码、不进接口。前端要区分的情况一律给单独的 `code`；排查时看 `detail` 和 `requestId`。
 - `params`：显示文案要用的参数。
-- `detail`：给开发者看的英文说明，前端不显示。
-- 参数校验失败时多一个 `errors: [{ path, code, params }]`。
+- `detail`：英文说明，写清是哪条业务限制、当前是什么状态。同一个响应谁调都一样，所以只写业务层原因，不写服务器内部细节（文件路径、主机、异常、堆栈）；内部细节只进运行日志（[LOG-04](logging.md)）。申请者界面不显示，控制台对操作员、管理员折叠显示（Q562）。
+- 参数校验失败时多一个 `errors: [{ path, code, params }]`，`path` 是 JSON Pointer（RFC 6901），如 `/plates/0/filaments/1`（Q573）。
+- `type` 固定为 `about:blank`（RFC 9457 允许），`title` 等于 `code`；不为每个错误码维护说明网页（Q573）。
+- 500 只带 `requestId`，不带异常和堆栈，完整诊断凭请求 ID 在系统日志查（[LOG-11](logging.md)）。
 
 ### 4.2 错误码
+
+完整的错误码清单以 openapi 为准：一个全局枚举，每个操作在响应里列出自己可能返回的码（Q560）。本节只定类型；类型决定运行日志级别和谁看到什么（[logging.md §3](logging.md)）。
+
+| 类型 | 错误码 | 运行日志级别 |
+| --- | --- | --- |
+| 输入错误 | `bad_request` `validation_failed` `unsupported_file` `payload_too_large` `captcha_required` `idempotency_key_required` | 只在请求摘要里 |
+| 业务冲突 | `state_conflict` `job_mismatch` `version_conflict` `idempotency_key_reused` `idempotency_in_progress` `printer_not_available` `file_expired` `model_not_supported` `queue_limit_reached` `revision_limit_reached` `order_dispatched` `order_started` `reprint_not_allowed` `skip_all_parts` `rule_violation` `camera_limit` | info |
+| 认证与权限 | `unauthenticated` `forbidden` `origin_rejected` `rate_limited` | `origin_rejected` 为 warn，其余 info |
+| 依赖不可用 | `printer_unreachable` `stream_unavailable` `storage_full` `maintenance` | warn |
+| 内部缺陷 | `internal` | error，带堆栈 |
+
+下表是迁入 openapi 前的过渡清单，迁完删除；以后新增错误码只改 openapi。
 
 | HTTP | `code` | 什么时候 |
 | --- | --- | --- |
@@ -76,6 +91,8 @@
 | 409 | `idempotency_in_progress` | 同一个幂等键的上一个请求还没处理完 |
 | 409 | `printer_unreachable` | 打印机的 daemon 不在线，命令发不出去 |
 | 409 | `printer_not_available` | 打印机不是可用（工作、异常、待清板）或已停用，不能派单（R-DSP-15，Q233、Q396），`params.state`、`params.reasons`（异常原因列表），停用时 `params.state` 为 `DISABLED` |
+| 409 | `stream_unavailable` | 拿不到实况：机型不支持或断流，前端改看抓拍（API-CAM-02） |
+| 409 | `camera_limit` | 观看人数到了上限（R-CAM-07、API-CAM-02） |
 | 410 | `file_expired` | 文件已过保留期被删（R-PRT-10、R-FIL-01） |
 | 413 | `payload_too_large` | 上传超过上限 |
 | 415 | `unsupported_file` | 不是 `.gcode.3mf`（R-SUB-01） |
@@ -212,6 +229,8 @@ Q511。面板一般放在反向代理后面（自带的 Caddy，或者已有的 
 | API-DEPLOY-03 | HTTPS 不在面板设置里配（配错会把自己锁在外面），由反向代理终止 TLS。局域网优先用自己的域名解析到局域网 IP，用 DNS-01 签证书，不用在任何设备上装根证书；不得已才用 Caddy 的内部证书。 |
 | API-DEPLOY-04 | 自带 Caddy 可选：安装脚本先问"已有反向代理吗"。没有就启用 compose 的 `caddy` profile 并问域名；有就只把面板端口绑到 `127.0.0.1`，打印一段 Nginx 配置。也提供非交互参数。 |
 | API-DEPLOY-05 | 自己配 Nginx 时要做到：透传 `Host` 和 `X-Forwarded-*`；WebSocket 升级；SSE 不缓冲、超时放长；`client_max_body_size` 不小于上传上限（API-FILE-01，默认 200 MB）；实况的 WHEP 和 LL-HLS 路径也要代理。部署文档给出自带 Caddy 和自配 Nginx 两份完整配置。 |
+| API-DEPLOY-06 | 健康检查：`GET /healthz`（不在 `/api/v1` 下，不要登录）。数据库可用回 200，否则 503，响应不带任何细节。compose 的 healthcheck 和反向代理用它（Q571）。 |
+| API-DEPLOY-07 | 启动时先校验环境变量、数据库连接和迁移、当前写入存储，任何一项不通过就写一条 error 运行日志并退出，不带病运行（Q571）。 |
 
 
 ## 15. 尚未同步契约的设计动作
