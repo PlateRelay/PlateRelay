@@ -149,7 +149,7 @@ daemon                                  面板
 | `kind` | `data` | 面板做什么 |
 | --- | --- | --- |
 | `connection.up` | | 记事件日志，然后按 MSG-RECON 对账，对完去掉 `OFFLINE` |
-| `connection.down` | `{ reason }` | 挂 `OFFLINE`（S-PRN-T22），记事件日志 |
+| `connection.down` | `{ reason }`，取值见下表 | 挂 `OFFLINE`（S-PRN-T22），记事件日志 |
 | `job.staged` | | 文件已经放到打印机上 |
 | `job.started` | `{ runIdentity, source }` | 推进本次普通任务；有关联订单时再推进订单（S-ORD-T11）。外部新运行也建立普通任务，但不自动控制或读取其文件 |
 | `job.paused` | `{ reason: "USER" \| "ERROR" \| "RUNOUT" }` | 任务进暂停中（R-PRT-03）；`ERROR`、`RUNOUT` 挂 `ERROR` 原因；记事件日志 |
@@ -162,6 +162,18 @@ daemon                                  面板
 | `error.cleared` | `{ errorId, clearedBy: "PANEL" \| "DEVICE" \| "UNKNOWN" }` | 更新 E-PERR；外部任务或空闲时挂上的 `ERROR` 原因，打印机上没有待处理的暂停类报错时去掉（Q429） |
 | `filament.refilled` | `{ fromSlot, toSlot }` | 固件自动续料换了槽，只记事件日志，不暂停、不挂原因（R-PRT-28，Q407）。字段等驱动实测（Q408） |
 | `timelapse.ready` | `{ files: [{ name, sizeBytes }] }` | 等 daemon 上传（MSG-HTTP-04） |
+
+`connection.down` 的 `reason`（Q564）。适配器只能报这些值，新增值先加进本表：
+
+| `reason` | 意思 | 人要做什么 |
+| --- | --- | --- |
+| `access_code_missing` | daemon 本机没有这台的访问码（MSG-ASSIGN） | 重填访问码 |
+| `auth_failed` | 打印机拒绝了访问码 | 核对或重填访问码 |
+| `unreachable` | 连不上：端口被拒、建连超时，或连上后超过适配器声明的时限没收到任何报文（MSG-HB-03）。具体是哪一种只写 daemon 本机日志 | 去打印机跟前查电源、网络、IP 和屏幕 |
+| `tls_failed` | 加密连接建立失败 | 查固件版本 |
+| `lan_mode_required` | 打印机没开局域网模式或开发者模式 | 在打印机上打开 |
+| `disabled` | 打印机已停用（R-PRT-20） | — |
+| `unknown` | 其他 | 看 daemon 本机日志 |
 
 `ActiveError` 的结构见[驱动接口草稿 §6.2](../../printer-driver-interface-draft.md)，`actions` 只能是标准动作（R-PRT-14）。
 
@@ -179,6 +191,20 @@ daemon                                  面板
 | `rejected` | daemon 没发送：不在白名单（INV-14）、状态不允许、目标运行已变化或参数不对，`code` 说明原因 |
 | `expired` | 受理时已经过期（MSG-CMD-TTL），没发送 |
 | `failed` | 发送调用或技术流水线失败；可用的固件错误原文照传（R-PRT-15），但不能把命令失败当成打印任务失败 |
+
+`code`（Q563）。`accepted`、`sent`、`done` 时为 null；新增值先加进本表：
+
+| `status` | `code` | 意思 |
+| --- | --- | --- |
+| `rejected` | `unsupported_command` | 不认识的命令类型或不在白名单（MSG-VER-04、INV-14） |
+| `rejected` | `not_allowed_in_state` | 打印机当前状态或模式不允许（IF-ADP-05） |
+| `rejected` | `run_mismatch` | 目标运行已变化（API-CONC-02） |
+| `rejected` | `invalid_params` | 参数不对或超过设备限值 |
+| `expired` | `expired` | 受理时已经过期（MSG-CMD-TTL） |
+| `failed` | `device_rejected` | 固件拒绝；厂商错误码放 `data.vendorCode`，原文放 `message`（R-PRT-15） |
+| `failed` | `send_failed` | 发送调用失败：连接断开、超时 |
+| `failed` | `transfer_failed` | 传文件重试耗尽（DAE-XFER） |
+| `failed` | `stream_unavailable` | 机型不支持实况或拉流失败（MSG-MEDIA-07） |
 
 普通设备动作只返回一次发送结果，不等物理完成，也不等待上一条动作完成才发送下一条。`job.start` 可先报受理及传输进度、再报发送或技术失败；任务的准备、打印、暂停、成功和失败另看固件事件。
 

@@ -96,6 +96,8 @@
 | E-PCK | `pickup_codes` | 取件码 |
 | E-REC | `order_records` | 订单时间线记录 |
 | E-AUD | `audit_log` | 审计日志 |
+| E-SLOG | `system_log_entries` | 系统日志：面板的警告和错误，按指纹去重 |
+| E-SVC | `service_status` | 每个外部服务最近一次成功和失败 |
 | E-SET | `settings` | 系统设置，每个分区一行 |
 | E-FORM | `form_versions` | 申请表单的版本 |
 | E-CAT | `filament_catalog` | 耗材目录的每一行（手动添加或打印机录入） |
@@ -226,7 +228,7 @@
 
 ### E-PEVT `printer_events`
 
-只追加。`id`、`printer_id`、`job_id?`、`kind`（`printer_event_kind`）、`at`（打印机或 daemon 报的时间）、`data jsonb`（暂停原因、HMS 代码和等级、续料的前后料位等）。打印机详情的事件日志读这张表（R-PRT-26）；人在面板上的操作照常记 E-AUD，不重复记这里。保留期和订单记录一样永久（E-GEN-10 的触发器同样适用）。
+只追加。`id`、`printer_id`、`job_id?`、`kind`（`printer_event_kind`）、`at`（面板收到的时间；打印机时钟不准，不存设备时间，Q570）、`data jsonb`（暂停原因、HMS 代码和等级、续料的前后料位等）。打印机详情的事件日志读这张表（R-PRT-26）；人在面板上的操作照常记 E-AUD，不重复记这里。保留期和订单记录一样永久（E-GEN-10 的触发器同样适用）。
 
 ### E-TRAY `tray_grams`
 
@@ -571,7 +573,27 @@
 | `result` | `OK` / `FAILED` / `DENIED` |
 | `request_id?`、`ip?`、`user_agent?` | |
 
-只追加、永久保留（INV-06）。拖拽排序只记在这里，不进订单时间线（R-QUE-02）。
+只追加、永久保留（INV-06）。拖拽排序只记在这里，不进订单时间线（R-QUE-02）。设备命令的审计在 `after` 里带 `commandId`，和 E-CMD 对上；E-CMD 不另加请求 ID 列（Q568）。登录被锁记 `auth.lockout`（R-ACC-04，Q569）。
+
+### E-SLOG `system_log_entries`
+
+系统日志（[LOG-20](logging.md)）。不是只追加表，不受 E-GEN-10 约束。
+
+| 列 | 说明 |
+| --- | --- |
+| `id` | |
+| `fingerprint` | 唯一；来源 + 错误码或异常类型 + 出错位置的哈希 |
+| `level` | `WARN` / `ERROR` |
+| `source` | `panel`，或外部服务键（同 E-SVC `service`） |
+| `code`、`message` | 最近一次的错误码和说明 |
+| `first_seen_at`、`last_seen_at`、`count` | |
+| `last_context` | jsonb：最近一次的 `requestId`、`userId`、`printerId`、`daemonId`、`commandId`、`jobId`、`version`、`err { type, message, stack }`；写入前已按 LOG-05 打码 |
+
+最后出现 30 天后删除；超过 1000 行时删 `last_seen_at` 最早的（Q566）。
+
+### E-SVC `service_status`
+
+`service`（主键：`storage:{backendId}`、`smtp`、`sms`、`feishu`、`oidc:{providerId}`、`captcha`）、`last_success_at?`、`last_failure_at?`、`last_failure_code?`、`last_failure_message?`。只有管理员能读，系统设置里显示（[LOG-23](logging.md)，Q577）。说明是完整诊断，不含秘密（INV-07）。
 
 ### E-IDEM `idempotency_keys`
 

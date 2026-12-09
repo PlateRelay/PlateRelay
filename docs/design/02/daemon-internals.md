@@ -116,7 +116,7 @@ platerelay_daemon/
 | 编号 | 约定 |
 | --- | --- |
 | DAE-OPS-01 | daemon 本机没有网页，界面就是面板（Q259）。 |
-| DAE-OPS-02 | 日志是结构化 JSON：systemd 进 journald，Windows 写滚动文件，Docker 写标准输出。自动打码访问码、令牌、签名（INV-07）；每条带上有关的 `printerId`、`commandId`、`jobRef`。 |
+| DAE-OPS-02 | 日志是结构化 JSON：systemd 进 journald，Windows 写滚动文件，Docker 写标准输出。自动打码访问码、令牌、签名（INV-07）；每条带上有关的 `printerId`、`commandId`、`jobRef`。字段名、级别规则和打码规则与面板运行日志一致（[LOG-01–LOG-05](logging.md)）。日志只留在本机，不上传面板（Q567）。 |
 | DAE-OPS-03 | `platerelay-daemon doctor`：面板能不能连、时钟差、私钥能不能读、ffmpeg 在不在、带不带 libsrt、磁盘剩余、每台打印机 MQTT 和 FTPS 端口通不通。查打印机只做 TCP 连通，不发任何命令。 |
 | DAE-OPS-04 | `platerelay-daemon status`：只读打开 SQLite，显示发件箱积压、最近的命令、每台打印机的连接状态。 |
 
