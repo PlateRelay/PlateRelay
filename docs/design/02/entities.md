@@ -65,7 +65,7 @@
 | `command_status` | `QUEUED` `SENT` `ACCEPTED` `REJECTED` `EXPIRED` `FAILED` `DONE` | E-CMD；投递和技术进度，不是物理完成状态 |
 | `command_class` | `CONTROL` `SETPOINT` `READ` | E-CMD（R-CMD 控制命令 / 设定值命令 / 只读命令） |
 | `actor_type` | `USER` `SYSTEM` `DAEMON` `PRINTER` | E-REC、E-AUD |
-| `storage_kind` | `LOCAL` `S3` | E-STB |
+| `storage_kind` | `LOCAL` `S3`（v1 只用 `LOCAL`，Q552） | E-STB |
 | `storage_state` | `ACTIVE` `READ_ONLY` `RETIRED` | E-STB（活跃 / 只读 / 退役，Q539） |
 
 ## 3. 实体总表
