@@ -169,10 +169,9 @@ daemon                                  面板
 | --- | --- | --- |
 | `access_code_missing` | daemon 本机没有这台的访问码（MSG-ASSIGN） | 重填访问码 |
 | `auth_failed` | 打印机拒绝了访问码 | 核对或重填访问码 |
-| `unreachable` | 地址连不上或端口不通 | 查打印机电源、网络和 IP |
+| `unreachable` | 连不上：端口被拒、建连超时，或连上后超过适配器声明的时限没收到任何报文（MSG-HB-03）。具体是哪一种只写 daemon 本机日志 | 去打印机跟前查电源、网络、IP 和屏幕 |
 | `tls_failed` | 加密连接建立失败 | 查固件版本 |
 | `lan_mode_required` | 打印机没开局域网模式或开发者模式 | 在打印机上打开 |
-| `timeout` | 连接还在，但超过适配器声明的时限没收到任何报文（MSG-HB-03）；建连本身超时算 `unreachable` | 查打印机是否卡死 |
 | `disabled` | 打印机已停用（R-PRT-20） | — |
 | `unknown` | 其他 | 看 daemon 本机日志 |
 
