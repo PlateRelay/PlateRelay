@@ -1020,7 +1020,8 @@ export const daemonProtocolSchema: Record<string, unknown> = {
       "properties": {
         "token": {
           "type": "string",
-          "description": "一次性注册令牌，15 分钟有效，用一次就作废"
+          "description": "一次性注册令牌，15 分钟有效，用一次就作废。以 pre_ 开头，后接 32 字节随机数的 base64url",
+          "pattern": "^pre_[A-Za-z0-9_-]{43}$"
         },
         "publicKey": {
           "type": "string",
@@ -1141,6 +1142,60 @@ export const daemonProtocolSchema: Record<string, unknown> = {
         "bootId",
         "adapters"
       ]
+    },
+    "HostStats": {
+      "title": "HostStats",
+      "description": "daemon 所在主机的状态，每 60 秒一次。磁盘指 daemon 临时目录所在的盘；拿不到的字段省略。面板只留最新一份，不需要确认。",
+      "type": "object",
+      "properties": {
+        "cpuPercent": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "load1": {
+          "type": "number",
+          "minimum": 0
+        },
+        "load5": {
+          "type": "number",
+          "minimum": 0
+        },
+        "load15": {
+          "type": "number",
+          "minimum": 0
+        },
+        "memUsedBytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "memTotalBytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "diskFreeBytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "diskTotalBytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "uptimeSeconds": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "os": {
+          "type": "string",
+          "description": "如 linux、windows"
+        },
+        "arch": {
+          "type": "string",
+          "description": "如 x86_64、arm64"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
     },
     "Ping": {
       "title": "Ping",
@@ -2254,6 +2309,13 @@ export const daemonMessages = [
     "schema": "pong.schema.json",
     "title": "Pong",
     "direction": "both",
+    "needsAck": false
+  },
+  {
+    "type": "host.stats",
+    "schema": "host.stats.schema.json",
+    "title": "HostStats",
+    "direction": "daemon-to-panel",
     "needsAck": false
   },
   {

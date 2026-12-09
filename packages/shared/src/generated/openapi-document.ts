@@ -6013,44 +6013,22 @@ export const openapiDocument: Record<string, unknown> = {
         }
       }
     },
-    "/settings/data/storage-test": {
-      "post": {
-        "operationId": "testStorage",
+    "/settings/data/storage": {
+      "get": {
+        "operationId": "getStorageUsage",
         "tags": [
           "admin"
         ],
-        "summary": "测试对象存储连接",
+        "summary": "存储用量",
         "x-permission": "settings:manage",
-        "description": "对象存储只走环境变量配置，这里只做连接测试，不能修改。",
-        "parameters": [
-          {
-            "$ref": "#/components/parameters/IdempotencyKey"
-          }
-        ],
+        "description": "只读。目前只有本地目录一种存储，部署时自动登记，界面上不能添加或切换。普通用户看不到这些信息。",
         "responses": {
           "200": {
-            "description": "测试结果",
+            "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "ok": {
-                      "type": "boolean"
-                    },
-                    "detail": {
-                      "type": [
-                        "string",
-                        "null"
-                      ],
-                      "description": "失败时的原因"
-                    }
-                  },
-                  "required": [
-                    "ok",
-                    "detail"
-                  ],
-                  "additionalProperties": false
+                  "$ref": "#/components/schemas/StorageUsage"
                 }
               }
             }
@@ -6569,6 +6547,7 @@ export const openapiDocument: Record<string, unknown> = {
           {
             "name": "Last-Event-ID",
             "in": "header",
+            "description": "事件 ID 格式是「面板本次启动标识-递增序号」。启动标识和当前不同（面板重启过）或超出补发窗口时，服务端直接发 resync，前端重新拉全部数据。",
             "schema": {
               "type": "string"
             }
@@ -6609,7 +6588,7 @@ export const openapiDocument: Record<string, unknown> = {
           },
           "code": {
             "type": "string",
-            "description": "英文错误码，前端靠它查文案"
+            "description": "英文错误码，前端靠它查文案。存储空间不足写不进去时是 507 storage_full，不带路径、剩余空间等服务器细节"
           },
           "detail": {
             "type": "string"
@@ -6619,7 +6598,8 @@ export const openapiDocument: Record<string, unknown> = {
             "additionalProperties": true
           },
           "requestId": {
-            "type": "string"
+            "type": "string",
+            "description": "同响应头 X-Request-Id。请求带的值只有 20–200 个字符、只含字母数字和 + / = - _ 时才沿用，否则由服务端生成 UUIDv7"
           },
           "errors": {
             "type": "array",
@@ -9465,6 +9445,46 @@ export const openapiDocument: Record<string, unknown> = {
           "printerCount": {
             "type": "integer"
           },
+          "printerCounts": {
+            "type": "object",
+            "description": "名下打印机按状态计数；离线单独计，不再算进 attention",
+            "properties": {
+              "available": {
+                "type": "integer"
+              },
+              "working": {
+                "type": "integer"
+              },
+              "attention": {
+                "type": "integer"
+              },
+              "clearingRequired": {
+                "type": "integer"
+              },
+              "offline": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "available",
+              "working",
+              "attention",
+              "clearingRequired",
+              "offline"
+            ],
+            "additionalProperties": false
+          },
+          "hostStats": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/DaemonHostStats"
+              }
+            ],
+            "description": "最近一次主机状态，只在内存里，不存历史；不在线或还没报过为 null。只给管理员"
+          },
           "needsUpgrade": {
             "type": "boolean"
           },
@@ -9484,8 +9504,146 @@ export const openapiDocument: Record<string, unknown> = {
           "keyFingerprint",
           "keyReplacedAt",
           "printerCount",
+          "printerCounts",
+          "hostStats",
           "needsUpgrade",
           "version"
+        ],
+        "additionalProperties": false
+      },
+      "DaemonHostStats": {
+        "type": "object",
+        "description": "daemon 所在主机的状态，拿不到的字段为 null；磁盘指 daemon 临时目录所在的盘",
+        "properties": {
+          "reportedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cpuPercent": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "load1": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "load5": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "load15": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "memUsedBytes": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "memTotalBytes": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "diskFreeBytes": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "diskTotalBytes": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "uptimeSeconds": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "os": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "arch": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "reportedAt",
+          "cpuPercent",
+          "load1",
+          "load5",
+          "load15",
+          "memUsedBytes",
+          "memTotalBytes",
+          "diskFreeBytes",
+          "diskTotalBytes",
+          "uptimeSeconds",
+          "os",
+          "arch"
+        ],
+        "additionalProperties": false
+      },
+      "StorageUsage": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "LOCAL"
+            ]
+          },
+          "directory": {
+            "type": "string",
+            "description": "存放文件的目录"
+          },
+          "usedBytes": {
+            "type": "integer",
+            "description": "登记在这个存储里的文件总大小"
+          },
+          "fileCount": {
+            "type": "integer"
+          },
+          "diskUsedBytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "所在磁盘已用；读不到为 null"
+          },
+          "diskTotalBytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "所在磁盘总量；读不到为 null"
+          }
+        },
+        "required": [
+          "kind",
+          "directory",
+          "usedBytes",
+          "fileCount",
+          "diskUsedBytes",
+          "diskTotalBytes"
         ],
         "additionalProperties": false
       },
@@ -9519,7 +9677,7 @@ export const openapiDocument: Record<string, unknown> = {
               "docker"
             ],
             "additionalProperties": false,
-            "description": "一次性令牌放在环境变量里；只在创建时返回"
+            "description": "一次性令牌放在环境变量里；只在创建时返回。令牌以 pre_ 开头，便于在日志、聊天记录里扫描泄漏"
           }
         },
         "required": [

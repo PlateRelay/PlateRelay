@@ -970,9 +970,9 @@ export const operations = {
     ],
     "hasJsonBody": true
   },
-  "testStorage": {
-    "method": "POST",
-    "path": "/settings/data/storage-test",
+  "getStorageUsage": {
+    "method": "GET",
+    "path": "/settings/data/storage",
     "tag": "admin",
     "permissions": [
       "settings:manage"

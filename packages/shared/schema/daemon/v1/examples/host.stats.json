@@ -1,0 +1,18 @@
+{
+  "id": "0192f3c1-7b2e-7c4a-9d1e-3f5a6b7c8d90",
+  "type": "host.stats",
+  "ts": "2026-12-09T12:00:00.000Z",
+  "body": {
+    "cpuPercent": 12.5,
+    "load1": 0.42,
+    "load5": 0.38,
+    "load15": 0.31,
+    "memUsedBytes": 1288490188,
+    "memTotalBytes": 4080218931,
+    "diskFreeBytes": 19327352832,
+    "diskTotalBytes": 34359738368,
+    "uptimeSeconds": 259200,
+    "os": "linux",
+    "arch": "arm64"
+  }
+}

@@ -1761,20 +1761,20 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/data/storage-test": {
+    "/settings/data/storage": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
-        put?: never;
         /**
-         * 测试对象存储连接
-         * @description 对象存储只走环境变量配置，这里只做连接测试，不能修改。
+         * 存储用量
+         * @description 只读。目前只有本地目录一种存储，部署时自动登记，界面上不能添加或切换。普通用户看不到这些信息。
          */
-        post: operations["testStorage"];
+        get: operations["getStorageUsage"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1949,12 +1949,13 @@ export interface components {
             type: string;
             title: string;
             status: number;
-            /** @description 英文错误码，前端靠它查文案 */
+            /** @description 英文错误码，前端靠它查文案。存储空间不足写不进去时是 507 storage_full，不带路径、剩余空间等服务器细节 */
             code: string;
             detail?: string;
             params?: {
                 [key: string]: unknown;
             };
+            /** @description 同响应头 X-Request-Id。请求带的值只有 20–200 个字符、只含字母数字和 + / = - _ 时才沿用，否则由服务端生成 UUIDv7 */
             requestId: string;
             errors?: {
                 path: string;
@@ -2672,15 +2673,54 @@ export interface components {
              */
             keyReplacedAt: string | null;
             printerCount: number;
+            /** @description 名下打印机按状态计数；离线单独计，不再算进 attention */
+            printerCounts: {
+                available: number;
+                working: number;
+                attention: number;
+                clearingRequired: number;
+                offline: number;
+            };
+            /** @description 最近一次主机状态，只在内存里，不存历史；不在线或还没报过为 null。只给管理员 */
+            hostStats: null | components["schemas"]["DaemonHostStats"];
             needsUpgrade: boolean;
             version: number;
+        };
+        /** @description daemon 所在主机的状态，拿不到的字段为 null；磁盘指 daemon 临时目录所在的盘 */
+        DaemonHostStats: {
+            /** Format: date-time */
+            reportedAt: string;
+            cpuPercent: number | null;
+            load1: number | null;
+            load5: number | null;
+            load15: number | null;
+            memUsedBytes: number | null;
+            memTotalBytes: number | null;
+            diskFreeBytes: number | null;
+            diskTotalBytes: number | null;
+            uptimeSeconds: number | null;
+            os: string | null;
+            arch: string | null;
+        };
+        StorageUsage: {
+            /** @enum {string} */
+            kind: "LOCAL";
+            /** @description 存放文件的目录 */
+            directory: string;
+            /** @description 登记在这个存储里的文件总大小 */
+            usedBytes: number;
+            fileCount: number;
+            /** @description 所在磁盘已用；读不到为 null */
+            diskUsedBytes: number | null;
+            /** @description 所在磁盘总量；读不到为 null */
+            diskTotalBytes: number | null;
         };
         Enrollment: {
             /** Format: uuid */
             id: string;
             /** Format: date-time */
             expiresAt: string;
-            /** @description 一次性令牌放在环境变量里；只在创建时返回 */
+            /** @description 一次性令牌放在环境变量里；只在创建时返回。令牌以 pre_ 开头，便于在日志、聊天记录里扫描泄漏 */
             commands: {
                 linux: string;
                 windows: string;
@@ -6077,29 +6117,22 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    testStorage: {
+    getStorageUsage: {
         parameters: {
             query?: never;
-            header: {
-                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description 测试结果 */
+            /** @description 成功 */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        ok: boolean;
-                        /** @description 失败时的原因 */
-                        detail: string | null;
-                    };
+                    "application/json": components["schemas"]["StorageUsage"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -6354,6 +6387,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
+                /** @description 事件 ID 格式是「面板本次启动标识-递增序号」。启动标识和当前不同（面板重启过）或超出补发窗口时，服务端直接发 resync，前端重新拉全部数据。 */
                 "Last-Event-ID"?: string;
             };
             path?: never;

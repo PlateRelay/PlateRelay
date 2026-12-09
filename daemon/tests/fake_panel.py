@@ -22,7 +22,7 @@ from cryptography.hazmat.primitives.asymmetric import padding
 from platerelay_daemon.link import new_id
 from platerelay_daemon.protocol import needs_ack, parse_message
 
-ENROLL_TOKEN = "test-enroll-token"
+ENROLL_TOKEN = "pre_" + "A" * 43
 
 
 def now() -> str:

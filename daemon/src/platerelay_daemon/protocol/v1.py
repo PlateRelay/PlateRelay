@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from typing import Annotated, Any, Literal
-from pydantic import AwareDatetime, BaseModel, Field, RootModel
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, RootModel
 from uuid import UUID
 from enum import StrEnum
 
@@ -579,7 +579,11 @@ class EnrollRequest(BaseModel):
     """
 
     token: Annotated[
-        str, Field(description="一次性注册令牌，15 分钟有效，用一次就作废")
+        str,
+        Field(
+            description="一次性注册令牌，15 分钟有效，用一次就作废。以 pre_ 开头，后接 32 字节随机数的 base64url",
+            pattern="^pre_[A-Za-z0-9_-]{43}$",
+        ),
     ]
     publicKey: Annotated[str, Field(description="daemon 公钥，SPKI DER 的 base64")]
     name: str
@@ -627,6 +631,27 @@ class Hello(BaseModel):
     platform: Annotated[str, Field(description="linux / windows / docker 等")]
     bootId: Annotated[Uuid, Field(description="daemon 进程每次启动生成")]
     adapters: list[AdapterInfo]
+
+
+class HostStats(BaseModel):
+    """
+    daemon 所在主机的状态，每 60 秒一次。磁盘指 daemon 临时目录所在的盘；拿不到的字段省略。面板只留最新一份，不需要确认。
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    cpuPercent: Annotated[float | None, Field(ge=0.0, le=100.0)] = None
+    load1: Annotated[float | None, Field(ge=0.0)] = None
+    load5: Annotated[float | None, Field(ge=0.0)] = None
+    load15: Annotated[float | None, Field(ge=0.0)] = None
+    memUsedBytes: Annotated[int | None, Field(ge=0)] = None
+    memTotalBytes: Annotated[int | None, Field(ge=0)] = None
+    diskFreeBytes: Annotated[int | None, Field(ge=0)] = None
+    diskTotalBytes: Annotated[int | None, Field(ge=0)] = None
+    uptimeSeconds: Annotated[int | None, Field(ge=0)] = None
+    os: Annotated[str | None, Field(description="如 linux、windows")] = None
+    arch: Annotated[str | None, Field(description="如 x86_64、arm64")] = None
 
 
 class Ping(BaseModel):
