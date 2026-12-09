@@ -17,7 +17,7 @@
 | 申请者 / 操作员 / 管理员 | 浏览器里的人 |
 | 面板 | NestJS 服务和它的数据库事务 |
 | Worker | 面板的解析 worker 线程池（IF-PARSE） |
-| 存储 | S3 兼容对象存储（IF-STO） |
+| 存储 | 对象存储：本地目录或 S3 兼容，可有多个后端（IF-STO） |
 | daemon | 场地里的 daemon（IF-ADP 在它里面） |
 | 打印机 | 真机 |
 | 媒体 | mediamtx（MSG-MEDIA-01） |
@@ -334,7 +334,7 @@ sequenceDiagram
   D-->>P: printer.event job.finished
   D->>D: 立刻拍结束照片，随结束记录落盘（R-CAM-11、DAE-STO-03）
   D->>P: PUT /daemon/v1/end-photos/{jobRef}（MSG-HTTP-05）
-  P->>O: put end-photos/{jobId}.jpg，永久保留
+  P->>O: 写入活跃后端 end-photos/{blob id}，登记 E-BLOB，永久保留
   P->>P: 订单 待入库（S-ORD-T12），打印机 待清板（S-PRN-T21、INV-01）
   P-->>S: 通知"打印完成待入库"
   D->>R: 仅删除系统下发且符合清理条件的 3mf（MSG-JOBREF-03），外部文件不动
@@ -577,7 +577,7 @@ sequenceDiagram
   participant D as daemon
   M->>P: 手动导出，或触发已配置定时备份（设计动作）
   P->>P: 创建一致性数据库快照，枚举快照仍需保留的实际对象
-  P->>O: 逐一只读读取模型、预览、照片、未过期录像等实际 S3 对象
+  P->>O: 逐一只读读取模型、预览、照片、未过期录像等实际对象（按各自所在后端读取）
   O-->>P: 实际对象字节
   P->>P: 核对对象并加入部署配置、恢复密钥材料和清单
   P->>P: 用独立备份密码生成单个加密 ZIP
@@ -585,7 +585,7 @@ sequenceDiagram
   Note over M,P: 独立密码由管理员另存<br/>不进备份包、日志或命令行<br/>恢复不依赖原机主密钥
   M->>N: 提供包和密码，配置目标数据库及存储连接（设计动作）
   N->>N: 解密并完整校验，恢复数据库、必要配置及密钥
-  N->>T: 写入并核对全部必需对象，不依赖原桶可用
+  N->>T: 写入并核对全部必需对象，不依赖原存储后端可用
   N->>N: 所有未完成命令作废，不重放；打印机先离线，不自动开打
   D->>N: 原地址和已备注册身份仍可用时自动认证重连
   N->>D: 恢复握手：作废旧未发开打流水线（E-MIG-08）
