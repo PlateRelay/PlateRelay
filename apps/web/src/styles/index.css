@@ -176,6 +176,20 @@
   --color-placeholder-glass: var(--placeholder-glass);
   --color-swatch-edge-light: var(--swatch-edge-light);
   --color-swatch-edge-dark: var(--swatch-edge-dark);
+
+  /* Status dot of something warming up. */
+  --animate-breathe: breathe 1.6s ease-in-out infinite;
+  @keyframes breathe {
+    50% {
+      opacity: 0.3;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-breathe {
+    animation: none;
+  }
 }
 
 @layer base {
