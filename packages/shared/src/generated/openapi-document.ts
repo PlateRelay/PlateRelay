@@ -10681,12 +10681,12 @@ export const openapiDocument: Record<string, unknown> = {
             "format": "date-time",
             "description": "数据库快照时刻；恢复后数据截至此刻"
           },
-          "sizeBytes": {
+          "addedBytes": {
             "type": [
               "integer",
               "null"
             ],
-            "description": "快照引用的数据总大小（数据库快照加引用对象），不是本次新增写入量"
+            "description": "本次写入备份库的新增大小（数据库快照、配置与库中原先没有的对象）；未完成时为 null"
           },
           "failedObjects": {
             "type": [
@@ -10695,12 +10695,25 @@ export const openapiDocument: Record<string, unknown> = {
             ],
             "description": "读取失败或哈希不符的对象数；未失败或非对象原因失败时为 null"
           },
+          "errorCode": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "storage_full",
+              "objects_unreadable",
+              "internal",
+              null
+            ],
+            "description": "失败原因分类；storage_full 备份目录写不进去，objects_unreadable 有对象缺失、读取失败或哈希不符"
+          },
           "error": {
             "type": [
               "string",
               "null"
             ],
-            "description": "失败原因"
+            "description": "失败时的完整原因，只给管理员"
           },
           "createdBy": {
             "oneOf": [
@@ -10720,8 +10733,9 @@ export const openapiDocument: Record<string, unknown> = {
           "startedAt",
           "finishedAt",
           "snapshotAt",
-          "sizeBytes",
+          "addedBytes",
           "failedObjects",
+          "errorCode",
           "error",
           "createdBy"
         ],
