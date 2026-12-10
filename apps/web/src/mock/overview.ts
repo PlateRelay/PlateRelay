@@ -38,6 +38,7 @@ function trays(units: [string, (string | null)[]][], extra: Partial<Record<strin
         extruders: [1],
         active: false,
         runout: false,
+        catalogId: null,
         ...extra[label],
       });
     });
