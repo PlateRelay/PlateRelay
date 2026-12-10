@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Annotated, Any, Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, RootModel
 from uuid import UUID
-from enum import StrEnum
+from enum import Enum, StrEnum
 
 
 class DaemonProtocol(RootModel[Any]):
@@ -244,6 +244,25 @@ class CommandStatus(StrEnum):
     failed = "failed"
 
 
+class CommandResultCode(Enum):
+    """
+    机器可读的原因。rejected：unsupported_command 不认识或不在白名单；not_allowed_in_state 打印机当前状态或模式不允许（message 写具体哪种，如 printer_busy、printer_used）；run_mismatch 目标运行已变化；invalid_params 参数不对、超设备限值或这台打印机不归这个 daemon。expired：expired。failed：device_rejected 固件拒绝，message 照传原文；send_failed 发送调用失败；transfer_failed 传文件重试耗尽或 daemon 在发起打印前重启；stream_unavailable 拉不到实况；internal daemon 自身出错。done：not_running 停止的目标没在打印机上跑，只记下不再开打，什么都没发给打印机。其余情况为 null。
+    """
+
+    unsupported_command = "unsupported_command"
+    not_allowed_in_state = "not_allowed_in_state"
+    run_mismatch = "run_mismatch"
+    invalid_params = "invalid_params"
+    expired = "expired"
+    device_rejected = "device_rejected"
+    send_failed = "send_failed"
+    transfer_failed = "transfer_failed"
+    stream_unavailable = "stream_unavailable"
+    internal = "internal"
+    not_running = "not_running"
+    NoneType_None = None
+
+
 class CommandResult(BaseModel):
     """
     daemon 对一条命令的回复。
@@ -258,9 +277,10 @@ class CommandResult(BaseModel):
         ),
     ]
     code: Annotated[
-        str | None,
+        CommandResultCode | None,
         Field(
-            description="机器可读的原因，如 unsupported_command、printer_busy、daemon_restarted"
+            description="机器可读的原因。rejected：unsupported_command 不认识或不在白名单；not_allowed_in_state 打印机当前状态或模式不允许（message 写具体哪种，如 printer_busy、printer_used）；run_mismatch 目标运行已变化；invalid_params 参数不对、超设备限值或这台打印机不归这个 daemon。expired：expired。failed：device_rejected 固件拒绝，message 照传原文；send_failed 发送调用失败；transfer_failed 传文件重试耗尽或 daemon 在发起打印前重启；stream_unavailable 拉不到实况；internal daemon 自身出错。done：not_running 停止的目标没在打印机上跑，只记下不再开打，什么都没发给打印机。其余情况为 null。",
+            title="CommandResultCode",
         ),
     ] = None
     message: Annotated[str | None, Field(description="固件或打印机原样返回的内容")] = (
@@ -717,11 +737,26 @@ class ConnectionUpEvent(BaseModel):
     data: dict[str, Any] | None = None
 
 
+class ConnectionDownReason(StrEnum):
+    """
+    access_code_missing 本机没有能用的访问码，要人重填；auth_failed 打印机拒绝了访问码；unreachable 连不上（端口被拒、建连超时、连上后太久没有报文）；tls_failed 加密连接建立失败；lan_mode_required 打印机没开局域网或开发者模式；disabled 打印机已停用；unknown 其他。具体原因只写 daemon 本机日志。
+    """
+
+    access_code_missing = "access_code_missing"
+    auth_failed = "auth_failed"
+    unreachable = "unreachable"
+    tls_failed = "tls_failed"
+    lan_mode_required = "lan_mode_required"
+    disabled = "disabled"
+    unknown = "unknown"
+
+
 class ConnectionDownData(BaseModel):
     reason: Annotated[
-        str,
+        ConnectionDownReason,
         Field(
-            description="如 access_code_missing（本机没有这台打印机的访问码，要管理员重填）、unreachable"
+            description="access_code_missing 本机没有能用的访问码，要人重填；auth_failed 打印机拒绝了访问码；unreachable 连不上（端口被拒、建连超时、连上后太久没有报文）；tls_failed 加密连接建立失败；lan_mode_required 打印机没开局域网或开发者模式；disabled 打印机已停用；unknown 其他。具体原因只写 daemon 本机日志。",
+            title="ConnectionDownReason",
         ),
     ]
 

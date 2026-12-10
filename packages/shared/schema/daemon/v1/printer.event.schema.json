@@ -55,8 +55,18 @@
           "type": "object",
           "properties": {
             "reason": {
+              "title": "ConnectionDownReason",
               "type": "string",
-              "description": "如 access_code_missing（本机没有这台打印机的访问码，要管理员重填）、unreachable"
+              "enum": [
+                "access_code_missing",
+                "auth_failed",
+                "unreachable",
+                "tls_failed",
+                "lan_mode_required",
+                "disabled",
+                "unknown"
+              ],
+              "description": "access_code_missing 本机没有能用的访问码，要人重填；auth_failed 打印机拒绝了访问码；unreachable 连不上（端口被拒、建连超时、连上后太久没有报文）；tls_failed 加密连接建立失败；lan_mode_required 打印机没开局域网或开发者模式；disabled 打印机已停用；unknown 其他。具体原因只写 daemon 本机日志。"
             }
           },
           "required": [

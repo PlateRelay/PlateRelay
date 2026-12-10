@@ -170,7 +170,15 @@ class Discovery(Protocol):
 
 ### IF-ADP-07 错误分类
 
-适配器调用失败时抛的异常，沿用驱动草稿 §7 的五类：`transient`、`needs_human`、`fatal_config`、`unsupported`、`machine_fault`。daemon 把它们翻成 `command.result` 的 `failed` / `rejected` 和 `code`。
+适配器调用失败时抛的异常分五类（驱动草稿 §7）。daemon 按下表翻译，码值见 MSG-CMD-RESULT 和 MSG-EVT（Q563、Q564）：
+
+| 类 | 命令结果 | 其他 |
+| --- | --- | --- |
+| `transient` | 重试耗尽后 `failed` / `send_failed`；传文件为 `transfer_failed` | 连接持续失败按 MSG-HB-03 报 `connection.down` |
+| `needs_human` | `failed` / `device_rejected` | 打印机状态仍只按固件事件推进 |
+| `fatal_config` | 不走命令结果 | 报 `connection.down`，`reason` 取 `auth_failed`、`lan_mode_required` 等 |
+| `unsupported` | `rejected` / `unsupported_command` | — |
+| `machine_fault` | `failed` / `device_rejected` | 同 `needs_human`；不据此判任务失败或给订单归因 |
 
 ### IF-ADP-08 测试
 
