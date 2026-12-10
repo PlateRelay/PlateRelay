@@ -156,7 +156,7 @@
 
 ### E-OTP `verification_codes`
 
-`id`、`channel`（`SMS` / `EMAIL`）、`target_hash`、`purpose`（`REGISTER` / `VERIFY_EMAIL` / `RESET_PASSWORD`）、`code_hash`、`expires_at`、`attempts`、`consumed_at?`、`created_at`、`ip`。限频按 CFG-ACC-02 查这张表计数。
+`id`、`channel`（`SMS` / `EMAIL`）、`target_hash`、`purpose`（`REGISTER` / `VERIFY_EMAIL` / `RESET_PASSWORD`）、`code_hash`、`expires_at`、`attempts`、`consumed_at?`、`created_at`、`ip`。限频按 CFG-ACC-02 查这张表计数。验证码为 6 位数字，10 分钟有效，固定值，不做参数（Q582）。
 
 ## 5. daemon 与打印机
 
