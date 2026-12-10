@@ -2811,6 +2811,15 @@ export interface components {
              */
             disabledAt?: string | null;
             modelId?: string | null;
+            /** @description 打印机上报的固件版本；没报过时为 null */
+            firmware: string | null;
+            /** @description 工作人员写的备注 */
+            note: string | null;
+            /**
+             * Format: date-time
+             * @description 添加时间
+             */
+            createdAt: string;
             bedType?: string | null;
             storage: {
                 /** @enum {string} */
@@ -5046,6 +5055,8 @@ export interface operations {
                     /** @description 改 daemonId 时必填；面板只转交给 daemon，不落库 */
                     accessCode?: string;
                     disabled?: boolean;
+                    /** @description 备注，给工作人员看；null 或空串清空 */
+                    note?: string | null;
                 };
             };
         };

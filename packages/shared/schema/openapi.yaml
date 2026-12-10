@@ -1427,6 +1427,7 @@ paths:
                 daemonId: {type: string, format: uuid}
                 accessCode: {type: string, minLength: 1, writeOnly: true, description: 改 daemonId 时必填；面板只转交给 daemon，不落库}
                 disabled: {type: boolean}
+                note: {type: [string, 'null'], maxLength: 2000, description: 备注，给工作人员看；null 或空串清空}
               required: [version]
               additionalProperties: false
       responses:
@@ -4100,6 +4101,9 @@ components:
             additionalProperties: false
           disabledAt: {type: [string, 'null'], format: date-time, description: 停用时间}
           modelId: {type: [string, 'null']}
+          firmware: {type: [string, 'null'], description: 打印机上报的固件版本；没报过时为 null}
+          note: {type: [string, 'null'], description: 工作人员写的备注}
+          createdAt: {type: string, format: date-time, description: 添加时间}
           bedType: {type: [string, 'null']}
           storage:
             type: array
@@ -4129,7 +4133,7 @@ components:
             items: {$ref: '#/components/schemas/ControlSpec'}
           accessCodeSetAt: {type: [string, 'null'], format: date-time, description: 访问码最近一次交给 daemon 并确认的时间；访问码本身面板不存、永远不返回}
           version: {type: integer}
-        required: [brand, serial, host, daemon, storage, attention, controls, accessCodeSetAt, version]
+        required: [brand, serial, host, daemon, firmware, note, createdAt, storage, attention, controls, accessCodeSetAt, version]
     DiscoveredPrinter:
       type: object
       properties:

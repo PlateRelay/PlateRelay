@@ -3407,6 +3407,14 @@ export const openapiDocument: Record<string, unknown> = {
                   },
                   "disabled": {
                     "type": "boolean"
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 2000,
+                    "description": "备注，给工作人员看；null 或空串清空"
                   }
                 },
                 "required": [
@@ -10105,6 +10113,25 @@ export const openapiDocument: Record<string, unknown> = {
                   "null"
                 ]
               },
+              "firmware": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "打印机上报的固件版本；没报过时为 null"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "工作人员写的备注"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "添加时间"
+              },
               "bedType": {
                 "type": [
                   "string",
@@ -10206,6 +10233,9 @@ export const openapiDocument: Record<string, unknown> = {
               "serial",
               "host",
               "daemon",
+              "firmware",
+              "note",
+              "createdAt",
               "storage",
               "attention",
               "controls",
