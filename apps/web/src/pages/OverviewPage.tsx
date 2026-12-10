@@ -1,13 +1,11 @@
-import { cardStatus } from "@platerelay/shared";
 import type { components } from "@platerelay/shared/api";
-import { ChevronRight, Clock, List, LogIn, Megaphone, Upload, X } from "lucide-react";
+import { ChevronRight, LogIn, Megaphone, Upload, X } from "lucide-react";
 import { type DragEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useLocation, useNavigate } from "react-router";
-import { PrinterGlyph } from "@/components/icons/PrinterGlyph";
 import { NotificationButton } from "@/components/NotificationButton";
 import { PageHeader } from "@/components/PageHeader";
-import { PrinterCard } from "@/components/printer/PrinterCard";
+import { PrinterSection, QueueCard, SUMMARY_CARD } from "@/components/overview/OverviewParts";
 import { api } from "@/lib/api";
 import { can, useSession } from "@/lib/session";
 import { formatDayTime, formatDuration } from "@/lib/time";
@@ -26,8 +24,6 @@ type OrderSummary = components["schemas"]["OrderSummary"];
 
 const REFRESH_MS = 10_000;
 const SUBMIT = "order:submit";
-/* How many printer cards show before "show all". */
-const FIRST_CARDS = { desktop: 6, phone: 4 };
 
 export function OverviewPage() {
   const { t } = useTranslation();
@@ -51,7 +47,7 @@ export function OverviewPage() {
         <QueueCard overview={overview.data} row={!member && desktop} />
         {submitter && desktop && <SubmitTile />}
       </div>
-      <Printers printers={overview.data?.printers} failed={overview.failed} desktop={desktop} />
+      <PrinterSection printers={overview.data?.printers} failed={overview.failed} desktop={desktop} />
     </div>
   );
 }
@@ -115,7 +111,7 @@ function AnnouncementBanner({ member }: { member: boolean }) {
   );
 }
 
-const CARD = "flex min-w-0 flex-col gap-3 rounded-2xl bg-card pt-3.5 pr-3.5 pb-4 pl-4 shadow-[inset_0_0_0_1px_var(--border)]";
+const CARD = SUMMARY_CARD;
 
 /* Which of the viewer's orders the card leads with: ready to collect first, then printing, then waiting. */
 const GROUPS = [
@@ -192,44 +188,6 @@ function orderDetail(order: OrderSummary, t: ReturnType<typeof useTranslation>["
   }
 }
 
-function waitText(wait: { minSeconds: number; maxSeconds: number }, t: ReturnType<typeof useTranslation>["t"]): string {
-  const { minSeconds, maxSeconds } = wait;
-  if (maxSeconds < 3600) return t("overview.waitMinutes", { min: Math.max(1, Math.round(minSeconds / 60)), max: Math.max(1, Math.round(maxSeconds / 60)) });
-  const min = Math.max(1, Math.floor(minSeconds / 3600));
-  const max = Math.max(min, Math.ceil(maxSeconds / 3600));
-  return min === max ? t("overview.waitAbout", { value: formatDuration(maxSeconds) }) : t("overview.waitHours", { min, max });
-}
-
-function QueueCard({ overview, row }: { overview: components["schemas"]["Overview"] | undefined; row: boolean }) {
-  const { t } = useTranslation();
-  const available = overview?.printers.filter((p) => cardStatus(p) === "AVAILABLE").length;
-  const line = "flex items-center gap-2 text-sm font-medium whitespace-nowrap text-foreground-2";
-  const icon = "size-4 flex-none text-muted-foreground";
-  return (
-    <section className={CARD} aria-busy={!overview}>
-      <span className="text-sm/[22px] font-semibold">{t("overview.queue")}</span>
-      {overview && (
-        <span className={cn("flex", row ? "flex-row flex-wrap gap-x-8 gap-y-1.5" : "flex-col gap-1.5")}>
-          <span className={line}>
-            <PrinterGlyph className={icon} aria-hidden />
-            {t("overview.available", { count: available })}
-          </span>
-          <span className={line}>
-            <List className={icon} aria-hidden />
-            {t("overview.waiting", { count: overview.queue.waiting })}
-          </span>
-          {overview.queue.wait && (
-            <span className={line}>
-              <Clock className={icon} aria-hidden />
-              {waitText(overview.queue.wait, t)}
-            </span>
-          )}
-        </span>
-      )}
-    </section>
-  );
-}
-
 /* Dropping a file here opens the submit page with it; clicking just opens the submit page. */
 function SubmitTile() {
   const { t } = useTranslation();
@@ -256,36 +214,5 @@ function SubmitTile() {
       <span className="text-sm/[22px] font-semibold">{t("overview.submitFile")}</span>
       <span className="text-[13px]/[18px] text-muted-foreground">{t("overview.submitHint")}</span>
     </Link>
-  );
-}
-
-function Printers({ printers, failed, desktop }: { printers: components["schemas"]["PrinterCard"][] | undefined; failed: boolean; desktop: boolean }) {
-  const { t } = useTranslation();
-  const [all, setAll] = useState(false);
-  const first = desktop ? FIRST_CARDS.desktop : FIRST_CARDS.phone;
-  const shown = printers && !all ? printers.slice(0, first) : printers;
-  return (
-    <section className="flex flex-col gap-2.5" aria-busy={!printers}>
-      <div className="flex items-baseline justify-between px-1">
-        <h2 className="m-0 text-sm/[22px] font-semibold text-muted-foreground">{t("overview.printers")}</h2>
-        {printers && <span className="text-[13px] text-muted-foreground">{printers.length}</span>}
-      </div>
-      {failed && !printers && <p className="text-sm text-muted-foreground">{t("overview.loadFailed")}</p>}
-      {printers?.length === 0 && <p className="text-sm text-muted-foreground">{t("overview.noPrinters")}</p>}
-      <div className={cn("grid items-start", desktop ? "grid-cols-3 gap-4" : "grid-cols-1 gap-2.5")}>
-        {shown?.map((p) => (
-          <PrinterCard key={p.id} printer={p} />
-        ))}
-      </div>
-      {printers && printers.length > first && (
-        <button
-          type="button"
-          onClick={() => setAll((a) => !a)}
-          className="inline-flex h-11 items-center self-center rounded-full px-[18px] text-sm font-semibold shadow-[inset_0_0_0_1px_var(--border)]"
-        >
-          {all ? t("overview.showLess") : desktop ? t("overview.showAll", { count: printers.length }) : t("overview.showAllShort", { count: printers.length })}
-        </button>
-      )}
-    </section>
   );
 }

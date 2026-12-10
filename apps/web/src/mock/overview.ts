@@ -183,3 +183,12 @@ export const ANNOUNCEMENT: components["schemas"]["Announcement"] = {
   updatedAt: ago(120),
   version: 1,
 };
+
+/* The console's to-do list, oldest problem first within each kind, as on the canvas. */
+export const TODO: components["schemas"]["TodoItem"][] = [
+  { kind: "ATTENTION", since: ago(8), orderId: id(31), orderNumber: 31, printerId: id(102), printerName: "H2D-01", data: {} },
+  { kind: "CLEAR_BED", since: ago(35), orderId: id(38), orderNumber: 38, printerId: id(105), printerName: "X2D-02", data: {} },
+  { kind: "UNCLAIMED", since: ago(26 * 60), orderId: id(27), orderNumber: 27, printerId: null, printerName: null, data: {} },
+  { kind: "STORE", since: ago(12), orderId: id(40), orderNumber: 40, printerId: id(110), printerName: "P1S-05", data: {} },
+  { kind: "LOW_FILAMENT", since: ago(5), orderId: null, orderNumber: null, printerId: id(104), printerName: "P1S-05", data: {} },
+];

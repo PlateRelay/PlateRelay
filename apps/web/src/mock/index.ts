@@ -1,7 +1,7 @@
 import { ROLE_PERMISSIONS, type Role } from "@platerelay/shared";
 import type { components } from "@platerelay/shared/api";
 import type { ApiClient } from "@platerelay/shared/api";
-import { ANNOUNCEMENT, MY_ORDERS, OVERVIEW_PRINTERS } from "./overview";
+import { ANNOUNCEMENT, MY_ORDERS, OVERVIEW_PRINTERS, TODO } from "./overview";
 
 /*
  * Development data in the contract's shapes, served in place of the panel when started with VITE_MOCK=1.
@@ -54,7 +54,11 @@ const HANDLERS: Record<string, Handler> = {
     const staff = role === "STAFF" || role === "ADMIN";
     const overview: components["schemas"]["Overview"] = {
       printers: OVERVIEW_PRINTERS.map((p) => ({ ...p, openable: staff })),
-      queue: { waiting: 14, wait: { minSeconds: 3600, maxSeconds: 7200 }, ...(staff ? { pendingReview: 3 } : {}) },
+      queue: {
+        waiting: 14,
+        wait: { minSeconds: 3600, maxSeconds: 7200 },
+        ...(staff ? { pendingReview: 3, pendingReviewSince: new Date(Date.now() - 18 * 60_000).toISOString(), pendingRevisions: 1 } : {}),
+      },
     };
     return json(overview);
   },
@@ -68,6 +72,10 @@ const HANDLERS: Record<string, Handler> = {
     const statuses = url.searchParams.get("status")?.split(",");
     const items = statuses ? MY_ORDERS.filter((o) => statuses.includes(o.status)) : MY_ORDERS;
     return json({ items, nextCursor: null });
+  },
+  "GET /todo": () => {
+    const role = who();
+    return role === "STAFF" || role === "ADMIN" ? json(TODO) : problem(403, "forbidden");
   },
   "GET /notifications": () => (who() ? json({ items: [], nextCursor: null }) : problem(401, "unauthenticated")),
 };

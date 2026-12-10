@@ -36,7 +36,7 @@ const router = createBrowserRouter([
     path: "/console",
     lazy: async () => ({ Component: (await import("@/shells/ConsoleShell")).ConsoleShell }),
     children: [
-      { index: true, ...consolePage("overview") },
+      { index: true, lazy: async () => ({ Component: (await import("@/pages/console/ConsoleOverviewPage")).ConsoleOverviewPage }) },
       { path: "more", lazy: async () => ({ Component: (await import("@/pages/console/MorePage")).MorePage }) },
       { path: "todo", ...consolePage("todo") },
       { path: "review/*", ...consolePage("review") },
