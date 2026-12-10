@@ -152,7 +152,7 @@ export const en: Messages = {
     clearMaintenance: "End maintenance",
     delete: "Delete",
     clearSelection: "Clear selection",
-    busyHint: "Some selected printers are printing; they cannot be set to maintenance or deleted",
+    busyHint: "Some selected printers are printing; they cannot be deleted",
     deleteTitle: "Delete {{count}} printers?",
     maintenanceTitle: "Set {{count}} printers to maintenance",
     maintenanceReason: "Reason",

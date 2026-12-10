@@ -23,7 +23,7 @@ type State = Printer["state"];
 
 /*
  * Every printer as a table (cards on phones), filtered by state. Administrators can select printers
- * to set or end maintenance or delete them; a running job blocks maintenance and deleting.
+ * to set or end maintenance or delete them; a running job blocks only deleting.
  */
 
 const REFRESH_MS = 10_000;
@@ -266,8 +266,8 @@ function PhoneList({ rows }: { rows: Printer[] }) {
 }
 
 /*
- * Actions on the selected printers, one request per printer. A running job greys out maintenance and
- * deleting; ending maintenance needs at least one selected printer in maintenance.
+ * Actions on the selected printers, one request per printer. Maintenance does not touch a running job,
+ * so only deleting is greyed out while one prints; ending maintenance needs a selected printer in maintenance.
  */
 function SelectionBar({
   printers,
@@ -315,7 +315,7 @@ function SelectionBar({
       <div className="flex h-[34px] items-center gap-2">
         <span className="pr-2 pl-3.5 text-sm font-semibold">{t("printers.selected", { count: printers.length })}</span>
         {canMaintain && (
-          <Button variant="quiet" disabled={busy || busyWith} title={busy ? t("printers.busyHint") : undefined} onClick={() => setDialog("maintenance")}>
+          <Button variant="quiet" disabled={busyWith} onClick={() => setDialog("maintenance")}>
             {t("printers.setMaintenance")}
           </Button>
         )}

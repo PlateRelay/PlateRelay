@@ -233,17 +233,18 @@ function HeaderActions({
     if (printer.job?.outcome === "FINISHED" && printer.job.orderId && can(me, P.store)) buttons.push(<Button key="store" variant="ink" onClick={() => onOpen("store")}>{t("printerDetail.actions.store")}</Button>);
     else buttons.push(<Button key="cleared" variant="ink" onClick={() => onOpen("cleared")}>{t("printerDetail.actions.cleared")}</Button>);
   }
-  if (can(me, P.maintain) && !attention) {
+  /* Maintenance is a marker of its own: it can be set or ended in any state and leaves a running job alone. */
+  if (can(me, P.maintain)) {
     buttons.push(
       printer.maintenance ? (
         <Button key="m" variant="quiet" onClick={onClearMaintenance}>
           {t("printerDetail.actions.clearMaintenance")}
         </Button>
-      ) : !job ? (
+      ) : (
         <Button key="m" variant="quiet" onClick={onMaintenance}>
           {t("printerDetail.actions.setMaintenance")}
         </Button>
-      ) : null,
+      ),
     );
   }
   return <>{buttons}</>;

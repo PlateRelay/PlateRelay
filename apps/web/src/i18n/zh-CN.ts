@@ -151,7 +151,7 @@ export const zhCN = {
     clearMaintenance: "结束维护",
     delete: "删除",
     clearSelection: "取消选择",
-    busyHint: "选中的打印机里有正在打印的，不能设为维护或删除",
+    busyHint: "选中的打印机里有正在打印的，不能删除",
     deleteTitle: "删除 {{count}} 台打印机？",
     maintenanceTitle: "{{count}} 台打印机设为维护",
     maintenanceReason: "原因",
