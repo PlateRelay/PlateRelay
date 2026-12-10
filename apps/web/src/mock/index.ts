@@ -2,7 +2,7 @@ import { ROLE_PERMISSIONS, type Role } from "@platerelay/shared";
 import type { components } from "@platerelay/shared/api";
 import type { ApiClient } from "@platerelay/shared/api";
 import { ANNOUNCEMENT, MY_ORDERS, TODO } from "./overview";
-import { cardsOf, PRINTERS } from "./printers";
+import { cardsOf, eventsOf, jobById, jobsOf, PRINTERS } from "./printers";
 
 /*
  * Development data in the contract's shapes, served in place of the panel when started with VITE_MOCK=1.
@@ -81,6 +81,23 @@ const HANDLERS: Record<string, Handler> = {
   "GET /notifications": () => (who() ? json({ items: [], nextCursor: null }) : problem(401, "unauthenticated")),
   "GET /printers": () => (staffOnly() ?? json(PRINTERS)),
   "GET /printers/:printerId": (_req, _url, { printerId }) => staffOnly() ?? withPrinter(printerId, (p) => json(p)),
+  "GET /printers/:printerId/jobs": (_req, _url, { printerId }) => staffOnly() ?? withPrinter(printerId, (p) => json({ items: jobsOf(p), nextCursor: null })),
+  "GET /printers/:printerId/events": (_req, _url, { printerId }) => staffOnly() ?? withPrinter(printerId, (p) => json({ items: eventsOf(p), nextCursor: null })),
+  "GET /jobs/:jobId": (_req, _url, { jobId }) => {
+    const job = jobById(jobId);
+    return staffOnly() ?? (job ? json(job) : problem(404, "not_found"));
+  },
+  "POST /printers/:printerId/control": async (req, _url, { printerId }) =>
+    staffOnly() ??
+    withPrinter(printerId, async (p) => {
+      const { action, args } = (await req.json()) as { action: string; args: Record<string, unknown> };
+      if (action === "light") p.controlState.light = !!args.on;
+      if (action === "set_speed" && typeof args.level === "string") p.controlState.speed = args.level as typeof p.controlState.speed;
+      if (action === "pause" && p.job) p.job.phase = "PAUSED";
+      if (action === "resume" && p.job) p.job.phase = "PRINTING";
+      p.version += 1;
+      return json({ commandId: crypto.randomUUID(), printerId: p.id }, 202);
+    }),
   "PATCH /printers/:printerId": async (req, _url, { printerId }) =>
     staffOnly() ??
     withPrinter(printerId, async (p) => {

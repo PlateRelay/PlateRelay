@@ -31,6 +31,27 @@ export function formatDayTime(at: string): string {
   return `${d.getMonth() + 1}/${d.getDate()} ${formatClock(at)}`;
 }
 
+/**
+ * When something happened, as short as the date allows: "13:52" today, "昨天 17:05", "周二 16:40" within
+ * the week, otherwise "11/16 18:30". `words` supplies the wording for the current language.
+ */
+export function formatWhen(
+  at: string,
+  now: number,
+  locale: string,
+  words: { yesterday: (time: string) => string; weekday: (day: string, time: string) => string; date: (month: number, date: number, time: string) => string },
+): string {
+  const d = new Date(at);
+  const time = formatClock(at);
+  const startOfToday = new Date(now);
+  startOfToday.setHours(0, 0, 0, 0);
+  const days = Math.floor((startOfToday.getTime() - new Date(d).setHours(0, 0, 0, 0)) / 86_400_000);
+  if (days <= 0) return time;
+  if (days === 1) return words.yesterday(time);
+  if (days < 7) return words.weekday(new Intl.DateTimeFormat(locale, { weekday: "short" }).format(d), time);
+  return words.date(d.getMonth() + 1, d.getDate(), time);
+}
+
 /** Whole minutes from `since` to `now`, never negative. */
 export function minutesSince(since: string, now: number): number {
   return Math.max(0, Math.floor((now - Date.parse(since)) / 60_000));
