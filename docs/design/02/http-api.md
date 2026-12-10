@@ -69,48 +69,13 @@
 
 | 类型 | 错误码 | 运行日志级别 |
 | --- | --- | --- |
-| 输入错误 | `bad_request` `validation_failed` `unsupported_file` `payload_too_large` `captcha_required` `idempotency_key_required` `bad_credentials` `username_taken` `bad_public_key` `pickup_code_invalid` | 只在请求摘要里 |
+| 输入错误 | `bad_request` `validation_failed` `unsupported_file` `payload_too_large` `captcha_required` `idempotency_key_required` `bad_credentials` `username_taken` `bad_public_key` `pickup_code_invalid` `not_found` | 只在请求摘要里 |
 | 业务冲突 | `state_conflict` `job_mismatch` `version_conflict` `idempotency_key_reused` `idempotency_in_progress` `printer_not_available` `file_expired` `model_not_supported` `queue_limit_reached` `revision_limit_reached` `order_dispatched` `order_started` `reprint_not_allowed` `skip_all_parts` `rule_violation` `camera_limit` `already_enrolled` `key_changed` `bed_type_mismatch` `mapping_blocked` `mapping_reason_required` | info |
 | 认证与权限 | `unauthenticated` `forbidden` `origin_rejected` `rate_limited` `bad_enrollment_token` | `origin_rejected` 为 warn，其余 info |
-| 依赖不可用 | `printer_unreachable` `stream_unavailable` `storage_full` `maintenance` `parse_busy` | warn |
+| 依赖不可用 | `printer_unreachable` `stream_unavailable` `storage_full` `maintenance` `parse_busy` `upstream_unavailable` | warn |
 | 内部缺陷 | `internal` | error，带堆栈 |
 
-下表是迁入 openapi 前的过渡清单，迁完删除；以后新增错误码只改 openapi。
-
-| HTTP | `code` | 什么时候 |
-| --- | --- | --- |
-| 400 | `bad_request` | 请求格式不对、JSON 解析失败 |
-| 401 | `unauthenticated` | 需要登录 |
-| 403 | `forbidden` | 看得到但没权限做（API-PERM-05） |
-| 403 | `origin_rejected` | CSRF 检查没过（API-AUTH-02） |
-| 404 | `not_found` | 不存在或看不到 |
-| 409 | `state_conflict` | 预期状态对不上（API-CONC-02），`params.current` 是当前状态 |
-| 409 | `job_mismatch` | 停止、跳过零件带的 `expectedJobId` 或预期设备 `expectedRunIdentity` 不匹配当前运行；外部停止也必须绑定运行身份（API-CONC-02） |
-| 409 | `version_conflict` | 版本号对不上（API-CONC-01），`params.currentVersion` |
-| 409 | `idempotency_key_reused` | 同一幂等键的目标/语义参数/内容指纹不同（API-IDEM-04） |
-| 409 | `idempotency_in_progress` | 同一个幂等键的上一个请求还没处理完 |
-| 409 | `printer_unreachable` | 打印机的 daemon 不在线，命令发不出去 |
-| 409 | `printer_not_available` | 打印机不是可用（工作、异常、待清板）或已停用，不能派单（R-DSP-15，Q233、Q396），`params.state`、`params.reasons`（异常原因列表），停用时 `params.state` 为 `DISABLED` |
-| 409 | `stream_unavailable` | 拿不到实况：机型不支持或断流，前端改看抓拍（API-CAM-02） |
-| 409 | `camera_limit` | 观看人数到了上限（R-CAM-07、API-CAM-02） |
-| 410 | `file_expired` | 文件已过保留期被删（R-PRT-10、R-FIL-01） |
-| 413 | `payload_too_large` | 上传超过上限 |
-| 415 | `unsupported_file` | 不是 `.gcode.3mf`（R-SUB-01） |
-| 422 | `validation_failed` | 参数校验失败，带 `errors` |
-| 422 | `captcha_required` | 这次请求需要先过人机验证（R-ACC-02–04；上传见 R-SUB-13） |
-| 422 | `model_not_supported` | 机型或喷嘴和开放的打印机都对不上（R-SUB-05） |
-| 422 | `queue_limit_reached` | 超过排队上限，整次拒绝（R-SUB-08） |
-| 422 | `revision_limit_reached` | 修改次数用完（R-VER-09） |
-| 422 | `order_dispatched` | 订单已派单，不能修改或取消，请操作员先停止（R-VER-04、R-CAN-03） |
-| 422 | `order_started` | 订单已经开始打印或之后，不能修改或取消（R-VER-08、R-CAN-04），`params.current` 是当前状态 |
-| 422 | `reprint_not_allowed` | 只有失败、待入库且符合 R-PRT-09、R-PRT-10 的订单能由操作员、管理员重打；过期文件、已标不重打等拒绝，不再有 v1 归档阻止原因（Q518） |
-| 422 | `skip_all_parts` | 申请者的请求与已确认跳过及已受理未确认意图合计将全跳，须原子检查；有停止权限者按对应停止/全跳规则处理 |
-| 422 | `rule_violation` | 其他违反业务规则、前端不需要单独文案的情况，`detail` 写明是哪条限制 |
-| 428 | `idempotency_key_required` | 写请求没带幂等键 |
-| 429 | `rate_limited` | 限频，带 `Retry-After` |
-| 500 | `internal` | 服务端错误，只带 `requestId` |
-| 507 | `storage_full` | 存储后端空间不足，写不进去（Q544）。写入失败时删掉临时文件；响应不带路径、剩余空间等服务器细节 |
-| 503 | `maintenance` | 正在升级迁移 |
+每个码的 HTTP 状态和适用情况写在 openapi 的 `ProblemCode` 说明里；每个操作用 `x-error-codes` 列出自己可能返回的码，`bad_request`、`maintenance`、`internal` 任何操作都可能返回，不逐个列。登录、权限、来源检查、幂等、参数校验、对象不存在这几类码由契约检查按操作的权限、方法、请求体、路径参数和幂等键自动核对，漏列会让 CI 失败。
 
 新增错误码不算破坏兼容；改已有错误码的含义算。
 

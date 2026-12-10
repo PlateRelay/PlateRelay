@@ -9,6 +9,9 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const problems = [];
 
 const document = parseYaml(await readFile(join(root, "schema", "openapi.yaml"), "utf8"));
+const problemCodes = new Set(document.components.schemas.ProblemCode.enum);
+const ALWAYS = new Set(["bad_request", "maintenance", "internal"]);
+const IDEMPOTENCY = ["idempotency_key_required", "idempotency_key_reused", "idempotency_in_progress"];
 const seen = new Map();
 for (const [path, item] of Object.entries(document.paths)) {
   for (const method of ["get", "post", "put", "patch", "delete"]) {
@@ -21,6 +24,29 @@ for (const [path, item] of Object.entries(document.paths)) {
     const permission = operation["x-permission"];
     const list = Array.isArray(permission) ? permission : [permission];
     if (list.length === 0 || list.some((p) => typeof p !== "string" || p === "")) problems.push(`${where}：没有声明 x-permission`);
+
+    // 每个接口列出可能返回的错误码；能从接口形状推出来的码必须列上，免得前端漏处理。
+    const codes = operation["x-error-codes"];
+    if (!Array.isArray(codes)) {
+      problems.push(`${where}：没有声明 x-error-codes`);
+      continue;
+    }
+    const listed = new Set(codes);
+    if (listed.size !== codes.length) problems.push(`${where}：x-error-codes 有重复`);
+    for (const code of codes) {
+      if (!problemCodes.has(code)) problems.push(`${where}：x-error-codes 里的 ${code} 不在 ProblemCode 里`);
+      if (ALWAYS.has(code)) problems.push(`${where}：${code} 任何接口都可能返回，不用列`);
+    }
+    const expect = (code, why) => {
+      if (!listed.has(code)) problems.push(`${where}：${why}，x-error-codes 要有 ${code}`);
+    };
+    if (!list.includes("public")) expect("unauthenticated", "要登录或按访客可见性放行");
+    if (list.some((p) => p !== "public" && p !== "authenticated")) expect("forbidden", "要权限");
+    if (method !== "get") expect("origin_rejected", "写请求要过来源检查");
+    if (operation.requestBody) expect("validation_failed", "有请求体");
+    if (path.includes("{")) expect("not_found", "路径里有对象 ID");
+    const idempotent = (operation.parameters ?? []).some((p) => p.$ref === "#/components/parameters/IdempotencyKey");
+    if (idempotent) for (const code of IDEMPOTENCY) expect(code, "带幂等键");
   }
 }
 
