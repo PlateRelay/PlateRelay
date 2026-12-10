@@ -28,6 +28,18 @@ const TODO_SHOWN = 3;
 const REVIEW = "order:review";
 const MANAGE_PRINTERS = "printer:manage";
 
+/* Dot colour of a to-do: red when something is wrong, amber when a person has a step to take, grey otherwise. */
+const TODO_DOT: Record<TodoItem["kind"], string> = {
+  ATTENTION: "bg-status-alert-dot",
+  UNKNOWN_OUTCOME: "bg-status-alert-dot",
+  START_UNCONFIRMED: "bg-status-alert-dot",
+  CLEAR_BED: "bg-status-wait-dot",
+  STORE: "bg-status-wait-dot",
+  PAUSED_TOO_LONG: "bg-status-wait-dot",
+  LOW_FILAMENT: "bg-status-wait-dot",
+  UNCLAIMED: "bg-status-idle-dot",
+};
+
 export function ConsoleOverviewPage() {
   const { t } = useTranslation();
   const desktop = useMedia(DESKTOP);
@@ -99,7 +111,7 @@ function TodoCard({ items, printers }: { items: TodoItem[] | undefined; printers
       <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
         {items.slice(0, TODO_SHOWN).map((item, i) => (
           <li key={`${item.kind}-${item.printerId ?? item.orderId ?? i}`} className="flex min-w-0 items-center gap-2.5 text-sm/5">
-            <i className="size-2 flex-none rounded-full bg-status-idle-dot" />
+            <i className={cn("size-2 flex-none rounded-full", TODO_DOT[item.kind])} />
             <span className="flex-none font-mono text-[13px] font-semibold">{item.printerName ?? (item.orderNumber != null ? orderNo(item.orderNumber) : "")}</span>
             <span className="min-w-0 flex-1 truncate text-foreground-2">{todoText(item, printers, t)}</span>
             <span className="flex-none text-xs text-muted-foreground">{age(item.since)}</span>
