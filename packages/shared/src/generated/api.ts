@@ -5518,12 +5518,22 @@ export interface operations {
                         items: {
                             /** Format: uuid */
                             id: string;
-                            /** @enum {string} */
-                            kind: "PAUSED" | "RESUMED" | "ERROR" | "HMS" | "CONNECTION_DOWN" | "CONNECTION_UP" | "REFILL";
+                            /**
+                             * @description data 按种类带：
+                             *     JOB_STARTED、JOB_ENDED：fileName、orderNumber（无订单为 null）；JOB_ENDED 另带 outcome（FINISHED、FAILED，未知为 null）。
+                             *     PAUSED：reason（USER、ERROR、RUNOUT）；ERROR、HMS、ERROR_CLEARED：vendorCode、message。
+                             *     CONNECTION_UP：downSeconds（断开了多久）；REFILL：tray（料位标签）。
+                             *     SETTING_CHANGED：setting（如 nozzle1、bed、speed、light、fan.part）、from、to。
+                             *     MAINTENANCE_SET：reason；ATTENTION_RELEASED：reason（解除时填写的原因）。
+                             * @enum {string}
+                             */
+                            kind: "JOB_STARTED" | "JOB_ENDED" | "PAUSED" | "RESUMED" | "ERROR" | "HMS" | "ERROR_CLEARED" | "CONNECTION_DOWN" | "CONNECTION_UP" | "REFILL" | "SETTING_CHANGED" | "BED_CLEARED" | "MAINTENANCE_SET" | "MAINTENANCE_CLEARED" | "ATTENTION_RELEASED";
                             /** Format: date-time */
                             at: string;
                             /** Format: uuid */
                             jobId: string | null;
+                            /** @description 谁做的；设备上报和系统动作为 null */
+                            actor: components["schemas"]["Person"] | null;
                             data: Record<string, never>;
                         }[];
                         nextCursor: string | null;

@@ -4382,14 +4382,23 @@ export const openapiDocument: Record<string, unknown> = {
                           "kind": {
                             "type": "string",
                             "enum": [
+                              "JOB_STARTED",
+                              "JOB_ENDED",
                               "PAUSED",
                               "RESUMED",
                               "ERROR",
                               "HMS",
+                              "ERROR_CLEARED",
                               "CONNECTION_DOWN",
                               "CONNECTION_UP",
-                              "REFILL"
-                            ]
+                              "REFILL",
+                              "SETTING_CHANGED",
+                              "BED_CLEARED",
+                              "MAINTENANCE_SET",
+                              "MAINTENANCE_CLEARED",
+                              "ATTENTION_RELEASED"
+                            ],
+                            "description": "data 按种类带：\nJOB_STARTED、JOB_ENDED：fileName、orderNumber（无订单为 null）；JOB_ENDED 另带 outcome（FINISHED、FAILED，未知为 null）。\nPAUSED：reason（USER、ERROR、RUNOUT）；ERROR、HMS、ERROR_CLEARED：vendorCode、message。\nCONNECTION_UP：downSeconds（断开了多久）；REFILL：tray（料位标签）。\nSETTING_CHANGED：setting（如 nozzle1、bed、speed、light、fan.part）、from、to。\nMAINTENANCE_SET：reason；ATTENTION_RELEASED：reason（解除时填写的原因）。"
                           },
                           "at": {
                             "type": "string",
@@ -4402,6 +4411,17 @@ export const openapiDocument: Record<string, unknown> = {
                             ],
                             "format": "uuid"
                           },
+                          "actor": {
+                            "description": "谁做的；设备上报和系统动作为 null",
+                            "oneOf": [
+                              {
+                                "$ref": "#/components/schemas/Person"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
                           "data": {
                             "type": "object"
                           }
@@ -4411,6 +4431,7 @@ export const openapiDocument: Record<string, unknown> = {
                           "kind",
                           "at",
                           "jobId",
+                          "actor",
                           "data"
                         ],
                         "additionalProperties": false
