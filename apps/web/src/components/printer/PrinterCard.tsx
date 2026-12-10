@@ -83,7 +83,8 @@ export function PrinterCard({ printer, onWatchLive }: { printer: PrinterCardData
 
 function CameraTile({ printer, offline, onWatchLive }: { printer: PrinterCardData; offline: boolean; onWatchLive?: (printer: PrinterCardData) => void }) {
   const { t } = useTranslation();
-  const [broken, setBroken] = useState<string | null>(null);
+  /* The snapshot URL that has loaded; until then (or if it fails) the dark tile shows through. */
+  const [loaded, setLoaded] = useState<string | null>(null);
   const shotAt = printer.camera.snapshotAt;
   const hasCamera = printer.camera.stream !== "none" && !offline;
 
@@ -93,7 +94,7 @@ function CameraTile({ printer, offline, onWatchLive }: { printer: PrinterCardDat
       <div
         role="img"
         aria-label={t("printer.noCamera", { name: printer.name })}
-        className="relative grid aspect-[4/3] w-full place-items-center self-center overflow-hidden rounded-xl bg-muted px-1 pt-1.5 text-placeholder @max-[327px]:aspect-video"
+        className="relative grid aspect-[4/3] w-full place-items-center self-center overflow-hidden rounded-[12px] bg-muted px-1 pt-1.5 text-placeholder @max-[327px]:aspect-video"
       >
         {open ? <OpenPrinter /> : <EnclosedPrinter />}
         <CameraOff className="absolute right-2 bottom-[7px] size-3.5" />
@@ -106,9 +107,9 @@ function CameraTile({ printer, offline, onWatchLive }: { printer: PrinterCardDat
     <div
       role="img"
       aria-label={t("printer.camera", { name: printer.name })}
-      className="group relative aspect-[4/3] w-full self-center overflow-hidden rounded-xl bg-gradient-to-b from-neutral-700 to-neutral-950 @max-[327px]:aspect-video"
+      className="group relative aspect-[4/3] w-full self-center overflow-hidden rounded-[12px] bg-gradient-to-b from-neutral-700 to-neutral-950 @max-[327px]:aspect-video"
     >
-      {src && broken !== src && <img src={src} alt="" className="absolute inset-0 size-full object-cover" onError={() => setBroken(src)} />}
+      {src && <img src={src} alt="" className={cn("absolute inset-0 size-full object-cover", loaded !== src && "invisible")} onLoad={() => setLoaded(src)} />}
       {shotAt && (
         <span
           aria-label={t("printer.capturedAt", { time: formatClock(shotAt, true) })}

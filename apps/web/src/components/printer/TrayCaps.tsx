@@ -89,7 +89,7 @@ export function TrayCaps({ trays }: { trays: Tray[] }) {
               title={cap.title}
               style={{ width: cap.width }}
               className={cn(
-                "relative box-border inline-flex h-[26px] flex-none items-start justify-center gap-[3px] overflow-hidden rounded-md pt-[5px]",
+                "relative box-border inline-flex h-[26px] flex-none items-start justify-center gap-[3px] overflow-hidden rounded-[6px] pt-[5px]",
                 cap.external ? "border border-dashed border-faint bg-transparent" : "border border-border-strong bg-muted",
                 cap.runout && "border-[1.5px] border-solid border-status-alert-dot",
               )}

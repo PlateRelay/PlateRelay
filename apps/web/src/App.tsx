@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
 import { loadSession } from "@/lib/session";
 import { NotBuilt } from "@/pages/NotBuilt";
+import { OverviewPage } from "@/pages/OverviewPage";
 import { ApplicantShell } from "@/shells/ApplicantShell";
 import { RequireSignIn } from "@/shells/RequireSignIn";
 
@@ -18,7 +19,7 @@ const router = createBrowserRouter([
   {
     element: <ApplicantShell />,
     children: [
-      { index: true, element: <NotBuilt page="overview" /> },
+      { index: true, element: <OverviewPage /> },
       {
         element: <RequireSignIn />,
         children: [

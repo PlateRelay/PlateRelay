@@ -1,6 +1,7 @@
 import { ROLE_PERMISSIONS, type Role } from "@platerelay/shared";
 import type { components } from "@platerelay/shared/api";
 import type { ApiClient } from "@platerelay/shared/api";
+import { ANNOUNCEMENT, MY_ORDERS, OVERVIEW_PRINTERS } from "./overview";
 
 /*
  * Development data in the contract's shapes, served in place of the panel when started with VITE_MOCK=1.
@@ -47,7 +48,31 @@ const HANDLERS: Record<string, Handler> = {
     localStorage.setItem(AS_KEY, "guest");
     return new Response(null, { status: 204 });
   },
+  "GET /overview": () => {
+    const role = who();
+    /* What the panel leaves out for people without the right: nobody here may open printer details unless staff. */
+    const staff = role === "STAFF" || role === "ADMIN";
+    const overview: components["schemas"]["Overview"] = {
+      printers: OVERVIEW_PRINTERS.map((p) => ({ ...p, openable: staff })),
+      queue: { waiting: 14, wait: { minSeconds: 3600, maxSeconds: 7200 }, ...(staff ? { pendingReview: 3 } : {}) },
+    };
+    return json(overview);
+  },
+  "GET /announcement": () => json(dismissed ? { ...ANNOUNCEMENT, dismissed: true } : ANNOUNCEMENT),
+  [`PUT /announcement/${ANNOUNCEMENT.id}/dismiss`]: () => {
+    dismissed = true;
+    return new Response(null, { status: 204 });
+  },
+  "GET /orders/mine": (_req, url) => {
+    if (!who()) return problem(401, "unauthenticated");
+    const statuses = url.searchParams.get("status")?.split(",");
+    const items = statuses ? MY_ORDERS.filter((o) => statuses.includes(o.status)) : MY_ORDERS;
+    return json({ items, nextCursor: null });
+  },
+  "GET /notifications": () => (who() ? json({ items: [], nextCursor: null }) : problem(401, "unauthenticated")),
 };
+
+let dismissed = false;
 
 export function installMock(api: ApiClient, prefix: string) {
   api.use({

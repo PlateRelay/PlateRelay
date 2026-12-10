@@ -25,6 +25,12 @@ export function formatClock(at: number | string, withSeconds = false): string {
   return withSeconds ? `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` : `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
+/** "11/16 18:30": an absolute date and time, short. */
+export function formatDayTime(at: string): string {
+  const d = new Date(at);
+  return `${d.getMonth() + 1}/${d.getDate()} ${formatClock(at)}`;
+}
+
 /** Whole minutes from `since` to `now`, never negative. */
 export function minutesSince(since: string, now: number): number {
   return Math.max(0, Math.floor((now - Date.parse(since)) / 60_000));
