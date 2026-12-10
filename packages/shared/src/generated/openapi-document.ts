@@ -8837,6 +8837,13 @@ export const openapiDocument: Record<string, unknown> = {
               "remainingSeconds"
             ],
             "additionalProperties": false
+          },
+          "storageSlot": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "待取件时存放的格位，如 A-2-3；其他状态为 null"
           }
         },
         "required": [
@@ -10815,6 +10822,28 @@ export const openapiDocument: Record<string, unknown> = {
               "waiting": {
                 "type": "integer"
               },
+              "wait": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "新提交订单的预计等待区间；关闭「向用户显示预计等待时间」或资料不足无法估计时为 null",
+                "properties": {
+                  "minSeconds": {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  "maxSeconds": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "minSeconds",
+                  "maxSeconds"
+                ],
+                "additionalProperties": false
+              },
               "pendingReview": {
                 "type": "integer",
                 "description": "x-requires: order:review"
@@ -10829,7 +10858,8 @@ export const openapiDocument: Record<string, unknown> = {
               }
             },
             "required": [
-              "waiting"
+              "waiting",
+              "wait"
             ],
             "additionalProperties": false
           }

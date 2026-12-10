@@ -2482,6 +2482,8 @@ export interface components {
                 percent: number;
                 remainingSeconds: number | null;
             } | null;
+            /** @description 待取件时存放的格位，如 A-2-3；其他状态为 null */
+            storageSlot?: string | null;
         };
         OrderSummary: components["schemas"]["OrderSummaryFields"];
         TimelineNode: {
@@ -3004,6 +3006,11 @@ export interface components {
             printers: components["schemas"]["PrinterCard"][];
             queue: {
                 waiting: number;
+                /** @description 新提交订单的预计等待区间；关闭「向用户显示预计等待时间」或资料不足无法估计时为 null */
+                wait: {
+                    minSeconds: number;
+                    maxSeconds: number;
+                } | null;
                 /** @description x-requires: order:review */
                 pendingReview?: number;
                 /**
