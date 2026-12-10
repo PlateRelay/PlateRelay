@@ -71,7 +71,7 @@ export type CommandResultCode = ("unsupported_command" | "not_allowed_in_state" 
  * This interface was referenced by `DaemonProtocol`'s JSON-Schema
  * via the `definition` "Command".
  */
-export type Command = (JobStartCommand | JobStopCommand | JobSkipPartsCommand | ErrorResolveCommand | ControlCommand | RefreshCommand | StorageListCommand | CameraOpenCommand | CameraCloseCommand | SnapshotModeCommand | SnapshotNowCommand | TimelapseCollectCommand)
+export type Command = (JobStartCommand | JobStopCommand | JobSkipPartsCommand | ErrorResolveCommand | ControlCommand | TraySetCommand | RefreshCommand | StorageListCommand | CameraOpenCommand | CameraCloseCommand | SnapshotModeCommand | SnapshotNowCommand | TimelapseCollectCommand)
 export type SnapshotReason = ("FIRST_VIEWER" | "ERROR")
 /**
  * 打印机上的一个离散事件。面板靠事件推进状态，用快照对账。同一台打印机的事件按 seq 顺序处理。
@@ -444,6 +444,48 @@ action: string
 args: {
 
 }
+}
+/**
+ * 设置料位耗材（设定值命令）。RFID 料位或打印中正在使用的料位回 rejected（not_allowed_in_state）。
+ */
+export interface TraySetCommand {
+commandId: Uuid
+printerId: Uuid
+kind: "tray.set"
+recoveryGeneration: RecoveryGeneration
+/**
+ * RFC 3339 UTC 时间
+ */
+expiresAt: string
+params: TraySetParams
+}
+export interface TraySetParams {
+/**
+ * AMS 编号；外挂料 = -1
+ */
+unit: number
+slot: number
+filament: FilamentSpec
+}
+/**
+ * 与品牌无关的耗材描述；驱动换成本品牌的耗材编号，对不上时用该材料的通用预设
+ */
+export interface FilamentSpec {
+/**
+ * 如 Bambu；null = 通用
+ */
+brand: (string | null)
+/**
+ * 如 PLA、PETG
+ */
+material: string
+/**
+ * 如 Basic、HF、Matte
+ */
+subType: (string | null)
+colour: string
+nozzleTempMin: (number | null)
+nozzleTempMax: (number | null)
 }
 /**
  * 让打印机重新上报一次完整状态（只读）。

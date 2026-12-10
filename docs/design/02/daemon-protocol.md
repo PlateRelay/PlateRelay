@@ -258,6 +258,7 @@ daemon                                  面板
 | `job.skip_parts` | `{ jobRef, expectedRunIdentity, partIds }` | 60 秒 | 控制 | daemon 发送前核对目标运行，不一致回 `rejected`（`job_mismatch`）；发送不等于已跳过；仅固件确认后更新任务跳过列表 | F-SUB-07、R-SKP-02、R-JOB-06 |
 | `error.resolve` | `{ errorId, action, jobRef?, expectedRunIdentity? }` | 60 秒 | 控制；动作是“停止”时必须按 `job.stop` 携带和复核目标运行 | 报错消失或状态改变仍看固件，不等其物理完成才回发送结果 | R-PRT-14 |
 | `control` | `{ action, args }`，`action` 必须在静态命令清单（IF-ADP-02）；若动作是停止，必须改走带目标运行的 `job.stop` | 30 秒 | 按动作的 `category`：`light` `temperature` `fan` `speed` 是设定值，其余（`pause` `resume` `filament` `dry` `motion`）是控制 | 只追踪送达和一次发送，不等物理完成；设定值短暂保持用户目标值后显示真实上报（R-CMD-06） | R-PRT-15 |
+| `tray.set` | `{ unit, slot, filament: { brand, material, subType, colour, nozzleTempMin, nozzleTempMax } }`，耗材描述与品牌无关 | 30 秒 | 设定值 | 驱动换成本品牌耗材编号后一次发送；RFID 料位、空料位、在跑任务正在用的料位回 `rejected`（`not_allowed_in_state`）（IF-ADP-05、IF-ADP-09） | R-DSP-14 |
 | `refresh` | `{}` | 10 秒 | 只读 | — | R-PRT-12（拓竹 = 一次 `pushall`，只读） |
 | `storage.list` | `{}` | 10 秒 | 只读 | — | R-PRT-22、F-PRT-11。回 `done`，`data = { media: [{ medium, present, freeBytes, totalBytes }], files: [{ medium, name, sizeBytes, modifiedAt, system }] }`；`system` 按 MSG-JOBREF-02 判断。只列，不删不下载 |
 | `camera.open` | H.264 机型：`{ srtUrl, rtspsUrl, publishToken, latencyMs, expiresAt }`；JPEG 帧机型：`{ framesUrl }` | 30 秒 | 只读 | — | MSG-MEDIA、R-CAM-06 |

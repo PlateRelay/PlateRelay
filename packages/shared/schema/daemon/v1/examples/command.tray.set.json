@@ -1,0 +1,24 @@
+{
+  "id": "0192f3c1-7b2e-7c4a-9d1e-3f5a6b7c8da5",
+  "type": "command",
+  "ts": "2026-11-04T12:00:00.000Z",
+  "body": {
+    "commandId": "0192f3c1-7b2e-7c4a-9d1e-3f5a6b7c8d08",
+    "printerId": "0192f3c1-7b2e-7c4a-9d1e-3f5a6b7c8d01",
+    "recoveryGeneration": "0192f3c1-7b2e-7c4a-9d1e-3f5a6b7c8d0f",
+    "kind": "tray.set",
+    "expiresAt": "2026-11-04T12:01:00Z",
+    "params": {
+      "unit": 0,
+      "slot": 2,
+      "filament": {
+        "brand": "Bambu",
+        "material": "PETG",
+        "subType": "HF",
+        "colour": "#1F6FEB",
+        "nozzleTempMin": 220,
+        "nozzleTempMax": 270
+      }
+    }
+  }
+}

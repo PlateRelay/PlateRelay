@@ -1017,6 +1017,27 @@ export const operations = {
       "origin_rejected"
     ]
   },
+  "setTrayFilament": {
+    "method": "PUT",
+    "path": "/printers/{printerId}/trays/{unit}/{slot}/filament",
+    "tag": "printers",
+    "permissions": [
+      "printer:control"
+    ],
+    "hasJsonBody": true,
+    "errorCodes": [
+      "validation_failed",
+      "idempotency_key_required",
+      "not_found",
+      "state_conflict",
+      "idempotency_key_reused",
+      "idempotency_in_progress",
+      "unauthenticated",
+      "forbidden",
+      "origin_rejected",
+      "printer_unreachable"
+    ]
+  },
   "setPrinterStar": {
     "method": "PUT",
     "path": "/printers/{printerId}/star",

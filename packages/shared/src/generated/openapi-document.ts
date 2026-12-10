@@ -3646,6 +3646,91 @@ export const openapiDocument: Record<string, unknown> = {
         }
       }
     },
+    "/printers/{printerId}/trays/{unit}/{slot}/filament": {
+      "put": {
+        "operationId": "setTrayFilament",
+        "x-error-codes": [
+          "validation_failed",
+          "idempotency_key_required",
+          "not_found",
+          "state_conflict",
+          "idempotency_key_reused",
+          "idempotency_in_progress",
+          "unauthenticated",
+          "forbidden",
+          "origin_rejected",
+          "printer_unreachable"
+        ],
+        "tags": [
+          "printers"
+        ],
+        "summary": "设置料位耗材",
+        "x-permission": "printer:control",
+        "description": "把料位设成耗材目录里的一行；颜色可另指定（自定义颜色）。面板把目录行展开为品牌、材料、子类型、颜色和喷嘴温度范围，经 daemon 写给打印机；由打印机驱动换成本品牌的耗材编号，对不上时用该材料的通用预设。\n是设定值命令：只追踪送达和发送，料位显示以打印机之后的上报为准。不改面板记的克数。\n错误：409 state_conflict（RFID 料位、空料位，或打印中正在使用的料位）；404 not_found（料位或目录行不存在）；409 printer_unreachable。",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PrinterId"
+          },
+          {
+            "name": "unit",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "AMS 编号；外挂料 = -1"
+          },
+          {
+            "name": "slot",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "catalogId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "耗材目录行"
+                  },
+                  "colour": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "pattern": "^#[0-9A-F]{6}$",
+                    "description": "自定义颜色；null = 用目录行的颜色"
+                  }
+                },
+                "required": [
+                  "catalogId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "$ref": "#/components/responses/Accepted"
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
     "/printers/{printerId}/star": {
       "put": {
         "operationId": "setPrinterStar",
@@ -5658,6 +5743,14 @@ export const openapiDocument: Record<string, unknown> = {
                       "null"
                     ]
                   },
+                  "brand": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 60,
+                    "description": "品牌，如 Bambu；null = 通用"
+                  },
                   "colour": {
                     "type": "string",
                     "pattern": "^#[0-9A-F]{6}$"
@@ -5667,6 +5760,24 @@ export const openapiDocument: Record<string, unknown> = {
                       "string",
                       "null"
                     ]
+                  },
+                  "nozzleTempMin": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 150,
+                    "maximum": 350,
+                    "description": "喷嘴温度下限，℃"
+                  },
+                  "nozzleTempMax": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 150,
+                    "maximum": 350,
+                    "description": "喷嘴温度上限，℃；不小于下限"
                   },
                   "note": {
                     "type": [
@@ -5763,6 +5874,14 @@ export const openapiDocument: Record<string, unknown> = {
                       "null"
                     ]
                   },
+                  "brand": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 60,
+                    "description": "品牌，如 Bambu；null = 通用"
+                  },
                   "colour": {
                     "type": "string"
                   },
@@ -5771,6 +5890,24 @@ export const openapiDocument: Record<string, unknown> = {
                       "string",
                       "null"
                     ]
+                  },
+                  "nozzleTempMin": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 150,
+                    "maximum": 350,
+                    "description": "喷嘴温度下限，℃"
+                  },
+                  "nozzleTempMax": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 150,
+                    "maximum": 350,
+                    "description": "喷嘴温度上限，℃；不小于下限"
                   },
                   "hidden": {
                     "type": "boolean"
@@ -9398,6 +9535,14 @@ export const openapiDocument: Record<string, unknown> = {
             "type": "boolean",
             "description": "打印机报告正在从这个料位送料"
           },
+          "catalogId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "按品牌、材料、子类型、颜色匹配到的耗材目录行；对不上为 null"
+          },
           "runout": {
             "type": "boolean",
             "description": "打印机报告这个料位断料或为空"
@@ -9413,7 +9558,8 @@ export const openapiDocument: Record<string, unknown> = {
           "serial",
           "extruders",
           "active",
-          "runout"
+          "runout",
+          "catalogId"
         ],
         "additionalProperties": false
       },
@@ -11107,6 +11253,13 @@ export const openapiDocument: Record<string, unknown> = {
               "null"
             ]
           },
+          "brand": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "品牌，如 Bambu；null = 通用。打印机换料时自动加入的行取打印机报的品牌"
+          },
           "colour": {
             "type": "string"
           },
@@ -11115,6 +11268,20 @@ export const openapiDocument: Record<string, unknown> = {
               "string",
               "null"
             ]
+          },
+          "nozzleTempMin": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "喷嘴温度下限，℃；未知为 null"
+          },
+          "nozzleTempMax": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "喷嘴温度上限，℃；未知为 null"
           },
           "loaded": {
             "type": "boolean",
@@ -11142,8 +11309,11 @@ export const openapiDocument: Record<string, unknown> = {
           "modelIds",
           "material",
           "subType",
+          "brand",
           "colour",
           "colourName",
+          "nozzleTempMin",
+          "nozzleTempMax",
           "loaded",
           "hidden",
           "sort",

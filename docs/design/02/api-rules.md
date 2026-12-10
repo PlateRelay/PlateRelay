@@ -60,6 +60,7 @@
 | `deletePrinter` | `DELETE /printers/{printerId}` |  |  |
 | `setPrinterOpen` | `PUT /printers/{printerId}/open` |  |  |
 | `setTrayGrams` | `PUT /printers/{printerId}/trays/{unit}/{slot}/grams` |  |  |
+| `setTrayFilament` | `PUT /printers/{printerId}/trays/{unit}/{slot}/filament` | R-DSP-14、IF-ADP-09 |  |
 | `setPrinterStar` | `PUT /printers/{printerId}/star` |  |  |
 | `setMaintenance` | `PUT /printers/{printerId}/maintenance` | R-PRT-30 |  |
 | `clearMaintenance` | `DELETE /printers/{printerId}/maintenance` | R-PRT-30、INV-01 | 无运行任务时 S-PRN-T24 |

@@ -486,6 +486,49 @@ class ControlCommand(BaseModel):
     params: Annotated[ControlParams, Field(title="ControlParams")]
 
 
+class FilamentSpec(BaseModel):
+    """
+    与品牌无关的耗材描述；驱动换成本品牌的耗材编号，对不上时用该材料的通用预设
+    """
+
+    brand: Annotated[str | None, Field(description="如 Bambu；null = 通用")]
+    material: Annotated[str, Field(description="如 PLA、PETG")]
+    subType: Annotated[str | None, Field(description="如 Basic、HF、Matte")]
+    colour: Annotated[str, Field(pattern="^#[0-9A-F]{6}$")]
+    nozzleTempMin: int | None
+    nozzleTempMax: int | None
+
+
+class TraySetParams(BaseModel):
+    unit: Annotated[int, Field(description="AMS 编号；外挂料 = -1")]
+    slot: int
+    filament: Annotated[
+        FilamentSpec,
+        Field(
+            description="与品牌无关的耗材描述；驱动换成本品牌的耗材编号，对不上时用该材料的通用预设",
+            title="FilamentSpec",
+        ),
+    ]
+
+
+class TraySetCommand(BaseModel):
+    """
+    设置料位耗材（设定值命令）。RFID 料位或打印中正在使用的料位回 rejected（not_allowed_in_state）。
+    """
+
+    commandId: Uuid
+    printerId: Uuid
+    kind: Literal["tray.set"]
+    recoveryGeneration: RecoveryGeneration
+    expiresAt: Annotated[
+        Timestamp,
+        Field(
+            description="送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
+        ),
+    ]
+    params: Annotated[TraySetParams, Field(title="TraySetParams")]
+
+
 class RefreshCommand(BaseModel):
     """
     让打印机重新上报一次完整状态（只读）。
@@ -648,6 +691,7 @@ class Command(
         | JobSkipPartsCommand
         | ErrorResolveCommand
         | ControlCommand
+        | TraySetCommand
         | RefreshCommand
         | StorageListCommand
         | CameraOpenCommand
@@ -663,6 +707,7 @@ class Command(
         | JobSkipPartsCommand
         | ErrorResolveCommand
         | ControlCommand
+        | TraySetCommand
         | RefreshCommand
         | StorageListCommand
         | CameraOpenCommand

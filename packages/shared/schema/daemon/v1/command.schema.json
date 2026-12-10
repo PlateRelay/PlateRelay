@@ -321,6 +321,104 @@
       ]
     },
     {
+      "title": "TraySetCommand",
+      "type": "object",
+      "properties": {
+        "commandId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "printerId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "kind": {
+          "const": "tray.set"
+        },
+        "recoveryGeneration": {
+          "$ref": "common.schema.json#/$defs/RecoveryGeneration"
+        },
+        "expiresAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp",
+          "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
+        },
+        "params": {
+          "title": "TraySetParams",
+          "type": "object",
+          "properties": {
+            "unit": {
+              "type": "integer",
+              "description": "AMS 编号；外挂料 = -1"
+            },
+            "slot": {
+              "type": "integer"
+            },
+            "filament": {
+              "title": "FilamentSpec",
+              "type": "object",
+              "description": "与品牌无关的耗材描述；驱动换成本品牌的耗材编号，对不上时用该材料的通用预设",
+              "properties": {
+                "brand": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "如 Bambu；null = 通用"
+                },
+                "material": {
+                  "type": "string",
+                  "description": "如 PLA、PETG"
+                },
+                "subType": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "如 Basic、HF、Matte"
+                },
+                "colour": {
+                  "type": "string",
+                  "pattern": "^#[0-9A-F]{6}$"
+                },
+                "nozzleTempMin": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "nozzleTempMax": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "brand",
+                "material",
+                "subType",
+                "colour",
+                "nozzleTempMin",
+                "nozzleTempMax"
+              ]
+            }
+          },
+          "required": [
+            "unit",
+            "slot",
+            "filament"
+          ]
+        }
+      },
+      "description": "设置料位耗材（设定值命令）。RFID 料位或打印中正在使用的料位回 rejected（not_allowed_in_state）。",
+      "required": [
+        "commandId",
+        "printerId",
+        "recoveryGeneration",
+        "kind",
+        "expiresAt",
+        "params"
+      ]
+    },
+    {
       "title": "RefreshCommand",
       "type": "object",
       "properties": {

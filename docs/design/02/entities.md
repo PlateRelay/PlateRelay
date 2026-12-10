@@ -520,13 +520,16 @@
 | `id` | |
 | `origin` | `MANUAL`（手动添加）/ `PRINTER`（打印机录入，文档 1 R-SUB-16）。只说明来源，两种行的管法完全一样 |
 | `model_ids` | text[]，适用的机型；空 = 全部 |
-| `material`、`sub_type?`、`colour`（#RRGGBB）、`colour_name?` | 行的内容 |
+| `brand?`、`material`、`sub_type?`、`colour`（#RRGGBB）、`colour_name?` | 行的内容；`brand` 为空表示通用耗材，打印机录入的行取打印机报的品牌 |
+| `nozzle_temp_min?`、`nozzle_temp_max?` | 喷嘴温度范围（℃）；设置料位耗材时随耗材描述下发给打印机（IF-ADP-09） |
 | `hidden`、`sort`、`note?` | |
 | `version` | E-GEN-04 |
 
-`(material, coalesce(sub_type, ''), colour)` 唯一：手动加一行和已有行重复时返回 409，改已有行的适用机型即可；自动加入按这个键找行（R-SUB-16）。
+`(coalesce(brand, ''), material, coalesce(sub_type, ''), colour)` 唯一：手动加一行和已有行重复时返回 409，改已有行的适用机型即可；自动加入按这个键找行（R-SUB-16）。
 
 目录就是这张表，提交校验（R-SUB-06、R-SUB-07）只读这张表的未隐藏行。"已装上 / 需要换料"不存，返回时按开放给申请者的打印机当前料位现算（R-SUB-11、Q499）。不存数量、位置、最后出现时间，以后做库存管理时按 `id` 关联（Q501）。
+
+耗材的可选范围由这张表决定，与打印机品牌无关：设置料位耗材时从这里选一行，打印机驱动只负责把它换成本品牌的耗材编号（IF-ADP-09）。料位按品牌、材料、子类型、颜色匹配到的行返回为 `catalogId`，对不上为空。
 
 ### E-BED `model_bed_types`
 
