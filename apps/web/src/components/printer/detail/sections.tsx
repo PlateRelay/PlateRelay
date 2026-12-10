@@ -690,7 +690,7 @@ export function TrayPanel({ printer, onTray, onDry }: { printer: Printer; onTray
         )}
         <div className="grid grid-cols-[repeat(4,45.5px)] justify-between gap-y-4">
           {trays.map((tray) => (
-            <TrayTile key={`${tray.unit}-${tray.slot}`} tray={tray} onClick={onTray && !tray.rfid && !tray.active ? () => onTray(tray) : undefined} />
+            <TrayTile key={`${tray.unit}-${tray.slot}`} tray={tray} onClick={onTray ? () => onTray(tray) : undefined} />
           ))}
         </div>
       </div>

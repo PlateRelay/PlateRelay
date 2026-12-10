@@ -78,6 +78,18 @@ export function setControl(p: Detail, action: string, args: Record<string, unkno
     if (temp) temp.target = args.target;
   }
   if (action === "set_fan" && args.fans && typeof args.fans === "object") Object.assign(p.controlState.fans, args.fans);
+  if (action === "dry") {
+    const unit = p.amsUnits.find((u) => u.unit === args.unit);
+    if (unit) unit.drying = args.stop ? null : { targetC: Number(args.temperatureC ?? 55), remainingSeconds: Number(args.hours ?? 8) * 3600 };
+  }
+}
+
+export function setGrams(p: Detail, unit: number, slot: number, grams: number) {
+  const tray = p.trays.find((t) => t.unit === unit && t.slot === slot);
+  if (!tray) return null;
+  tray.remainingGrams = grams;
+  tray.gramsUnconfirmed = false;
+  return tray;
 }
 
 /** The order the "unknown result" dialog loads: only what it reads, shaped like the panel's answer. */

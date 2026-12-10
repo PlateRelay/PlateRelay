@@ -2,7 +2,7 @@ import { ROLE_PERMISSIONS, type Role } from "@platerelay/shared";
 import type { components } from "@platerelay/shared/api";
 import type { ApiClient } from "@platerelay/shared/api";
 import { ANNOUNCEMENT, MY_ORDERS, TODO } from "./overview";
-import { clearBed, link, orderDetail, QUEUED, release, resolveUnknown, setControl, SLOTS, stop, storeFor } from "./actions";
+import { clearBed, link, orderDetail, QUEUED, release, resolveUnknown, setControl, setGrams, SLOTS, stop, storeFor } from "./actions";
 import { cardsOf, eventsOf, jobById, jobsOf, PRINTERS } from "./printers";
 
 /*
@@ -116,6 +116,13 @@ const HANDLERS: Record<string, Handler> = {
     return staffOnly() ?? (link(jobId, orderId) ? json(jobById(jobId) ?? { id: jobId }) : problem(409, "state_conflict"));
   },
   "GET /pickup/slots": () => staffOnly() ?? json(SLOTS),
+  "PUT /printers/:printerId/trays/:unit/:slot/grams": async (req, _url, { printerId, unit, slot }) =>
+    staffOnly() ??
+    withPrinter(printerId, async (p) => {
+      const { grams } = (await req.json()) as { grams: number };
+      const tray = setGrams(p, Number(unit), Number(slot), grams);
+      return tray ? json(tray) : problem(404, "not_found");
+    }),
   "PATCH /printers/:printerId": async (req, _url, { printerId }) =>
     staffOnly() ??
     withPrinter(printerId, async (p) => {

@@ -1,11 +1,12 @@
 import { cardAlert, consoleStatus, runningJob } from "@platerelay/shared";
 import type { components } from "@platerelay/shared/api";
 import { ChevronLeft } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { ConsolePage } from "@/components/ConsolePage";
 import { AttentionCard, CameraPanel, HistoryCard, InfoCard, NoteCard, type Printer, ProgressCard, StateCard, TrayPanel } from "@/components/printer/detail/sections";
+import { DryDialog, TrayDialog } from "@/components/printer/detail/filament";
 import { ClearedDialog, FanDialog, JudgeDialog, LinkDialog, ReleaseDialog, StopDialog, StoreDialog } from "@/components/printer/detail/dialogs";
 import { StatusPill } from "@/components/printer/status";
 import { Button } from "@/components/ui/button";
@@ -27,9 +28,9 @@ import { DESKTOP } from "@/shells/ApplicantShell";
 const REFRESH_MS = 5_000;
 /* Past this the camera would grow taller than the screen; wider windows keep the page centred. */
 const DETAIL_WIDTH = "mx-auto w-full max-w-[1180px]";
-const P = { control: "printer:control", maintain: "printer:maintenance", manage: "printer:manage", store: "order:store", dispatch: "order:dispatch" };
+const P = { control: "printer:control", maintain: "printer:maintenance", manage: "printer:manage", store: "order:store", dispatch: "order:dispatch", catalog: "filament:catalog" };
 
-type Dialogs = "maintenance" | "note" | "stop" | "store" | "cleared" | "judge" | "release" | "link" | "fan" | null;
+type Dialogs = "maintenance" | "note" | "stop" | "store" | "cleared" | "judge" | "release" | "link" | "fan" | "tray" | "dry" | null;
 
 export function PrinterDetailPage() {
   const { t } = useTranslation();
@@ -38,6 +39,8 @@ export function PrinterDetailPage() {
   const me = useSession();
   const [dialog, setDialog] = useState<Dialogs>(null);
   const [linkTarget, setLinkTarget] = useState<{ jobId: string; title: string } | null>(null);
+  const [tray, setTray] = useState<{ unit: number; slot: number } | null>(null);
+  const [dryUnit, setDryUnit] = useState<number | null>(null);
   const [failed, setFailed] = useState(false);
   const printer = useLoad(
     async () => {
@@ -96,6 +99,19 @@ export function PrinterDetailPage() {
       onSpeed={can(me, P.control) ? (level) => control("speed", { level }) : undefined}
     />
   );
+  const trayPanel = (
+    <TrayPanel
+      printer={p}
+      onTray={can(me, P.catalog) ? (x) => {
+        setTray({ unit: x.unit, slot: x.slot });
+        setDialog("tray");
+      } : undefined}
+      onDry={can(me, P.control) ? (u) => {
+        setDryUnit(u);
+        setDialog("dry");
+      } : undefined}
+    />
+  );
   const header = <Header printer={p} actions={<HeaderActions printer={p} me={me} onControl={control} onOpen={setDialog} onMaintenance={() => setDialog("maintenance")} onClearMaintenance={() => void act((h) => api.DELETE("/printers/{printerId}/maintenance", { params: { path: { printerId }, header: h } }))} />} />;
   const attention = <AttentionCard printer={p} actions={<AttentionActions printer={p} me={me} onControl={control} onOpen={setDialog} />} />;
   const left = (
@@ -110,7 +126,7 @@ export function PrinterDetailPage() {
     <>
       <div className="hidden @[960px]:contents">{attention}</div>
       {stateCard}
-      <TrayPanel printer={p} />
+      {trayPanel}
     </>
   );
   const info = (
@@ -144,7 +160,7 @@ export function PrinterDetailPage() {
           <CameraPanel printer={p} />
           <ProgressCard printer={p} onLink={linkCurrent} />
           {stateCard}
-          <TrayPanel printer={p} />
+          {trayPanel}
           <HistoryCard printerId={printerId} onLink={linkPast} />
           {info}
         </div>
@@ -176,6 +192,8 @@ export function PrinterDetailPage() {
       <ClearedDialog printer={p} open={dialog === "cleared"} onClose={() => setDialog(null)} onDone={done} />
       <ReleaseDialog printer={p} open={dialog === "release"} onClose={() => setDialog(null)} onDone={done} />
       {linkTarget && <LinkDialog jobId={linkTarget.jobId} title={linkTarget.title} open={dialog === "link"} onClose={() => setDialog(null)} onDone={done} />}
+      <TrayDialog printer={p} tray={p.trays.find((x) => x.unit === tray?.unit && x.slot === tray?.slot) ?? null} open={dialog === "tray"} onClose={() => setDialog(null)} onDone={done} />
+      <DryDialog printer={p} unit={p.amsUnits.find((u) => u.unit === dryUnit) ?? null} open={dialog === "dry"} onClose={() => setDialog(null)} onDone={done} />
       <FanDialog printer={p} open={dialog === "fan"} onClose={() => setDialog(null)} onApply={(fans) => control("fan", { fans })} />
     </ConsolePage>
   );
@@ -306,13 +324,14 @@ function NoteDialog({ open, printer, onClose, onSave }: { open: boolean; printer
   const { t } = useTranslation();
   const [note, setNote] = useState(printer.note ?? "");
   const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (open) setNote(printer.note ?? "");
+    /* Refill only when it opens, not on every refresh. */
+  }, [open]);
   return (
     <Dialog
       open={open}
-      onOpenChange={(o) => {
-        if (o) setNote(printer.note ?? "");
-        else onClose();
-      }}
+      onOpenChange={(o) => !o && onClose()}
       title={t("printerDetail.noteTitle")}
       description={printer.name}
       width={480}

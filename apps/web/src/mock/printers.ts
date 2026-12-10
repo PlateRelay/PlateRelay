@@ -38,7 +38,7 @@ function controlsFor(card: components["schemas"]["PrinterCard"]): Control[] {
     spec("set_speed", "speed", running || phase === "PAUSED"),
     spec("pause", "pause", running),
     spec("resume", "resume", phase === "PAUSED"),
-    spec("dry", "dry", !running),
+    spec("dry", "dry"),
     spec("set_tray", "tray"),
   ];
 }

@@ -475,13 +475,14 @@ export function FanDialog({ printer, open, onClose, onApply }: { printer: Printe
   const { t } = useTranslation();
   const [values, setValues] = useState<Record<string, string>>({});
   const shown = FANS.filter((f) => printer.controlState.fans[f] != null);
+  useEffect(() => {
+    if (open) setValues(Object.fromEntries(shown.map((f) => [f, String(printer.controlState.fans[f])])));
+    /* Refill only when it opens, not on every refresh. */
+  }, [open]);
   return (
     <Dialog
       open={open}
-      onOpenChange={(o) => {
-        if (o) setValues(Object.fromEntries(shown.map((f) => [f, String(printer.controlState.fans[f])])));
-        else onClose();
-      }}
+      onOpenChange={(o) => !o && onClose()}
       title={t("printerDialog.fanTitle")}
       description={printer.name}
       width={360}
