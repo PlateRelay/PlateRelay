@@ -1,7 +1,8 @@
 import { ROLE_PERMISSIONS, type Role } from "@platerelay/shared";
 import type { components } from "@platerelay/shared/api";
 import type { ApiClient } from "@platerelay/shared/api";
-import { ANNOUNCEMENT, MY_ORDERS, OVERVIEW_PRINTERS, TODO } from "./overview";
+import { ANNOUNCEMENT, MY_ORDERS, TODO } from "./overview";
+import { cardsOf, PRINTERS } from "./printers";
 
 /*
  * Development data in the contract's shapes, served in place of the panel when started with VITE_MOCK=1.
@@ -10,7 +11,7 @@ import { ANNOUNCEMENT, MY_ORDERS, OVERVIEW_PRINTERS, TODO } from "./overview";
  */
 
 type Me = components["schemas"]["Me"];
-type Handler = (req: Request, url: URL) => Response | Promise<Response>;
+type Handler = (req: Request, url: URL, params: Record<string, string>) => Response | Promise<Response>;
 
 const AS_KEY = "platerelay.mock.as";
 const PEOPLE: Record<Role, { id: string; displayName: string; username: string }> = {
@@ -53,7 +54,7 @@ const HANDLERS: Record<string, Handler> = {
     /* What the panel leaves out for people without the right: nobody here may open printer details unless staff. */
     const staff = role === "STAFF" || role === "ADMIN";
     const overview: components["schemas"]["Overview"] = {
-      printers: OVERVIEW_PRINTERS.map((p) => ({ ...p, openable: staff })),
+      printers: cardsOf(staff),
       queue: {
         waiting: 14,
         wait: { minSeconds: 3600, maxSeconds: 7200 },
@@ -78,7 +79,69 @@ const HANDLERS: Record<string, Handler> = {
     return role === "STAFF" || role === "ADMIN" ? json(TODO) : problem(403, "forbidden");
   },
   "GET /notifications": () => (who() ? json({ items: [], nextCursor: null }) : problem(401, "unauthenticated")),
+  "GET /printers": () => (staffOnly() ?? json(PRINTERS)),
+  "GET /printers/:printerId": (_req, _url, { printerId }) => staffOnly() ?? withPrinter(printerId, (p) => json(p)),
+  "PATCH /printers/:printerId": async (req, _url, { printerId }) =>
+    staffOnly() ??
+    withPrinter(printerId, async (p) => {
+      const body = (await req.json()) as { version: number; note?: string | null; name?: string };
+      if (body.version !== p.version) return problem(409, "version_conflict");
+      if (body.note !== undefined) p.note = body.note || null;
+      if (body.name !== undefined) p.name = body.name;
+      p.version += 1;
+      return json(p);
+    }),
+  "DELETE /printers/:printerId": (_req, _url, { printerId }) =>
+    staffOnly() ??
+    withPrinter(printerId, (p) => {
+      if (p.job) return problem(422, "rule_violation");
+      PRINTERS.splice(PRINTERS.indexOf(p), 1);
+      return new Response(null, { status: 204 });
+    }),
+  "PUT /printers/:printerId/maintenance": async (req, _url, { printerId }) =>
+    staffOnly() ??
+    withPrinter(printerId, async (p) => {
+      const { reason } = (await req.json()) as { reason: string };
+      p.maintenance = { since: p.maintenance?.since ?? new Date().toISOString(), by: { id: PEOPLE.ADMIN.id, name: PEOPLE.ADMIN.displayName, avatarUrl: null }, reason };
+      p.version += 1;
+      return json(p);
+    }),
+  "DELETE /printers/:printerId/maintenance": (_req, _url, { printerId }) =>
+    staffOnly() ??
+    withPrinter(printerId, (p) => {
+      if (!p.maintenance) return problem(409, "state_conflict");
+      p.maintenance = null;
+      p.version += 1;
+      return json(p);
+    }),
 };
+
+function staffOnly(): Response | null {
+  const role = who();
+  if (!role) return problem(401, "unauthenticated");
+  return role === "APPLICANT" ? problem(403, "forbidden") : null;
+}
+
+function withPrinter(id: string, f: (p: (typeof PRINTERS)[number]) => Response | Promise<Response>) {
+  const p = PRINTERS.find((x) => x.id === id);
+  return p ? f(p) : problem(404, "not_found");
+}
+
+/* "GET /printers/:printerId" matches GET /printers/123 with { printerId: "123" }. */
+function route(method: string, path: string): [Handler, Record<string, string>] | null {
+  const exact = HANDLERS[`${method} ${path}`];
+  if (exact) return [exact, {}];
+  const parts = path.split("/");
+  for (const [key, handler] of Object.entries(HANDLERS)) {
+    const [m, pattern] = key.split(" ");
+    if (m !== method || !pattern.includes(":")) continue;
+    const want = pattern.split("/");
+    if (want.length !== parts.length) continue;
+    const params: Record<string, string> = {};
+    if (want.every((w, i) => (w.startsWith(":") ? ((params[w.slice(1)] = decodeURIComponent(parts[i])), true) : w === parts[i]))) return [handler, params];
+  }
+  return null;
+}
 
 let dismissed = false;
 
@@ -86,8 +149,8 @@ export function installMock(api: ApiClient, prefix: string) {
   api.use({
     onRequest({ request }) {
       const url = new URL(request.url);
-      const handler = HANDLERS[`${request.method} ${url.pathname.slice(prefix.length)}`];
-      return handler?.(request, url);
+      const found = route(request.method, url.pathname.slice(prefix.length));
+      return found?.[0](request, url, found[1]);
     },
   });
 }

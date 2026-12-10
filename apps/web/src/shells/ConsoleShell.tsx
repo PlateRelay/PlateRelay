@@ -1,4 +1,4 @@
-import { Menu, TriangleAlert } from "lucide-react";
+import { Menu } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Navigate, NavLink, Outlet, useLocation } from "react-router";
 import { Avatar } from "@/components/Avatar";
@@ -19,9 +19,6 @@ export interface ConsoleCounts {
 }
 
 const COUNTS_REFRESH_MS = 15_000;
-const SETTINGS = "settings:manage";
-/* Where the deployment guide explains setting up HTTPS. */
-const DEPLOY_GUIDE = "https://github.com/PlateRelay/PlateRelay#readme";
 
 function useCounts(me: Me): ConsoleCounts {
   const todo = useLoad(() => ok(api.GET("/todo")), [me.user.id], COUNTS_REFRESH_MS);
@@ -54,11 +51,8 @@ function Desktop({ me }: { me: Me }) {
   const system = show(CONSOLE_SYSTEM);
   return (
     <div className="flex min-h-dvh">
-      <div className="min-w-0 flex-1 px-10 pt-7 pb-10">
-        <div className="mx-auto flex max-w-[1040px] flex-col gap-6">
-          <HttpsWarning me={me} />
-          <Outlet context={counts} />
-        </div>
+      <div className="min-w-0 flex-1">
+        <Outlet context={counts} />
       </div>
       <SideBar
         label={t("nav.consoleNav")}
@@ -98,8 +92,7 @@ function Phone({ me }: { me: Me }) {
   const bar = CONSOLE_MAIN.filter((i) => CONSOLE_PHONE_BAR.includes(i.to) && allowed(i, me.permissions));
   return (
     <div className="flex h-dvh flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-4 pb-4">
-        <HttpsWarning me={me} />
+      <div className="min-h-0 flex-1 overflow-y-auto">
         <Outlet context={counts} />
       </div>
       <nav aria-label={t("nav.consoleNav")} className="flex h-16 flex-none bg-card shadow-[0_-1px_0_var(--border)]">
@@ -126,22 +119,3 @@ function BarLink({ to, end, label, icon: Icon, badge = 0 }: { to: string; end?: 
   );
 }
 
-/** Administrators are told when the panel is reached without HTTPS: passwords and sessions travel in plain text. */
-function HttpsWarning({ me }: { me: Me }) {
-  const { t } = useTranslation();
-  if (window.isSecureContext || !can(me, SETTINGS)) return null;
-  return (
-    <div role="alert" className="flex items-start gap-2.5 rounded-[12px] bg-status-wait-surface px-3.5 py-3 text-status-wait">
-      <TriangleAlert className="mt-0.5 size-4 flex-none" aria-hidden />
-      <span className="flex flex-col gap-0.5">
-        <span className="text-sm/5 font-semibold">{t("console.https.title")}</span>
-        <span className="text-[13px]/[18px]">
-          {t("console.https.body")}
-          <a href={DEPLOY_GUIDE} target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-[3px]">
-            {t("console.https.docs")}
-          </a>
-        </span>
-      </span>
-    </div>
-  );
-}

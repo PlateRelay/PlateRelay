@@ -52,6 +52,16 @@ export function cardStatus(card: Pick<Card, "state" | "reasons" | "maintenance" 
   return "AVAILABLE";
 }
 
+/**
+ * The status in console lists, where staff scan for what needs them: any attention reason other than
+ * being offline shows as ATTENTION even while a job is still paused or running, with the reason beside it.
+ */
+export function consoleStatus(card: Pick<Card, "state" | "reasons" | "maintenance" | "job">): CardStatus {
+  const reasons = card.reasons ?? [];
+  if (reasons.length > 0 && !reasons.includes("OFFLINE")) return "ATTENTION";
+  return cardStatus(card);
+}
+
 /** The one problem the card's alert line spells out, most specific first; null when there is nothing to act on. */
 export type CardAlert =
   | { kind: "runout"; trays: string[] }

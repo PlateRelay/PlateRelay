@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { components } from "../src/contract/api-client";
-import { cardAlert, cardStatus } from "../src/index";
+import { cardAlert, cardStatus, consoleStatus } from "../src/index";
 
 type Card = components["schemas"]["PrinterCardFields"];
 type Job = NonNullable<Card["job"]>;
@@ -47,6 +47,17 @@ describe("printer card status", () => {
     ["attention outranks maintenance", card({ state: "ATTENTION", reasons: ["ERROR"], maintenance }), "ATTENTION"],
   ] as const)("%s", (_, input, expected) => {
     expect(cardStatus(input)).toBe(expected);
+  });
+});
+
+describe("console list status", () => {
+  it.each([
+    ["paused for a runout shows as needing attention", card({ state: "ATTENTION", reasons: ["ERROR"], job: job("PAUSED") }), "ATTENTION"],
+    ["offline stays offline", card({ state: "ATTENTION", reasons: ["OFFLINE", "ERROR"] }), "OFFLINE"],
+    ["printing without problems", card({ state: "WORKING", job: job("PRINTING") }), "PRINTING"],
+    ["in maintenance and idle", card({ maintenance }), "MAINTENANCE"],
+  ] as const)("%s", (_, input, expected) => {
+    expect(consoleStatus(input)).toBe(expected);
   });
 });
 

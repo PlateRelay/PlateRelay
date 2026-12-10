@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
+import { ConsolePage } from "@/components/ConsolePage";
 import { loadSession } from "@/lib/session";
 import { NotBuilt } from "@/pages/NotBuilt";
 import { OverviewPage } from "@/pages/OverviewPage";
@@ -10,7 +11,13 @@ import { RequireSignIn } from "@/shells/RequireSignIn";
  * One app: the applicant pages at the root, the console under /console (its code loads only when visited).
  * Pages not yet built from the design show a placeholder.
  */
-const consolePage = (page: Parameters<typeof NotBuilt>[0]["page"]) => ({ element: <NotBuilt page={page} /> });
+const consolePage = (page: Parameters<typeof NotBuilt>[0]["page"]) => ({
+  element: (
+    <ConsolePage>
+      <NotBuilt page={page} />
+    </ConsolePage>
+  ),
+});
 
 const router = createBrowserRouter([
   { path: "/login", element: <NotBuilt /> },
@@ -41,6 +48,7 @@ const router = createBrowserRouter([
       { path: "todo", ...consolePage("todo") },
       { path: "review/*", ...consolePage("review") },
       { path: "orders/*", ...consolePage("consoleOrders") },
+      { path: "printers", lazy: async () => ({ Component: (await import("@/pages/console/PrintersPage")).PrintersPage }) },
       { path: "printers/*", ...consolePage("printers") },
       { path: "pickup/*", ...consolePage("pickup") },
       { path: "catalog", ...consolePage("catalog") },

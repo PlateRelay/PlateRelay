@@ -2,6 +2,7 @@ import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link, Navigate, useOutletContext } from "react-router";
 import { Avatar } from "@/components/Avatar";
+import { ConsolePage } from "@/components/ConsolePage";
 import { PageHeader } from "@/components/PageHeader";
 import { useSession } from "@/lib/session";
 import { useMedia } from "@/lib/useMedia";
@@ -27,7 +28,7 @@ export function MorePage() {
     { title: t("nav.system"), items: show(CONSOLE_SYSTEM) },
   ];
   return (
-    <div className="flex flex-col gap-3.5">
+    <ConsolePage className="gap-3.5">
       <PageHeader title={t("nav.more")} compact />
       <AccountMenu me={me} side="console">
         <button type="button" className="flex items-center gap-3 rounded-2xl bg-card py-3.5 pr-3 pl-4 text-left shadow-[inset_0_0_0_1px_var(--border)]">
@@ -63,6 +64,6 @@ export function MorePage() {
             </ul>
           </section>
         ))}
-    </div>
+    </ConsolePage>
   );
 }

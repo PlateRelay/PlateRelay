@@ -1,0 +1,56 @@
+import { Dialog as D } from "radix-ui";
+import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
+
+/*
+ * The design's centred dialog: dimmed page, a 400px white panel near the top, a bold title, an
+ * optional line under it, then the body and the buttons on the right.
+ */
+export function Dialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  role = "dialog",
+  width = 400,
+  children,
+  actions,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: ReactNode;
+  description?: ReactNode;
+  role?: "dialog" | "alertdialog";
+  width?: number;
+  children?: ReactNode;
+  actions: ReactNode;
+}) {
+  return (
+    <D.Root open={open} onOpenChange={onOpenChange}>
+      <D.Portal>
+        <D.Overlay className="fixed inset-0 z-50 bg-black/45 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+        <D.Content
+          role={role}
+          style={{ width }}
+          className={cn(
+            "fixed top-[min(220px,20vh)] left-1/2 z-50 flex max-w-[calc(100vw-32px)] -translate-x-1/2 flex-col gap-6 rounded-2xl bg-card p-7 shadow-[0_20px_50px_rgba(0,0,0,.25)] outline-none",
+            "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
+          )}
+        >
+          <div className="flex flex-col gap-2">
+            <D.Title className="m-0 text-xl/[26px] font-bold">{title}</D.Title>
+            {description ? (
+              <D.Description className="text-sm/5 [overflow-wrap:anywhere] text-muted-foreground">{description}</D.Description>
+            ) : (
+              <D.Description className="sr-only">{title}</D.Description>
+            )}
+          </div>
+          {children}
+          <div className="flex justify-end gap-2">{actions}</div>
+        </D.Content>
+      </D.Portal>
+    </D.Root>
+  );
+}
+
+export const DialogClose = D.Close;

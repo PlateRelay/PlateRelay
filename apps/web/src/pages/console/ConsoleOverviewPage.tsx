@@ -4,8 +4,10 @@ import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { PrinterGlyph } from "@/components/icons/PrinterGlyph";
+import { ConsolePage } from "@/components/ConsolePage";
 import { PageHeader } from "@/components/PageHeader";
 import { PrinterSection, QueueCard, SUMMARY_CARD } from "@/components/overview/OverviewParts";
+import { shortAlert } from "@/components/printer/status";
 import { api } from "@/lib/api";
 import { can, useSession } from "@/lib/session";
 import { useNow } from "@/lib/time";
@@ -49,7 +51,7 @@ export function ConsoleOverviewPage() {
   const reviewer = can(me, REVIEW);
 
   return (
-    <div className="flex flex-col gap-6">
+    <ConsolePage>
       <PageHeader title={t("nav.overview")} compact={!desktop} />
       <div className={cn("grid gap-4", desktop ? (reviewer ? "grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]" : "grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]") : "grid-cols-1 gap-2.5")}>
         <TodoCard items={todo.data} printers={overview.data?.printers} />
@@ -63,7 +65,7 @@ export function ConsoleOverviewPage() {
         allTo="/console/printers"
         empty={<NoPrinters canAdd={can(me, MANAGE_PRINTERS)} />}
       />
-    </div>
+    </ConsolePage>
   );
 }
 
@@ -83,9 +85,8 @@ function todoText(item: TodoItem, printers: Overview["printers"] | undefined, t:
   if (item.kind === "ATTENTION") {
     const printer = printers?.find((p) => p.id === item.printerId);
     const alert = printer ? cardAlert(printer) : null;
-    if (alert?.kind === "runout") return t("console.attention.runout", { trays: alert.trays.join("、") });
-    if (alert?.kind === "error" && alert.message) return alert.message;
-    if (alert?.kind === "attention") return t(`console.attention.${alert.reason}`);
+    if (alert) return shortAlert(alert, t);
+
   }
   return t(`console.todoKind.${item.kind}`);
 }

@@ -9,6 +9,7 @@ import { EnclosedPrinter, OpenPrinter } from "@/components/icons/PrinterPlacehol
 import { BedIcon, ChamberIcon, NozzleIcon } from "@/components/icons/TempIcons";
 import { formatClock, formatDuration, minutesSince, useNow } from "@/lib/time";
 import { cn } from "@/lib/utils";
+import { idleText, StatusPill, TONE } from "./status";
 import { TrayCaps } from "./TrayCaps";
 
 export type PrinterCardData = components["schemas"]["PrinterCardFields"];
@@ -18,19 +19,10 @@ export type PrinterCardData = components["schemas"]["PrinterCardFields"];
  * left out by the panel. Narrow cards (phones) drop to two columns, then hide temperatures and trays.
  */
 
-const TONE = {
-  busy: { pill: "bg-status-busy-surface text-status-busy", dot: "border-status-busy-dot bg-status-busy-dot", bar: "bg-status-busy-dot" },
-  wait: { pill: "bg-status-wait-surface text-status-wait", dot: "border-status-wait-dot bg-status-wait-dot", bar: "bg-status-wait-dot" },
-  ok: { pill: "bg-status-ok-surface text-status-ok", dot: "border-status-ok-dot bg-status-ok-dot", bar: "bg-status-ok-dot" },
-  idle: { pill: "bg-status-idle-surface text-status-idle", dot: "border-status-idle-dot bg-status-idle-dot", bar: "bg-status-idle-dot" },
-  alert: { pill: "bg-status-alert-surface text-status-alert", dot: "border-status-alert-dot bg-status-alert-dot", bar: "bg-status-alert-dot" },
-} as const;
-
 /* Statuses where nothing is happening: dimmer hero, half-strength temperatures. */
 const QUIET: CardStatus[] = ["AVAILABLE", "EXTERNAL", "MAINTENANCE", "OFFLINE"];
 
 export function PrinterCard({ printer, onWatchLive }: { printer: PrinterCardData; onWatchLive?: (printer: PrinterCardData) => void }) {
-  const { t } = useTranslation();
   const status = cardStatus(printer);
   const look = CARD_STATUS_LOOK[status];
   const tone = TONE[look.tone];
@@ -50,10 +42,8 @@ export function PrinterCard({ printer, onWatchLive }: { printer: PrinterCardData
             <span className="font-mono text-sm font-semibold">{printer.name}</span>
           )}
           <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">{printer.modelName}</span>
-          <span className={cn("inline-flex h-6 items-center gap-1.5 rounded-full px-[9px] text-xs font-semibold whitespace-nowrap", tone.pill)}>
-            <i className={cn("size-2 rounded-full border-[1.5px]", tone.dot, look.dot === "hollow" && "bg-transparent", look.dot === "breathe" && "animate-breathe")} />
-            {t(`printer.status.${status}`)}
-          </span>
+          <StatusPill status={status} />
+
         </div>
 
         <div className="grid grid-cols-[minmax(0,1fr)_100px_92px] items-stretch gap-3 @max-[339px]:grid-cols-[minmax(0,1fr)_92px_88px] @max-[327px]:grid-cols-1">
@@ -218,8 +208,7 @@ function Progress({ printer, status, quiet, barClass }: { printer: PrinterCardDa
       break;
     }
     case "AVAILABLE": {
-      const minutes = minutesSince(printer.stateSince, now);
-      hero = minutes >= 120 ? t("printer.idleHours", { hours: Math.floor(minutes / 60) }) : t("printer.idleMinutes", { minutes });
+      hero = idleText(printer.stateSince, now, t);
       const sizes = [...new Set(printer.nozzles.map((n) => n.diameterMm))].map((size) => t("printer.nozzleSize", { size }));
       const materials = [...new Set(printer.trays.map((tray) => tray.material).filter((m): m is string => !!m))].join(" / ");
       context = [...sizes, materials].filter(Boolean).join(" · ") || null;
