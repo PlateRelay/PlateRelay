@@ -9,7 +9,7 @@ import { RequireSignIn } from "@/shells/RequireSignIn";
  * One app: the applicant pages at the root, the console under /console (its code loads only when visited).
  * Pages not yet built from the design show a placeholder.
  */
-const consolePage = (title: Parameters<typeof NotBuilt>[0]["title"]) => ({ element: <NotBuilt title={title} /> });
+const consolePage = (page: Parameters<typeof NotBuilt>[0]["page"]) => ({ element: <NotBuilt page={page} /> });
 
 const router = createBrowserRouter([
   { path: "/login", element: <NotBuilt /> },
@@ -18,15 +18,15 @@ const router = createBrowserRouter([
   {
     element: <ApplicantShell />,
     children: [
-      { index: true, element: <NotBuilt title="overview" /> },
+      { index: true, element: <NotBuilt page="overview" /> },
       {
         element: <RequireSignIn />,
         children: [
-          { path: "submit", element: <NotBuilt title="submit" /> },
-          { path: "orders", element: <NotBuilt title="orders" /> },
-          { path: "orders/:orderId", element: <NotBuilt title="orders" /> },
-          { path: "notifications", element: <NotBuilt title="notifications" /> },
-          { path: "me/*", element: <NotBuilt title="me" /> },
+          { path: "submit", element: <NotBuilt page="submit" /> },
+          { path: "orders", element: <NotBuilt page="orders" /> },
+          { path: "orders/:orderId", element: <NotBuilt page="orders" /> },
+          { path: "notifications", element: <NotBuilt page="notifications" /> },
+          { path: "me/*", element: <NotBuilt page="me" /> },
         ],
       },
     ],

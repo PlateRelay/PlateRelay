@@ -14,7 +14,7 @@
 | E-GEN-06 | 不做软删除列。会被引用的东西（用户、打印机、daemon）用"停用 / 删除时间"表示不再使用，不真删；只有从没被引用过的才能真删（Q158）。 |
 | E-GEN-07 | 枚举用 PostgreSQL enum，值用英文大写（F-UI-02），和文档 1 的 `S-` 编号一一对应（§2）。 |
 | E-GEN-08 | 凭据（令牌、验证码、外部服务密钥）只存哈希或密文，不存明文；任何接口都不返回（INV-07）。打印机访问码面板不存，只在守护进程本机（Q510）。邀请码不是凭据，明文存（R-ACC-13）。 |
-| E-GEN-09 | 文件内容放对象存储（F-OPS-01），表里只存对象键，列名以 `_key` 结尾。 |
+| E-GEN-09 | 文件内容放对象存储（F-OPS-01）。每个对象在 E-BLOB 登记一行，业务表只存 `blob_id`，列名以 `_blob_id` 结尾，不直接存对象键（Q536）。 |
 | E-GEN-10 | 只追加的表（审计日志、订单记录）用数据库触发器拒绝 UPDATE 和 DELETE（INV-06）。 |
 
 ## 2. 枚举
@@ -65,6 +65,8 @@
 | `command_status` | `QUEUED` `SENT` `ACCEPTED` `REJECTED` `EXPIRED` `FAILED` `DONE` | E-CMD；投递和技术进度，不是物理完成状态 |
 | `command_class` | `CONTROL` `SETPOINT` `READ` | E-CMD（R-CMD 控制命令 / 设定值命令 / 只读命令） |
 | `actor_type` | `USER` `SYSTEM` `DAEMON` `PRINTER` | E-REC、E-AUD |
+| `storage_kind` | `LOCAL` `S3`（v1 只用 `LOCAL`，Q552） | E-STB |
+| `storage_state` | `ACTIVE` `READ_ONLY` `RETIRED` | E-STB（活跃 / 只读 / 退役，Q539） |
 
 ## 3. 实体总表
 
@@ -83,6 +85,8 @@
 | E-PLIVE | `printer_live` | 最新一份状态快照 |
 | E-TRAY | `tray_grams` | 每个料位的剩余克数（R-DSP-16） |
 | E-PERR | `printer_errors` | 打印机报过的错和处理结果 |
+| E-STB | `storage_backends` | 存储后端 |
+| E-BLOB | `blobs` | 对象登记：每个存储对象一行 |
 | E-FILE | `files` | 上传的 `.gcode.3mf` |
 | E-CHK | `file_checks` | 文件解析和安全校验结果 |
 | E-ORD | `orders` | 订单（一盘） |
@@ -92,6 +96,8 @@
 | E-PCK | `pickup_codes` | 取件码 |
 | E-REC | `order_records` | 订单时间线记录 |
 | E-AUD | `audit_log` | 审计日志 |
+| E-SLOG | `system_log_entries` | 系统日志：面板的警告和错误，按指纹去重 |
+| E-SVC | `service_status` | 每个外部服务最近一次成功和失败 |
 | E-SET | `settings` | 系统设置，每个分区一行 |
 | E-FORM | `form_versions` | 申请表单的版本 |
 | E-CAT | `filament_catalog` | 耗材目录的每一行（手动添加或打印机录入） |
@@ -126,7 +132,7 @@
 | `phone` | text? | E.164 格式，唯一 |
 | `password_hash` | text? | argon2id；只用外部登录的账户为空 |
 | `role` | role | 默认 `APPLICANT` |
-| `avatar_key` | text? | |
+| `avatar_blob_id` | uuid? | 每换一次头像建一个新对象，不覆盖旧对象（Q540） |
 | `locale` | text | `zh-CN` / `en`，默认跟系统设置 |
 | `disabled_at` | timestamptz? | 停用后会话全部作废 |
 | `terms_accepted_at` | timestamptz? | 注册时同意用户协议和隐私政策的时间（R-ACC-09，Q468）；当时两份都为空则为空 |
@@ -150,7 +156,7 @@
 
 ### E-OTP `verification_codes`
 
-`id`、`channel`（`SMS` / `EMAIL`）、`target_hash`、`purpose`（`REGISTER` / `VERIFY_EMAIL` / `RESET_PASSWORD`）、`code_hash`、`expires_at`、`attempts`、`consumed_at?`、`created_at`、`ip`。限频按 CFG-ACC-02 查这张表计数。
+`id`、`channel`（`SMS` / `EMAIL`）、`target_hash`、`purpose`（`REGISTER` / `VERIFY_EMAIL` / `RESET_PASSWORD`）、`code_hash`、`expires_at`、`attempts`、`consumed_at?`、`created_at`、`ip`。限频按 CFG-ACC-02 查这张表计数。验证码为 6 位数字，10 分钟有效，固定值，不做参数（Q582）。
 
 ## 5. daemon 与打印机
 
@@ -176,7 +182,7 @@
 
 ### E-ENR `daemon_enrollments`
 
-`id`、`token_hash`、`expires_at`（签发后 15 分钟）、`used_at?`、`daemon_id?`（用掉后填）、`created_by`、`created_at`。用过即作废（F-DMN-01）。
+`id`、`token_hash`、`expires_at`（签发后 15 分钟）、`used_at?`、`daemon_id?`（用掉后填）、`created_by`、`created_at`。用过即作废（F-DMN-01）。令牌明文带固定前缀 `pre_`，后接 32 字节随机数的 base64url，方便在日志、聊天记录里扫描泄漏（Q543）。
 
 ### E-PRN `printers`
 
@@ -222,7 +228,7 @@
 
 ### E-PEVT `printer_events`
 
-只追加。`id`、`printer_id`、`job_id?`、`kind`（`printer_event_kind`）、`at`（打印机或 daemon 报的时间）、`data jsonb`（暂停原因、HMS 代码和等级、续料的前后料位等）。打印机详情的事件日志读这张表（R-PRT-26）；人在面板上的操作照常记 E-AUD，不重复记这里。保留期和订单记录一样永久（E-GEN-10 的触发器同样适用）。
+只追加。`id`、`printer_id`、`job_id?`、`kind`（`printer_event_kind`）、`at`（面板收到的时间；打印机时钟不准，不存设备时间，Q570）、`data jsonb`（暂停原因、HMS 代码和等级、续料的前后料位等）。打印机详情的事件日志读这张表（R-PRT-26）；人在面板上的操作照常记 E-AUD，不重复记这里。保留期和订单记录一样永久（E-GEN-10 的触发器同样适用）。
 
 ### E-TRAY `tray_grams`
 
@@ -255,9 +261,45 @@
 
 ## 6. 文件与订单
 
+### E-STB `storage_backends`
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | uuid | 后端标识，UUIDv7（Q537）。对象只按它找后端，不按名字 |
+| `name` | text | 显示名，可以改，改名不影响已有对象 |
+| `kind` | `storage_kind` | `LOCAL` 本地目录 / `S3` S3 兼容 |
+| `location` | jsonb | 定位字段：`LOCAL` 是目录；`S3` 是 Endpoint、Region、Bucket、键前缀、是否 path-style。建好后不能改，触发器拒绝（Q538） |
+| `credentials` | bytea? | S3 的访问密钥，用主密钥加密（IF-SEC）；只写不读，可以整体替换（轮换） |
+| `from_env` | boolean | 由环境变量提供：启动时按定位字段找到对应行，没有就新建；凭据以环境变量为准，界面不能改 |
+| `state` | `storage_state` | 部分唯一索引保证 `ACTIVE` 恰好一行 |
+| `version` | integer | E-GEN-04 |
+| `created_by?`、`created_at`、`retired_at?` | | |
+
+- 换桶、换目录、换前缀 = 新建一个后端，不改旧行；这样已有对象永远能按原位置找到（Q538）。
+- 切换活跃后端在一个事务里完成：新后端变 `ACTIVE`，原活跃后端变 `READ_ONLY`。之后新对象写进新后端，旧对象留在原处。
+- `READ_ONLY` 照常读，也照常删除到期对象（模型过期、临时上传清理），只是不再写入。
+- `RETIRED` 不再读写，是终态。只有没有任何未清除的 E-BLOB 指向它时才能退役（Q539）。行不删（E-GEN-06），已清除对象的登记仍指向它。
+- 新建和切换前先做连接测试：写一个探测对象、读回核对、删除；失败不能保存为活跃。
+- v1 不做后端之间的迁移工具。以后要做时按"复制 → 核对哈希 → 改 `backend_id` → 删旧对象"逐个对象进行。
+
+### E-BLOB `blobs`
+
+| 列 | 类型 | 说明 |
+| --- | --- | --- |
+| `id` | uuid | UUIDv7 |
+| `backend_id` | uuid | 所在的存储后端（E-STB），读取和删除都按它找后端 |
+| `key` | text | 后端内的对象键，`{类别}/{blob id}`（Q540）；`(backend_id, key)` 唯一 |
+| `category` | text | `files` `previews` `store-photos` `end-photos` `timelapses` `avatars`（以后加 `exports`） |
+| `sha256`、`size_bytes`、`content_type` | | 写入时核对（IF-STO） |
+| `created_at`、`purged_at?` | | 对象被删除时填 `purged_at`，行保留 |
+
+- 对象键里不放用户文件名、业务 ID 或后端信息；下载时的文件名由签名链接的 Content-Disposition 给出。
+- 业务表通过 `*_blob_id` 引用它。备份清单、孤儿清理、按后端统计对象都只查这一张表。
+- 先写对象、核对成功后才建登记行；写到一半失败的对象由清理任务按"后端里有、登记表里没有"删除。
+
 ### E-FILE `files`
 
-`id`、`sha256`、`object_key`、`file_name`、`size_bytes`、`uploaded_by`、`uploaded_at`、`submitted_at?`、`purged_at?`。
+`id`、`sha256`、`blob_id`、`file_name`、`size_bytes`、`uploaded_by`、`uploaded_at`、`submitted_at?`、`purged_at?`。`sha256`、`size_bytes` 与 E-BLOB 相同，留在本表供"同一用户同一哈希复用"查找。
 
 - 未提交也未受理执行的临时上传超过 CFG-SUB-07（默认 2 小时）清理；直接打印已受理后成为任务引用，不再当临时上传删（R-SUB-10）。用户被停用时不提前删（Q415）。
 - 上传前数这个人没提交、而且校验没被拒的文件，到了 CFG-SUB-08 − 1 个就要人机验证（R-SUB-13，Q236）。
@@ -272,7 +314,7 @@
 | `file_id` | 主键 |
 | `status` | `QUEUED` / `RUNNING` / `DONE` / `ERROR` |
 | `parser_version` | 解析器版本，解析逻辑变了能看出来 |
-| `plates` | jsonb，每盘的元数据：盘号、名字、机型、喷嘴、耗材、时长、克数、零件、预览图键（IF-PARSE） |
+| `plates` | jsonb，每盘的元数据：盘号、名字、机型、喷嘴、耗材、时长、克数、零件、预览图的 `blob_id`（IF-PARSE） |
 | `findings` | jsonb，校验发现：`{ check, severity, code, detail }[]`；`check` 是四项之一（F-SUB-02） |
 | `verdict` | `PASS` / `WARN` / `REJECT` |
 | `limits` | jsonb，校验时用的限值（适配器限值收紧后） |
@@ -299,7 +341,7 @@
 | `current_job_id` | uuid? | 当前的打印任务 |
 | `bypassed_since` | timestamptz? | 第一次被后面的单越过的时间；派单时清空 |
 | `storage_slot` | text? | 入库暂存位编号，如 `A-2-3`（R-PCK-01、R-PCK-08）。部分唯一索引：`status = READY`（待取件）的订单里不重复，并发入库同一格时后到的失败。布局改了不回改旧值 |
-| `store_photo_key` | text? | 入库照片 |
+| `store_photo_blob_id` | uuid? | 入库照片 |
 | `submitted_at` | timestamptz | |
 | `closed_at` | timestamptz? | 进终态或进失败的时间；文件保留期从这里算（R-FIL-01、R-FIL-02）。重打时清空 |
 | `reprint_declined_at`、`reprint_declined_by`、`reprint_declined_reason` | timestamptz?、uuid?、text? | 操作员点了“不重打，请申请者重新提交”（R-PRT-18）。管理员撤销时三列一起清空（R-PRT-19）；不依赖归档标记 |
@@ -329,7 +371,7 @@
 | `state` | `PENDING` / `APPROVED` / `REJECTED` / `WITHDRAWN` |
 | `file_id`、`plate_index`、`plate_count`、`plate_name` | 一单一盘（INV-03），不可变的输入引用 |
 | `model_id`、`model_name`、`nozzles`、`filaments`、`print_seconds`、`weight_grams` | 从 E-CHK 复制的不可变快照，重新解析不覆盖已有版本 |
-| `thumbnail_key`、`parts`、`parts_top_key`、`parts_pick_key` | 不可变输入的预览和原始零件元数据；实际跳过状态只在 E-JOB，不在订单/版本重复存 |
+| `thumbnail_blob_id`、`parts`、`parts_top_blob_id`、`parts_pick_blob_id` | 不可变输入的预览和原始零件元数据；实际跳过状态只在 E-JOB，不在订单/版本重复存 |
 | `delta_seconds?`、`places_back?` | 每次只相对上一个通过版本计算时长差和后退位数（R-VER-07），不累计；`places_back = -1` 表示队尾，变短不前进 |
 | `counted` | 是否计入修改次数；撤回修改时退回（R-VER-05） |
 | `model_switch` | 是否算一次换机型（R-VER-10） |
@@ -366,10 +408,10 @@
 | `linked_at?`、`linked_by?`、`link_basis?` | 补关联时间、人、匹配依据；自动核对与操作员确认须区分。补关联只推动业务归属和已有阶段，不重发开打、不重放扣料或拍照等副作用 |
 | `files_expire_at?` | 无订单任务从记录结束按 CFG-FIL-01 计算；0 天表示永久。关联订单后引用按有效保留规则一起判断，不能提前删活跃任务文件 |
 | `end_progress?` | 固件最后确认的结束进度，未知为空；耗材结算只执行一次，补关联不重算扣减 |
-| `end_photo_key?`、`end_photo_at?` | 结束照片永久保留，不用于改写任务结果 |
+| `end_photo_blob_id?`、`end_photo_at?` | 结束照片永久保留，不用于改写任务结果 |
 | `fail_reason?` | 固件或技术失败原因，也可记录停止原因；不存人工任务成功失败、质量验收或入库改判字段 |
 
-约束：非 `ENDED` 记录不能有 `outcome`；`ENDED` 允许 `outcome = null`，但必须有 `closed_at` 和收束依据。确认旧执行现在不会继续，不等于确认过去成功或失败。收束须满足 R-JOB-05、R-PRT-31：当前可信的新鲜报告明确为另一运行；或者当前真实报告为空闲且操作员确认现场旧执行不再继续。两种情况都须确认仍可能开打的旧待执行请求及流水线全部已取消或失效，并持久保证不会再发；已实际发送的开打不重放，不要求把它伪造为取消或未开打。根本没有待执行请求时核实台账即可，不需要为处置订单再发停止。同次准备、打印或暂停仍在上报时不能收束；只有旧快照、超时、掉线、同名文件或相似时间不够，看不清或旧待执行下发未作废则继续待核对。
+约束：非 `ENDED` 记录不能有 `outcome`；`ENDED` 允许 `outcome = null`，但必须有 `closed_at` 和收束依据。确认旧执行现在不会继续，不等于确认过去成功或失败。收束须满足 R-JOB-05、R-PRT-31：当前可信的新鲜报告明确为另一运行；或者当前真实报告为空闲且操作员确认现场旧执行不再继续。两种情况都须确认仍可能开打的旧待执行请求及流水线全部已取消或失效，并持久保证不会再发；已实际发送的开打不重放，不要求把它伪造为取消或未开打。根本没有待执行请求时核实台账即可，不需要为处置订单再发停止。同次准备、打印或暂停仍在上报时不能收束；只有旧快照、超时、掉线、同名文件或相似时间不够，看不清或旧待执行下发未作废则继续待确认结果。
 
 对账先读取 daemon 持久结束记录和能匹配同一次运行的固件末次终态；已经验证可用的固件历史查询也可作为来源。不能用文件名或旧快照猜结局。按 R-PRT-31 人工处理订单后，原任务仍可补齐可靠的同次固件历史结果，但不得据此使订单回跳、重放开打、扣料或拍照，不修改当前打印机状态、不重新触发待清板，也不得干扰新任务。是否已人工处置由关联原 `job_id` 的 E-REC 记录判断，不另加任务结果或业务状态字段（Q517）。
 
@@ -448,7 +490,7 @@
 
 ### E-TL `timelapses`
 
-`id`、`job_id`、`object_key`、`size_bytes`、`sha256`、`content_type`、`part`（一次打印可能分成几个文件）、`created_at`。独立按 CFG-FIL-02 保留（R-CAM-04）；模型保留期 0 按无限解释，不作普通数字上限比较；不把录像默认扩大为永久。
+`id`、`job_id`、`blob_id`、`part`（一次打印可能分成几个文件）、`created_at`。独立按 CFG-FIL-02 保留（R-CAM-04）；模型保留期 0 按无限解释，不作普通数字上限比较；不把录像默认扩大为永久。
 
 ## 7. 配置
 
@@ -463,7 +505,7 @@
 
 - 参数的类型、默认值、范围、互相校验写在一份代码里的参数定义表中，和文档 1 §6 一一对应；读取时缺的键用默认值。
 - 每次保存记审计，`before` / `after` 是改动的键（F-OPS-06）。
-- 外部服务的密钥（SMTP 密码、短信密钥、飞书和外部登录的 Client Secret、人机验证密钥）不进 `values`，单独加密存（主密钥从环境变量读），接口只返回"已设置"；同名环境变量存在时以环境变量为准，界面显示"由环境变量提供"、不能改。数据库、对象存储、主密钥只走环境变量（Q507，IF-SEC）。
+- 外部服务的密钥（SMTP 密码、短信密钥、飞书和外部登录的 Client Secret、人机验证密钥）不进 `values`，单独加密存（主密钥从环境变量读），接口只返回"已设置"；同名环境变量存在时以环境变量为准，界面显示"由环境变量提供"、不能改。数据库连接、主密钥只走环境变量；存储后端的凭据存在 E-STB，规则同上（Q507、Q538，IF-SEC）。
 
 ### E-FORM `form_versions`
 
@@ -531,7 +573,27 @@
 | `result` | `OK` / `FAILED` / `DENIED` |
 | `request_id?`、`ip?`、`user_agent?` | |
 
-只追加、永久保留（INV-06）。拖拽排序只记在这里，不进订单时间线（R-QUE-02）。
+只追加、永久保留（INV-06）。拖拽排序只记在这里，不进订单时间线（R-QUE-02）。设备命令的审计在 `after` 里带 `commandId`，和 E-CMD 对上；E-CMD 不另加请求 ID 列（Q568）。登录被锁记 `auth.lockout`（R-ACC-04，Q569）。
+
+### E-SLOG `system_log_entries`
+
+系统日志（[LOG-20](logging.md)）。不是只追加表，不受 E-GEN-10 约束。
+
+| 列 | 说明 |
+| --- | --- |
+| `id` | |
+| `fingerprint` | 唯一；来源 + 错误码或异常类型 + 出错位置的哈希 |
+| `level` | `WARN` / `ERROR` |
+| `source` | `panel`，或外部服务键（同 E-SVC `service`） |
+| `code`、`message` | 最近一次的错误码和说明 |
+| `first_seen_at`、`last_seen_at`、`count` | |
+| `last_context` | jsonb：最近一次的 `requestId`、`userId`、`printerId`、`daemonId`、`commandId`、`jobId`、`version`、`err { type, message, stack }`；写入前已按 LOG-05 打码 |
+
+最后出现 30 天后删除；超过 1000 行时删 `last_seen_at` 最早的（Q566）。
+
+### E-SVC `service_status`
+
+`service`（主键：`storage:{backendId}`、`smtp`、`sms`、`feishu`、`oidc:{providerId}`、`captcha`）、`last_success_at?`、`last_failure_at?`、`last_failure_code?`、`last_failure_message?`。只有管理员能读，系统设置里显示（[LOG-23](logging.md)，Q577）。说明是完整诊断，不含秘密（INV-07）。
 
 ### E-IDEM `idempotency_keys`
 
@@ -539,7 +601,7 @@
 
 ### E-ARC `archives`
 
-**后续设计，非 v1。** `id`、`by`、`at`、`cancelled_count`、`disposed_count`、`export_key?`。仅后续启用归档时按 R-ARC-02 记录；v1 不写归档标记、不用其限制重打/流转，不依赖此表。
+**后续设计，非 v1。** `id`、`by`、`at`、`cancelled_count`、`disposed_count`、`export_blob_id?`。仅后续启用归档时按 R-ARC-02 记录；v1 不写归档标记、不用其限制重打/流转，不依赖此表。
 
 ## 9. 数据库迁移
 
@@ -550,6 +612,6 @@
 | E-MIG-03 | expand 只加东西：新表、新的可空列或带默认值的列、新索引（`CONCURRENTLY`）、新枚举值。上一版代码在新 schema 上照常能跑。 |
 | E-MIG-04 | contract 只删东西或收紧约束，必须和引入它的 expand 至少隔一个已发布版本，并且确认代码里已经没有地方在读写旧列。 |
 | E-MIG-05 | 改名 = expand 新列 + 双写 + 回填 + 下一版 contract 旧列；不直接 `RENAME`。 |
-| E-MIG-06 | 迁移前生成 R-OPS-05 的完整加密 ZIP 备份，一致性快照及全部必需对象校验成功才继续迁移；只备数据库不算完整成功。回滚 = 装回上一版程序；expand 阶段上一版能直接在新 schema 上跑，不需要反向迁移。 |
+| E-MIG-06 | 迁移前按 R-OPS-05 往备份库加一份快照，一致性快照及全部必需对象校验成功、清单写完才继续迁移；只备数据库不算完整成功。回滚 = 装回上一版程序；expand 阶段上一版能直接在新 schema 上跑，不需要反向迁移。 |
 | E-MIG-07 | 触发器、检查约束、部分唯一索引（INV-02、INV-04、INV-06）写在迁移里，CI 用真 PostgreSQL 跑迁移和这些约束的测试。 |
-| E-MIG-08 | 恢复用命令行（F-OPS-03、R-OPS-05），验证单个加密 ZIP 的密码、版本、清单和全部对象哈希；目标数据库与存储桶必须为空，非空即拒绝，不合并；原样恢复 DB、实际对象和必要配置及解密材料；目标存储连接由新部署提供，不依赖原桶。启动前作废所有未完成 E-CMD，恢复握手使 daemon 旧的未发开打流水线作废；已发送指令不重放、不自动停止真实运行。打印机先挂离线再对账、不自动开打，未知结局不改成功或失败，显示恢复时间。daemon 程序、私钥、访问码和临时文件不在包内；原地址与已备注册身份仍可用才自动认证重连，地址变化需更新，daemon 丢失或注册晚于快照需重新注册或提供访问码。对象清理按恢复后的引用和保留规则，不触碰外部打印机文件（Q529）。 |
+| E-MIG-08 | 恢复用命令行（F-OPS-03、R-OPS-05），从备份库选一份快照（或手动导出的单个文件），验证版本、清单和它引用的全部对象哈希；目标数据库与存储后端必须为空，非空即拒绝，不合并；原样恢复 DB、实际对象和必要配置；主密钥指纹不符或未提供时清空 E-SET、E-STB 里加密的凭据并提示重填（Q554）；目标存储后端由新部署提供，不依赖原存储后端。恢复把全部对象写进目标后端并改 E-BLOB 的 `backend_id`，备份里原有的后端行改为 `RETIRED`。启动前作废所有未完成 E-CMD，恢复握手使 daemon 旧的未发开打流水线作废；已发送指令不重放、不自动停止真实运行。打印机先挂离线再对账、不自动开打，未知结局不改成功或失败，显示恢复时间。daemon 程序、私钥、访问码和临时文件不在包内；原地址与已备注册身份仍可用才自动认证重连，地址变化需更新，daemon 丢失或注册晚于快照需重新注册或提供访问码。对象清理按恢复后的引用和保留规则，不触碰外部打印机文件（Q529）。 |

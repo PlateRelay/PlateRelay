@@ -3,13 +3,16 @@ import type { Messages } from "./zh-CN";
 export const en: Messages = {
   appName: "PlateRelay",
   notBuilt: "This page is not built yet",
+  account: {
+    roleAndUsername: "{{role}} · @{{username}}",
+  },
   theme: {
     system: "Theme: system",
     light: "Theme: light",
     dark: "Theme: dark",
   },
   roles: {
-    APPLICANT: "Applicant",
+    APPLICANT: "User",
     STAFF: "Operator",
     ADMIN: "Administrator",
   },

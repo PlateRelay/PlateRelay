@@ -132,7 +132,7 @@ async def test_firmware_rejecting_the_start_fails_the_command_with_its_words(pan
     job_ref, command_id = await start(panel, printer_id, snapshot)
 
     result = await panel.wait_result(command_id, "failed")
-    assert result["code"] == "start_rejected"
+    assert result["code"] == "device_rejected"
     assert result["message"] == "Nozzle type does not match the sliced file."
     await panel.wait_for(lambda: file_name(job_ref) not in sim.printer.files)
     assert sim.printer.state == "idle"
@@ -187,7 +187,8 @@ async def test_start_is_refused_when_the_printer_ran_something_since_dispatch(pa
 
     job_ref, command_id = await start(panel, printer_id, snapshot)
     result = await panel.wait_result(command_id, "rejected")
-    assert result["code"] == "printer_used"
+    assert result["code"] == "not_allowed_in_state"
+    assert result["message"] == "printer_used"
     await panel.wait_for(lambda: file_name(job_ref) not in sim.printer.files)
     assert sim.printer.state == "stopped"
 
@@ -201,7 +202,8 @@ async def test_start_is_refused_while_the_printer_is_running(panel, sim, harness
 
     _, command_id = await start(panel, printer_id, running)
     result = await panel.wait_result(command_id, "rejected")
-    assert result["code"] == "printer_busy"
+    assert result["code"] == "not_allowed_in_state"
+    assert result["message"] == "printer_busy"
 
 
 # 命令的过期和去重
@@ -230,7 +232,7 @@ async def test_control_outside_the_model_list_is_rejected(panel, sim, harness):
     printer_id, _ = await connect(panel, sim, harness)
     command_id = await panel.command(printer_id, "control", {"action": "axis.home", "args": {}})
     result = await panel.wait_result(command_id, "rejected")
-    assert result["code"] == "unsupported_control"
+    assert result["code"] == "unsupported_command"
 
     light = await panel.command(printer_id, "control", {"action": "light.set", "args": {"on": False}})
     await panel.wait_result(light, "accepted")
@@ -322,7 +324,7 @@ async def test_daemon_killed_before_issuing_start_fails_the_command_cleanly(pane
     await harness.start()
 
     result = await panel.wait_result(command_id, "failed")
-    assert result["code"] == "daemon_restarted"
+    assert result["code"] == "transfer_failed"
     await settle(1.0)
     assert sim.printer.state == "idle" and sim.printer.history == []
 

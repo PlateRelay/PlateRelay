@@ -227,7 +227,7 @@
           "description": "面板已知的这台打印机的最大运行序号；daemon 丢了本地状态时从比它大的数重新开始"
         }
       },
-      "description": "分配给该 daemon 的打印机。不含访问码：访问码仅经 printer.access_code 转交；daemon 本机缺少时报 connection.down（access_code_missing）。维护中的打印机仍在列表中，照常连接与上报。",
+      "description": "分配给这个 daemon 的一台打印机。是不是系统任务以面板下发的为准。不带访问码：访问码由 printer.access_code 单独交给 daemon 保存。维护中的打印机仍在列表中，照常连接与上报。",
       "required": [
         "printerId",
         "brand",

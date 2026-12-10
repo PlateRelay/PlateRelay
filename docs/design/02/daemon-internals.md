@@ -87,7 +87,7 @@ platerelay_daemon/
 | --- | --- |
 | DAE-JOB-01 | 未发开打前停止 → daemon 证明的 `STOPPED_BEFORE_START` 技术终止；传输重试耗尽 → `command.result failed` / `SEND_FAILED`；开打前检查不通过 → `rejected`（`printer_busy` / `printer_used`）。这些都不写固件成功/失败 `outcome`，有关联订单时才按 R-DSP-08 回原位。 |
 | DAE-JOB-02 | **发起记录**：检查通过后先提交 `startIssuedAt`，再调用一次开打发送。这是“开打指令可能已发出”的分界，不是物理开始时间，也不保证固件受理。 |
-| DAE-JOB-03 | **重启收尾**：逐条检查未结束 `job.start`；无 `startIssuedAt` 则确认未发开打，清理系统自有半成品、持久化不再开打，报 `daemon_restarted` 技术失败，`outcome` 留空，有关联订单回原位。有 `startIssuedAt` 则不重发、不猜结局：同一运行仍在进行则继续观察；先补持久结束记录，再接收能匹配该运行的固件末次终态，已有明确结局不转人工处置；仍缺结局才保持未知待核对（MSG-RECON）。收束历史占用及订单人工出口按 DAE-JOB-06，不人工补任务成功、失败或“没开打”（R-JOB-05、R-PRT-31、Q517）。 |
+| DAE-JOB-03 | **重启收尾**：逐条检查未结束 `job.start`；无 `startIssuedAt` 则确认未发开打，清理系统自有半成品、持久化不再开打，报 `daemon_restarted` 技术失败，`outcome` 留空，有关联订单回原位。有 `startIssuedAt` 则不重发、不猜结局：同一运行仍在进行则继续观察；先补持久结束记录，再接收能匹配该运行的固件末次终态，已有明确结局不转人工处置；仍缺结局才保持未知待确认结果（MSG-RECON）。收束历史占用及订单人工出口按 DAE-JOB-06，不人工补任务成功、失败或“没开打”（R-JOB-05、R-PRT-31、Q517）。 |
 | DAE-JOB-04 | 重启后不自动续传或续打。能否证明失去视线期间未运行仍待实测，不能把未验证能力写成恢复保证。维护不触发重启收尾、不停止已有任务，也不伪造 `connection.down`。 |
 | DAE-JOB-05 | 停止绑定用户所见任务与运行。传输中按 `jobRef` 原子记录不再开打并中止；已观察运行则在面板和 daemon 发送前分别核对 `jobRef` 与 `expectedRunIdentity`，目标变化或未知就拒绝，不向其他运行发无目标停止。开打可能已发送而未观察运行时，除非有经验证的明确证据能证明未开打且不会迟到开打，否则结局未知；仅删文件不能提供该保证。固件不支持条件停止时，保留校验后到执行间竞态限制，不宣称原子目标停止（Q523）。 |
 | DAE-JOB-06 | **未知旧执行的安全收束**：沿用 MSG-RECON-03 与现有停止、取消未开打、持久去重和恢复规则。必须有可信、新鲜的设备当前报告，仍可能发送开打的旧待执行请求及流水线全部已持久作废，已实际发送或可能已发送的开打绝不重放；不能把已发送的旧指令改记为取消或未开打。台账确认没有旧待执行请求时无须再发停止。在此前提下，还须满足以下一项：当前固件运行身份明确是另一执行；或当前真实报告空闲，操作员或管理员现场确认旧执行不会继续。同一次旧运行仍在准备、打印或暂停则拒绝受理；只有旧快照、超时、同名文件、掉线、相似时间，或仍可能发送开打的旧请求未作废，均不释放。可安全收束时旧记录为 `ENDED`，`outcome` 及未知实际物理时间继续留空，另记收束时间和依据。面板再按 R-PRT-31 仅将未知订单转待入库或原排序值排队并留人工处理记录，daemon 不生成 `job.finished` 或 `job.failed`，也不自动停止另一运行、清板或重发开打。没有另一运行时仍待现有清板及安全检查，不把订单处置当成打印机可用（Q517）。 |
@@ -111,7 +111,7 @@ platerelay_daemon/
 | DAE-PKG-03 | Docker：基础镜像 `python:3.12-slim`，依赖按同一个 `uv.lock` 装，buildx 出 amd64 和 arm64，发布到 GHCR，每个版本固定 tag，面板给的命令带镜像 digest。非 root 运行，`network_mode: host`（F-DMN-06），`/data` 卷放 SQLite、私钥、下载中的临时文件。面板生成 compose 片段，注册令牌走环境变量 `PLATERELAY_ENROLL_TOKEN`。 |
 | DAE-PKG-04 | Docker 只支持 Linux 主机，含树莓派。Windows 和 macOS 的 Docker Desktop 跑在虚拟机里，host 网络和组播到不了局域网，不支持；Windows 一律装原生服务（Q257）。 |
 | DAE-PKG-05 | 升级只由人执行（NG-10、F-DMN-07），不做自动更新。原生：执行面板给的升级命令（`platerelay-daemon upgrade`）→ 下载新压缩包并核对 sha256 → 解压到 `app.new/` → 用新程序自检 → 有文件传输进行中则拒绝 → 停服务，`app/` 改名为 `app.prev/`，`app.new/` 改名为 `app/` → 启动；启动或自检失败回滚到 `app.prev/`。`config/`、`data/` 不随升级替换。Docker 是 `docker compose pull && docker compose up -d`。文档写明不要用 Watchtower 一类自动更新。 |
-| DAE-PKG-06 | 下载源：安装脚本（`install.sh`、`install.ps1`）和各平台压缩包按版本发布在同一个下载源上，默认 GitHub 发布页，也可以是项目自己的站点或国内镜像。面板不提供脚本下载，只按"下载源 + daemon 版本"拼出安装或升级命令，所以面板升级和脚本维护互不牵连。下载源是面板设置里的一项，默认 GitHub，现场访问 GitHub 不稳时改成镜像。完整性：CI 为每个发布文件生成 SHA-256 清单；面板拼出的命令带上脚本和压缩包的 `--sha256`，脚本核对不符即中止，所以换成镜像也不降低校验。不用私钥签名；可选附加 GitHub 免密钥构建来源证明（build provenance attestation）。 |
+| DAE-PKG-06 | 下载源：安装脚本（`install.sh`、`install.ps1`）和各平台压缩包按版本发布在同一个下载源上，默认 GitHub 发布页，也可以是项目自己的站点或国内镜像。面板不提供脚本下载，只按"下载源 + daemon 版本"拼出安装或升级命令，所以面板升级和脚本维护互不牵连。下载源不是面板设置：管理员在添加、更换密钥、升级守护进程的弹窗里选平台和下载源（官网 / GitHub / 自定义地址），面板记住上次的选择（Q558）。现场访问 GitHub 不稳时选官网或镜像。完整性：CI 为每个发布文件生成 SHA-256 清单；面板拼出的命令带上脚本和压缩包的 `--sha256`，脚本核对不符即中止，所以换成镜像也不降低校验。不用私钥签名；可选附加 GitHub 免密钥构建来源证明（build provenance attestation）。 |
 | DAE-PKG-07 | 安装目录：Linux 默认 `/opt/platerelay`，安装脚本 `--dir` 可改；Windows 为 `C:\ProgramData\PlateRelay`；Docker 只挂载数据目录 `/data`（DAE-PKG-03）。原生安装的结构为 `daemon/app/`（程序，升级时整体替换）、`daemon/bin/`、`daemon/config/daemon.toml`、`daemon/data/`（`daemon.db`、`keys/`、`secrets/`、`spool/`）；面板另在 `panel/`。Linux 上 `data/` 权限 700，`config/` 权限 640，属主为 `platerelay`。daemon 主目录按 `--home` → 环境变量 `PLATERELAY_HOME` → 安装位置的顺序确定。 |
 | DAE-PKG-08 | 生产安装包只含 daemon 和内置适配器。模拟打印机设备本体（`platerelay_sim`）、测试和 `tools/printer_mcp` 调试工具不进安装包。 |
 
@@ -120,7 +120,7 @@ platerelay_daemon/
 | 编号 | 约定 |
 | --- | --- |
 | DAE-OPS-01 | daemon 本机没有网页，界面就是面板（Q259）。 |
-| DAE-OPS-02 | 日志是结构化 JSON：systemd 进 journald，Windows 写滚动文件，Docker 写标准输出。自动打码访问码、令牌、签名（INV-07）；每条带上有关的 `printerId`、`commandId`、`jobRef`。 |
+| DAE-OPS-02 | 日志是结构化 JSON：systemd 进 journald，Windows 写滚动文件，Docker 写标准输出。自动打码访问码、令牌、签名（INV-07）；每条带上有关的 `printerId`、`commandId`、`jobRef`。字段名、级别规则和打码规则与面板运行日志一致（[LOG-01–LOG-05](logging.md)）。日志只留在本机，不上传面板（Q567）。 |
 | DAE-OPS-03 | `platerelay-daemon doctor`：面板能不能连、时钟差、私钥能不能读、ffmpeg 在不在、带不带 libsrt、磁盘剩余、每台打印机 MQTT 和 FTPS 端口通不通。查打印机只做 TCP 连通，不发任何命令。 |
 | DAE-OPS-04 | `platerelay-daemon status`：只读打开 SQLite，显示发件箱积压、最近的命令、每台打印机的连接状态。 |
 

@@ -451,13 +451,15 @@ Klipper 没有逐报错的选项表，按状态给通用选项（`errorActions: 
 
 ## 7. 错误分类（同 v0，补一行）
 
-| class | 含义 | 上层处理 |
-|---|---|---|
-| `transient` | 暂时性，可重试 | 退避重试；持续失败则 `OFFLINE` |
-| `needs-human` | 需要现场处理 | `ERROR_PAUSED`，走 §6 |
-| `fatal-config` | 配置错误，重试没用 | 标 `DISABLED`，告警（如未开启拓竹开发者模式） |
-| `unsupported` | 能力缺失 | 降级或拒绝 |
-| `machine-fault` | 机器级故障 | `FAULT`，订单 `FAILED` 默认归因"机器故障" |
+| class | 含义 |
+|---|---|
+| `transient` | 暂时性，可重试 |
+| `needs-human` | 需要现场处理 |
+| `fatal-config` | 配置错误，重试没用（如未开启拓竹开发者模式） |
+| `unsupported` | 能力缺失 |
+| `machine-fault` | 机器级故障 |
+
+上层怎么处理以设计文档 2 IF-ADP-07 为准。旧版的"标 `DISABLED`、`FAULT`、订单 `FAILED` 默认归因机器故障"已废弃：打印机状态和任务结局只按固件事实推进。
 
 > 注意区分：这里的"错误分类"是 **driver 调用失败** 的分类；§6 的 `ActiveError` 是 **打印机自己报的错**。两者不要混用。
 

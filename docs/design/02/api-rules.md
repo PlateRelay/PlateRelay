@@ -110,14 +110,17 @@
 | `getPublicSettings` | `GET /settings/public` |  |  |
 | `getSettings` | `GET /settings` |  |  |
 | `saveSettingsSection` | `PUT /settings/{section}` | F-OPS-06、P-04、R-QUE-06 |  |
-| `testStorage` | `POST /settings/data/storage-test` | IF-SEC |  |
-| `testNotificationChannel` | `POST /settings/notifications/test` | IF-NTF、F-NTF-01 |  |
-| `testSms` | `POST /settings/accounts/sms-test` | R-ACC-02、API-RATE-02 |  |
+| `getStorageUsage` | `GET /settings/data/storage` | IF-STO |  |
+| `testNotificationEvent` | `POST /settings/notifications/events/{event}/test` | IF-NTF、F-NTF-01 |  |
 | `uploadSettingsImage` | `POST /settings/images` | F-OPS-06 |  |
-| `listAudit` | `GET /audit` |  |  |
 | `listBackups` | `GET /backups` | R-OPS-05 |  |
 | `createBackup` | `POST /backups` | R-OPS-05、F-OPS-03 |  |
 | `downloadBackup` | `GET /backups/{backupId}/file` | R-OPS-05 |  |
+| `listAudit` | `GET /audit` |  |  |
+| `listSystemLogs` | `GET /system-logs` | LOG-20、LOG-21、LOG-22 |  |
+| `listServiceStatus` | `GET /settings/services` | LOG-23 |  |
+| `testService` | `POST /settings/services/{service}/test` | LOG-23 |  |
+| `healthCheck` | `GET /healthz` | API-DEPLOY-06 |  |
 | `listNotifications` | `GET /notifications` |  |  |
 | `markNotificationsRead` | `POST /notifications/read` |  |  |
 | `getAnnouncement` | `GET /announcement` | R-ANN-02、R-TXT-01 |  |
@@ -134,6 +137,7 @@
 - 维护为独立标记（`setMaintenance`、`clearMaintenance`），不产生 `ATTENTION` 或 `OFFLINE`（R-PRT-30）。
 - `resolveUnknownOrder`：`order:dispatch`。按 R-PRT-31 确认旧执行不会继续、仍可能开打的旧待执行请求及流水线已持久作废、已发送开打不重放后，“确认已打印”（S-ORD-T24）或“重新排队”（S-ORD-T25）。无待执行请求时核实台账即可，不再发停止。只变更订单，记录处理人、时间、动作；原任务 `outcome` 为空；不要求额外原因；不发停止、开打或清板命令。晚到的同次固件结果只补原任务历史，不推动已处置订单、当前打印机或新任务（Q517）。
 - `closeUnknownJob`：`printer:operate`。按 R-JOB-05 收束未知跟踪，条件同 R-PRT-31，不变更订单。
+- 统一打印请求（`dispatchOrder`、`printFile`）、任务视图与补关联（`getJob`、`linkJobOrder`）、任务级跳过零件（`skipJobParts`）、排序政策切换（`saveSettingsSection` 的 `queue_not_empty`）、备份快照与导出（`listBackups`、`createBackup`、`downloadBackup`）已编码；恢复仅经命令行，不设接口。
 - `reprintOrder`、`dispatchOrder`、`storeOrder`、`confirmBedCleared`、`stopPrint` 已按本轮状态范围、任务与运行身份、维护例外、结果来源和安全校验更新。
 - R-ARC-01、R-ARC-02、R-ARB-01、R-ARB-02 保留为后续归档设计，不作为任何 v1 流转、重打、验收或备份恢复前提（Q531）。
 - SSE 保留详情在场提示，`command.updated` 仅推送发起会话；访问码转交与短期媒体令牌不持久化为普通命令或幂等响应（Q525、Q534）。幂等内容指纹按 API-IDEM-04；邮件验证码配置按 CFG-ACC-03，属设置定义，不在 OpenAPI 中逐项列出。

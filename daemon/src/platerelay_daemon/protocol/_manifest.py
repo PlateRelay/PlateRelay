@@ -11,6 +11,7 @@ MESSAGES: dict[str, tuple[str, str, bool]] = {
     "ack": ("Ack", "both", False),
     "ping": ("Ping", "both", False),
     "pong": ("Pong", "both", False),
+    "host.stats": ("HostStats", "daemon-to-panel", False),
     "printer.snapshot": ("PrinterSnapshot", "daemon-to-panel", False),
     "printer.event": ("PrinterEvent", "daemon-to-panel", True),
     "command.result": ("CommandResult", "daemon-to-panel", True),

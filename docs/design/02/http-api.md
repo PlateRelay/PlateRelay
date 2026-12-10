@@ -12,7 +12,8 @@
 | API-BASE-04 | ID 是 UUIDv7 字符串。订单另有 `number`（整数），只用来显示和搜索（Q140）。 |
 | API-BASE-05 | 枚举值和 [entities.md §2](entities.md#2-枚举) 一致。客户端必须能处理不认识的枚举值（按"未知"显示），这样加新值不算破坏兼容（API-COMPAT-01）。 |
 | API-BASE-06 | 服务端只返回用户自己填写的文字（备注、原因、名字），不返回界面文案。界面文案、错误提示都由前端按 `code` 查 i18n（F-UI-02）。 |
-| API-BASE-07 | 每个响应带 `X-Request-Id`；请求里带了就沿用，没带就生成。审计日志记下它。 |
+| API-BASE-07 | 每个响应带 `X-Request-Id`。请求里带的值只有在 20–200 个字符、只含字母数字和 `+` `/` `=` `-` `_` 时才沿用，否则丢掉；没带或被丢掉时服务端生成一个 UUIDv7。审计日志记下它（Q541）。 |
+| API-BASE-08 | 每个响应带 `X-PlateRelay-Version`，值是面板的构建版本。前端发现它和自己加载时的版本不同，提示有新版本、由用户自己刷新，不自动刷新；错误页和系统日志也带这个版本（Q578、Q579）。 |
 
 ## 2. 认证
 
@@ -44,7 +45,7 @@
 
 ```json
 {
-  "type": "https://platerelay.dev/errors/state_conflict",
+  "type": "about:blank",
   "title": "state_conflict",
   "status": 409,
   "code": "state_conflict",
@@ -57,59 +58,24 @@
 - `code`：英文错误码，前端靠它查文案。
 - 响应里没有规则编号字段（Q358）：文档编号只用来在文档之间互相引用，不进代码、不进接口。前端要区分的情况一律给单独的 `code`；排查时看 `detail` 和 `requestId`。
 - `params`：显示文案要用的参数。
-- `detail`：给开发者看的英文说明，前端不显示。
-- 参数校验失败时多一个 `errors: [{ path, code, params }]`。
+- `detail`：英文说明，写清是哪条业务限制、当前是什么状态。同一个响应谁调都一样，所以只写业务层原因，不写服务器内部细节（文件路径、主机、异常、堆栈）；内部细节只进运行日志（[LOG-04](logging.md)）。申请者界面不显示，控制台对操作员、管理员折叠显示（Q562）。
+- 参数校验失败时多一个 `errors: [{ path, code, params }]`，`path` 是 JSON Pointer（RFC 6901），如 `/plates/0/filaments/1`（Q573）。
+- `type` 固定为 `about:blank`（RFC 9457 允许），`title` 等于 `code`；不为每个错误码维护说明网页（Q573）。
+- 500 只带 `requestId`，不带异常和堆栈，完整诊断凭请求 ID 在系统日志查（[LOG-11](logging.md)）。
 
 ### 4.2 错误码
 
-| HTTP | `code` | 什么时候 |
+完整的错误码清单以 openapi 为准：一个全局枚举，每个操作在响应里列出自己可能返回的码（Q560）。本节只定类型；类型决定运行日志级别和谁看到什么（[logging.md §3](logging.md)）。
+
+| 类型 | 错误码 | 运行日志级别 |
 | --- | --- | --- |
-| 400 | `bad_request` | 请求格式不对、JSON 解析失败 |
-| 401 | `unauthenticated` | 需要登录 |
-| 403 | `forbidden` | 看得到但没权限做（API-PERM-05） |
-| 403 | `origin_rejected` | CSRF 检查没过（API-AUTH-02） |
-| 404 | `not_found` | 不存在或看不到 |
-| 409 | `state_conflict` | 预期状态对不上（API-CONC-02），`params.current` 是当前状态 |
-| 409 | `job_mismatch` | 停止、跳过零件带的 `expectedJobId` 或预期设备 `expectedRunIdentity` 不匹配当前运行；外部停止也必须绑定运行身份（API-CONC-02） |
-| 409 | `version_conflict` | 版本号对不上（API-CONC-01），`params.currentVersion` |
-| 409 | `idempotency_key_reused` | 同一幂等键的目标/语义参数/内容指纹不同（API-IDEM-04） |
-| 409 | `idempotency_in_progress` | 同一个幂等键的上一个请求还没处理完 |
-| 409 | `printer_unreachable` | 打印机的 daemon 不在线，命令发不出去 |
-| 409 | `printer_not_available` | 打印机不是可用（工作、异常、待清板）或已停用，不能派单（R-DSP-15，Q233、Q396），`params.state`、`params.reasons`（异常原因列表），停用时 `params.state` 为 `DISABLED` |
-| 409 | `printer_in_maintenance` | 打印机有维护标记，打印请求未带 `maintenanceConfirmed = true`（R-PRT-30） |
-| 409 | `still_running` | 未知结局处置或收束：固件仍报告同一运行处于准备、打印或暂停（R-PRT-31） |
-| 409 | `status_unclear` | 未知结局处置或收束：无当前新鲜报告（R-PRT-31） |
-| 409 | `site_confirmation_required` | 未知结局处置或收束：报告空闲但未带现场确认（R-PRT-31） |
-| 409 | `pending_start_not_voided` | 未知结局处置或收束：仍有未作废的待执行开打请求（R-PRT-31） |
-| 409 | `job_already_linked` | 补关联的任务已关联订单（R-JOB-03） |
-| 409 | `file_not_ready` | 无订单打印的上传文件尚未完成解析与校验 |
-| 409 | `queue_not_empty` | 切换排序政策时仍有待审核或排队中订单（R-QUE-06） |
-| 409 | `access_code_not_confirmed` | 访问码转交在 daemon 确认前连接断开，须重新提交（MSG-ACCESS） |
-| 409 | `backup_password_missing` | 部署未配置备份密码（R-OPS-05） |
-| 409 | `backup_in_progress` | 已有备份在进行 |
-| 410 | `file_expired` | 文件已过保留期被删（R-PRT-10、R-FIL-01） |
-| 413 | `payload_too_large` | 上传超过上限，`params.maxBytes` 是该类上传的上限（API-FILE-01） |
-| 415 | `unsupported_file` | 不是 `.gcode.3mf`（R-SUB-01） |
-| 422 | `validation_failed` | 参数校验失败，带 `errors` |
-| 422 | `captcha_required` | 这次请求需要先过人机验证（R-ACC-02–04；上传见 R-SUB-13） |
-| 422 | `model_not_supported` | 机型或喷嘴和开放的打印机都对不上（R-SUB-05） |
-| 422 | `queue_limit_reached` | 超过排队上限，整次拒绝（R-SUB-08） |
-| 422 | `revision_limit_reached` | 修改次数用完（R-VER-09） |
-| 422 | `order_dispatched` | 订单已派单，不能修改或取消，请操作员先停止（R-VER-04、R-CAN-03） |
-| 422 | `order_started` | 订单已经开始打印或之后，不能修改或取消（R-VER-08、R-CAN-04），`params.current` 是当前状态 |
-| 422 | `reprint_not_allowed` | 只有失败、待入库且符合 R-PRT-09、R-PRT-10 的订单能由操作员、管理员重打；过期文件、已标不重打等拒绝，不再有 v1 归档阻止原因（Q518） |
-| 422 | `skip_all_parts` | 申请者的请求与已确认跳过及已受理未确认意图合计将全跳，须原子检查；有停止权限者按对应停止/全跳规则处理 |
-| 422 | `file_rejected` | 无订单打印的上传文件校验拒收（R-SUB-02） |
-| 422 | `file_mismatch` | 补关联时系统核对任务文件与订单通过版本不一致（R-JOB-03） |
-| 422 | `match_unconfirmed` | 补关联时系统无法核对且未带操作员确认（R-JOB-03） |
-| 422 | `parts_unknown` | 跳过零件时任务零件清单未知（R-SKP-02） |
-| 422 | `order_not_stored` | 确认清板时该任务的关联订单仍待入库，须经入库（R-PCK-02） |
-| 422 | `recipient_missing` | 测试通知或测试短信时，当前用户在该渠道没有收件方（未填邮箱、未绑定飞书或手机号） |
-| 422 | `rule_violation` | 其他违反业务规则、前端不需要单独文案的情况，`detail` 写明是哪条限制 |
-| 428 | `idempotency_key_required` | 写请求没带幂等键 |
-| 429 | `rate_limited` | 限频，带 `Retry-After` |
-| 500 | `internal` | 服务端错误，只带 `requestId` |
-| 503 | `maintenance` | 正在升级迁移 |
+| 输入错误 | `bad_request` `validation_failed` `unsupported_file` `payload_too_large` `captcha_required` `idempotency_key_required` `bad_credentials` `username_taken` `bad_public_key` `pickup_code_invalid` `not_found` | 只在请求摘要里 |
+| 业务冲突 | `state_conflict` `job_mismatch` `version_conflict` `idempotency_key_reused` `idempotency_in_progress` `printer_not_available` `file_expired` `model_not_supported` `queue_limit_reached` `revision_limit_reached` `order_dispatched` `order_started` `reprint_not_allowed` `skip_all_parts` `rule_violation` `camera_limit` `already_enrolled` `key_changed` `bed_type_mismatch` `mapping_blocked` `mapping_reason_required` `printer_in_maintenance` `still_running` `status_unclear` `site_confirmation_required` `pending_start_not_voided` `job_already_linked` `file_not_ready` `queue_not_empty` `backup_in_progress` `file_rejected` `file_mismatch` `match_unconfirmed` `parts_unknown` `order_not_stored` | info |
+| 认证与权限 | `unauthenticated` `forbidden` `origin_rejected` `rate_limited` `bad_enrollment_token` | `origin_rejected` 为 warn，其余 info |
+| 依赖不可用 | `printer_unreachable` `stream_unavailable` `storage_full` `maintenance` `parse_busy` `upstream_unavailable` | warn |
+| 内部缺陷 | `internal` | error，带堆栈 |
+
+每个码的 HTTP 状态和适用情况写在 openapi 的 `ProblemCode` 说明里；每个操作用 `x-error-codes` 列出自己可能返回的码，`bad_request`、`maintenance`、`internal` 任何操作都可能返回，不逐个列。登录、权限、来源检查、幂等、参数校验、对象不存在这几类码由契约检查按操作的权限、方法、请求体、路径参数和幂等键自动核对，漏列会让 CI 失败。
 
 新增错误码不算破坏兼容；改已有错误码的含义算。
 
@@ -125,7 +91,7 @@
 | API-IDEM-06 | 5xx 和 429 不记，重试时重新执行；其他 4xx 记下来，重试拿到同样的错误。 |
 | API-IDEM-07 | 幂等记录和业务写入在同一个事务里提交，不会出现"做了但没记"或"记了但没做"。 |
 
-访问码转交、短期摄像头令牌和加密备份密码等秘密不写幂等响应或普通发件箱；只保存非秘密的受理/投递状态，不能靠重放响应泄露秘密。需要重新签发的短期令牌按专用会话流程处理（E-CMD、IF-SEC）。
+访问码转交、短期摄像头令牌等秘密不写幂等响应或普通发件箱；只保存非秘密的受理/投递状态，不能靠重放响应泄露秘密。需要重新签发的短期令牌按专用会话流程处理（E-CMD、IF-SEC）。
 
 ## 6. 并发
 
@@ -163,15 +129,15 @@
 | API-RT-03 | 事件内容是变化后的那个资源的完整视图（和对应 GET 接口返回的一样，按权限裁剪过），不是差量，前端直接替换。`queue.changed` 和 `todo.changed` 只是提示，前端收到后重新拉列表。 |
 | API-RT-04 | 按连接权限过滤：申请者收到概况、自己的订单和通知，访客只收概况允许的打印机视图；`command.updated` 仅反馈给发起操作的会话，不作为他人点击广播。停用或改角色即断开连接，重连按新权限裁剪（API-AUTH-04）。 |
 | API-RT-05 | 同一台打印机的 `printer.updated` 最多每秒一条（Q142）。 |
-| API-RT-06 | 每个事件带递增的 `id`。断线重连时浏览器带 `Last-Event-ID`，服务端补发最近 5 分钟内的，按重连时的权限过滤（不是断线前的，Q235）；超过了发一个 `resync`，前端重新拉全部数据。 |
+| API-RT-06 | 每个事件带 `id`，格式 `{面板本次启动标识}-{递增序号}`；面板重启后启动标识变化，收到旧启动标识的 `Last-Event-ID` 直接发 `resync`（Q542）。断线重连时浏览器带 `Last-Event-ID`，服务端补发最近 5 分钟内的，按重连时的权限过滤（不是断线前的，Q235）；超过了发一个 `resync`，前端重新拉全部数据。 |
 | API-RT-07 | 打印机详情在场提示（R-VIS-10、Q525）：SSE 建立后先发 `stream.opened { streamId }`；详情每 20 秒调用 `putPrinterPresence` 带此 ID，离开时调用 `deletePrinterPresence`，45 秒未续则离开。名单只放内存，仅计对该机有 `printer:operate` 的详情连接，变化时向这些连接推 `printer.presence { printerId, viewers: [Person] }`，客户端排除自己的会话，仅作他人在场提示，不规定界面布局。停用或改角色即断开并移除在场记录。不推“某人刚刚点了某命令”；操作人自身反馈、审计和正常状态更新保留。 |
 
 ## 10. 文件和摄像头
 
 | 编号 | 约定 |
 | --- | --- |
-| API-FILE-01 | 上传：`POST /files`，`multipart/form-data`，单个文件上限默认 200 MB，部署时可以用环境变量改（Q155）；图片（头像、入库照片、设置用图片）上限默认 15 MB，同样可用环境变量改。两项上限经公开设置 `uploadLimits` 下发，前端按此值在上传前拦截，代码中不写死上限。返回文件 ID，解析和安全校验在后台跑（F-SUB-02），完成后推 `file.checked`，也可以轮询 `GET /files/{id}/check`。 |
-| API-FILE-02 | 下载（模型文件、预览图、入库照片、延时摄影）：接口返回 `302` 跳到对象存储的短期签名链接，有效 5 分钟（Q154）；对象存储桶不公开。 |
+| API-FILE-01 | 上传：`POST /files`，`multipart/form-data`，单个文件上限默认 200 MB，部署时可以用环境变量改（Q155）；图片（头像、入库照片、设置用图片）上限默认 15 MB，同样可用环境变量改。两项上限经公开设置 `uploadLimits` 下发，前端按此值在上传前拦截，代码中不写死上限；超限返回 413 `payload_too_large`，`params.maxBytes` 为对应上限。返回文件 ID，解析和安全校验在后台跑（F-SUB-02），完成后推 `file.checked`，也可以轮询 `GET /files/{id}/check`。 |
+| API-FILE-02 | 下载（模型文件、预览图、入库照片、延时摄影）：接口返回 `302` 跳到对象所在后端的短期签名链接，有效 5 分钟（Q154）；v1 只有本地目录后端，由面板签名并输出（IF-STO）；以后的 S3 桶不公开。 |
 | API-FILE-03 | 看延时摄影每次都记审计（F-PRT-10）。 |
 | API-CAM-01 | 实况：`POST /printers/{id}/camera/session` 申请观看。H.264 机型返回 WebRTC（WHEP）地址和 LL-HLS 地址（"自动"时前端先试 WebRTC，不通换 LL-HLS），带一次性令牌；JPEG 帧机型返回一个 WebSocket 地址（Q162、Q173、MSG-MEDIA）。播放器：WHEP 用 mediamtx 自带的读取脚本，LL-HLS 用 hls.js。浏览器关掉播放器或页面时连接断开，面板据此算观众数。用户被停用或改角色时，他手上的观看令牌立刻作废、连接断开（API-AUTH-04，Q235）。 |
 | API-CAM-02 | 没登录时，CFG-UI-01 或 CFG-CAM-01 有一个关着就返回 401（访客只在 CFG-UI-01 开着时存在，Q323）。拿不到实况时返回 409：`stream_unavailable`（机型不支持、断流）或 `camera_limit`（到了 CFG-CAM-05 / CFG-CAM-06 的上限，R-CAM-07），前端改看抓拍（R-CAM-02）。 |
@@ -229,6 +195,8 @@ Q511。面板一般放在反向代理后面（自带的 Caddy，或者已有的 
 | API-DEPLOY-03 | HTTPS 不在面板设置里配（配错会把自己锁在外面），由反向代理终止 TLS。局域网优先用自己的域名解析到局域网 IP，用 DNS-01 签证书，不用在任何设备上装根证书；不得已才用 Caddy 的内部证书。 |
 | API-DEPLOY-04 | 自带 Caddy 可选：安装脚本先问"已有反向代理吗"。没有就启用 compose 的 `caddy` profile 并问域名；有就只把面板端口绑到 `127.0.0.1`，打印一段 Nginx 配置。也提供非交互参数。 |
 | API-DEPLOY-05 | 自己配 Nginx 时要做到：透传 `Host` 和 `X-Forwarded-*`；WebSocket 升级；SSE 不缓冲、超时放长；`client_max_body_size` 不小于上传上限（API-FILE-01，默认 200 MB）；实况的 WHEP 和 LL-HLS 路径也要代理。部署文档给出自带 Caddy 和自配 Nginx 两份完整配置。 |
+| API-DEPLOY-06 | 健康检查：`GET /healthz`（不在 `/api/v1` 下，不要登录）。数据库可用回 200，否则 503，响应不带任何细节。compose 的 healthcheck 和反向代理用它（Q571）。 |
+| API-DEPLOY-07 | 启动时先校验环境变量、数据库连接和迁移、当前写入存储，任何一项不通过就写一条 error 运行日志并退出，不带病运行（Q571）。 |
 
 
 ## 15. 本轮新增设计动作
@@ -238,11 +206,11 @@ Q511。面板一般放在反向代理后面（自带的 Caddy，或者已有的 
 - **普通打印请求**：操作员、管理员可选择合格订单，自动带当前审核通过版本及盘并关联；也可上传 `.gcode.3mf` 发起无订单打印。两者均先解析并复核安全条件、当前占用和清板要求，受理才创建普通任务，包含为本次执行进行的传输。维护下的明确选择仅越过维护标记，不规定界面布局，不新增纯 `.gcode`（Q515、Q524）。
 - **任务查询、零件与补关联**：所有来源共用任务视图，订单、版本、已知文件和物理时间可空；零件清单和已跳过状态取任务，不复制“实际零件”到订单。任务进行中或结束后可关联仍排队且已通过、无另一活跃任务的订单，实际文件须对应通过版本。系统可核对则自动核对，外部未知内容可由操作员确认并记录人、时间和依据；不是补做系统安全复核。只映射已有阶段及已知结局，不开打、不重放扣料或拍照等副作用，不改变外部文件所有权（Q515、Q516）。
 - **未知结局订单人工处置**：仅操作员、管理员凭 `order:dispatch` 权限处理仍为已派单或打印中的未知结局订单。先用 daemon 持久结束记录、可匹配同次运行的固件末次终态及已验证可用的历史查询对账，仍无可靠结果才走 R-PRT-31。“确认已打印”只把订单改为待入库（S-ORD-T24）；“重新排队”只把订单放回原排序值（S-ORD-T25），不换文件、不增加申请者修改次数。原任务 `outcome` 保持空，沿 E-REC、E-AUD 记录处理人、时间、动作和原任务，不额外要求原因。
-  - 受理前须取得当前可信的新鲜报告：固件运行身份明确为另一执行；或者报告为空闲且操作员确认现场旧执行不再继续。两种情况均须确认仍可能开打的旧待执行请求及流水线全部已取消或失效，并持久保证不会再发，按 E-JOB 留收束来源；已实际发送的开打不重放，不要求伪造为取消或未开打。根本没有待执行请求时核实命令台账即可，不为处置订单另发停止。若仍上报同一次准备、打印或暂停则拒绝；只有旧快照、超时、掉线、同名文件或相似时间不够，看不清或旧待执行下发未作废就继续待核对。
+  - 受理前须取得当前可信的新鲜报告：固件运行身份明确为另一执行；或者报告为空闲且操作员确认现场旧执行不再继续。两种情况均须确认仍可能开打的旧待执行请求及流水线全部已取消或失效，并持久保证不会再发，按 E-JOB 留收束来源；已实际发送的开打不重放，不要求伪造为取消或未开打。根本没有待执行请求时核实命令台账即可，不为处置订单另发停止。若仍上报同一次准备、打印或暂停则拒绝；只有旧快照、超时、掉线、同名文件或相似时间不够，看不清或旧待执行下发未作废就继续待确认结果。
   - 同一事务锁定订单、原任务和打印机，重新核对 API-CONC-02；重新排队还按 API-CONC-04 取排队锁。已取得明确固件结局的不走此入口，若已存在人工处置记录则不重复转换。未知跟踪记录可记 `ENDED` 及 `closed_at`、`closure_reason`、`closure_evidence`，不伪造 `ended_at`。本动作不自动停止另一运行、不直接清板放行、不重发开打，现有清板和派单安全要求不变。
   - 后来补到可靠的同次固件结果只补原任务历史，不再让已人工处理的订单回跳，也不重放开打、扣料、拍照，不改变当前打印机状态或重新触发待清板，更不干扰新任务。旧 `reconcileOrder.outcome` 不是本动作的请求模型，不能作为已实现接口使用（Q517）。
 - **独立维护标记**：维护的读写与真实异常分开；不下线、不停止已有任务，仍按能力和真实状态提供上报、摄像头及控制；维护本身不发异常告警（Q524）。
 - **重打、入库与清板**：失败及待入库订单可直接由操作员、管理员用原文件安排重打，不先改判失败，不增申请者修改次数、不检查新提交上限，但排队后如实计数。回原排序值，新执行新任务，原结果不改（Q518）。入库只选固定空格位并登记照片、确认清板，不手填格位；满格先扩真实布局，一格一单。仅当前最近任务仍待清板时联动释放；离线等真实异常下只登记入库，不清异常或维护。无订单任务只清板、不入库。固定格位布局及占格约束按 Q527 保留；本轮新增的安全约束仍须同步契约。
-- **完整备份导出与恢复**：保留管理员手动导出和可配置定时备份，同产单个加密 ZIP（IF-STO、IF-SEC、Q529）。包内实际包含一致性数据库快照、仍需保留的 S3 对象、必要配置与解密材料，以及版本、清单和哈希；不能只导出引用或下载链接。面板自动只读拉取对象，任何必需对象缺失、哈希错误或下载失败均失败。备份密码独立另存，不写包中、日志、命令行或普通持久载荷；不能依赖原机唯一主密钥才能解密。目标桶连接由新部署提供，恢复前验证完整性，恢复后作废全部未完成命令、先离线再对账且不自动开打。包内不含 daemon 程序、私钥、访问码和临时文件，也不含打印机外部存储；原 daemon 地址和备份内注册身份仍有效时才可自动重连，其他情况需更新地址、重新注册或提供访问码。不新增远端备份目的地管理。
+- **完整备份导出与恢复**：可配置定时备份和手动触发都往本机增量备份库加一份快照；手动导出把一份快照打包成单个文件下载，不加密、不含主密钥（IF-STO、Q547、Q553、Q554）。快照实际包含一致性数据库快照、必要配置（不含密钥）、清单和哈希；对象按 ID 只存一次，不能只导出引用或下载链接。面板自动只读拉取对象，任何必需对象缺失、哈希错误或下载失败均失败。目标存储后端由新部署提供，恢复前验证完整性；恢复时提供原主密钥（与清单里的主密钥指纹一致）则凭据照常可用；没有就照样完整恢复，所有加密存储的第三方凭据清空并在管理员页面提示重新填写（Q554）；恢复后作废全部未完成命令、先离线再对账且不自动开打。包内不含 daemon 程序、私钥、访问码和临时文件，也不含打印机外部存储；原 daemon 地址和备份内注册身份仍有效时才可自动重连，其他情况需更新地址、重新注册或提供访问码。不新增远端备份目的地管理。
 
 人工填写任务结局、特殊线下打印、入库改判失败、手动接管均已删除；旧契约中的相关操作不是这些新动作的兼容别名。归档设计保留在后续，不作为上述 v1 动作前提。

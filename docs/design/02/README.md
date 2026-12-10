@@ -16,6 +16,7 @@
 | [api-rules.md](api-rules.md) | main 已有且仍成立的接口与设计规则对照，以及尚未编码或已移出 v1 的能力说明；不是新增接口已实现的声明 | — |
 | [daemon-protocol.md](daemon-protocol.md) | daemon 和面板之间的协议：注册、认证、消息信封、消息清单、命令、媒体通道 | `MSG-` |
 | [interfaces.md](interfaces.md) | 可插拔接口：打印机适配器、对象存储、文件解析、人机验证、通知渠道、外部登录、排队策略、密钥存放 | `IF-` |
+| [logging.md](logging.md) | 报错的类型和受众、运行日志、系统日志（Q560–Q579） | `LOG-` |
 | [daemon-internals.md](daemon-internals.md) | daemon 内部结构：进程模型、模块、适配器和核心的分工、本机持久化、传文件排队、媒体、打包、排查、测试（Q250–Q260） | `DAE-` |
 
 ## 怎么读
@@ -25,10 +26,10 @@
 - **枚举值对照**：订单状态、打印机状态、标记的英文值见 [entities.md §2](entities.md#2-枚举)，和文档 1 的 `S-` 编号一一对应。
 - **唯一来源**：
   - 实体字段：本文 entities.md。
-  - 已编码 HTTP 契约：openapi.yaml；设计目标和未同步差异以本目录及上层规则为准，落实时必须同步契约而非另造第二份运行时定义。
-  - 已编码 daemon 消息：`packages/shared/schema/daemon/v1/` 的 JSON Schema（Q141）；daemon-protocol.md 是修订后的设计目标，并不表示现有 Schema 已覆盖。
+  - 已编码 HTTP 契约：openapi.yaml；与设计冲突时以本目录及上层规则为准修正契约，不另造第二份运行时定义。
+  - 已编码 daemon 消息：`packages/shared/schema/daemon/v1/` 的 JSON Schema（Q141）；daemon-protocol.md 是设计目标，Schema 已按本轮设计同步。
   - 契约都在 `packages/shared/schema/`（Q150），属于代码，不写文档编号；仍适用的接口规则对照见 api-rules.md。
-- **生成与检查目标**：服务端请求校验、前端客户端、Python daemon 类型从 Schema 生成；CI 应检查路由/权限与契约一致。本轮未修改 Schema、实现、生成物或测试，不能宣称这些新设计已被生成/验证。
+- **生成与检查目标**：服务端请求校验、前端客户端、Python daemon 类型从 Schema 生成；CI 应检查路由/权限与契约一致。本轮已同步 Schema 与生成物；服务端与 daemon 实现另行跟进，未实现前不视为已落地。
 
 ## 和现有代码的差异
 
@@ -63,7 +64,7 @@
 | `reprintOrder` 仅 `FAILED` | R-PRT-09 | `expectedStatus` 为 `FAILED` 或 `PRINTED` |
 | `stopPrint` 外部任务无目标 | R-PRT-04、API-CONC-02 | 必带 `expectedJobId`、`expectedRunIdentity`；`resolveError` 终止类动作同 |
 | `storeOrder`、`confirmBedCleared` 不核对目标任务 | INV-12、R-PCK-01、R-PCK-02 | 必带 `expectedJobId` |
-| 无备份接口 | R-OPS-05 | `listBackups`、`createBackup`、`downloadBackup`；`Backup` schema；备份密码仅由部署配置提供 |
+| 无备份接口 | R-OPS-05 | `listBackups`、`createBackup`、`downloadBackup`（导出一份快照）；`Backup` schema；不加密、无备份密码；恢复仅经命令行 |
 | 无排序政策切换约束 | R-QUE-06 | `saveSettingsSection` orders 分区：`queue_not_empty` |
 | SSE 命令广播 | API-RT-04 | `stream` 说明：`command.updated` 仅推送发起会话 |
 | daemon 快照 `job.external`；`external.started`、`external.ended` | R-JOB-01、MSG-SNAPSHOT | `job.source`、`job.runIdentity`；外部运行使用 `job.*` 事件 |
@@ -72,7 +73,7 @@
 | 分配列表带访问码密文 | MSG-ACCESS | 新增 `printer.access_code`；`AssignedPrinter` 去掉 `accessCodeCipher`、`keyFingerprint` |
 | 任务无最后进度 | 未知结局页显示最后一次上报的进度和时间（画布） | `Job.lastProgress` |
 | 密钥只有 `set`、`fromEnv` | 设置页显示密钥更新时间和末 4 位（画布） | `SettingsSection.secrets.*.updatedAt`、`hint` |
-| 无通知渠道、短信服务测试 | F-NTF-01、IF-NTF；设置页测试按钮（画布） | `testNotificationChannel`、`testSms`；`TestResult` schema；错误码 `recipient_missing` |
+| 无单个通知事件的测试 | F-NTF-01、IF-NTF；通知事件编辑的测试按钮（画布） | `testNotificationEvent`；渠道与短信服务的连接测试用 `testService` |
 | 无站点图标、登录提供方图标上传 | 站点和账户分区的图标（画布） | `uploadSettingsImage`；`PublicSettings.siteIconUrl`；`AuthMethods.oidc[].iconUrl`、`LoginMethods.providers[].iconUrl` |
 
 以下为同步前的差异原文，保留作记录。
@@ -90,8 +91,12 @@
 | main 已有密码重置、个人外部身份列表及解绑、存放格位列表和五个公告操作 | 已按最新 main 契约核对，保留 api-rules 中对应九项映射。`listStorageSlots` 已提供布局与占用读取；这不表示本轮新增的任务身份、安全校验或未知订单人工处置已经编码，不能沿用旧基线的缺失结论 |
 | daemon 快照仍将外部运行与系统 `jobRef` 分开，停止示例 `command.job.stop.external.json` 仅有 `external: true`；`runSeq` 不是稳定运行身份 | 新 `runIdentity` 支持外部普通任务归并、跨重连去重和停止目标校验；具体消息字段及事件需同步 JSON Schema，不能把旧序号当作完整保证 |
 | daemon 普通动作结果与恢复握手尚未同步 | 普通 `command.result: sent` 仅表示发送成功，开打 `accepted` 仅受理传输；恢复握手需让 daemon 旧未发开打流水线作废，已发送指令不重放、不自动停止真实运行（Q522、Q529） |
-| 尚未定义完整加密备份导出 HTTP 契约与产物格式 | 手动导出、定时导出和迁移前备份产同一单加密 ZIP，含一致性 DB、仍需保留的实际 S3 对象、配置及解密材料、版本、清单和哈希；失败不可报成功。独立密码另存，不含 daemon 私钥和访问码；恢复不依赖原桶，未完成命令作废、先离线对账、不自动开打（Q529） |
+| 尚未定义完整备份导出 HTTP 契约与产物格式 | 本机增量备份库：每份快照含一致性 DB、配置（不含密钥）、清单和哈希，对象按 ID 原样复制、已有的跳过；备份和导出不加密、不含主密钥，恢复时没有原主密钥则清空第三方凭据待重填（Q553、Q554）；备份目录与数据同盘时提示（Q550）；失败不可报成功（Q547）。不含 daemon 私钥和访问码；恢复不依赖原桶，未完成命令作废、先离线对账、不自动开打（Q529） |
 | `archivePeriod` 仍在 OpenAPI；部分旧设计依赖归档标记 | 归档仅保留后续设计，非 v1；v1 重打与流转不得依赖归档字段或操作（Q531） |
+| 对象存储只有一个后端，由环境变量选定；业务表直接存对象键 | 存储后端登记在 E-STB（活跃 / 只读 / 退役），每个对象在 E-BLOB 登记所在后端，业务表存 `*_blob_id`；v1 只实现本地后端，部署时自动登记；设置的“数据”分区只读显示本地存储的目录、已用和磁盘占用；存储后端的增改查、切换活跃、退役和连接测试接口随 S3 实现推后（Q536–Q540、Q552） |
+| 没有 `storage_full` 错误码；daemon 不上报主机状态 | 存储写满返回 507 `storage_full`（Q544）；daemon 发 `host.stats`，管理员在守护进程详情看最新值（Q546） |
+| `X-Request-Id`、SSE 事件 ID、daemon 注册令牌的格式未约束 | 请求 ID 只沿用安全字符，SSE 事件 ID 带面板启动标识，注册令牌带 `pre_` 前缀（Q541–Q543） |
 | 幂等、验证码、SSE 和秘密投递的旧文字与实现仍需对齐 | 指纹含真实目标、语义查询及 multipart 文件内容；邮件验证码按配置、短信必做人机验证；保留详情在场但移除命令点击广播；访问码和短期令牌不进入一般持久发件箱，访问码只由 daemon 持久保存（Q525、Q534） |
+| 报错与日志（Q560–Q579）：契约已同步全局错误码枚举 `ProblemCode`、`type: about:blank`、版本头说明、`healthCheck`、`listSystemLogs`、`listServiceStatus`、`testService`，daemon Schema 的命令结果码和 `connection.down` 原因枚举 | 尚未做：各操作列出自己可能返回的错误码；服务端实现这些接口、运行日志和系统日志表 |
 
 上述“需同步”包括相关响应枚举、字段裁剪、错误码、权限声明、操作说明和生成类型，已随契约同步完成；面板服务端与 daemon 的实现另行跟进。业务角色枚举 `APPLICANT` / `STAFF` / `ADMIN` 不变，自然语言分别称申请者、操作员、管理员。

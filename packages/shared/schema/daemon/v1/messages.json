@@ -51,6 +51,13 @@
       "needsAck": false
     },
     {
+      "type": "host.stats",
+      "schema": "host.stats.schema.json",
+      "title": "HostStats",
+      "direction": "daemon-to-panel",
+      "needsAck": false
+    },
+    {
       "type": "printer.snapshot",
       "schema": "printer.snapshot.schema.json",
       "title": "PrinterSnapshot",

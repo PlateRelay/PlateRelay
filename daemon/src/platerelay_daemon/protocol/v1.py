@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 from typing import Annotated, Any, Literal
-from pydantic import AwareDatetime, BaseModel, Field, RootModel
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, RootModel
 from uuid import UUID
-from enum import StrEnum
+from enum import Enum, StrEnum
 
 
 class DaemonProtocol(RootModel[Any]):
@@ -152,7 +152,7 @@ class ActiveError(BaseModel):
 
 class AssignedPrinter(BaseModel):
     """
-    分配给该 daemon 的打印机。不含访问码：访问码仅经 printer.access_code 转交；daemon 本机缺少时报 connection.down（access_code_missing）。维护中的打印机仍在列表中，照常连接与上报。
+    分配给这个 daemon 的一台打印机。是不是系统任务以面板下发的为准。不带访问码：访问码由 printer.access_code 单独交给 daemon 保存。维护中的打印机仍在列表中，照常连接与上报。
     """
 
     printerId: Uuid
@@ -196,12 +196,47 @@ class DaemonConfig(BaseModel):
     ]
 
 
+class Reason(StrEnum):
+    """
+    invalid：消息不合契约；store_failed：daemon 没能把访问码写进本机凭据存储
+    """
+
+    invalid = "invalid"
+    store_failed = "store_failed"
+
+
+class Rejected(BaseModel):
+    """
+    只用于 printer.access_code：没有处理成功。面板收到后不记访问码已更新，把 detail 原样显示给控制台里的管理员，提示重填或排查守护进程所在的电脑。
+    """
+
+    reason: Annotated[
+        Reason,
+        Field(
+            description="invalid：消息不合契约；store_failed：daemon 没能把访问码写进本机凭据存储"
+        ),
+    ]
+    detail: Annotated[
+        str,
+        Field(
+            description="给管理员看的完整诊断，如出错的字段和规则、系统错误码、文件路径。绝不包含访问码本身。",
+            max_length=2000,
+        ),
+    ]
+
+
 class Ack(BaseModel):
     """
-    接收方处理完一条需要确认的消息后回。重复收到的消息也直接回 ack，不再处理。
+    接收方处理完一条需要确认的消息后回。重复收到的消息也直接回 ack，不再处理。带 rejected 的 ack 表示没有处理成功，目前只用于 printer.access_code。
     """
 
     id: Annotated[Uuid, Field(description="被确认的那条消息的 id")]
+    rejected: Annotated[
+        Rejected | None,
+        Field(
+            description="只用于 printer.access_code：没有处理成功。面板收到后不记访问码已更新，把 detail 原样显示给控制台里的管理员，提示重填或排查守护进程所在的电脑。"
+        ),
+    ] = None
 
 
 class Auth(BaseModel):
@@ -241,6 +276,26 @@ class CommandStatus(StrEnum):
     failed = "failed"
 
 
+class CommandResultCode(Enum):
+    """
+    机器可读的原因。rejected：unsupported_command 不认识或不在白名单；not_allowed_in_state 打印机当前状态或模式不允许（message 写具体哪种，如 printer_busy、printer_used）；run_mismatch 目标运行已变化；invalid_params 参数不对、超设备限值或这台打印机不归这个 daemon；stale_generation 命令的 recoveryGeneration 不是 daemon 当前记录的恢复代次。expired：expired。failed：device_rejected 固件拒绝，message 照传原文；send_failed 发送调用失败；transfer_failed 传文件重试耗尽或 daemon 在发起打印前重启；stream_unavailable 拉不到实况；internal daemon 自身出错。done：not_running 停止的目标没在打印机上跑，只记下不再开打，什么都没发给打印机。其余情况为 null。
+    """
+
+    unsupported_command = "unsupported_command"
+    not_allowed_in_state = "not_allowed_in_state"
+    run_mismatch = "run_mismatch"
+    invalid_params = "invalid_params"
+    expired = "expired"
+    device_rejected = "device_rejected"
+    send_failed = "send_failed"
+    transfer_failed = "transfer_failed"
+    stream_unavailable = "stream_unavailable"
+    internal = "internal"
+    not_running = "not_running"
+    stale_generation = "stale_generation"
+    NoneType_None = None
+
+
 class CommandResult(BaseModel):
     """
     daemon 对一条命令的回复。
@@ -255,9 +310,10 @@ class CommandResult(BaseModel):
         ),
     ]
     code: Annotated[
-        str | None,
+        CommandResultCode | None,
         Field(
-            description="机器可读的原因，如 unsupported_command、printer_busy、printer_used、job_mismatch、stale_generation、daemon_restarted、stream_unavailable"
+            description="机器可读的原因。rejected：unsupported_command 不认识或不在白名单；not_allowed_in_state 打印机当前状态或模式不允许（message 写具体哪种，如 printer_busy、printer_used）；run_mismatch 目标运行已变化；invalid_params 参数不对、超设备限值或这台打印机不归这个 daemon；stale_generation 命令的 recoveryGeneration 不是 daemon 当前记录的恢复代次。expired：expired。failed：device_rejected 固件拒绝，message 照传原文；send_failed 发送调用失败；transfer_failed 传文件重试耗尽或 daemon 在发起打印前重启；stream_unavailable 拉不到实况；internal daemon 自身出错。done：not_running 停止的目标没在打印机上跑，只记下不再开打，什么都没发给打印机。其余情况为 null。",
+            title="CommandResultCode",
         ),
     ] = None
     message: Annotated[str | None, Field(description="固件或打印机原样返回的内容")] = (
@@ -651,7 +707,11 @@ class EnrollRequest(BaseModel):
     """
 
     token: Annotated[
-        str, Field(description="一次性注册令牌，15 分钟有效，用一次就作废")
+        str,
+        Field(
+            description="一次性注册令牌，15 分钟有效，用一次就作废。以 pre_ 开头，后接 32 字节随机数的 base64url",
+            pattern="^pre_[A-Za-z0-9_-]{43}$",
+        ),
     ]
     publicKey: Annotated[str, Field(description="daemon 公钥，SPKI DER 的 base64")]
     name: str
@@ -701,6 +761,27 @@ class Hello(BaseModel):
     adapters: list[AdapterInfo]
 
 
+class HostStats(BaseModel):
+    """
+    daemon 所在主机的状态，每 60 秒一次。磁盘指 daemon 临时目录所在的盘；拿不到的字段省略。面板只留最新一份，不需要确认。
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    cpuPercent: Annotated[float | None, Field(ge=0.0, le=100.0)] = None
+    load1: Annotated[float | None, Field(ge=0.0)] = None
+    load5: Annotated[float | None, Field(ge=0.0)] = None
+    load15: Annotated[float | None, Field(ge=0.0)] = None
+    memUsedBytes: Annotated[int | None, Field(ge=0)] = None
+    memTotalBytes: Annotated[int | None, Field(ge=0)] = None
+    diskFreeBytes: Annotated[int | None, Field(ge=0)] = None
+    diskTotalBytes: Annotated[int | None, Field(ge=0)] = None
+    uptimeSeconds: Annotated[int | None, Field(ge=0)] = None
+    os: Annotated[str | None, Field(description="如 linux、windows")] = None
+    arch: Annotated[str | None, Field(description="如 x86_64、arm64")] = None
+
+
 class Ping(BaseModel):
     """
     心跳。
@@ -715,12 +796,17 @@ class Pong(BaseModel):
 
 class PrinterAccessCode(BaseModel):
     """
-    经当前认证连接转交打印机访问码（添加打印机、重填访问码时）。秘密消息：面板仅在内存中持有，不写入数据库、命令记录、发件箱、日志或审计载荷。daemon 成功写入本机专用凭据存储后回 ack；保存失败不回 ack，校验失败仅返回脱敏拒绝。会话结束前未确认的不跨断线重发，须重新提交。
+    管理员添加打印机或重填访问码时，面板经已认证的连接把访问码交给 daemon。daemon 写进本机凭据存储成功后才回 ack，失败回带 rejected 的 ack。面板只在内存里经手、等确认，不落库、不进发件箱和日志；连接断了没确认就要管理员重填。
     """
 
     printerId: Uuid
     accessCode: Annotated[
-        str, Field(description="打印机局域网访问码；明文仅出现在本消息中", min_length=1)
+        str,
+        Field(
+            description="打印机访问码明文。只在这条消息里出现，任何一方都不得写日志。",
+            max_length=64,
+            min_length=1,
+        ),
     ]
 
 
@@ -736,11 +822,26 @@ class ConnectionUpEvent(BaseModel):
     data: dict[str, Any] | None = None
 
 
+class ConnectionDownReason(StrEnum):
+    """
+    access_code_missing 本机没有能用的访问码，要人重填；auth_failed 打印机拒绝了访问码；unreachable 连不上（端口被拒、建连超时、连上后太久没有报文）；tls_failed 加密连接建立失败；lan_mode_required 打印机没开局域网或开发者模式；disabled 打印机已停用；unknown 其他。具体原因只写 daemon 本机日志。
+    """
+
+    access_code_missing = "access_code_missing"
+    auth_failed = "auth_failed"
+    unreachable = "unreachable"
+    tls_failed = "tls_failed"
+    lan_mode_required = "lan_mode_required"
+    disabled = "disabled"
+    unknown = "unknown"
+
+
 class ConnectionDownData(BaseModel):
     reason: Annotated[
-        str,
+        ConnectionDownReason,
         Field(
-            description="如 access_code_missing（daemon 本机无该打印机访问码）、access_code_rejected、silent（连接保持但超过静默超时未收到报文）"
+            description="access_code_missing 本机没有能用的访问码，要人重填；auth_failed 打印机拒绝了访问码；unreachable 连不上（端口被拒、建连超时、连上后太久没有报文）；tls_failed 加密连接建立失败；lan_mode_required 打印机没开局域网或开发者模式；disabled 打印机已停用；unknown 其他。具体原因只写 daemon 本机日志。",
+            title="ConnectionDownReason",
         ),
     ]
 

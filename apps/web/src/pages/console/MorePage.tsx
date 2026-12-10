@@ -35,7 +35,7 @@ export function MorePage() {
           <span className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="text-sm/[22px] font-semibold">{me.user.displayName}</span>
             <span className="truncate text-[13px]/[18px] text-muted-foreground">
-              {t(`roles.${me.user.role}`)} · @{me.user.username}
+              {t("account.roleAndUsername", { role: t(`roles.${me.user.role}`), username: me.user.username })}
             </span>
           </span>
           <ChevronRight className="size-5 text-muted-foreground" />

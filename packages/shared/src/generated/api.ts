@@ -1026,9 +1026,7 @@ export interface paths {
         get?: never;
         /**
          * 重填访问码
-         * @description 经 daemon 当前认证连接转交访问码（printer.access_code）；daemon 确认已存入本机凭据存储后返回。
-         *     面板不持久化访问码：不入库、日志、命令记录、幂等记录。审计仅记录事件。
-         *     错误：409 printer_unreachable（daemon 离线）；409 access_code_not_confirmed（确认前连接断开，须重新提交）。
+         * @description 面板经 daemon 的已认证连接转交访问码，daemon 加密存在本机并确认后返回；面板不落库、不进日志，审计只记「访问码已更新」。daemon 不在线返回 409 printer_unreachable。
          */
         put: operations["setPrinterAccessCode"];
         post?: never;
@@ -1809,7 +1807,7 @@ export interface paths {
         get?: never;
         /**
          * 按分区保存
-         * @description filament 分区要 resource:configure，其他要 settings:manage。范围和关联校验失败返回 422。按分区保存，同一分区的参数一起提交。orders 分区变更排序政策（首次提交 / 首次通过）须无 PENDING_REVIEW 与 QUEUED 订单，否则 409 queue_not_empty；变更不影响已派任务。data 分区的备份密码仅由部署配置提供，info 中只返回是否已配置。
+         * @description filament 分区要 resource:configure，其他要 settings:manage。范围和关联校验失败返回 422。按分区保存，同一分区的参数一起提交。orders 分区变更排序政策（首次提交 / 首次通过）须无 PENDING_REVIEW 与 QUEUED 订单，否则 409 queue_not_empty；变更不影响已派任务。
          */
         put: operations["saveSettingsSection"];
         post?: never;
@@ -1819,27 +1817,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/settings/data/storage-test": {
+    "/settings/services": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** 各外部服务最近一次成功和失败 */
+        get: operations["listServiceStatus"];
         put?: never;
-        /**
-         * 测试对象存储连接
-         * @description 对象存储只走环境变量配置，这里只做连接测试，不能修改。
-         */
-        post: operations["testStorage"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/settings/notifications/test": {
+    "/settings/services/{service}/test": {
         parameters: {
             query?: never;
             header?: never;
@@ -1849,22 +1844,17 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 发送测试通知
-         * @description 经指定通知渠道向当前用户发送一条测试消息。不写站内通知，不记发送历史。
-         *     配置：带 values、secrets 时用请求中的配置（可为未保存的编辑内容），不带的项取已保存值；不保存。由环境变量提供的密钥以环境变量为准。
-         *     内容：带 event 时用该事件的模板渲染（template 存在时用 template，可为未保存内容），变量取示例值；不带时发送固定测试文本。
-         *     收件方：邮件为当前用户邮箱；飞书为当前用户绑定的飞书账户。
-         *     结果：200 返回投递结果，渠道拒绝或连接失败时 ok = false，detail 为原因。
-         *     错误：404 not_found（channelId 不存在且未带完整配置）；422 recipient_missing（当前用户在该渠道无收件方）；422 validation_failed；429 rate_limited。
+         * 测试一个外部服务的连接
+         * @description 用当前保存的配置连一次，结果同时更新这个服务的最近一次成功或失败。邮件会发一封测试邮件给当前管理员。
          */
-        post: operations["testNotificationChannel"];
+        post: operations["testService"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/settings/accounts/sms-test": {
+    "/settings/notifications/events/{event}/test": {
         parameters: {
             query?: never;
             header?: never;
@@ -1874,13 +1864,12 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 发送测试短信
-         * @description 经短信服务向当前用户绑定的手机号发送一条验证码模板短信，验证码为随机示例值，不可用于验证。不需要人机验证，按发送短信限频。
-         *     配置：带 values、secrets 时用请求中的配置（可为未保存的编辑内容），不带的项取已保存值；不保存。
-         *     结果：200 返回投递结果，服务商拒绝或连接失败时 ok = false，detail 为原因。
-         *     错误：422 recipient_missing（当前用户未绑定手机号）；422 validation_failed；429 rate_limited。
+         * 发送一条事件测试通知
+         * @description 用该事件的模板渲染一条通知，变量取示例值，经每个已启用的通知渠道发给当前用户。不写站内通知，不记发送历史。
+         *     模板：带 template 时用请求中的内容（可为未保存的编辑内容），否则用已保存的模板；不保存。
+         *     结果：逐渠道返回投递结果；当前用户在某渠道没有收件方（没有邮箱、没绑飞书）时该渠道 ok = false。渠道连接本身的测试用 testService。
          */
-        post: operations["testSms"];
+        post: operations["testNotificationEvent"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1909,6 +1898,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/data/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 存储用量
+         * @description 只读。目前只有本地目录一种存储，部署时自动登记，界面上不能添加或切换。普通用户看不到这些信息。连接测试用 testService（service 填 storage:{后端 ID}）。
+         */
+        get: operations["getStorageUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/audit": {
         parameters: {
             query?: never;
@@ -1929,6 +1938,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/system-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 系统日志
+         * @description 面板的警告和错误，按最近一次出现倒序。只读，没有“标记已处理”；最后出现 30 天后自动删除。
+         */
+        get: operations["listSystemLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/healthz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 健康检查
+         * @description 给容器编排和反向代理用。数据库可用回 200，否则 503；响应不带任何细节。
+         */
+        get: operations["healthCheck"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/backups": {
         parameters: {
             query?: never;
@@ -1937,20 +1986,19 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 备份列表
-         * @description 全部备份（手动、定时、迁移前），按 startedAt 倒序。备份文件存于面板本机，无远端目的地。
+         * 备份快照列表
+         * @description 本机备份库中的快照（手动、定时、迁移前），按 startedAt 倒序；含失败的尝试。无远端目的地。保留份数按定时备份设置，删旧快照只删不再被任何保留快照引用的对象。
          */
         get: operations["listBackups"];
         put?: never;
         /**
-         * 立即导出完整备份
-         * @description 异步生成完整加密备份（kind = MANUAL），格式与定时备份相同：单个加密 ZIP。
-         *     内容：一致性数据库快照；仍需保留的对象存储文件实体（只读下载，不以引用代替）；必要部署配置；恢复用密钥材料；版本清单与哈希。
-         *     不含：daemon 程序、私钥、访问码、临时文件；不访问打印机存储。
-         *     加密：使用部署配置提供的备份密码；密码不经本接口传输，不写入包、日志、命令行。
-         *     失败判定：任一必需文件缺失、下载失败或哈希不符 → status = FAILED。
+         * 立即备份
+         * @description 异步往本机备份库加一份快照（kind = MANUAL），与定时备份相同。
+         *     内容：一致性数据库快照与必要部署配置（不含密钥），每次全量；仍需保留的对象（模型、预览、照片、未过期延时摄影）按 ID 原样复制，库中已有的跳过；最后写快照清单（版本、引用对象及其大小和哈希、主密钥指纹）。
+         *     不含：主密钥、daemon 程序、私钥、访问码、临时文件；不访问打印机存储。备份库不加密。
+         *     失败判定：任一必需对象缺失、读取失败或哈希不符 → status = FAILED，不写清单，该快照不可用于恢复。
          *     恢复仅经命令行。写审计。
-         *     错误：409 backup_password_missing（未配置备份密码）；409 backup_in_progress。
+         *     错误：409 backup_in_progress。
          */
         post: operations["createBackup"];
         delete?: never;
@@ -1967,8 +2015,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 下载备份文件
-         * @description 仅 status = SUCCEEDED 可下载，否则 409 state_conflict。每次下载写审计。
+         * 导出备份快照
+         * @description 把一份快照及其引用的对象打包成单个文件下载，可用于命令行恢复。不加密、不含主密钥，由管理员保管。仅 status = SUCCEEDED 可导出，否则 409 state_conflict。每次导出写审计。
          */
         get: operations["downloadBackup"];
         put?: never;
@@ -2110,24 +2158,133 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Problem: {
-            /** Format: uri */
-            type: string;
+            /** @constant */
+            type: "about:blank";
+            /** @description 等于 code */
             title: string;
             status: number;
-            /** @description 英文错误码，前端靠它查文案 */
-            code: string;
+            code: components["schemas"]["ProblemCode"];
+            /** @description 英文说明：哪条业务限制、当前是什么状态。只写业务层原因，不写文件路径、主机、异常或堆栈。申请者界面不显示，控制台折叠显示 */
             detail?: string;
             params?: {
                 [key: string]: unknown;
             };
+            /** @description 同响应头 X-Request-Id。请求带的值只有 20–200 个字符、只含字母数字和 + / = - _ 时才沿用，否则由服务端生成 UUIDv7 */
             requestId: string;
             errors?: {
+                /** @description JSON Pointer，如 /plates/0/filaments/1 */
                 path: string;
                 code: string;
                 params?: {
                     [key: string]: unknown;
                 };
             }[];
+        };
+        /**
+         * @description 错误码，括号里是 HTTP 状态。类型决定运行日志级别和谁看到什么。
+         *     每个接口在 x-error-codes 里列出自己可能返回的码；bad_request、maintenance、internal 任何接口都可能返回，不逐个列出。
+         *     客户端遇到不认识的值按 internal 处理。
+         *
+         *     输入错误（只在请求摘要里）：
+         *     - bad_request（400）：请求格式不对、JSON 解析失败
+         *     - validation_failed（422）：参数校验失败，带 errors，path 是 JSON Pointer
+         *     - unsupported_file（415）：文件类型不支持，比如不是 .gcode.3mf
+         *     - payload_too_large（413）：上传超过上限，params.maxBytes 是该类上传的上限
+         *     - captcha_required（422）：这次请求要先过人机验证
+         *     - idempotency_key_required（428）：写请求没带幂等键
+         *     - bad_credentials（401；改密码时 422）：用户名或密码不对
+         *     - username_taken（422）：用户名已被使用
+         *     - bad_public_key（422）：守护进程公钥格式不对
+         *     - pickup_code_invalid（404）：没有这个有效的取件码
+         *     - not_found（404）：对象不存在，或者当前用户看不到
+         *
+         *     业务冲突（info）：
+         *     - state_conflict（409）：对象当前状态不允许这个操作，params.current 是当前状态
+         *     - job_mismatch（409）：请求带的打印任务或运行身份和打印机当前运行的对不上
+         *     - version_conflict（409）：版本号对不上，别人刚改过，params.currentVersion
+         *     - idempotency_key_reused（409）：同一个幂等键带了不同的请求内容
+         *     - idempotency_in_progress（409）：同一个幂等键的上一个请求还没处理完
+         *     - printer_not_available（409）：打印机不是可用状态或已停用，不能派单，params.state、params.reasons
+         *     - file_expired（410）：文件过了保留期已删除
+         *     - model_not_supported（422）：机型或喷嘴和开放的打印机都对不上
+         *     - queue_limit_reached（422）：超过排队上限，整次拒绝
+         *     - revision_limit_reached（422）：修改次数用完
+         *     - order_dispatched（422）：订单已派单，不能修改或取消，要先停止
+         *     - order_started（422）：订单已开始打印，不能修改或取消，params.current
+         *     - reprint_not_allowed（422）：订单不符合重打条件，比如文件已过期、已标不重打
+         *     - skip_all_parts（422）：跳过后一个零件都不剩
+         *     - rule_violation（422）：其他违反业务规则、前端不需要单独文案的情况，detail 写明是哪条限制
+         *     - camera_limit（409）：观看人数到了上限
+         *     - already_enrolled（409）：守护进程已经注册过
+         *     - key_changed（409）：守护进程的密钥和登记的不一致
+         *     - bed_type_mismatch（422）：热床板类型和文件要求的不一致
+         *     - mapping_blocked（422）：耗材映射有拦截级的问题
+         *     - mapping_reason_required（422）：耗材映射有警告，需要填写原因才能继续
+         *     - printer_in_maintenance（409）：打印机有维护标记，请求没有确认维护
+         *     - still_running（409）：打印机仍报告同一次运行在准备、打印或暂停，不能处置或收束
+         *     - status_unclear（409）：没有打印机当前的新鲜报告，无法判断旧运行是否结束
+         *     - site_confirmation_required（409）：打印机报告空闲，需要现场确认旧运行不会继续
+         *     - pending_start_not_voided（409）：仍有未作废的待执行开打请求
+         *     - job_already_linked（409）：任务已经关联了订单
+         *     - file_not_ready（409）：上传的文件还没完成解析和校验
+         *     - queue_not_empty（409）：还有待审核或排队中的订单，不能切换排序政策
+         *     - backup_in_progress（409）：已有备份在进行
+         *     - file_rejected（422）：上传的文件校验没通过
+         *     - file_mismatch（422）：任务的文件和订单当前通过的版本不一致
+         *     - match_unconfirmed（422）：系统无法核对任务文件，需要确认与订单一致
+         *     - parts_unknown（422）：任务的零件清单未知，不能跳过零件
+         *     - order_not_stored（422）：该任务的订单还没入库，要先入库
+         *
+         *     认证与权限：
+         *     - unauthenticated（401）：需要登录
+         *     - forbidden（403）：没有权限
+         *     - origin_rejected（403，warn）：来源检查没通过，可能是跨站请求
+         *     - rate_limited（429）：请求太频繁，带 Retry-After
+         *     - bad_enrollment_token（401）：守护进程安装令牌无效或已用过
+         *
+         *     依赖不可用（warn；申请者只看到通用提示和请求 ID）：
+         *     - printer_unreachable（409）：打印机所在的守护进程不在线，命令发不出去
+         *     - stream_unavailable（409）：拿不到实时画面，机型不支持或断流，改看抓拍
+         *     - storage_full（507）：存储空间不足，写不进去；响应不带路径、剩余空间等服务器细节
+         *     - maintenance（503）：正在升级或迁移
+         *     - parse_busy（503）：文件解析排队已满，稍后再试
+         *     - upstream_unavailable（502）：外部服务（短信、邮件、登录提供方）调用失败
+         *
+         *     内部缺陷（error，带堆栈）：
+         *     - internal（500）：服务端错误，只带 requestId
+         * @enum {string}
+         */
+        ProblemCode: "bad_request" | "validation_failed" | "unsupported_file" | "payload_too_large" | "captcha_required" | "idempotency_key_required" | "bad_credentials" | "username_taken" | "bad_public_key" | "pickup_code_invalid" | "not_found" | "state_conflict" | "job_mismatch" | "version_conflict" | "idempotency_key_reused" | "idempotency_in_progress" | "printer_not_available" | "file_expired" | "model_not_supported" | "queue_limit_reached" | "revision_limit_reached" | "order_dispatched" | "order_started" | "reprint_not_allowed" | "skip_all_parts" | "rule_violation" | "camera_limit" | "already_enrolled" | "key_changed" | "bed_type_mismatch" | "mapping_blocked" | "mapping_reason_required" | "printer_in_maintenance" | "still_running" | "status_unclear" | "site_confirmation_required" | "pending_start_not_voided" | "job_already_linked" | "file_not_ready" | "queue_not_empty" | "backup_in_progress" | "file_rejected" | "file_mismatch" | "match_unconfirmed" | "parts_unknown" | "order_not_stored" | "unauthenticated" | "forbidden" | "origin_rejected" | "rate_limited" | "bad_enrollment_token" | "printer_unreachable" | "stream_unavailable" | "storage_full" | "maintenance" | "parse_busy" | "upstream_unavailable" | "internal";
+        /** @description 系统日志的一行：同一个问题（来源 + 错误码或异常类型 + 出错位置）只占一行，累计次数。 */
+        SystemLogEntry: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            level: "WARN" | "ERROR";
+            /** @description panel，或外部服务键（同 ServiceStatus.service） */
+            source: string;
+            code: string | null;
+            message: string;
+            /** Format: date-time */
+            firstSeenAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+            count: number;
+            /** @description 最近一次的上下文：requestId、userId、printerId、daemonId、commandId、jobId、version、err（type、message、stack）。写入前已打码，不含任何秘密。 */
+            lastContext: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description 一个外部服务最近一次成功和失败。失败说明是完整诊断，不含秘密。 */
+        ServiceStatus: {
+            /** @description storage:{后端 ID}、smtp、sms、feishu、oidc:{提供方 ID}、captcha */
+            service: string;
+            /** Format: date-time */
+            lastSuccessAt: string | null;
+            /** Format: date-time */
+            lastFailureAt: string | null;
+            lastFailureCode: string | null;
+            lastFailureMessage: string | null;
         };
         /** @description 命令已受理并交付 daemon；不表示设备已执行。发送结果经 command.updated 仅推送给发起会话；任务进展以固件事件为准。 */
         CommandAccepted: {
@@ -2794,7 +2951,7 @@ export interface components {
             /** @description 失败时的原因 */
             detail: string | null;
         };
-        /** @description 一份完整加密备份 */
+        /** @description 本机备份库中的一份快照 */
         Backup: {
             /** Format: uuid */
             id: string;
@@ -2811,9 +2968,10 @@ export interface components {
              * @description 数据库快照时刻；恢复后数据截至此刻
              */
             snapshotAt: string | null;
+            /** @description 快照引用的数据总大小（数据库快照加引用对象），不是本次新增写入量 */
             sizeBytes: number | null;
-            /** @description 整个加密 ZIP 的哈希 */
-            sha256: string | null;
+            /** @description 读取失败或哈希不符的对象数；未失败或非对象原因失败时为 null */
+            failedObjects: number | null;
             /** @description 失败原因 */
             error: string | null;
             createdBy: components["schemas"]["Person"] | null;
@@ -2987,15 +3145,54 @@ export interface components {
              */
             keyReplacedAt: string | null;
             printerCount: number;
+            /** @description 名下打印机按状态计数；离线单独计，不再算进 attention */
+            printerCounts: {
+                available: number;
+                working: number;
+                attention: number;
+                clearingRequired: number;
+                offline: number;
+            };
+            /** @description 最近一次主机状态，只在内存里，不存历史；不在线或还没报过为 null。只给管理员 */
+            hostStats: null | components["schemas"]["DaemonHostStats"];
             needsUpgrade: boolean;
             version: number;
+        };
+        /** @description daemon 所在主机的状态，拿不到的字段为 null；磁盘指 daemon 临时目录所在的盘 */
+        DaemonHostStats: {
+            /** Format: date-time */
+            reportedAt: string;
+            cpuPercent: number | null;
+            load1: number | null;
+            load5: number | null;
+            load15: number | null;
+            memUsedBytes: number | null;
+            memTotalBytes: number | null;
+            diskFreeBytes: number | null;
+            diskTotalBytes: number | null;
+            uptimeSeconds: number | null;
+            os: string | null;
+            arch: string | null;
+        };
+        StorageUsage: {
+            /** @enum {string} */
+            kind: "LOCAL";
+            /** @description 存放文件的目录 */
+            directory: string;
+            /** @description 登记在这个存储里的文件总大小 */
+            usedBytes: number;
+            fileCount: number;
+            /** @description 所在磁盘已用；读不到为 null */
+            diskUsedBytes: number | null;
+            /** @description 所在磁盘总量；读不到为 null */
+            diskTotalBytes: number | null;
         };
         Enrollment: {
             /** Format: uuid */
             id: string;
             /** Format: date-time */
             expiresAt: string;
-            /** @description 一次性令牌放在环境变量里；只在创建时返回 */
+            /** @description 一次性令牌放在环境变量里；只在创建时返回。令牌以 pre_ 开头，便于在日志、聊天记录里扫描泄漏 */
             commands: {
                 linux: string;
                 windows: string;
@@ -6383,14 +6580,37 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    testStorage: {
+    listServiceStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceStatus"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    testService: {
         parameters: {
             query?: never;
             header: {
                 /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
-            path?: never;
+            path: {
+                service: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -6407,32 +6627,22 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    testNotificationChannel: {
+    testNotificationEvent: {
         parameters: {
             query?: never;
             header: {
                 /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
                 "Idempotency-Key": components["parameters"]["IdempotencyKey"];
             };
-            path?: never;
+            path: {
+                event: string;
+            };
             cookie?: never;
         };
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description 通知渠道标识；新建未保存的渠道用前端临时标识并带完整配置 */
-                    channelId: string;
-                    /** @description 渠道配置，键同 notifications 分区中该渠道的参数 */
-                    values?: {
-                        [key: string]: unknown;
-                    };
-                    /** @description 渠道密钥，仅本次使用，不保存 */
-                    secrets?: {
-                        [key: string]: string;
-                    };
-                    /** @description 通知事件标识 */
-                    event?: string;
-                    /** @description 该事件的模板内容 */
+                    /** @description 该事件的模板内容，键同 notifications 分区中的事件模板 */
                     template?: {
                         [key: string]: unknown;
                     };
@@ -6440,50 +6650,19 @@ export interface operations {
             };
         };
         responses: {
-            /** @description 投递结果 */
+            /** @description 逐渠道投递结果 */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TestResult"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    testSms: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @description 短信服务配置，键同 accounts 分区中短信服务的参数 */
-                    values?: {
-                        [key: string]: unknown;
-                    };
-                    /** @description 短信服务密钥，仅本次使用，不保存 */
-                    secrets?: {
-                        [key: string]: string;
-                    };
-                };
-            };
-        };
-        responses: {
-            /** @description 投递结果 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["TestResult"];
+                    "application/json": {
+                        /** @description 通知渠道标识 */
+                        channel: string;
+                        ok: boolean;
+                        /** @description 失败时的原因 */
+                        detail: string | null;
+                    }[];
                 };
             };
             default: components["responses"]["Problem"];
@@ -6527,6 +6706,27 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    getStorageUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageUsage"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     listAudit: {
         parameters: {
             query?: {
@@ -6558,6 +6758,62 @@ export interface operations {
                 };
             };
             default: components["responses"]["Problem"];
+        };
+    };
+    listSystemLogs: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+                level?: "WARN" | "ERROR";
+                source?: string;
+                /** @description 只返回最近一次上下文里带这个请求 ID 的条目 */
+                requestId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["SystemLogEntry"][];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    healthCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 正常 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     listBackups: {
@@ -6622,7 +6878,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description 加密 ZIP */
+            /** @description 快照导出文件（ZIP，不加密） */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -6811,6 +7067,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
+                /** @description 事件 ID 格式是「面板本次启动标识-递增序号」。启动标识和当前不同（面板重启过）或超出补发窗口时，服务端直接发 resync，前端重新拉全部数据。 */
                 "Last-Event-ID"?: string;
             };
             path?: never;

@@ -62,6 +62,10 @@ export type ErrorSeverity = ("fatal" | "error" | "warning" | "info")
  */
 export type CommandStatus = ("accepted" | "sent" | "done" | "rejected" | "expired" | "failed")
 /**
+ * 机器可读的原因。rejected：unsupported_command 不认识或不在白名单；not_allowed_in_state 打印机当前状态或模式不允许（message 写具体哪种，如 printer_busy、printer_used）；run_mismatch 目标运行已变化；invalid_params 参数不对、超设备限值或这台打印机不归这个 daemon；stale_generation 命令的 recoveryGeneration 不是 daemon 当前记录的恢复代次。expired：expired。failed：device_rejected 固件拒绝，message 照传原文；send_failed 发送调用失败；transfer_failed 传文件重试耗尽或 daemon 在发起打印前重启；stream_unavailable 拉不到实况；internal daemon 自身出错。done：not_running 停止的目标没在打印机上跑，只记下不再开打，什么都没发给打印机。其余情况为 null。
+ */
+export type CommandResultCode = ("unsupported_command" | "not_allowed_in_state" | "run_mismatch" | "invalid_params" | "expired" | "device_rejected" | "send_failed" | "transfer_failed" | "stream_unavailable" | "internal" | "not_running" | "stale_generation" | null)
+/**
  * 面板发给 daemon 的命令。仅执行此处列出的类型，其他回 rejected（unsupported_command）。同一 commandId 至多向设备发送一次：发送前持久化受理记录；重启后无法确认是否已发送时不重发。recoveryGeneration 与当前会话不一致时回 rejected（stale_generation）。camera.open 含短期推流令牌，不进入持久发件箱或日志，断线后重新签发，不补投；其他命令不含秘密。
  * 
  * This interface was referenced by `DaemonProtocol`'s JSON-Schema
@@ -76,6 +80,10 @@ export type SnapshotReason = ("FIRST_VIEWER" | "ERROR")
  * via the `definition` "PrinterEvent".
  */
 export type PrinterEvent = (ConnectionUpEvent | ConnectionDownEvent | JobStagedEvent | JobStartedEvent | JobPausedEvent | JobResumedEvent | JobFinishedEvent | JobFailedEvent | JobCancelledEvent | JobPartsSkippedEvent | ErrorRaisedEvent | ErrorClearedEvent | FilamentRefilledEvent | TimelapseReadyEvent)
+/**
+ * access_code_missing 本机没有能用的访问码，要人重填；auth_failed 打印机拒绝了访问码；unreachable 连不上（端口被拒、建连超时、连上后太久没有报文）；tls_failed 加密连接建立失败；lan_mode_required 打印机没开局域网或开发者模式；disabled 打印机已停用；unknown 其他。具体原因只写 daemon 本机日志。
+ */
+export type ConnectionDownReason = ("access_code_missing" | "auth_failed" | "unreachable" | "tls_failed" | "lan_mode_required" | "disabled" | "unknown")
 export type PauseReason = ("USER" | "ERROR" | "RUNOUT")
 export type ErrorClearedBy = ("PANEL" | "DEVICE" | "UNKNOWN")
 /**
@@ -166,7 +174,7 @@ actions: ErrorActionOption[]
 raisedAt: Timestamp
 }
 /**
- * 分配给该 daemon 的打印机。不含访问码：访问码仅经 printer.access_code 转交；daemon 本机缺少时报 connection.down（access_code_missing）。维护中的打印机仍在列表中，照常连接与上报。
+ * 分配给这个 daemon 的一台打印机。是不是系统任务以面板下发的为准。不带访问码：访问码由 printer.access_code 单独交给 daemon 保存。维护中的打印机仍在列表中，照常连接与上报。
  * 
  * This interface was referenced by `DaemonProtocol`'s JSON-Schema
  * via the `definition` "AssignedPrinter".
@@ -232,7 +240,7 @@ staggerSeconds: number
 uploadKbps: number
 }
 /**
- * 接收方处理完一条需要确认的消息后回。重复收到的消息也直接回 ack，不再处理。
+ * 接收方处理完一条需要确认的消息后回。重复收到的消息也直接回 ack，不再处理。带 rejected 的 ack 表示没有处理成功，目前只用于 printer.access_code。
  * 
  * This interface was referenced by `DaemonProtocol`'s JSON-Schema
  * via the `definition` "Ack".
@@ -242,6 +250,19 @@ export interface Ack {
  * UUIDv7
  */
 id: string
+/**
+ * 只用于 printer.access_code：没有处理成功。面板收到后不记访问码已更新，把 detail 原样显示给控制台里的管理员，提示重填或排查守护进程所在的电脑。
+ */
+rejected?: {
+/**
+ * invalid：消息不合契约；store_failed：daemon 没能把访问码写进本机凭据存储
+ */
+reason: ("invalid" | "store_failed")
+/**
+ * 给管理员看的完整诊断，如出错的字段和规则、系统错误码、文件路径。绝不包含访问码本身。
+ */
+detail: string
+}
 }
 /**
  * daemon 用私钥对挑战签名。
@@ -277,10 +298,7 @@ serverTime: Timestamp
 export interface CommandResult {
 commandId: Uuid
 status: CommandStatus
-/**
- * 机器可读的原因，如 unsupported_command、printer_busy、printer_used、job_mismatch、stale_generation、daemon_restarted、stream_unavailable
- */
-code?: (string | null)
+code?: CommandResultCode
 /**
  * 固件或打印机原样返回的内容
  */
@@ -599,7 +617,7 @@ lastSeenAt: Timestamp
  */
 export interface EnrollRequest {
 /**
- * 一次性注册令牌，15 分钟有效，用一次就作废
+ * 一次性注册令牌，15 分钟有效，用一次就作废。以 pre_ 开头，后接 32 字节随机数的 base64url
  */
 token: string
 /**
@@ -668,6 +686,31 @@ brand: string
 version: string
 }
 /**
+ * daemon 所在主机的状态，每 60 秒一次。磁盘指 daemon 临时目录所在的盘；拿不到的字段省略。面板只留最新一份，不需要确认。
+ * 
+ * This interface was referenced by `DaemonProtocol`'s JSON-Schema
+ * via the `definition` "HostStats".
+ */
+export interface HostStats {
+cpuPercent?: number
+load1?: number
+load5?: number
+load15?: number
+memUsedBytes?: number
+memTotalBytes?: number
+diskFreeBytes?: number
+diskTotalBytes?: number
+uptimeSeconds?: number
+/**
+ * 如 linux、windows
+ */
+os?: string
+/**
+ * 如 x86_64、arm64
+ */
+arch?: string
+}
+/**
  * 心跳。
  * 
  * This interface was referenced by `DaemonProtocol`'s JSON-Schema
@@ -686,7 +729,7 @@ export interface Pong {
 
 }
 /**
- * 经当前认证连接转交打印机访问码（添加打印机、重填访问码时）。秘密消息：面板仅在内存中持有，不写入数据库、命令记录、发件箱、日志或审计载荷。daemon 成功写入本机专用凭据存储后回 ack；保存失败不回 ack，校验失败仅返回脱敏拒绝。会话结束前未确认的不跨断线重发，须重新提交。
+ * 管理员添加打印机或重填访问码时，面板经已认证的连接把访问码交给 daemon。daemon 写进本机凭据存储成功后才回 ack，失败回带 rejected 的 ack。面板只在内存里经手、等确认，不落库、不进发件箱和日志；连接断了没确认就要管理员重填。
  * 
  * This interface was referenced by `DaemonProtocol`'s JSON-Schema
  * via the `definition` "PrinterAccessCode".
@@ -694,7 +737,7 @@ export interface Pong {
 export interface PrinterAccessCode {
 printerId: Uuid
 /**
- * 打印机局域网访问码；明文仅出现在本消息中
+ * 打印机访问码明文。只在这条消息里出现，任何一方都不得写日志。
  */
 accessCode: string
 }
@@ -721,10 +764,7 @@ kind: "connection.down"
 data: ConnectionDownData
 }
 export interface ConnectionDownData {
-/**
- * 如 access_code_missing（daemon 本机无该打印机访问码）、access_code_rejected、silent（连接保持但超过静默超时未收到报文）
- */
-reason: string
+reason: ConnectionDownReason
 }
 /**
  * 文件已放到打印机上，开打指令已调用一次发送。不表示固件已开始打印。
@@ -1099,6 +1139,7 @@ export interface DaemonMessageBodies {
   "ack": Ack;
   "ping": Ping;
   "pong": Pong;
+  "host.stats": HostStats;
   "printer.snapshot": PrinterSnapshot;
   "printer.event": PrinterEvent;
   "command.result": CommandResult;
