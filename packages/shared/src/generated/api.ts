@@ -2045,16 +2045,66 @@ export interface components {
             }[];
         };
         /**
-         * @description 错误码。按类型决定运行日志级别和谁看到什么：
-         *     - 输入错误（只在请求摘要里）：bad_request、validation_failed、unsupported_file、payload_too_large、captcha_required、idempotency_key_required、bad_credentials、username_taken、bad_public_key、pickup_code_invalid
-         *     - 业务冲突（info）：state_conflict、job_mismatch、version_conflict、idempotency_key_reused、idempotency_in_progress、printer_not_available、file_expired、model_not_supported、queue_limit_reached、revision_limit_reached、order_dispatched、order_started、reprint_not_allowed、skip_all_parts、rule_violation、camera_limit、already_enrolled、key_changed、bed_type_mismatch、mapping_blocked、mapping_reason_required
-         *     - 认证与权限：unauthenticated、forbidden、origin_rejected（warn）、rate_limited、bad_enrollment_token
-         *     - 依赖不可用（warn；申请者只看到通用提示和请求 ID）：printer_unreachable、stream_unavailable、storage_full、maintenance、parse_busy
-         *     - 内部缺陷（error）：internal
+         * @description 错误码，括号里是 HTTP 状态。类型决定运行日志级别和谁看到什么。
+         *     每个接口在 x-error-codes 里列出自己可能返回的码；bad_request、maintenance、internal 任何接口都可能返回，不逐个列出。
          *     客户端遇到不认识的值按 internal 处理。
+         *
+         *     输入错误（只在请求摘要里）：
+         *     - bad_request（400）：请求格式不对、JSON 解析失败
+         *     - validation_failed（422）：参数校验失败，带 errors，path 是 JSON Pointer
+         *     - unsupported_file（415）：文件类型不支持，比如不是 .gcode.3mf
+         *     - payload_too_large（413）：上传超过上限
+         *     - captcha_required（422）：这次请求要先过人机验证
+         *     - idempotency_key_required（428）：写请求没带幂等键
+         *     - bad_credentials（401；改密码时 422）：用户名或密码不对
+         *     - username_taken（422）：用户名已被使用
+         *     - bad_public_key（422）：守护进程公钥格式不对
+         *     - pickup_code_invalid（404）：没有这个有效的取件码
+         *     - not_found（404）：对象不存在，或者当前用户看不到
+         *
+         *     业务冲突（info）：
+         *     - state_conflict（409）：对象当前状态不允许这个操作，params.current 是当前状态
+         *     - job_mismatch（409）：请求带的打印任务或运行身份和打印机当前运行的对不上
+         *     - version_conflict（409）：版本号对不上，别人刚改过，params.currentVersion
+         *     - idempotency_key_reused（409）：同一个幂等键带了不同的请求内容
+         *     - idempotency_in_progress（409）：同一个幂等键的上一个请求还没处理完
+         *     - printer_not_available（409）：打印机不是可用状态或已停用，不能派单，params.state、params.reasons
+         *     - file_expired（410）：文件过了保留期已删除
+         *     - model_not_supported（422）：机型或喷嘴和开放的打印机都对不上
+         *     - queue_limit_reached（422）：超过排队上限，整次拒绝
+         *     - revision_limit_reached（422）：修改次数用完
+         *     - order_dispatched（422）：订单已派单，不能修改或取消，要先停止
+         *     - order_started（422）：订单已开始打印，不能修改或取消，params.current
+         *     - reprint_not_allowed（422）：订单不符合重打条件，比如文件已过期、已标不重打
+         *     - skip_all_parts（422）：跳过后一个零件都不剩
+         *     - rule_violation（422）：其他违反业务规则、前端不需要单独文案的情况，detail 写明是哪条限制
+         *     - camera_limit（409）：观看人数到了上限
+         *     - already_enrolled（409）：守护进程已经注册过
+         *     - key_changed（409）：守护进程的密钥和登记的不一致
+         *     - bed_type_mismatch（422）：热床板类型和文件要求的不一致
+         *     - mapping_blocked（422）：耗材映射有拦截级的问题
+         *     - mapping_reason_required（422）：耗材映射有警告，需要填写原因才能继续
+         *
+         *     认证与权限：
+         *     - unauthenticated（401）：需要登录
+         *     - forbidden（403）：没有权限
+         *     - origin_rejected（403，warn）：来源检查没通过，可能是跨站请求
+         *     - rate_limited（429）：请求太频繁，带 Retry-After
+         *     - bad_enrollment_token（401）：守护进程安装令牌无效或已用过
+         *
+         *     依赖不可用（warn；申请者只看到通用提示和请求 ID）：
+         *     - printer_unreachable（409）：打印机所在的守护进程不在线，命令发不出去
+         *     - stream_unavailable（409）：拿不到实时画面，机型不支持或断流，改看抓拍
+         *     - storage_full（507）：存储空间不足，写不进去；响应不带路径、剩余空间等服务器细节
+         *     - maintenance（503）：正在升级或迁移
+         *     - parse_busy（503）：文件解析排队已满，稍后再试
+         *     - upstream_unavailable（502）：外部服务（短信、邮件、登录提供方）调用失败
+         *
+         *     内部缺陷（error，带堆栈）：
+         *     - internal（500）：服务端错误，只带 requestId
          * @enum {string}
          */
-        ProblemCode: "bad_request" | "validation_failed" | "unsupported_file" | "payload_too_large" | "captcha_required" | "idempotency_key_required" | "bad_credentials" | "username_taken" | "bad_public_key" | "pickup_code_invalid" | "state_conflict" | "job_mismatch" | "version_conflict" | "idempotency_key_reused" | "idempotency_in_progress" | "printer_not_available" | "file_expired" | "model_not_supported" | "queue_limit_reached" | "revision_limit_reached" | "order_dispatched" | "order_started" | "reprint_not_allowed" | "skip_all_parts" | "rule_violation" | "camera_limit" | "already_enrolled" | "key_changed" | "bed_type_mismatch" | "mapping_blocked" | "mapping_reason_required" | "unauthenticated" | "forbidden" | "origin_rejected" | "rate_limited" | "bad_enrollment_token" | "printer_unreachable" | "stream_unavailable" | "storage_full" | "maintenance" | "parse_busy" | "internal";
+        ProblemCode: "bad_request" | "validation_failed" | "unsupported_file" | "payload_too_large" | "captcha_required" | "idempotency_key_required" | "bad_credentials" | "username_taken" | "bad_public_key" | "pickup_code_invalid" | "not_found" | "state_conflict" | "job_mismatch" | "version_conflict" | "idempotency_key_reused" | "idempotency_in_progress" | "printer_not_available" | "file_expired" | "model_not_supported" | "queue_limit_reached" | "revision_limit_reached" | "order_dispatched" | "order_started" | "reprint_not_allowed" | "skip_all_parts" | "rule_violation" | "camera_limit" | "already_enrolled" | "key_changed" | "bed_type_mismatch" | "mapping_blocked" | "mapping_reason_required" | "unauthenticated" | "forbidden" | "origin_rejected" | "rate_limited" | "bad_enrollment_token" | "printer_unreachable" | "stream_unavailable" | "storage_full" | "maintenance" | "parse_busy" | "upstream_unavailable" | "internal";
         /** @description 系统日志的一行：同一个问题（来源 + 错误码或异常类型 + 出错位置）只占一行，累计次数。 */
         SystemLogEntry: {
             /** Format: uuid */
