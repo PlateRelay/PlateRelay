@@ -101,6 +101,7 @@
 | E-SET | `settings` | 系统设置，每个分区一行 |
 | E-FORM | `form_versions` | 申请表单的版本 |
 | E-CAT | `filament_catalog` | 耗材目录的每一行（手动添加或打印机录入） |
+| E-FTYPE | `filament_types` | 耗材型号：品牌、材料、子类型、喷嘴温度范围 |
 | E-BED | `model_bed_types` | 打印板目录：每个机型本场能用的板型 |
 | E-NTF | `notifications` | 站内通知 |
 | E-NDLV | `notification_deliveries` | 邮件、飞书的投递记录 |
@@ -520,16 +521,28 @@
 | `id` | |
 | `origin` | `MANUAL`（手动添加）/ `PRINTER`（打印机录入，文档 1 R-SUB-16）。只说明来源，两种行的管法完全一样 |
 | `model_ids` | text[]，适用的机型；空 = 全部 |
-| `brand?`、`material`、`sub_type?`、`colour`（#RRGGBB）、`colour_name?` | 行的内容；`brand` 为空表示通用耗材，打印机录入的行取打印机报的品牌 |
-| `nozzle_temp_min?`、`nozzle_temp_max?` | 喷嘴温度范围（℃）；设置料位耗材时随耗材描述下发给打印机（IF-ADP-09） |
+| `type_id` | 耗材型号（E-FTYPE） |
+| `colour`（#RRGGBB）、`colour_name?` | 颜色；色名只用于显示 |
 | `hidden`、`sort`、`note?` | |
 | `version` | E-GEN-04 |
 
-`(coalesce(brand, ''), material, coalesce(sub_type, ''), colour)` 唯一：手动加一行和已有行重复时返回 409，改已有行的适用机型即可；自动加入按这个键找行（R-SUB-16）。
+`(type_id, colour)` 唯一：手动加一行和已有行重复时返回 409，改已有行的适用机型即可；自动加入按这个键找行（R-SUB-16）。
 
 目录就是这张表，提交校验（R-SUB-06、R-SUB-07）只读这张表的未隐藏行。"已装上 / 需要换料"不存，返回时按开放给申请者的打印机当前料位现算（R-SUB-11、Q499）。不存数量、位置、最后出现时间，以后做库存管理时按 `id` 关联（Q501）。
 
-耗材的可选范围由这张表决定，与打印机品牌无关：设置料位耗材时从这里选一行，打印机驱动只负责把它换成本品牌的耗材编号（IF-ADP-09）。料位按品牌、材料、子类型、颜色匹配到的行返回为 `catalogId`，对不上为空。
+### E-FTYPE `filament_types`
+
+| 列 | 说明 |
+| --- | --- |
+| `id` | |
+| `brand?`、`material`、`sub_type?` | 品牌为空表示通用耗材；打印机录入时取打印机报的品牌 |
+| `nozzle_temp_min?`、`nozzle_temp_max?` | 喷嘴温度范围（℃） |
+| `origin` | `MANUAL` / `PRINTER` |
+| `version` | E-GEN-04 |
+
+`(coalesce(brand, ''), material, coalesce(sub_type, ''))` 唯一。颜色不属于型号，是目录行（E-CAT）和料位各自的属性，不另设颜色表。打印机换料时先按品牌、材料、子类型找型号，没有就新建，再按型号和颜色找目录行。
+
+可选的耗材由型号表决定，与打印机品牌无关：设置料位耗材时选一个型号和一个颜色，打印机驱动只负责换成本品牌的耗材编号并转换颜色格式（IF-ADP-09）。料位按品牌、材料、子类型匹配到的型号返回为 `typeId`，对不上为空。还有目录行引用的型号不能删。
 
 ### E-BED `model_bed_types`
 

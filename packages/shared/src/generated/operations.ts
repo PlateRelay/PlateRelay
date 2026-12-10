@@ -1589,6 +1589,80 @@ export const operations = {
       "origin_rejected"
     ]
   },
+  "listFilamentTypes": {
+    "method": "GET",
+    "path": "/filament-types",
+    "tag": "catalog",
+    "permissions": [
+      "filament:catalog",
+      "printer:control"
+    ],
+    "hasJsonBody": false,
+    "errorCodes": [
+      "unauthenticated",
+      "forbidden"
+    ]
+  },
+  "createFilamentType": {
+    "method": "POST",
+    "path": "/filament-types",
+    "tag": "catalog",
+    "permissions": [
+      "filament:catalog"
+    ],
+    "hasJsonBody": true,
+    "errorCodes": [
+      "validation_failed",
+      "idempotency_key_required",
+      "state_conflict",
+      "idempotency_key_reused",
+      "idempotency_in_progress",
+      "unauthenticated",
+      "forbidden",
+      "origin_rejected"
+    ]
+  },
+  "updateFilamentType": {
+    "method": "PATCH",
+    "path": "/filament-types/{typeId}",
+    "tag": "catalog",
+    "permissions": [
+      "filament:catalog"
+    ],
+    "hasJsonBody": true,
+    "errorCodes": [
+      "validation_failed",
+      "idempotency_key_required",
+      "not_found",
+      "state_conflict",
+      "version_conflict",
+      "idempotency_key_reused",
+      "idempotency_in_progress",
+      "unauthenticated",
+      "forbidden",
+      "origin_rejected"
+    ]
+  },
+  "deleteFilamentType": {
+    "method": "DELETE",
+    "path": "/filament-types/{typeId}",
+    "tag": "catalog",
+    "permissions": [
+      "filament:catalog"
+    ],
+    "hasJsonBody": true,
+    "errorCodes": [
+      "validation_failed",
+      "idempotency_key_required",
+      "not_found",
+      "state_conflict",
+      "idempotency_key_reused",
+      "idempotency_in_progress",
+      "unauthenticated",
+      "forbidden",
+      "origin_rejected"
+    ]
+  },
   "updateCatalogRow": {
     "method": "PATCH",
     "path": "/catalog/{rowId}",

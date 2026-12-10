@@ -61,6 +61,10 @@
 | `setPrinterOpen` | `PUT /printers/{printerId}/open` |  |  |
 | `setTrayGrams` | `PUT /printers/{printerId}/trays/{unit}/{slot}/grams` |  |  |
 | `setTrayFilament` | `PUT /printers/{printerId}/trays/{unit}/{slot}/filament` | R-DSP-14、IF-ADP-09 |  |
+| `listFilamentTypes` | `GET /filament-types` | E-FTYPE |  |
+| `createFilamentType` | `POST /filament-types` | E-FTYPE |  |
+| `updateFilamentType` | `PATCH /filament-types/{typeId}` | E-FTYPE |  |
+| `deleteFilamentType` | `DELETE /filament-types/{typeId}` | E-FTYPE |  |
 | `setPrinterStar` | `PUT /printers/{printerId}/star` |  |  |
 | `setMaintenance` | `PUT /printers/{printerId}/maintenance` | R-PRT-30 |  |
 | `clearMaintenance` | `DELETE /printers/{printerId}/maintenance` | R-PRT-30、INV-01 | 无运行任务时 S-PRN-T24 |

@@ -980,9 +980,9 @@ export interface paths {
         get?: never;
         /**
          * 设置料位耗材
-         * @description 把料位设成耗材目录里的一行；颜色可另指定（自定义颜色）。面板把目录行展开为品牌、材料、子类型、颜色和喷嘴温度范围，经 daemon 写给打印机；由打印机驱动换成本品牌的耗材编号，对不上时用该材料的通用预设。
+         * @description 把料位设成一个耗材型号和一个颜色。面板把型号展开为品牌、材料、子类型和喷嘴温度范围，连同颜色经 daemon 写给打印机；由打印机驱动换成本品牌的耗材编号，对不上时用该材料的通用预设。颜色原样下发，格式由驱动转换。
          *     是设定值命令：只追踪送达和发送，料位显示以打印机之后的上报为准。不改面板记的克数。
-         *     错误：409 state_conflict（RFID 料位、空料位，或打印中正在使用的料位）；404 not_found（料位或目录行不存在）；409 printer_unreachable。
+         *     错误：409 state_conflict（RFID 料位、空料位，或打印中正在使用的料位）；404 not_found（料位或型号不存在）；409 printer_unreachable。
          */
         put: operations["setTrayFilament"];
         post?: never;
@@ -1550,13 +1550,61 @@ export interface paths {
         put?: never;
         /**
          * 手动加一行
-         * @description 材料、子类型、颜色和已有行重复时返回 409，改已有行的适用机型即可。
+         * @description 型号和颜色与已有行重复时返回 409，改已有行的适用机型即可。
          */
         post: operations["createCatalogRow"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/filament-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 耗材型号
+         * @description 品牌、材料、子类型和喷嘴温度范围；颜色不在型号里。设置料位耗材时从这里选型号。
+         */
+        get: operations["listFilamentTypes"];
+        put?: never;
+        /**
+         * 加一个耗材型号
+         * @description 品牌、材料、子类型和已有型号重复时返回 409 state_conflict。
+         */
+        post: operations["createFilamentType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/filament-types/{typeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 删一个耗材型号
+         * @description 还有目录行引用它时返回 409 state_conflict，先删或改这些行。
+         */
+        delete: operations["deleteFilamentType"];
+        options?: never;
+        head?: never;
+        /**
+         * 改一个耗材型号
+         * @description 引用它的目录行一起改变；之后设置料位按新的温度范围下发，已写入打印机的料位不变。
+         */
+        patch: operations["updateFilamentType"];
         trace?: never;
     };
     "/catalog/{rowId}": {
@@ -2644,9 +2692,9 @@ export interface components {
             active: boolean;
             /**
              * Format: uuid
-             * @description 按品牌、材料、子类型、颜色匹配到的耗材目录行；对不上为 null
+             * @description 按品牌、材料、子类型匹配到的耗材型号；对不上为 null
              */
-            catalogId: string | null;
+            typeId: string | null;
             /** @description 打印机报告这个料位断料或为空 */
             runout: boolean;
         };
@@ -3098,6 +3146,25 @@ export interface components {
                 restoredTo?: string | null;
             };
         };
+        /** @description 耗材型号：品牌、材料、子类型和喷嘴温度范围。颜色是目录行和料位各自的属性，不属于型号 */
+        FilamentType: {
+            /** Format: uuid */
+            id: string;
+            /** @description 品牌，如 Bambu；null = 通用 */
+            brand: string | null;
+            material: string;
+            subType: string | null;
+            /** @description 喷嘴温度下限，℃；未知为 null */
+            nozzleTempMin: number | null;
+            /** @description 喷嘴温度上限，℃；未知为 null */
+            nozzleTempMax: number | null;
+            /**
+             * @description 手动添加 / 打印机换料时自动加入
+             * @enum {string}
+             */
+            origin: "MANUAL" | "PRINTER";
+            version: number;
+        };
         CatalogRow: {
             /** Format: uuid */
             id: string;
@@ -3107,16 +3174,11 @@ export interface components {
              */
             origin: "MANUAL" | "PRINTER";
             modelIds: string[];
-            material: string;
-            subType: string | null;
-            /** @description 品牌，如 Bambu；null = 通用。打印机换料时自动加入的行取打印机报的品牌 */
-            brand: string | null;
+            type: components["schemas"]["FilamentType"];
+            /** @description #RRGGBB */
             colour: string;
+            /** @description 色名，只用于显示 */
             colourName: string | null;
-            /** @description 喷嘴温度下限，℃；未知为 null */
-            nozzleTempMin: number | null;
-            /** @description 喷嘴温度上限，℃；未知为 null */
-            nozzleTempMax: number | null;
             /** @description 已装上 / 需要换料。按开放给选手的打印机当前料位现算，只用于显示 */
             loaded: boolean;
             hidden: boolean;
@@ -5229,11 +5291,10 @@ export interface operations {
                 "application/json": {
                     /**
                      * Format: uuid
-                     * @description 耗材目录行
+                     * @description 耗材型号
                      */
-                    catalogId: string;
-                    /** @description 自定义颜色；null = 用目录行的颜色 */
-                    colour?: string | null;
+                    typeId: string;
+                    colour: string;
                 };
             };
         };
@@ -6177,16 +6238,14 @@ export interface operations {
             content: {
                 "application/json": {
                     modelIds: string[];
-                    material: string;
-                    subType?: string | null;
-                    /** @description 品牌，如 Bambu；null = 通用 */
-                    brand?: string | null;
+                    /**
+                     * Format: uuid
+                     * @description 耗材型号
+                     */
+                    typeId: string;
                     colour: string;
+                    /** @description 色名，只用于显示 */
                     colourName?: string | null;
-                    /** @description 喷嘴温度下限，℃ */
-                    nozzleTempMin?: number | null;
-                    /** @description 喷嘴温度上限，℃；不小于下限 */
-                    nozzleTempMax?: number | null;
                     note?: string | null;
                     sort?: number;
                 };
@@ -6200,6 +6259,132 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogRow"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listFilamentTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilamentType"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createFilamentType: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description 品牌，如 Bambu；null = 通用 */
+                    brand: string | null;
+                    /** @description 如 PLA、PETG */
+                    material: string;
+                    /** @description 如 Basic、Matte、Metal、HF */
+                    subType: string | null;
+                    /** @description 喷嘴温度下限，℃ */
+                    nozzleTempMin?: number | null;
+                    /** @description 喷嘴温度上限，℃；不小于下限 */
+                    nozzleTempMax?: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilamentType"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteFilamentType: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                typeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            204: components["responses"]["NoContent"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateFilamentType: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                typeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    /** @description 品牌，如 Bambu；null = 通用 */
+                    brand?: string | null;
+                    /** @description 如 PLA、PETG */
+                    material?: string;
+                    /** @description 如 Basic、Matte、Metal、HF */
+                    subType?: string | null;
+                    /** @description 喷嘴温度下限，℃ */
+                    nozzleTempMin?: number | null;
+                    /** @description 喷嘴温度上限，℃；不小于下限 */
+                    nozzleTempMax?: number | null;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilamentType"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -6246,16 +6431,10 @@ export interface operations {
                 "application/json": {
                     version: number;
                     modelIds?: string[];
-                    material?: string;
-                    subType?: string | null;
-                    /** @description 品牌，如 Bambu；null = 通用 */
-                    brand?: string | null;
+                    /** Format: uuid */
+                    typeId?: string;
                     colour?: string;
                     colourName?: string | null;
-                    /** @description 喷嘴温度下限，℃ */
-                    nozzleTempMin?: number | null;
-                    /** @description 喷嘴温度上限，℃；不小于下限 */
-                    nozzleTempMax?: number | null;
                     hidden?: boolean;
                     sort?: number;
                     note?: string | null;
