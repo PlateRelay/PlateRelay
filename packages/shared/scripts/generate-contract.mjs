@@ -38,6 +38,7 @@ async function generateHttp() {
         tag: operation.tags?.[0] ?? null,
         permissions: Array.isArray(permission) ? permission : [permission],
         hasJsonBody: Boolean(operation.requestBody?.content?.["application/json"]),
+        errorCodes: operation["x-error-codes"] ?? [],
       };
     }
   }
@@ -47,7 +48,7 @@ async function generateHttp() {
   );
   await writeFile(
     join(outDir, "operations.ts"),
-    `${HEADER}/** 每个接口的方法、路径和需要的权限（满足任意一个即可）。 */\nexport const operations = ${JSON.stringify(operations, null, 2)} as const;\n\nexport type OperationId = keyof typeof operations;\n`,
+    `${HEADER}/** 每个接口的方法、路径、需要的权限（满足任意一个即可）和可能返回的错误码（bad_request、maintenance、internal 除外）。 */\nexport const operations = ${JSON.stringify(operations, null, 2)} as const;\n\nexport type OperationId = keyof typeof operations;\n`,
   );
 }
 

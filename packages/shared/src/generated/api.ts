@@ -1761,6 +1761,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/services": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 各外部服务最近一次成功和失败 */
+        get: operations["listServiceStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/services/{service}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 测试一个外部服务的连接
+         * @description 用当前保存的配置连一次，结果同时更新这个服务的最近一次成功或失败。邮件会发一封测试邮件给当前管理员。
+         */
+        post: operations["testService"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/data/storage": {
         parameters: {
             query?: never;
@@ -1770,7 +1807,7 @@ export interface paths {
         };
         /**
          * 存储用量
-         * @description 只读。目前只有本地目录一种存储，部署时自动登记，界面上不能添加或切换。普通用户看不到这些信息。
+         * @description 只读。目前只有本地目录一种存储，部署时自动登记，界面上不能添加或切换。普通用户看不到这些信息。连接测试用 testService（service 填 storage:{后端 ID}）。
          */
         get: operations["getStorageUsage"];
         put?: never;
@@ -1793,6 +1830,46 @@ export interface paths {
          * @description 按时间倒序。
          */
         get: operations["listAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/system-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 系统日志
+         * @description 面板的警告和错误，按最近一次出现倒序。只读，没有“标记已处理”；最后出现 30 天后自动删除。
+         */
+        get: operations["listSystemLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/healthz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 健康检查
+         * @description 给容器编排和反向代理用。数据库可用回 200，否则 503；响应不带任何细节。
+         */
+        get: operations["healthCheck"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1945,12 +2022,13 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         Problem: {
-            /** Format: uri */
-            type: string;
+            /** @constant */
+            type: "about:blank";
+            /** @description 等于 code */
             title: string;
             status: number;
-            /** @description 英文错误码，前端靠它查文案。存储空间不足写不进去时是 507 storage_full，不带路径、剩余空间等服务器细节 */
-            code: string;
+            code: components["schemas"]["ProblemCode"];
+            /** @description 英文说明：哪条业务限制、当前是什么状态。只写业务层原因，不写文件路径、主机、异常或堆栈。申请者界面不显示，控制台折叠显示 */
             detail?: string;
             params?: {
                 [key: string]: unknown;
@@ -1958,12 +2036,105 @@ export interface components {
             /** @description 同响应头 X-Request-Id。请求带的值只有 20–200 个字符、只含字母数字和 + / = - _ 时才沿用，否则由服务端生成 UUIDv7 */
             requestId: string;
             errors?: {
+                /** @description JSON Pointer，如 /plates/0/filaments/1 */
                 path: string;
                 code: string;
                 params?: {
                     [key: string]: unknown;
                 };
             }[];
+        };
+        /**
+         * @description 错误码，括号里是 HTTP 状态。类型决定运行日志级别和谁看到什么。
+         *     每个接口在 x-error-codes 里列出自己可能返回的码；bad_request、maintenance、internal 任何接口都可能返回，不逐个列出。
+         *     客户端遇到不认识的值按 internal 处理。
+         *
+         *     输入错误（只在请求摘要里）：
+         *     - bad_request（400）：请求格式不对、JSON 解析失败
+         *     - validation_failed（422）：参数校验失败，带 errors，path 是 JSON Pointer
+         *     - unsupported_file（415）：文件类型不支持，比如不是 .gcode.3mf
+         *     - payload_too_large（413）：上传超过上限
+         *     - captcha_required（422）：这次请求要先过人机验证
+         *     - idempotency_key_required（428）：写请求没带幂等键
+         *     - bad_credentials（401；改密码时 422）：用户名或密码不对
+         *     - username_taken（422）：用户名已被使用
+         *     - bad_public_key（422）：守护进程公钥格式不对
+         *     - pickup_code_invalid（404）：没有这个有效的取件码
+         *     - not_found（404）：对象不存在，或者当前用户看不到
+         *
+         *     业务冲突（info）：
+         *     - state_conflict（409）：对象当前状态不允许这个操作，params.current 是当前状态
+         *     - job_mismatch（409）：请求带的打印任务或运行身份和打印机当前运行的对不上
+         *     - version_conflict（409）：版本号对不上，别人刚改过，params.currentVersion
+         *     - idempotency_key_reused（409）：同一个幂等键带了不同的请求内容
+         *     - idempotency_in_progress（409）：同一个幂等键的上一个请求还没处理完
+         *     - printer_not_available（409）：打印机不是可用状态或已停用，不能派单，params.state、params.reasons
+         *     - file_expired（410）：文件过了保留期已删除
+         *     - model_not_supported（422）：机型或喷嘴和开放的打印机都对不上
+         *     - queue_limit_reached（422）：超过排队上限，整次拒绝
+         *     - revision_limit_reached（422）：修改次数用完
+         *     - order_dispatched（422）：订单已派单，不能修改或取消，要先停止
+         *     - order_started（422）：订单已开始打印，不能修改或取消，params.current
+         *     - reprint_not_allowed（422）：订单不符合重打条件，比如文件已过期、已标不重打
+         *     - skip_all_parts（422）：跳过后一个零件都不剩
+         *     - rule_violation（422）：其他违反业务规则、前端不需要单独文案的情况，detail 写明是哪条限制
+         *     - camera_limit（409）：观看人数到了上限
+         *     - already_enrolled（409）：守护进程已经注册过
+         *     - key_changed（409）：守护进程的密钥和登记的不一致
+         *     - bed_type_mismatch（422）：热床板类型和文件要求的不一致
+         *     - mapping_blocked（422）：耗材映射有拦截级的问题
+         *     - mapping_reason_required（422）：耗材映射有警告，需要填写原因才能继续
+         *
+         *     认证与权限：
+         *     - unauthenticated（401）：需要登录
+         *     - forbidden（403）：没有权限
+         *     - origin_rejected（403，warn）：来源检查没通过，可能是跨站请求
+         *     - rate_limited（429）：请求太频繁，带 Retry-After
+         *     - bad_enrollment_token（401）：守护进程安装令牌无效或已用过
+         *
+         *     依赖不可用（warn；申请者只看到通用提示和请求 ID）：
+         *     - printer_unreachable（409）：打印机所在的守护进程不在线，命令发不出去
+         *     - stream_unavailable（409）：拿不到实时画面，机型不支持或断流，改看抓拍
+         *     - storage_full（507）：存储空间不足，写不进去；响应不带路径、剩余空间等服务器细节
+         *     - maintenance（503）：正在升级或迁移
+         *     - parse_busy（503）：文件解析排队已满，稍后再试
+         *     - upstream_unavailable（502）：外部服务（短信、邮件、登录提供方）调用失败
+         *
+         *     内部缺陷（error，带堆栈）：
+         *     - internal（500）：服务端错误，只带 requestId
+         * @enum {string}
+         */
+        ProblemCode: "bad_request" | "validation_failed" | "unsupported_file" | "payload_too_large" | "captcha_required" | "idempotency_key_required" | "bad_credentials" | "username_taken" | "bad_public_key" | "pickup_code_invalid" | "not_found" | "state_conflict" | "job_mismatch" | "version_conflict" | "idempotency_key_reused" | "idempotency_in_progress" | "printer_not_available" | "file_expired" | "model_not_supported" | "queue_limit_reached" | "revision_limit_reached" | "order_dispatched" | "order_started" | "reprint_not_allowed" | "skip_all_parts" | "rule_violation" | "camera_limit" | "already_enrolled" | "key_changed" | "bed_type_mismatch" | "mapping_blocked" | "mapping_reason_required" | "unauthenticated" | "forbidden" | "origin_rejected" | "rate_limited" | "bad_enrollment_token" | "printer_unreachable" | "stream_unavailable" | "storage_full" | "maintenance" | "parse_busy" | "upstream_unavailable" | "internal";
+        /** @description 系统日志的一行：同一个问题（来源 + 错误码或异常类型 + 出错位置）只占一行，累计次数。 */
+        SystemLogEntry: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            level: "WARN" | "ERROR";
+            /** @description panel，或外部服务键（同 ServiceStatus.service） */
+            source: string;
+            code: string | null;
+            message: string;
+            /** Format: date-time */
+            firstSeenAt: string;
+            /** Format: date-time */
+            lastSeenAt: string;
+            count: number;
+            /** @description 最近一次的上下文：requestId、userId、printerId、daemonId、commandId、jobId、version、err（type、message、stack）。写入前已打码，不含任何秘密。 */
+            lastContext: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description 一个外部服务最近一次成功和失败。失败说明是完整诊断，不含秘密。 */
+        ServiceStatus: {
+            /** @description storage:{后端 ID}、smtp、sms、feishu、oidc:{提供方 ID}、captcha */
+            service: string;
+            /** Format: date-time */
+            lastSuccessAt: string | null;
+            /** Format: date-time */
+            lastFailureAt: string | null;
+            lastFailureCode: string | null;
+            lastFailureMessage: string | null;
         };
         /** @description 命令已记下并发出。结果通过实时推送到达。 */
         CommandAccepted: {
@@ -6117,6 +6288,57 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listServiceStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ServiceStatus"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    testService: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                service: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 测试结果 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        /** @description 失败时的完整原因 */
+                        detail: string | null;
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     getStorageUsage: {
         parameters: {
             query?: never;
@@ -6169,6 +6391,62 @@ export interface operations {
                 };
             };
             default: components["responses"]["Problem"];
+        };
+    };
+    listSystemLogs: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+                level?: "WARN" | "ERROR";
+                source?: string;
+                /** @description 只返回最近一次上下文里带这个请求 ID 的条目 */
+                requestId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["SystemLogEntry"][];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    healthCheck: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 正常 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 不可用 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     archivePeriod: {

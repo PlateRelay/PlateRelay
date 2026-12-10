@@ -36,6 +36,20 @@ if TYPE_CHECKING:
 
 LOGGER = logging.getLogger(__name__)
 
+# 面板只认这几种连不上的原因；适配器报的原话只写本机日志
+_CONNECTION_REASONS = {
+    "access_code_rejected": "auth_failed",
+    "worker_restarted": "unknown",
+    "serial_mismatch": "unknown",
+}
+_KNOWN_CONNECTION_REASONS = {"access_code_missing", "auth_failed", "unreachable", "tls_failed", "lan_mode_required", "disabled", "unknown"}
+
+
+def connection_reason(raw: str) -> str:
+    if raw in _KNOWN_CONNECTION_REASONS:
+        return raw
+    return _CONNECTION_REASONS.get(raw, "unreachable")
+
 SNAPSHOT_MIN_INTERVAL = 1.0
 LAST_SEEN_WRITE_INTERVAL = 10.0
 FILE_SUFFIX = ".gcode.3mf"
@@ -162,7 +176,7 @@ class PrinterWorker:
     async def _serve(self) -> None:
         if not self.daemon.key_matches(self.assignment):
             # 访问码是用别的公钥加密的（daemon 换过密钥），解不开，要人重填
-            self._emit("connection.down", data={"reason": "access_code_key_mismatch"})
+            self._emit("connection.down", data={"reason": "access_code_missing"})
             await asyncio.Event().wait()
         self.session = self._adapter.open(self._target())
         await self.session.connect()
@@ -183,7 +197,8 @@ class PrinterWorker:
             self.sight.lost_at = datetime.now(UTC)
         self.snap = OFFLINE_SNAPSHOT
         if was_connected or self._first_contact:
-            self._emit("connection.down", data={"reason": reason})
+            LOGGER.warning("打印机 %s 连不上：%s", self.printer_id, reason)
+            self._emit("connection.down", data={"reason": connection_reason(reason)})
         self.request_snapshot()
 
     async def _on_state(self, cur: DeviceSnapshot) -> None:
@@ -499,7 +514,7 @@ class PrinterWorker:
                 store.no_start_add(pending.job_ref)
                 store.file_mark_delete(self.printer_id, pending.job_ref)
                 store.start_remove(pending.job_ref)
-            self.result(pending.command_id, "failed", code="daemon_restarted")
+            self.result(pending.command_id, "failed", code="transfer_failed")
 
     # 收尾：只删 daemon 自己放上去的文件
 
@@ -538,7 +553,7 @@ class PrinterWorker:
             elif kind == "job.skip_parts":
                 job_ref = str(command.params.jobRef.root)
                 if self.run is None or self.run.job_ref != job_ref:
-                    self.result(command_id, "rejected", code="job_not_running")
+                    self.result(command_id, "rejected", code="run_mismatch")
                     return
                 await self._session().skip_parts(list(command.params.partIds))
                 self.result(command_id, "accepted")
@@ -569,18 +584,18 @@ class PrinterWorker:
 
     def _result_for_error(self, command_id: str, error: AdapterError) -> None:
         if error.error_class == "unsupported":
-            self.result(command_id, "rejected", code="unsupported", message=str(error))
-        elif error.error_class == "transient":
-            self.result(command_id, "failed", code="printer_unreachable", message=str(error))
+            self.result(command_id, "rejected", code="unsupported_command", message=str(error))
+        elif error.error_class in ("transient", "fatal_config"):
+            self.result(command_id, "failed", code="send_failed", message=str(error))
         else:
             # 固件或打印机的原话，原样带给人看
-            self.result(command_id, "failed", code=error.error_class, message=str(error))
+            self.result(command_id, "failed", code="device_rejected", message=str(error))
 
     async def _stop(self, command_id: str, params: Any) -> None:
         run = self.run
         if isinstance(params, v1.StopExternalParams):
             if run is None or not run.external:
-                self.result(command_id, "rejected", code="no_external_job")
+                self.result(command_id, "rejected", code="run_mismatch")
                 return
             await self._session().stop()
             self.result(command_id, "accepted")
@@ -618,7 +633,7 @@ class PrinterWorker:
 
     async def _resolve_error(self, command_id: str, error_id: str, action: str) -> None:
         if error_id not in self._errors:
-            self.result(command_id, "rejected", code="error_not_active")
+            self.result(command_id, "rejected", code="not_allowed_in_state")
             return
         if action == "STOP" and self.run is not None and self.run.job_ref is not None:
             self._stops.by_job[self.run.job_ref] = command_id
@@ -634,7 +649,7 @@ class PrinterWorker:
         description = self._adapter.describe(self.snap.model_id or "")
         if action not in {control.action for control in description.controls}:
             # 只执行这个机型静态清单里的动作
-            self.result(command_id, "rejected", code="unsupported_control")
+            self.result(command_id, "rejected", code="unsupported_command")
             return
         await self._session().control(action, args)
         self.result(command_id, "accepted")
