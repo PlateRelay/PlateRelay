@@ -74,9 +74,11 @@
     ],
     "activeErrors": [],
     "controls": {
-      "light": "on",
-      "speedLevel": 2
+      "light": true,
+      "speed": "STANDARD",
+      "fans": { "part": 80, "aux": 40, "chamber": 30 }
     },
+    "amsUnits": [{ "unit": 0, "kind": "AMS_2_PRO", "humidityPercent": 42, "temperatureC": 28 }],
     "camera": {
       "stream": true,
       "snapshot": true

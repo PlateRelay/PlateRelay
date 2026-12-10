@@ -1009,12 +1009,11 @@ modelId?: string
  * 给人看的机型名
  */
 modelName?: string
+controls?: ControlState
 /**
- * 设定值类控制的当前值，如灯、速度档
+ * 接着的 AMS 单元；外挂料不在其中
  */
-controls?: {
-
-}
+amsUnits?: AmsUnit[]
 camera?: CameraCapabilities
 /**
  * 适配器给的打印机这次开机的标识，拿不到就省略；只用于显示
@@ -1072,6 +1071,63 @@ medium: string
 present: boolean
 writable?: boolean
 freeBytes?: number
+}
+/**
+ * 设定值类控制的当前值，取打印机最近一次上报；不支持或没报过的项省略
+ */
+export interface ControlState {
+/**
+ * 腔体灯是否开着
+ */
+light?: boolean
+/**
+ * 打印速度档位
+ */
+speed?: ("SILENT" | "STANDARD" | "SPORT" | "LUDICROUS")
+fans?: FanSpeeds
+}
+/**
+ * 风扇转速，百分比
+ */
+export interface FanSpeeds {
+/**
+ * 部件冷却风扇
+ */
+part?: number
+/**
+ * 辅助风扇
+ */
+aux?: number
+/**
+ * 机箱风扇
+ */
+chamber?: number
+}
+export interface AmsUnit {
+/**
+ * AMS 编号，和料位的 unit 一致
+ */
+unit: number
+/**
+ * 单元型号，如 AMS、AMS_2_PRO、AMS_HT、AMS_LITE；原样透传
+ */
+kind: string
+/**
+ * 相对湿度；不支持时省略
+ */
+humidityPercent?: number
+/**
+ * 单元内温度；不支持时省略
+ */
+temperatureC?: number
+drying?: AmsDrying
+}
+/**
+ * 正在烘干时存在
+ */
+export interface AmsDrying {
+targetC: number
+remainingSeconds?: number
 }
 export interface CameraCapabilities {
 stream: boolean

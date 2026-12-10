@@ -1209,6 +1209,65 @@ class StorageMedium(BaseModel):
     freeBytes: int | None = None
 
 
+class Speed(StrEnum):
+    """
+    打印速度档位
+    """
+
+    SILENT = "SILENT"
+    STANDARD = "STANDARD"
+    SPORT = "SPORT"
+    LUDICROUS = "LUDICROUS"
+
+
+class FanSpeeds(BaseModel):
+    """
+    风扇转速，百分比
+    """
+
+    part: Annotated[int | None, Field(description="部件冷却风扇", ge=0, le=100)] = None
+    aux: Annotated[int | None, Field(description="辅助风扇", ge=0, le=100)] = None
+    chamber: Annotated[int | None, Field(description="机箱风扇", ge=0, le=100)] = None
+
+
+class ControlState(BaseModel):
+    """
+    设定值类控制的当前值，取打印机最近一次上报；不支持或没报过的项省略
+    """
+
+    light: Annotated[bool | None, Field(description="腔体灯是否开着")] = None
+    speed: Annotated[Speed | None, Field(description="打印速度档位")] = None
+    fans: Annotated[
+        FanSpeeds | None, Field(description="风扇转速，百分比", title="FanSpeeds")
+    ] = None
+
+
+class AmsDrying(BaseModel):
+    """
+    正在烘干时存在
+    """
+
+    targetC: float
+    remainingSeconds: Annotated[int | None, Field(ge=0)] = None
+
+
+class AmsUnit(BaseModel):
+    unit: Annotated[int, Field(description="AMS 编号，和料位的 unit 一致", ge=0)]
+    kind: Annotated[
+        str,
+        Field(description="单元型号，如 AMS、AMS_2_PRO、AMS_HT、AMS_LITE；原样透传"),
+    ]
+    humidityPercent: Annotated[
+        int | None, Field(description="相对湿度；不支持时省略", ge=0, le=100)
+    ] = None
+    temperatureC: Annotated[
+        float | None, Field(description="单元内温度；不支持时省略")
+    ] = None
+    drying: Annotated[
+        AmsDrying | None, Field(description="正在烘干时存在", title="AmsDrying")
+    ] = None
+
+
 class CameraCapabilities(BaseModel):
     stream: bool
     snapshot: bool
@@ -1259,7 +1318,14 @@ class PrinterSnapshot(BaseModel):
     ] = None
     modelName: Annotated[str | None, Field(description="给人看的机型名")] = None
     controls: Annotated[
-        dict[str, Any] | None, Field(description="设定值类控制的当前值，如灯、速度档")
+        ControlState | None,
+        Field(
+            description="设定值类控制的当前值，取打印机最近一次上报；不支持或没报过的项省略",
+            title="ControlState",
+        ),
+    ] = None
+    amsUnits: Annotated[
+        list[AmsUnit] | None, Field(description="接着的 AMS 单元；外挂料不在其中")
     ] = None
     camera: Annotated[CameraCapabilities | None, Field(title="CameraCapabilities")] = (
         None

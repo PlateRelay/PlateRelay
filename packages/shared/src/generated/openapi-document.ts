@@ -9708,6 +9708,138 @@ export const openapiDocument: Record<string, unknown> = {
         ],
         "additionalProperties": false
       },
+      "ControlState": {
+        "type": "object",
+        "description": "设定值类控制的当前值，取打印机最近一次上报；不支持或没报过的为 null",
+        "properties": {
+          "light": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "腔体灯是否开着"
+          },
+          "speed": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "SILENT",
+              "STANDARD",
+              "SPORT",
+              "LUDICROUS",
+              null
+            ],
+            "description": "打印速度档位"
+          },
+          "fans": {
+            "type": "object",
+            "description": "风扇转速，百分比",
+            "properties": {
+              "part": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 100,
+                "description": "部件冷却风扇"
+              },
+              "aux": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 100,
+                "description": "辅助风扇"
+              },
+              "chamber": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "maximum": 100,
+                "description": "机箱风扇"
+              }
+            },
+            "required": [
+              "part",
+              "aux",
+              "chamber"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "light",
+          "speed",
+          "fans"
+        ],
+        "additionalProperties": false
+      },
+      "AmsUnit": {
+        "type": "object",
+        "properties": {
+          "unit": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "AMS 编号，和料位的 unit 一致"
+          },
+          "kind": {
+            "type": "string",
+            "description": "单元型号，如 AMS、AMS_2_PRO、AMS_HT、AMS_LITE；原样透传"
+          },
+          "humidityPercent": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 100
+          },
+          "temperatureC": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "drying": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "正在烘干时存在",
+            "properties": {
+              "targetC": {
+                "type": "number"
+              },
+              "remainingSeconds": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            },
+            "required": [
+              "targetC",
+              "remainingSeconds"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "unit",
+          "kind",
+          "humidityPercent",
+          "temperatureC",
+          "drying"
+        ],
+        "additionalProperties": false
+      },
       "ControlSpec": {
         "type": "object",
         "properties": {
@@ -10216,6 +10348,16 @@ export const openapiDocument: Record<string, unknown> = {
                   "$ref": "#/components/schemas/ControlSpec"
                 }
               },
+              "controlState": {
+                "$ref": "#/components/schemas/ControlState"
+              },
+              "amsUnits": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AmsUnit"
+                },
+                "description": "接着的 AMS 单元；外挂料不在其中"
+              },
               "accessCodeSetAt": {
                 "type": [
                   "string",
@@ -10239,6 +10381,8 @@ export const openapiDocument: Record<string, unknown> = {
               "storage",
               "attention",
               "controls",
+              "controlState",
+              "amsUnits",
               "accessCodeSetAt",
               "version"
             ]

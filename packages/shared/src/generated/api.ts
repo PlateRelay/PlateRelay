@@ -2701,6 +2701,38 @@ export interface components {
             /** Format: date-time */
             raisedAt: string;
         };
+        /** @description 设定值类控制的当前值，取打印机最近一次上报；不支持或没报过的为 null */
+        ControlState: {
+            /** @description 腔体灯是否开着 */
+            light: boolean | null;
+            /**
+             * @description 打印速度档位
+             * @enum {string|null}
+             */
+            speed: "SILENT" | "STANDARD" | "SPORT" | "LUDICROUS" | null;
+            /** @description 风扇转速，百分比 */
+            fans: {
+                /** @description 部件冷却风扇 */
+                part: number | null;
+                /** @description 辅助风扇 */
+                aux: number | null;
+                /** @description 机箱风扇 */
+                chamber: number | null;
+            };
+        };
+        AmsUnit: {
+            /** @description AMS 编号，和料位的 unit 一致 */
+            unit: number;
+            /** @description 单元型号，如 AMS、AMS_2_PRO、AMS_HT、AMS_LITE；原样透传 */
+            kind: string;
+            humidityPercent: number | null;
+            temperatureC: number | null;
+            /** @description 正在烘干时存在 */
+            drying: {
+                targetC: number;
+                remainingSeconds: number | null;
+            } | null;
+        };
         ControlSpec: {
             action: string;
             /** @enum {string} */
@@ -2839,6 +2871,9 @@ export interface components {
                 note: string | null;
             }[];
             controls: components["schemas"]["ControlSpec"][];
+            controlState: components["schemas"]["ControlState"];
+            /** @description 接着的 AMS 单元；外挂料不在其中 */
+            amsUnits: components["schemas"]["AmsUnit"][];
             /**
              * Format: date-time
              * @description 访问码最近一次交给 daemon 并确认的时间；访问码本身面板不存、永远不返回
