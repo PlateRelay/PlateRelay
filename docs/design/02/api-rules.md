@@ -104,6 +104,10 @@
 | `saveSettingsSection` | `PUT /settings/{section}` | F-OPS-06、P-04 |  |
 | `testStorage` | `POST /settings/data/storage-test` | IF-SEC |  |
 | `listAudit` | `GET /audit` |  |  |
+| `listSystemLogs` | `GET /system-logs` | LOG-20、LOG-21、LOG-22 |  |
+| `listServiceStatus` | `GET /settings/services` | LOG-23 |  |
+| `testService` | `POST /settings/services/{service}/test` | LOG-23 |  |
+| `healthCheck` | `GET /healthz` | API-DEPLOY-06 |  |
 | `listNotifications` | `GET /notifications` |  |  |
 | `markNotificationsRead` | `POST /notifications/read` |  |  |
 | `getAnnouncement` | `GET /announcement` | R-ANN-02、R-TXT-01 |  |

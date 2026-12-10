@@ -44,7 +44,7 @@ const OUTCOME = {
 } as const satisfies Record<JobOutcome, { order: string; record: RecordKind }>;
 
 /* The printer was busy or had run something since the dispatch: nothing is wrong with the transfer itself. */
-const NOT_A_TRANSFER_PROBLEM = new Set(["printer_busy", "printer_used"]);
+const NOT_A_TRANSFER_PROBLEM = new Set(["not_allowed_in_state"]);
 
 /**
  * The only place that moves an order into or out of DISPATCHED, PRINTING, FAILED and PRINTED, and a

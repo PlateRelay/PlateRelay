@@ -162,7 +162,7 @@ class Daemon:
         if not self.store.command_claim(command_id, command.expiresAt.root):
             return
         if worker is None:
-            self.link.send("command.result", {"commandId": command_id, "status": "rejected", "code": "unknown_printer"})
+            self.link.send("command.result", {"commandId": command_id, "status": "rejected", "code": "invalid_params", "message": "unknown_printer"})
             return
         if self.link.panel_now() > command.expiresAt.root:
             # 过期的命令永远不再执行：断线很久之后，积压的旧"开打"不会突然被执行

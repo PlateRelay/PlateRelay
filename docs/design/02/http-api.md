@@ -69,10 +69,10 @@
 
 | 类型 | 错误码 | 运行日志级别 |
 | --- | --- | --- |
-| 输入错误 | `bad_request` `validation_failed` `unsupported_file` `payload_too_large` `captcha_required` `idempotency_key_required` | 只在请求摘要里 |
-| 业务冲突 | `state_conflict` `job_mismatch` `version_conflict` `idempotency_key_reused` `idempotency_in_progress` `printer_not_available` `file_expired` `model_not_supported` `queue_limit_reached` `revision_limit_reached` `order_dispatched` `order_started` `reprint_not_allowed` `skip_all_parts` `rule_violation` `camera_limit` | info |
-| 认证与权限 | `unauthenticated` `forbidden` `origin_rejected` `rate_limited` | `origin_rejected` 为 warn，其余 info |
-| 依赖不可用 | `printer_unreachable` `stream_unavailable` `storage_full` `maintenance` | warn |
+| 输入错误 | `bad_request` `validation_failed` `unsupported_file` `payload_too_large` `captcha_required` `idempotency_key_required` `bad_credentials` `username_taken` `bad_public_key` `pickup_code_invalid` | 只在请求摘要里 |
+| 业务冲突 | `state_conflict` `job_mismatch` `version_conflict` `idempotency_key_reused` `idempotency_in_progress` `printer_not_available` `file_expired` `model_not_supported` `queue_limit_reached` `revision_limit_reached` `order_dispatched` `order_started` `reprint_not_allowed` `skip_all_parts` `rule_violation` `camera_limit` `already_enrolled` `key_changed` `bed_type_mismatch` `mapping_blocked` `mapping_reason_required` | info |
+| 认证与权限 | `unauthenticated` `forbidden` `origin_rejected` `rate_limited` `bad_enrollment_token` | `origin_rejected` 为 warn，其余 info |
+| 依赖不可用 | `printer_unreachable` `stream_unavailable` `storage_full` `maintenance` `parse_busy` | warn |
 | 内部缺陷 | `internal` | error，带堆栈 |
 
 下表是迁入 openapi 前的过渡清单，迁完删除；以后新增错误码只改 openapi。

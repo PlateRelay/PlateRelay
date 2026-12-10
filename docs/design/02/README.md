@@ -70,6 +70,6 @@
 | 没有 `storage_full` 错误码；daemon 不上报主机状态 | 存储写满返回 507 `storage_full`（Q544）；daemon 发 `host.stats`，管理员在守护进程详情看最新值（Q546） |
 | `X-Request-Id`、SSE 事件 ID、daemon 注册令牌的格式未约束 | 请求 ID 只沿用安全字符，SSE 事件 ID 带面板启动标识，注册令牌带 `pre_` 前缀（Q541–Q543） |
 | 幂等、验证码、SSE 和秘密投递的旧文字与实现仍需对齐 | 指纹含真实目标、语义查询及 multipart 文件内容；邮件验证码按配置、短信必做人机验证；保留详情在场但移除命令点击广播；访问码和短期令牌不进入一般持久发件箱，访问码只由 daemon 持久保存（Q525、Q534） |
-| 错误码、版本头、健康检查、系统日志和外部服务状态尚未进契约 | openapi 加全局错误码枚举，各操作列出可能返回的码，`type` 用 `about:blank`，补 `stream_unavailable`、`camera_limit`；响应头 `X-PlateRelay-Version`；`GET /healthz`；系统日志查询（`system:logs`）、各外部服务的最近失败字段和测试接口；daemon JSON Schema 补命令结果码和 `connection.down` 原因枚举（Q560–Q579） |
+| 报错与日志（Q560–Q579）：契约已同步全局错误码枚举 `ProblemCode`、`type: about:blank`、版本头说明、`healthCheck`、`listSystemLogs`、`listServiceStatus`、`testService`，daemon Schema 的命令结果码和 `connection.down` 原因枚举 | 尚未做：各操作列出自己可能返回的错误码；服务端实现这些接口、运行日志和系统日志表 |
 
 上述“需同步”包括相关响应枚举、字段裁剪、错误码、权限声明、操作说明和生成类型；本轮不改 YAML/JSON，不声明实现已完成。业务角色枚举 `APPLICANT` / `STAFF` / `ADMIN` 不变，自然语言分别称申请者、操作员、管理员。

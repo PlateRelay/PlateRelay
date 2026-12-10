@@ -970,6 +970,24 @@ export const operations = {
     ],
     "hasJsonBody": true
   },
+  "listServiceStatus": {
+    "method": "GET",
+    "path": "/settings/services",
+    "tag": "admin",
+    "permissions": [
+      "settings:manage"
+    ],
+    "hasJsonBody": false
+  },
+  "testService": {
+    "method": "POST",
+    "path": "/settings/services/{service}/test",
+    "tag": "admin",
+    "permissions": [
+      "settings:manage"
+    ],
+    "hasJsonBody": false
+  },
   "testStorage": {
     "method": "POST",
     "path": "/settings/data/storage-test",
@@ -985,6 +1003,24 @@ export const operations = {
     "tag": "admin",
     "permissions": [
       "audit:view"
+    ],
+    "hasJsonBody": false
+  },
+  "listSystemLogs": {
+    "method": "GET",
+    "path": "/system-logs",
+    "tag": "admin",
+    "permissions": [
+      "system:logs"
+    ],
+    "hasJsonBody": false
+  },
+  "healthCheck": {
+    "method": "GET",
+    "path": "/healthz",
+    "tag": "admin",
+    "permissions": [
+      "public"
     ],
     "hasJsonBody": false
   },
