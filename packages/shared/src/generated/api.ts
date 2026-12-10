@@ -3015,6 +3015,13 @@ export interface components {
                 pendingReview?: number;
                 /**
                  * Format: date-time
+                 * @description x-requires: order:review。等得最久的一单进入待审核的时间；没有待审核时为 null
+                 */
+                pendingReviewSince?: string | null;
+                /** @description x-requires: order:review。待审核里属于修改文件的单数 */
+                pendingRevisions?: number;
+                /**
+                 * Format: date-time
                  * @description x-requires: settings:manage。数据恢复到的时间，有值时管理员看到横幅"数据已恢复到 <时间>，之后提交的订单需要申请者重新提交"
                  */
                 restoredTo?: string | null;
@@ -3086,8 +3093,12 @@ export interface components {
             since: string;
             /** Format: uuid */
             orderId: string | null;
+            /** @description 订单号，界面上显示成 #0027；与订单无关时为 null */
+            orderNumber: number | null;
             /** Format: uuid */
             printerId: string | null;
+            /** @description 与打印机无关时为 null */
+            printerName: string | null;
             data: {
                 [key: string]: unknown;
             };

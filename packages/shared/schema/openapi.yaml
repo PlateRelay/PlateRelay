@@ -4415,7 +4415,7 @@ components:
           - LOW_FILAMENT
         since: {type: string, format: date-time}
         orderId: {type: [string, 'null'], format: uuid}
-        orderNumber: {type: [integer, 'null'], description: 订单号，界面上显示成 #0027；与订单无关时为 null}
+        orderNumber: {type: [integer, 'null'], description: '订单号，界面上显示成 #0027；与订单无关时为 null'}
         printerId: {type: [string, 'null'], format: uuid}
         printerName: {type: [string, 'null'], description: 与打印机无关时为 null}
         data: {type: object, additionalProperties: true}

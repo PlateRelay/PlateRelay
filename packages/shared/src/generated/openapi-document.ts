@@ -10848,6 +10848,18 @@ export const openapiDocument: Record<string, unknown> = {
                 "type": "integer",
                 "description": "x-requires: order:review"
               },
+              "pendingReviewSince": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "x-requires: order:review。等得最久的一单进入待审核的时间；没有待审核时为 null"
+              },
+              "pendingRevisions": {
+                "type": "integer",
+                "description": "x-requires: order:review。待审核里属于修改文件的单数"
+              },
               "restoredTo": {
                 "type": [
                   "string",
@@ -11127,12 +11139,26 @@ export const openapiDocument: Record<string, unknown> = {
             ],
             "format": "uuid"
           },
+          "orderNumber": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "订单号，界面上显示成 #0027；与订单无关时为 null"
+          },
           "printerId": {
             "type": [
               "string",
               "null"
             ],
             "format": "uuid"
+          },
+          "printerName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "与打印机无关时为 null"
           },
           "data": {
             "type": "object",
@@ -11143,7 +11169,9 @@ export const openapiDocument: Record<string, unknown> = {
           "kind",
           "since",
           "orderId",
+          "orderNumber",
           "printerId",
+          "printerName",
           "data"
         ],
         "additionalProperties": false
