@@ -12,6 +12,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from platerelay_daemon import __version__
+from platerelay_daemon.credentials import AccessCodes
 from platerelay_daemon.link import DaemonKeys, PanelLink
 from platerelay_daemon.printers import PrinterWorker
 from platerelay_daemon.protocol import PROTOCOL_VERSION, v1
@@ -45,6 +46,7 @@ class Daemon:
             leftover.unlink(missing_ok=True)
         self.store = Store(data_dir / "daemon.sqlite")
         self.keys = DaemonKeys.load_or_create(data_dir / "daemon.key")
+        self.access_codes = AccessCodes(data_dir / "access-codes.json")
         self.boot_id = str(uuid.uuid4())
         self.daemon_id = daemon_id
         self.retry_delays = retry_delays
@@ -91,20 +93,31 @@ class Daemon:
     def before_start_command(self, pipeline: Any) -> None:
         return None
 
-    # 访问码：只在内存里解，不落盘、不进日志
+    # 访问码：面板交来后存在本机凭据存储里，不进 SQLite、不进日志
 
-    def key_matches(self, assignment: v1.AssignedPrinter) -> bool:
-        if assignment.brand == "sim":
-            return True  # 模拟打印机默认不校验访问码
-        return assignment.keyFingerprint == self.keys.fingerprint()
+    def access_code(self, assignment: v1.AssignedPrinter) -> str | None:
+        """本机没有这台打印机的访问码时返回 None。模拟打印机默认不需要访问码。"""
+        code = self.access_codes.get(str(assignment.printerId.root))
+        if code is None and assignment.brand == "sim":
+            return ""
+        return code
 
-    def access_code(self, assignment: v1.AssignedPrinter) -> str:
+    async def on_access_code(self, body: v1.PrinterAccessCode) -> str | None:
+        """先写进凭据存储，成功了才算收到；连接用的是旧访问码的打印机按新的重连。
+
+        成功返回 None；失败返回给管理员看的诊断（不含访问码）。
+        """
+        printer_id = str(body.printerId.root)
         try:
-            return self.keys.decrypt(assignment.accessCodeCipher)
-        except Exception:
-            if assignment.brand == "sim":
-                return ""
-            raise
+            self.access_codes.put(printer_id, body.accessCode)
+        except Exception as error:
+            detail = f"{type(error).__name__}: {error}".replace(body.accessCode, "***")
+            LOGGER.error("打印机 %s 的访问码保存失败：%s", printer_id, detail)
+            return detail
+        worker = self.workers.get(printer_id)
+        if worker is not None:
+            await worker.reconnect()
+        return None
 
     # 面板来的消息
 
@@ -135,17 +148,16 @@ class Daemon:
         for printer_id in self.workers.keys() - wanted.keys():
             await self.workers.pop(printer_id).stop()
             self.store.forget_printer(printer_id)
+            self.access_codes.forget(printer_id)
         for printer_id, assignment in wanted.items():
             worker = self.workers.get(printer_id)
             if worker is not None:
                 old = worker.assignment
-                same_target = (old.host, old.serial, old.brand, old.accessCodeCipher) == (
-                    assignment.host, assignment.serial, assignment.brand, assignment.accessCodeCipher,
-                )
+                same_target = (old.host, old.serial, old.brand) == (assignment.host, assignment.serial, assignment.brand)
                 if same_target:
                     worker.assignment = assignment
                     continue
-                await worker.stop()  # 地址或访问码变了：按新的重连，本地状态留着
+                await worker.stop()  # 地址变了：按新的重连，本地状态留着
             adapter = ADAPTERS.get(assignment.brand)
             if adapter is None:
                 LOGGER.error("没有 %s 品牌的适配器，打印机 %s 不接管", assignment.brand, printer_id)

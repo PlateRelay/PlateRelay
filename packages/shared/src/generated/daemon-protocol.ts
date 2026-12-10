@@ -152,7 +152,7 @@ actions: ErrorActionOption[]
 raisedAt: Timestamp
 }
 /**
- * 分配给这个 daemon 的一台打印机。是不是系统任务以面板下发的为准。
+ * 分配给这个 daemon 的一台打印机。是不是系统任务以面板下发的为准。不带访问码：访问码由 printer.access_code 单独交给 daemon 保存。
  * 
  * This interface was referenced by `DaemonProtocol`'s JSON-Schema
  * via the `definition` "AssignedPrinter".
@@ -168,14 +168,6 @@ serial: string
  * 打印机在局域网里的地址
  */
 host: string
-/**
- * 浏览器用 daemon 公钥加密的访问码密文（base64）。面板解不开，只是转交；daemon 只在内存里解密，不落盘、不进日志。
- */
-accessCodeCipher: string
-/**
- * 加密时用的 daemon 公钥指纹；对不上说明 daemon 换过密钥，要重填访问码
- */
-keyFingerprint: string
 currentJobRef: (string | null)
 /**
  * 已结束、但打印机上可能还留着文件要收尾的任务
@@ -226,7 +218,7 @@ staggerSeconds: number
 uploadKbps: number
 }
 /**
- * 接收方处理完一条需要确认的消息后回。重复收到的消息也直接回 ack，不再处理。
+ * 接收方处理完一条需要确认的消息后回。重复收到的消息也直接回 ack，不再处理。带 rejected 的 ack 表示没有处理成功，目前只用于 printer.access_code。
  * 
  * This interface was referenced by `DaemonProtocol`'s JSON-Schema
  * via the `definition` "Ack".
@@ -236,6 +228,19 @@ export interface Ack {
  * UUIDv7
  */
 id: string
+/**
+ * 只用于 printer.access_code：没有处理成功。面板收到后不记访问码已更新，把 detail 原样显示给控制台里的管理员，提示重填或排查守护进程所在的电脑。
+ */
+rejected?: {
+/**
+ * invalid：消息不合契约；store_failed：daemon 没能把访问码写进本机凭据存储
+ */
+reason: ("invalid" | "store_failed")
+/**
+ * 给管理员看的完整诊断，如出错的字段和规则、系统错误码、文件路径。绝不包含访问码本身。
+ */
+detail: string
+}
 }
 /**
  * daemon 用私钥对挑战签名。
@@ -677,6 +682,19 @@ export interface Pong {
 
 }
 /**
+ * 管理员添加打印机或重填访问码时，面板经已认证的连接把访问码交给 daemon。daemon 写进本机凭据存储成功后才回 ack，失败回带 rejected 的 ack。面板只在内存里经手、等确认，不落库、不进发件箱和日志；连接断了没确认就要管理员重填。
+ * 
+ * This interface was referenced by `DaemonProtocol`'s JSON-Schema
+ * via the `definition` "PrinterAccessCode".
+ */
+export interface PrinterAccessCode {
+printerId: Uuid
+/**
+ * 打印机访问码明文。只在这条消息里出现，任何一方都不得写日志。
+ */
+accessCode: string
+}
+/**
  * daemon 重新连上打印机；面板随后按最新快照对账。
  */
 export interface ConnectionUpEvent {
@@ -1096,6 +1114,7 @@ export interface DaemonMessageBodies {
   "command.result": CommandResult;
   "discovery.report": DiscoveryReport;
   "printers.assign": PrintersAssign;
+  "printer.access_code": PrinterAccessCode;
   "command": Command;
   "config.update": ConfigUpdate;
   "token.renew": TokenRenew;

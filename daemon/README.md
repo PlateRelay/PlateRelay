@@ -69,7 +69,7 @@ PYTHONPATH=src uv run python -m platerelay_daemon --data-dir ./.daemon-data run
 PYTHONPATH=src uv run python -m platerelay_daemon --data-dir ./.daemon-data status
 ```
 
-数据目录里有 `daemon.sqlite` 和私钥 `daemon.key`（权限 0600）。访问码只在内存里。
+数据目录里有 `daemon.sqlite`、私钥 `daemon.key`（权限 0600）和访问码文件 `access-codes.json`。访问码由面板交来后只存在这个文件里：Linux 和 Docker 权限 0600，Windows 上每条再用系统数据保护接口（DPAPI，绑定运行 daemon 的账户）加密。不进 SQLite，不进日志；换机器后要在面板重填。
 
 ## 测试
 

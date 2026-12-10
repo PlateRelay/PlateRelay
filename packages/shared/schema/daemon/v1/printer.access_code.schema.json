@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://platerelay.dev/schema/daemon/v1/printer.access_code.schema.json",
+  "title": "PrinterAccessCode",
+  "description": "管理员添加打印机或重填访问码时，面板经已认证的连接把访问码交给 daemon。daemon 写进本机凭据存储成功后才回 ack，失败回带 rejected 的 ack。面板只在内存里经手、等确认，不落库、不进发件箱和日志；连接断了没确认就要管理员重填。",
+  "type": "object",
+  "properties": {
+    "printerId": {
+      "$ref": "common.schema.json#/$defs/Uuid"
+    },
+    "accessCode": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "打印机访问码明文。只在这条消息里出现，任何一方都不得写日志。"
+    }
+  },
+  "required": [
+    "printerId",
+    "accessCode"
+  ]
+}

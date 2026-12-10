@@ -1,4 +1,4 @@
-"""daemon 的密钥对：连接认证的签名和访问码的解密共用一对 RSA-3072。
+"""daemon 的密钥对（RSA-3072），用来在连接面板时签名认证。
 
 私钥只存在本机，文件权限 0600，不进 SQLite，不进日志。
 （Windows 上应当再用系统的数据保护接口加密一层，这一步还没做。）
@@ -47,11 +47,3 @@ class DaemonKeys:
         message = f"{AUTH_CONTEXT}\n{daemon_id}\n{nonce}\n{origin}".encode()
         signature = self._key.sign(message, padding.PSS(mgf=padding.MGF1(hashes.SHA256()), salt_length=32), hashes.SHA256())
         return base64.b64encode(signature).decode()
-
-    def decrypt(self, cipher_base64: str) -> str:
-        """解开浏览器用公钥加密的访问码。结果只留在内存里。"""
-        plain = self._key.decrypt(
-            base64.b64decode(cipher_base64),
-            padding.OAEP(mgf=padding.MGF1(hashes.SHA256()), algorithm=hashes.SHA256(), label=None),
-        )
-        return plain.decode()

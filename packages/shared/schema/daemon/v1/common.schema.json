@@ -185,14 +185,6 @@
           "type": "string",
           "description": "打印机在局域网里的地址"
         },
-        "accessCodeCipher": {
-          "type": "string",
-          "description": "浏览器用 daemon 公钥加密的访问码密文（base64）。面板解不开，只是转交；daemon 只在内存里解密，不落盘、不进日志。"
-        },
-        "keyFingerprint": {
-          "type": "string",
-          "description": "加密时用的 daemon 公钥指纹；对不上说明 daemon 换过密钥，要重填访问码"
-        },
         "currentJobRef": {
           "anyOf": [
             {
@@ -216,14 +208,12 @@
           "description": "面板已知的这台打印机的最大运行序号；daemon 丢了本地状态时从比它大的数重新开始"
         }
       },
-      "description": "分配给这个 daemon 的一台打印机。是不是系统任务以面板下发的为准。",
+      "description": "分配给这个 daemon 的一台打印机。是不是系统任务以面板下发的为准。不带访问码：访问码由 printer.access_code 单独交给 daemon 保存。",
       "required": [
         "printerId",
         "brand",
         "serial",
         "host",
-        "accessCodeCipher",
-        "keyFingerprint",
         "currentJobRef",
         "cleanupJobRefs"
       ]
