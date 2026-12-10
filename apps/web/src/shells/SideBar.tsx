@@ -46,13 +46,12 @@ export function SideGroup({ children }: { children: ReactNode }) {
 }
 
 /** A count next to a link: red for things waiting on someone, dark for a queue to work through. */
-export function CountBadge({ count, tone, className }: { count: number; tone: "alert" | "ink"; className?: string }) {
+export function CountBadge({ count, className }: { count: number; className?: string }) {
   if (!count) return null;
   return (
     <span
       className={cn(
-        "ml-auto h-5 min-w-5 rounded-full px-1.5 text-center text-xs/5 font-semibold tabular-nums",
-        tone === "alert" ? "bg-status-alert-dot text-white" : "bg-primary text-primary-foreground",
+        "ml-auto h-5 min-w-5 rounded-full bg-border-strong px-1.5 text-center text-xs/5 font-semibold text-foreground tabular-nums",
         className,
       )}
     >

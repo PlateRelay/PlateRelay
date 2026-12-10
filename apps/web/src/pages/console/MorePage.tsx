@@ -54,7 +54,7 @@ export function MorePage() {
                     <Link to={item.to} className="flex min-h-[52px] items-center gap-3 pr-3 pl-4">
                       <Icon className="size-5 flex-none text-foreground-2" strokeWidth={2} />
                       <span className="flex-1 text-sm font-medium">{t(`nav.${item.label}`)}</span>
-                      {item.to === "/console/review" && <CountBadge count={counts.review} tone="ink" className="ml-0" />}
+                      {item.to === "/console/review" && <CountBadge count={counts.review} className="ml-0" />}
                       <ChevronRight className="size-5 text-muted-foreground" />
                     </Link>
                   </li>

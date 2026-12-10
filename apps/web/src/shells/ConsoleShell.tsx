@@ -41,8 +41,8 @@ export function ConsoleShell() {
 }
 
 function badgeFor(item: NavItem, counts: ConsoleCounts) {
-  if (item.to === "/console/todo") return <CountBadge count={counts.todo} tone="alert" />;
-  if (item.to === "/console/review") return <CountBadge count={counts.review} tone="ink" />;
+  if (item.to === "/console/todo") return <CountBadge count={counts.todo} />;
+  if (item.to === "/console/review") return <CountBadge count={counts.review} />;
   return null;
 }
 
@@ -121,7 +121,7 @@ function BarLink({ to, end, label, icon: Icon, badge = 0 }: { to: string; end?: 
     >
       <Icon className="size-6" strokeWidth={2} />
       {label}
-      {badge > 0 && <span className="absolute top-1 left-1/2 ml-1 h-4 min-w-4 rounded-full bg-status-alert-dot px-1 text-center text-xs/4 font-semibold text-white">{badge}</span>}
+      {badge > 0 && <span className="absolute top-1 left-1/2 ml-1 h-4 min-w-4 rounded-full bg-border-strong px-1 text-center text-xs/4 font-semibold text-foreground">{badge}</span>}
     </NavLink>
   );
 }
