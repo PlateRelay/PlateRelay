@@ -5,4 +5,5 @@ export * from "./orders/status.js";
 export * from "./audit/api.js";
 export * from "./orders/api.js";
 export * from "./printers/access-code.js";
+export * from "./printers/card.js";
 export * from "./rules/rules.js";
