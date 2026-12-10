@@ -18,6 +18,9 @@ const EXTRA: Record<string, { host: string; firmware: string; note: string | nul
   "A1-03": { host: "192.168.1.111", firmware: "01.04.00.00", note: "A 区门口", serial: "03919A3B1200003" },
   "P1S-04": { host: "192.168.1.112", firmware: "01.08.02.00", note: null, serial: "01P00A3B1200454" },
   "X2D-03": { host: "192.168.1.109", firmware: "01.02.00.00", note: "电源线松动，待检修", serial: "0938AB4C1500103" },
+  "X1C-01": { host: "192.168.1.113", firmware: "01.09.00.00", note: null, serial: "00M00A3B1200001" },
+  "P1S-06": { host: "192.168.1.110", firmware: "01.08.02.00", note: null, serial: "01P00A3B1200456" },
+  "A1-04": { host: "192.168.1.114", firmware: "01.04.00.00", note: null, serial: "03919A3B1200004" },
 };
 
 type Control = components["schemas"]["ControlSpec"];

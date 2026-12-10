@@ -147,6 +147,28 @@ export const OVERVIEW_PRINTERS: Card[] = [
     lastReportAt: ago(70),
     trays: trays([["A", ["#F2F2F2", "#1F6FEB", null, null]]]),
   }),
+  base(10, "X1C-01", "Bambu Lab X1C", {
+    state: "ATTENTION",
+    reasons: ["JUDGE"],
+    stateSince: ago(8),
+    temps: temps([[27]], [31], [36]),
+    job: job({ phase: "ENDED", owner: person(5, "周岚"), fileName: "无人机支架.gcode.3mf", orderNumber: 45, orderId: id(45), percent: 37, layer: 64, totalLayers: 180 }),
+    trays: trays([["A", ["#F2F2F2", "#2B2B2B", null, null]]]),
+  }),
+  base(11, "P1S-06", "Bambu Lab P1S", {
+    state: "ATTENTION",
+    reasons: ["SEND_FAILED"],
+    stateSince: ago(8),
+    temps: temps([[27]], [31], [26]),
+    trays: trays([["A", ["#E5484D", null, null, null]]]),
+  }),
+  base(12, "A1-04", "Bambu Lab A1", {
+    state: "WORKING",
+    camera: { stream: "none", snapshotAt: null },
+    temps: temps([[220, 220]], [60, 60], [24]),
+    job: job({ source: "PANEL", owner: person(6, "王工"), fileName: "喷嘴校准块.gcode.3mf", percent: 61, remainingSeconds: 64 * 60, layer: 133, totalLayers: 215 }),
+    trays: trays([["A", ["#3DD68C", "#F2F2F2", null, null]]]),
+  }),
 ];
 
 const order = (n: number, over: Partial<Order>): Order => ({

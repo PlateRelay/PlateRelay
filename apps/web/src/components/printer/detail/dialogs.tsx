@@ -409,7 +409,8 @@ export function LinkDialog({ jobId, title, open, onClose, onDone }: { jobId: str
   const [orderId, setOrderId] = useState<string | null>(null);
   const [match, setMatch] = useState(false);
   const { busy, error, send } = useSend(onDone);
-  const items: components["schemas"]["OrderSummary"][] = orders.data?.items ?? [];
+  /* Orders for the same file come first: those are almost always the one that was printed. */
+  const items: components["schemas"]["OrderSummary"][] = [...(orders.data?.items ?? [])].sort((a, b) => Number(b.fileName === title) - Number(a.fileName === title));
   return (
     <Dialog
       open={open}

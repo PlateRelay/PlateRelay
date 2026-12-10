@@ -2,6 +2,7 @@ import { ROLE_PERMISSIONS, type Role } from "@platerelay/shared";
 import type { components } from "@platerelay/shared/api";
 import type { ApiClient } from "@platerelay/shared/api";
 import { ANNOUNCEMENT, MY_ORDERS, TODO } from "./overview";
+import { clearBed, link, orderDetail, QUEUED, release, resolveUnknown, setControl, SLOTS, stop, storeFor } from "./actions";
 import { cardsOf, eventsOf, jobById, jobsOf, PRINTERS } from "./printers";
 
 /*
@@ -95,9 +96,26 @@ const HANDLERS: Record<string, Handler> = {
       if (action === "set_speed" && typeof args.level === "string") p.controlState.speed = args.level as typeof p.controlState.speed;
       if (action === "pause" && p.job) p.job.phase = "PAUSED";
       if (action === "resume" && p.job) p.job.phase = "PRINTING";
+      setControl(p, action, args);
       p.version += 1;
       return json({ commandId: crypto.randomUUID(), printerId: p.id }, 202);
     }),
+  "POST /printers/:printerId/stop": (_req, _url, { printerId }) =>
+    staffOnly() ?? withPrinter(printerId, (p) => (stop(p) ? json({ commandId: crypto.randomUUID(), printerId: p.id }, 202) : problem(409, "state_conflict"))),
+  "POST /printers/:printerId/clear-bed": (_req, _url, { printerId }) => staffOnly() ?? withPrinter(printerId, (p) => (clearBed(p) ? json(p) : problem(409, "state_conflict"))),
+  "POST /printers/:printerId/release": (_req, _url, { printerId }) => staffOnly() ?? withPrinter(printerId, (p) => (release(p) ? json(p) : problem(409, "state_conflict"))),
+  "POST /orders/:orderId/store": (_req, _url, { orderId }) => staffOnly() ?? (storeFor(orderId) ? json({ id: orderId, status: "READY" }) : problem(409, "state_conflict")),
+  "POST /orders/:orderId/resolve-unknown": (_req, _url, { orderId }) => staffOnly() ?? (resolveUnknown(orderId) ? json({ id: orderId }) : problem(409, "state_conflict")),
+  "GET /orders/:orderId": (_req, _url, { orderId }) => staffOnly() ?? (orderDetail(orderId) ? json(orderDetail(orderId)) : problem(404, "not_found")),
+  "GET /orders": (_req, url) => {
+    const statuses = url.searchParams.get("status")?.split(",");
+    return staffOnly() ?? json({ items: statuses && !statuses.includes("QUEUED") ? [] : QUEUED, nextCursor: null });
+  },
+  "POST /jobs/:jobId/link": async (req, _url, { jobId }) => {
+    const { orderId } = (await req.json()) as { orderId: string };
+    return staffOnly() ?? (link(jobId, orderId) ? json(jobById(jobId) ?? { id: jobId }) : problem(409, "state_conflict"));
+  },
+  "GET /pickup/slots": () => staffOnly() ?? json(SLOTS),
   "PATCH /printers/:printerId": async (req, _url, { printerId }) =>
     staffOnly() ??
     withPrinter(printerId, async (p) => {
