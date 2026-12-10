@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import { ConsolePage } from "@/components/ConsolePage";
 import { AttentionCard, CameraPanel, HistoryCard, InfoCard, NoteCard, type Printer, ProgressCard, StateCard, TrayPanel } from "@/components/printer/detail/sections";
+import { ClearedDialog, FanDialog, JudgeDialog, LinkDialog, ReleaseDialog, StopDialog, StoreDialog } from "@/components/printer/detail/dialogs";
 import { StatusPill } from "@/components/printer/status";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -24,9 +25,11 @@ import { DESKTOP } from "@/shells/ApplicantShell";
  */
 
 const REFRESH_MS = 5_000;
+/* Past this the camera would grow taller than the screen; wider windows keep the page centred. */
+const DETAIL_WIDTH = "mx-auto w-full max-w-[1180px]";
 const P = { control: "printer:control", maintain: "printer:maintenance", manage: "printer:manage", store: "order:store", dispatch: "order:dispatch" };
 
-type Dialogs = "maintenance" | "note" | null;
+type Dialogs = "maintenance" | "note" | "stop" | "store" | "cleared" | "judge" | "release" | "link" | "fan" | null;
 
 export function PrinterDetailPage() {
   const { t } = useTranslation();
@@ -34,6 +37,7 @@ export function PrinterDetailPage() {
   const desktop = useMedia(DESKTOP);
   const me = useSession();
   const [dialog, setDialog] = useState<Dialogs>(null);
+  const [linkTarget, setLinkTarget] = useState<{ jobId: string; title: string } | null>(null);
   const [failed, setFailed] = useState(false);
   const printer = useLoad(
     async () => {
@@ -54,7 +58,7 @@ export function PrinterDetailPage() {
     );
   }
   if (!printer.data) {
-    return <ConsolePage wide>{printer.failed && <p className="text-sm text-muted-foreground">{t("printerDetail.loadFailed")}</p>}</ConsolePage>;
+    return <ConsolePage wide className={DETAIL_WIDTH}>{printer.failed && <p className="text-sm text-muted-foreground">{t("printerDetail.loadFailed")}</p>}</ConsolePage>;
   }
   const p = printer.data;
 
@@ -72,20 +76,40 @@ export function PrinterDetailPage() {
     void act((header) => api.POST("/printers/{printerId}/control", { params: { path: { printerId }, header }, body: { action: spec.action, args } }));
   };
 
-  const header = <Header printer={p} actions={<HeaderActions printer={p} me={me} onControl={control} onMaintenance={() => setDialog("maintenance")} onClearMaintenance={() => void act((h) => api.DELETE("/printers/{printerId}/maintenance", { params: { path: { printerId }, header: h } }))} />} />;
-  const attention = <AttentionCard printer={p} actions={<AttentionActions printer={p} me={me} onControl={control} />} />;
+  const done = () => {
+    setDialog(null);
+    printer.reload();
+  };
+  const canLink = can(me, P.dispatch);
+  const openLink = (jobId: string, title: string) => {
+    setLinkTarget({ jobId, title });
+    setDialog("link");
+  };
+  const linkCurrent = canLink && p.job && !p.job.orderId ? () => openLink(p.job!.jobId, p.job!.fileName ?? "") : undefined;
+  const linkPast = canLink ? (job: { id: string; fileName: string | null }) => openLink(job.id, job.fileName ?? "") : undefined;
+  const stateCard = (
+    <StateCard
+      printer={p}
+      onLight={can(me, P.control) ? (on) => control("light", { on }) : undefined}
+      onEdit={can(me, P.control) ? (category) => category === "fan" && setDialog("fan") : undefined}
+      onTemp={can(me, P.control) ? (heater, target) => control("temperature", { heater, target }) : undefined}
+      onSpeed={can(me, P.control) ? (level) => control("speed", { level }) : undefined}
+    />
+  );
+  const header = <Header printer={p} actions={<HeaderActions printer={p} me={me} onControl={control} onOpen={setDialog} onMaintenance={() => setDialog("maintenance")} onClearMaintenance={() => void act((h) => api.DELETE("/printers/{printerId}/maintenance", { params: { path: { printerId }, header: h } }))} />} />;
+  const attention = <AttentionCard printer={p} actions={<AttentionActions printer={p} me={me} onControl={control} onOpen={setDialog} />} />;
   const left = (
     <>
       <div className="contents @[960px]:hidden">{attention}</div>
       <CameraPanel printer={p} />
-      <ProgressCard printer={p} />
-      <HistoryCard printerId={printerId} />
+      <ProgressCard printer={p} onLink={linkCurrent} />
+      <HistoryCard printerId={printerId} onLink={linkPast} />
     </>
   );
   const right = (
     <>
       <div className="hidden @[960px]:contents">{attention}</div>
-      <StateCard printer={p} onLight={can(me, P.control) ? (on) => control("light", { on }) : undefined} />
+      {stateCard}
       <TrayPanel printer={p} />
     </>
   );
@@ -97,7 +121,7 @@ export function PrinterDetailPage() {
   );
 
   return (
-    <ConsolePage wide>
+    <ConsolePage wide className={DETAIL_WIDTH}>
       {header}
       {failed && (
         <p role="alert" className="-mt-2 text-[13px] text-status-alert">
@@ -118,10 +142,10 @@ export function PrinterDetailPage() {
         <div className="flex flex-col gap-4">
           {attention}
           <CameraPanel printer={p} />
-          <ProgressCard printer={p} />
-          <StateCard printer={p} onLight={can(me, P.control) ? (on) => control("light", { on }) : undefined} />
+          <ProgressCard printer={p} onLink={linkCurrent} />
+          {stateCard}
           <TrayPanel printer={p} />
-          <HistoryCard printerId={printerId} />
+          <HistoryCard printerId={printerId} onLink={linkPast} />
           {info}
         </div>
       )}
@@ -142,6 +166,17 @@ export function PrinterDetailPage() {
           if (await act((h) => api.PATCH("/printers/{printerId}", { params: { path: { printerId }, header: h }, body: { version: p.version, note } }))) setDialog(null);
         }}
       />
+      {p.job && (
+        <>
+          <StopDialog printer={p} job={p.job} open={dialog === "stop"} onClose={() => setDialog(null)} onDone={done} />
+          <StoreDialog job={p.job} open={dialog === "store"} onClose={() => setDialog(null)} onDone={done} />
+          <JudgeDialog job={p.job} open={dialog === "judge"} onClose={() => setDialog(null)} onDone={done} />
+        </>
+      )}
+      <ClearedDialog printer={p} open={dialog === "cleared"} onClose={() => setDialog(null)} onDone={done} />
+      <ReleaseDialog printer={p} open={dialog === "release"} onClose={() => setDialog(null)} onDone={done} />
+      {linkTarget && <LinkDialog jobId={linkTarget.jobId} title={linkTarget.title} open={dialog === "link"} onClose={() => setDialog(null)} onDone={done} />}
+      <FanDialog printer={p} open={dialog === "fan"} onClose={() => setDialog(null)} onApply={(fans) => control("fan", { fans })} />
     </ConsolePage>
   );
 }
@@ -170,7 +205,21 @@ type Me = ReturnType<typeof useSession>;
 type ControlFn = (category: components["schemas"]["ControlSpec"]["category"], args?: Record<string, unknown>) => void;
 
 /* The title row's buttons: printing → pause or resume and stop; bed to clear → store or confirm cleared; otherwise maintenance. */
-function HeaderActions({ printer, me, onControl, onMaintenance, onClearMaintenance }: { printer: Printer; me: Me; onControl: ControlFn; onMaintenance: () => void; onClearMaintenance: () => void }) {
+function HeaderActions({
+  printer,
+  me,
+  onControl,
+  onOpen,
+  onMaintenance,
+  onClearMaintenance,
+}: {
+  printer: Printer;
+  me: Me;
+  onControl: ControlFn;
+  onOpen: (d: Dialogs) => void;
+  onMaintenance: () => void;
+  onClearMaintenance: () => void;
+}) {
   const { t } = useTranslation();
   const job = runningJob(printer);
   const attention = (printer.reasons ?? []).some((r) => r !== "OFFLINE");
@@ -179,10 +228,10 @@ function HeaderActions({ printer, me, onControl, onMaintenance, onClearMaintenan
   if (job && !attention) {
     if (can(me, P.control) && enabled("pause")) buttons.push(<Button key="pause" variant="quiet" onClick={() => onControl("pause")}>{t("printerDetail.actions.pause")}</Button>);
     if (can(me, P.control) && enabled("resume")) buttons.push(<Button key="resume" variant="quiet" onClick={() => onControl("resume")}>{t("printerDetail.actions.resume")}</Button>);
-    if (can(me, "printer:stop")) buttons.push(<Button key="stop" variant="danger">{t("printerDetail.actions.stop")}</Button>);
+    if (can(me, "printer:stop")) buttons.push(<Button key="stop" variant="danger" onClick={() => onOpen("stop")}>{t("printerDetail.actions.stop")}</Button>);
   } else if (printer.state === "CLEARING_REQUIRED") {
-    if (printer.job?.outcome === "FINISHED" && printer.job.orderId && can(me, P.store)) buttons.push(<Button key="store" variant="ink">{t("printerDetail.actions.store")}</Button>);
-    else buttons.push(<Button key="cleared" variant="ink">{t("printerDetail.actions.cleared")}</Button>);
+    if (printer.job?.outcome === "FINISHED" && printer.job.orderId && can(me, P.store)) buttons.push(<Button key="store" variant="ink" onClick={() => onOpen("store")}>{t("printerDetail.actions.store")}</Button>);
+    else buttons.push(<Button key="cleared" variant="ink" onClick={() => onOpen("cleared")}>{t("printerDetail.actions.cleared")}</Button>);
   }
   if (can(me, P.maintain) && !attention) {
     buttons.push(
@@ -201,7 +250,7 @@ function HeaderActions({ printer, me, onControl, onMaintenance, onClearMaintenan
 }
 
 /* The buttons inside "needs attention": resume after a refill and stop for a paused job, handling the order when the result is unknown, clearing a failed send. */
-function AttentionActions({ printer, me, onControl }: { printer: Printer; me: Me; onControl: ControlFn }) {
+function AttentionActions({ printer, me, onControl, onOpen }: { printer: Printer; me: Me; onControl: ControlFn; onOpen: (d: Dialogs) => void }) {
   const { t } = useTranslation();
   const alert = cardAlert(printer);
   const reasons = printer.reasons ?? [];
@@ -214,10 +263,10 @@ function AttentionActions({ printer, me, onControl }: { printer: Printer; me: Me
           {alert?.kind === "runout" ? t("printerDetail.resumeAfterRefill") : t("printerDetail.actions.resume")}
         </Button>,
       );
-    if (can(me, "printer:stop")) buttons.push(<Button key="stop">{t("printerDetail.stopPrint")}</Button>);
+    if (can(me, "printer:stop")) buttons.push(<Button key="stop" onClick={() => onOpen("stop")}>{t("printerDetail.stopPrint")}</Button>);
   }
-  if (reasons.includes("JUDGE") && can(me, P.dispatch)) buttons.push(<Button key="judge" variant="ink">{t("printerDetail.handleOrder")}</Button>);
-  if (reasons.includes("SEND_FAILED") && can(me, "printer:operate")) buttons.push(<Button key="release" variant="ink">{t("printerDetail.release")}</Button>);
+  if (reasons.includes("JUDGE") && can(me, P.dispatch)) buttons.push(<Button key="judge" variant="ink" onClick={() => onOpen("judge")}>{t("printerDetail.handleOrder")}</Button>);
+  if (reasons.includes("SEND_FAILED") && can(me, "printer:operate")) buttons.push(<Button key="release" variant="ink" onClick={() => onOpen("release")}>{t("printerDetail.release")}</Button>);
   return buttons.length ? <>{buttons}</> : null;
 }
 

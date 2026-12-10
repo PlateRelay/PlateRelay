@@ -1,6 +1,6 @@
 import { cardAlert, runningJob } from "@platerelay/shared";
 import { API_PREFIX, type components } from "@platerelay/shared/api";
-import { Box, Check, ChevronRight, Copy, Droplets, Maximize2, Nfc, Pencil, Sun, TriangleAlert } from "lucide-react";
+import { Box, Check, ChevronRight, Copy, Droplets, Maximize2, Nfc, Pencil, Sun, TriangleAlert, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
@@ -409,6 +409,8 @@ function StateRow({ children, onClick, first }: { children: ReactNode; onClick?:
 type ControlCategory = components["schemas"]["ControlSpec"]["category"];
 
 const DEGREES = "°C";
+const SPEEDS = ["SILENT", "STANDARD", "SPORT", "LUDICROUS"] as const;
+type Speed = (typeof SPEEDS)[number];
 const FANS = ["part", "aux", "chamber"] as const;
 
 /* Heating towards a target, cooling down to it, or no target at all. */
@@ -417,9 +419,27 @@ function tempColour(target: number | null, cooling: boolean): string {
   return cooling ? "text-cool" : "text-heat";
 }
 
-/** Temperatures, speed, light and fans as the printer last reported them; rows with a control open its editor. */
-export function StateCard({ printer, onEdit, onLight }: { printer: Printer; onEdit?: (category: ControlCategory, key?: string) => void; onLight?: (on: boolean) => void }) {
+/**
+ * Temperatures, speed, light and fans as the printer last reported them. Where a control allows it, a
+ * temperature row turns into a target field and the speed row into the four levels, right in place;
+ * fans open their dialog through `onEdit`.
+ */
+export function StateCard({
+  printer,
+  onEdit,
+  onLight,
+  onTemp,
+  onSpeed,
+}: {
+  printer: Printer;
+  onEdit?: (category: ControlCategory) => void;
+  onLight?: (on: boolean) => void;
+  onTemp?: (heater: string, target: number) => void;
+  onSpeed?: (level: Speed) => void;
+}) {
   const { t } = useTranslation();
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState("");
   const offline = (printer.reasons ?? []).includes("OFFLINE");
   const can = (c: ControlCategory) => !offline && printer.controls.some((s) => s.category === c && s.enabled);
   const temps = printer.temps ?? {};
@@ -445,9 +465,57 @@ export function StateCard({ printer, onEdit, onLight }: { printer: Printer; onEd
           const cooling = target != null && v!.current > target + 2;
           const colour = tempColour(target, cooling);
           const I = Icon[r.icon];
-          const editable = r.key !== "chamber" && tempEditable;
+          const editable = r.key !== "chamber" && tempEditable && !!onTemp && !!v;
+          if (editing === r.key && v) {
+            const save = () => {
+              const n = Number(draft);
+              if (draft && Number.isFinite(n)) onTemp?.(r.key, Math.round(n));
+              setEditing(null);
+            };
+            return (
+              <div key={r.key} className={cn("flex min-h-[52px] items-center gap-2.5", i > 0 && "shadow-[0_-1px_0_var(--border)]")}>
+                <span className={cn("flex", colour)}>
+                  <I />
+                </span>
+                <span className="text-sm">{r.label}</span>
+                <span className="ml-auto text-[13px] text-muted-foreground">{t("printerDialog.tempCurrent", { value: Math.round(v.current) })}</span>
+                <span className="inline-flex h-9 items-center gap-1 rounded-[10px] bg-card px-3 shadow-[inset_0_0_0_2px_var(--foreground)]">
+                  <input
+                    autoFocus
+                    aria-label={t("printerDialog.tempTarget", { name: r.label })}
+                    inputMode="numeric"
+                    value={draft}
+                    onChange={(e) => setDraft(e.target.value.replace(/\D/g, "").slice(0, 3))}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") save();
+                      if (e.key === "Escape") setEditing(null);
+                    }}
+                    className="w-10 bg-transparent text-base font-medium outline-none"
+                  />
+                  <span className="text-[13px] text-muted-foreground">{DEGREES}</span>
+                </span>
+                <button type="button" aria-label={t("printerDialog.tempSave")} onClick={save} className="grid size-8 place-items-center rounded-full bg-primary text-primary-foreground">
+                  <Check className="size-4" />
+                </button>
+                <button type="button" aria-label={t("printerDialog.tempCancel")} onClick={() => setEditing(null)} className="grid size-8 place-items-center rounded-full text-foreground-2 shadow-[inset_0_0_0_1px_var(--input)]">
+                  <X className="size-4" />
+                </button>
+              </div>
+            );
+          }
           return (
-            <StateRow key={r.key} first={i === 0} onClick={editable ? () => onEdit?.("temperature", r.key) : undefined}>
+            <StateRow
+              key={r.key}
+              first={i === 0}
+              onClick={
+                editable
+                  ? () => {
+                      setDraft(String(Math.round(target ?? v.current)));
+                      setEditing(r.key);
+                    }
+                  : undefined
+              }
+            >
               <span className={cn("flex", offline ? "text-muted-foreground" : colour)}>
                 <I />
               </span>
@@ -464,10 +532,33 @@ export function StateCard({ printer, onEdit, onLight }: { printer: Printer; onEd
             </StateRow>
           );
         })}
-        <StateRow onClick={can("speed") ? () => onEdit?.("speed") : undefined}>
-          <span className="w-[72px] flex-none text-sm">{t("printerDetail.speed")}</span>
-          {offline || !cs.speed ? dash : <span className="ml-auto text-sm text-foreground-2">{t(`printerDetail.speedLevel.${cs.speed}`)}</span>}
-        </StateRow>
+        {editing === "speed" ? (
+          <div className="flex min-h-[52px] items-center gap-3 shadow-[0_-1px_0_var(--border)]">
+            <span className="w-[72px] flex-none text-sm">{t("printerDetail.speed")}</span>
+            <span role="radiogroup" aria-label={t("printerDetail.speed")} className="ml-auto inline-flex gap-0.5 rounded-full bg-muted p-[3px]">
+              {SPEEDS.map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  role="radio"
+                  aria-checked={cs.speed === level}
+                  onClick={() => {
+                    if (level !== cs.speed) onSpeed?.(level);
+                    setEditing(null);
+                  }}
+                  className={cn("inline-flex h-[30px] items-center rounded-full px-3.5 text-sm font-semibold", cs.speed === level ? "bg-neutral-200 text-foreground dark:bg-neutral-700" : "text-foreground-2")}
+                >
+                  {t(`printerDetail.speedLevel.${level}`)}
+                </button>
+              ))}
+            </span>
+          </div>
+        ) : (
+          <StateRow onClick={can("speed") && onSpeed && cs.speed ? () => setEditing("speed") : undefined}>
+            <span className="w-[72px] flex-none text-sm">{t("printerDetail.speed")}</span>
+            {offline || !cs.speed ? dash : <span className="ml-auto text-sm text-foreground-2">{t(`printerDetail.speedLevel.${cs.speed}`)}</span>}
+          </StateRow>
+        )}
         <StateRow>
           <span className="w-[72px] flex-none text-sm">{t("printerDetail.light")}</span>
           {offline || cs.light == null ? (
