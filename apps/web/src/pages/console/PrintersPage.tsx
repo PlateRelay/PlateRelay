@@ -30,7 +30,11 @@ const REFRESH_MS = 10_000;
 const MANAGE = "printer:manage";
 const MAINTAIN = "printer:maintenance";
 const STATES: State[] = ["AVAILABLE", "WORKING", "ATTENTION", "CLEARING_REQUIRED"];
-const COLUMNS = "grid-cols-[20px_130px_200px_minmax(0,1.1fr)_90px_128px_96px_minmax(0,0.9fr)_20px]";
+/* Columns drop out as the table narrows: firmware and note first, then IP; the current order keeps a minimum width. */
+const COLUMNS =
+  "grid-cols-[20px_130px_200px_minmax(140px,1fr)_90px_20px] @[880px]:grid-cols-[20px_130px_200px_minmax(140px,1fr)_90px_128px_20px] @[1080px]:grid-cols-[20px_130px_200px_minmax(0,1.1fr)_90px_128px_96px_minmax(0,0.9fr)_20px]";
+const IP_COLUMN = "hidden @[880px]:block";
+const WIDE_COLUMN = "hidden @[1080px]:block";
 
 export function PrintersPage() {
   const { t } = useTranslation();
@@ -167,16 +171,16 @@ function Table({ rows, selectable, selected, onSelect }: { rows: Printer[]; sele
   };
   const cell = "font-mono text-[13px] text-foreground-2";
   return (
-    <div className="flex flex-col overflow-hidden rounded-2xl bg-card shadow-[inset_0_0_0_1px_var(--border)]">
+    <div className="@container flex flex-col overflow-hidden rounded-2xl bg-card shadow-[inset_0_0_0_1px_var(--border)]">
       <div className={cn("grid h-11 items-center gap-x-4 px-5 text-xs font-semibold text-muted-foreground", COLUMNS)}>
         {selectable ? <Checkbox checked={allOn ? true : someOn ? "mixed" : false} onChange={(on) => onSelect(on ? new Set(rows.map((r) => r.id)) : new Set())} label={t("printers.selectAll")} /> : <span />}
         <span>{t("printers.columns.name")}</span>
         <span>{t("printers.columns.status")}</span>
         <span>{t("printers.columns.order")}</span>
         <span>{t("printers.columns.nozzle")}</span>
-        <span>{t("printers.columns.ip")}</span>
-        <span>{t("printers.columns.firmware")}</span>
-        <span>{t("printers.columns.note")}</span>
+        <span className={IP_COLUMN}>{t("printers.columns.ip")}</span>
+        <span className={WIDE_COLUMN}>{t("printers.columns.firmware")}</span>
+        <span className={WIDE_COLUMN}>{t("printers.columns.note")}</span>
         <span />
       </div>
       {rows.length === 0 && <p className="px-5 py-10 text-center text-sm text-muted-foreground shadow-[0_-1px_0_var(--border)]">{t("printers.none")}</p>}
@@ -207,9 +211,9 @@ function Table({ rows, selectable, selected, onSelect }: { rows: Printer[]; sele
                 <span className="text-sm text-muted-foreground">—</span>
               )}
               <span className="text-sm text-foreground-2">{nozzleText(p.nozzles)}</span>
-              <span className={cell}>{p.host}</span>
-              <span className={cell}>{p.firmware ?? "—"}</span>
-              <span className="truncate text-[13px] text-muted-foreground">{p.note}</span>
+              <span className={cn(cell, IP_COLUMN)}>{p.host}</span>
+              <span className={cn(cell, WIDE_COLUMN)}>{p.firmware ?? "—"}</span>
+              <span className={cn("truncate text-[13px] text-muted-foreground", WIDE_COLUMN)}>{p.note}</span>
               <ChevronRight className="size-5 text-muted-foreground" aria-hidden />
             </li>
           );

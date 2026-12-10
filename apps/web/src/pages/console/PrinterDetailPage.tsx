@@ -76,6 +76,7 @@ export function PrinterDetailPage() {
   const attention = <AttentionCard printer={p} actions={<AttentionActions printer={p} me={me} onControl={control} />} />;
   const left = (
     <>
+      <div className="contents @[960px]:hidden">{attention}</div>
       <CameraPanel printer={p} />
       <ProgressCard printer={p} />
       <HistoryCard printerId={printerId} />
@@ -83,7 +84,7 @@ export function PrinterDetailPage() {
   );
   const right = (
     <>
-      {attention}
+      <div className="hidden @[960px]:contents">{attention}</div>
       <StateCard printer={p} onLight={can(me, P.control) ? (on) => control("light", { on }) : undefined} />
       <TrayPanel printer={p} />
     </>
@@ -104,12 +105,14 @@ export function PrinterDetailPage() {
         </p>
       )}
       {desktop ? (
-        <div className="grid grid-cols-[minmax(0,1fr)_400px] items-start gap-5">
+        <div className="@container">
+        <div className="grid grid-cols-1 items-start gap-5 @[960px]:grid-cols-[minmax(0,1fr)_400px]">
           <div className="flex min-w-0 flex-col gap-5">
             {left}
             {info}
           </div>
           <div className="flex min-w-0 flex-col gap-5">{right}</div>
+        </div>
         </div>
       ) : (
         <div className="flex flex-col gap-4">
