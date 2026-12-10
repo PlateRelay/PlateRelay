@@ -9357,6 +9357,14 @@ export const openapiDocument: Record<string, unknown> = {
             "items": {
               "type": "integer"
             }
+          },
+          "active": {
+            "type": "boolean",
+            "description": "打印机报告正在从这个料位送料"
+          },
+          "runout": {
+            "type": "boolean",
+            "description": "打印机报告这个料位断料或为空"
           }
         },
         "required": [
@@ -9367,7 +9375,9 @@ export const openapiDocument: Record<string, unknown> = {
           "gramsUnconfirmed",
           "rfid",
           "serial",
-          "extruders"
+          "extruders",
+          "active",
+          "runout"
         ],
         "additionalProperties": false
       },
@@ -9977,6 +9987,33 @@ export const openapiDocument: Record<string, unknown> = {
           "openable": {
             "type": "boolean",
             "description": "能不能点开详情"
+          },
+          "nozzles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Nozzle"
+            }
+          },
+          "trays": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Tray"
+            }
+          },
+          "activeErrors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ActiveError"
+            },
+            "description": "打印机当前报告的待处理报错，原样透传"
+          },
+          "lastReportAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "最近一次收到打印机报告的时间；离线时显示，也用于判断报告新鲜度"
           }
         },
         "required": [
@@ -9988,7 +10025,11 @@ export const openapiDocument: Record<string, unknown> = {
           "starred",
           "openToApplicants",
           "camera",
-          "openable"
+          "openable",
+          "nozzles",
+          "trays",
+          "activeErrors",
+          "lastReportAt"
         ]
       },
       "PrinterCard": {
@@ -10056,18 +10097,6 @@ export const openapiDocument: Record<string, unknown> = {
                   "string",
                   "null"
                 ]
-              },
-              "nozzles": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/Nozzle"
-                }
-              },
-              "trays": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/Tray"
-                }
               },
               "bedType": {
                 "type": [
@@ -10147,12 +10176,6 @@ export const openapiDocument: Record<string, unknown> = {
                   "additionalProperties": false
                 }
               },
-              "activeErrors": {
-                "type": "array",
-                "items": {
-                  "$ref": "#/components/schemas/ActiveError"
-                }
-              },
               "controls": {
                 "type": "array",
                 "items": {
@@ -10169,14 +10192,6 @@ export const openapiDocument: Record<string, unknown> = {
               },
               "version": {
                 "type": "integer"
-              },
-              "lastReportAt": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "format": "date-time",
-                "description": "最近一次收到打印机报告的时间；用于判断报告新鲜度"
               }
             },
             "required": [
@@ -10184,10 +10199,7 @@ export const openapiDocument: Record<string, unknown> = {
               "serial",
               "host",
               "daemon",
-              "nozzles",
-              "trays",
               "storage",
-              "activeErrors",
               "attention",
               "controls",
               "accessCodeSetAt",

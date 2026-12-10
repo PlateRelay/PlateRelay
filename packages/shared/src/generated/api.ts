@@ -2616,6 +2616,10 @@ export interface components {
             /** @description RFID 耗材卷的序列号（拓竹 `tray_uuid`），只读显示；非 RFID 料位为 null */
             serial: string | null;
             extruders: number[];
+            /** @description 打印机报告正在从这个料位送料 */
+            active: boolean;
+            /** @description 打印机报告这个料位断料或为空 */
+            runout: boolean;
         };
         /** @description BLOCK = 物理约束或配置为拦下；物理约束没有放行 */
         MappingCheck: {
@@ -2776,6 +2780,15 @@ export interface components {
             };
             /** @description 能不能点开详情 */
             openable: boolean;
+            nozzles: components["schemas"]["Nozzle"][];
+            trays: components["schemas"]["Tray"][];
+            /** @description 打印机当前报告的待处理报错，原样透传 */
+            activeErrors: components["schemas"]["ActiveError"][];
+            /**
+             * Format: date-time
+             * @description 最近一次收到打印机报告的时间；离线时显示，也用于判断报告新鲜度
+             */
+            lastReportAt: string | null;
         };
         PrinterCard: components["schemas"]["PrinterCardFields"];
         PrinterDetail: components["schemas"]["PrinterCardFields"] & {
@@ -2796,8 +2809,6 @@ export interface components {
              */
             disabledAt?: string | null;
             modelId?: string | null;
-            nozzles: components["schemas"]["Nozzle"][];
-            trays: components["schemas"]["Tray"][];
             bedType?: string | null;
             storage: {
                 /** @enum {string} */
@@ -2816,7 +2827,6 @@ export interface components {
                 /** @description 解除时填写的原因 */
                 note: string | null;
             }[];
-            activeErrors: components["schemas"]["ActiveError"][];
             controls: components["schemas"]["ControlSpec"][];
             /**
              * Format: date-time
@@ -2824,11 +2834,6 @@ export interface components {
              */
             accessCodeSetAt: string | null;
             version: number;
-            /**
-             * Format: date-time
-             * @description 最近一次收到打印机报告的时间；用于判断报告新鲜度
-             */
-            lastReportAt?: string | null;
         };
         DiscoveredPrinter: {
             brand: string;

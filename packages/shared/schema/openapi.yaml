@@ -3867,7 +3867,9 @@ components:
         extruders:
           type: array
           items: {type: integer}
-      required: [unit, slot, label, remainingGrams, gramsUnconfirmed, rfid, serial, extruders]
+        active: {type: boolean, description: 打印机报告正在从这个料位送料}
+        runout: {type: boolean, description: 打印机报告这个料位断料或为空}
+      required: [unit, slot, label, remainingGrams, gramsUnconfirmed, rfid, serial, extruders, active, runout]
       additionalProperties: false
     MappingCheck:
       type: object
@@ -4061,7 +4063,18 @@ components:
           additionalProperties: false
           description: 卡片平时显示抓拍，点播放才申请实况
         openable: {type: boolean, description: 能不能点开详情}
-      required: [id, name, state, stateSince, maintenance, starred, openToApplicants, camera, openable]
+        nozzles:
+          type: array
+          items: {$ref: '#/components/schemas/Nozzle'}
+        trays:
+          type: array
+          items: {$ref: '#/components/schemas/Tray'}
+        activeErrors:
+          type: array
+          items: {$ref: '#/components/schemas/ActiveError'}
+          description: 打印机当前报告的待处理报错，原样透传
+        lastReportAt: {type: [string, 'null'], format: date-time, description: 最近一次收到打印机报告的时间；离线时显示，也用于判断报告新鲜度}
+      required: [id, name, state, stateSince, maintenance, starred, openToApplicants, camera, openable, nozzles, trays, activeErrors, lastReportAt]
     PrinterCard:
       allOf:
       - {$ref: '#/components/schemas/PrinterCardFields'}
@@ -4086,12 +4099,6 @@ components:
             additionalProperties: false
           disabledAt: {type: [string, 'null'], format: date-time, description: 停用时间}
           modelId: {type: [string, 'null']}
-          nozzles:
-            type: array
-            items: {$ref: '#/components/schemas/Nozzle'}
-          trays:
-            type: array
-            items: {$ref: '#/components/schemas/Tray'}
           bedType: {type: [string, 'null']}
           storage:
             type: array
@@ -4116,16 +4123,12 @@ components:
                 note: {type: [string, 'null'], description: 解除时填写的原因}
               required: [reason, since, jobId, note]
               additionalProperties: false
-          activeErrors:
-            type: array
-            items: {$ref: '#/components/schemas/ActiveError'}
           controls:
             type: array
             items: {$ref: '#/components/schemas/ControlSpec'}
           accessCodeSetAt: {type: [string, 'null'], format: date-time, description: 访问码最近一次交给 daemon 并确认的时间；访问码本身面板不存、永远不返回}
           version: {type: integer}
-          lastReportAt: {type: [string, 'null'], format: date-time, description: 最近一次收到打印机报告的时间；用于判断报告新鲜度}
-        required: [brand, serial, host, daemon, nozzles, trays, storage, activeErrors, attention, controls, accessCodeSetAt, version]
+        required: [brand, serial, host, daemon, storage, attention, controls, accessCodeSetAt, version]
     DiscoveredPrinter:
       type: object
       properties:
