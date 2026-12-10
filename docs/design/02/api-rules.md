@@ -102,7 +102,7 @@
 | `getPublicSettings` | `GET /settings/public` |  |  |
 | `getSettings` | `GET /settings` |  |  |
 | `saveSettingsSection` | `PUT /settings/{section}` | F-OPS-06、P-04 |  |
-| `testStorage` | `POST /settings/data/storage-test` | IF-SEC |  |
+| `getStorageUsage` | `GET /settings/data/storage` | IF-STO |  |
 | `listAudit` | `GET /audit` |  |  |
 | `listSystemLogs` | `GET /system-logs` | LOG-20、LOG-21、LOG-22 |  |
 | `listServiceStatus` | `GET /settings/services` | LOG-23 |  |

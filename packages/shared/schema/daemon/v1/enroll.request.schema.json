@@ -7,7 +7,8 @@
   "properties": {
     "token": {
       "type": "string",
-      "description": "一次性注册令牌，15 分钟有效，用一次就作废"
+      "description": "一次性注册令牌，15 分钟有效，用一次就作废。以 pre_ 开头，后接 32 字节随机数的 base64url",
+      "pattern": "^pre_[A-Za-z0-9_-]{43}$"
     },
     "publicKey": {
       "type": "string",

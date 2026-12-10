@@ -1908,21 +1908,17 @@ export const operations = {
       "origin_rejected"
     ]
   },
-  "testStorage": {
-    "method": "POST",
-    "path": "/settings/data/storage-test",
+  "getStorageUsage": {
+    "method": "GET",
+    "path": "/settings/data/storage",
     "tag": "admin",
     "permissions": [
       "settings:manage"
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "idempotency_key_required",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
       "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "forbidden"
     ]
   },
   "listAudit": {

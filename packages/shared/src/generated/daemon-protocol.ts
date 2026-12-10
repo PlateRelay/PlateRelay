@@ -565,7 +565,7 @@ lastSeenAt: Timestamp
  */
 export interface EnrollRequest {
 /**
- * 一次性注册令牌，15 分钟有效，用一次就作废
+ * 一次性注册令牌，15 分钟有效，用一次就作废。以 pre_ 开头，后接 32 字节随机数的 base64url
  */
 token: string
 /**
@@ -632,6 +632,31 @@ adapters: AdapterInfo[]
 export interface AdapterInfo {
 brand: string
 version: string
+}
+/**
+ * daemon 所在主机的状态，每 60 秒一次。磁盘指 daemon 临时目录所在的盘；拿不到的字段省略。面板只留最新一份，不需要确认。
+ * 
+ * This interface was referenced by `DaemonProtocol`'s JSON-Schema
+ * via the `definition` "HostStats".
+ */
+export interface HostStats {
+cpuPercent?: number
+load1?: number
+load5?: number
+load15?: number
+memUsedBytes?: number
+memTotalBytes?: number
+diskFreeBytes?: number
+diskTotalBytes?: number
+uptimeSeconds?: number
+/**
+ * 如 linux、windows
+ */
+os?: string
+/**
+ * 如 x86_64、arm64
+ */
+arch?: string
 }
 /**
  * 心跳。
@@ -1065,6 +1090,7 @@ export interface DaemonMessageBodies {
   "ack": Ack;
   "ping": Ping;
   "pong": Pong;
+  "host.stats": HostStats;
   "printer.snapshot": PrinterSnapshot;
   "printer.event": PrinterEvent;
   "command.result": CommandResult;
