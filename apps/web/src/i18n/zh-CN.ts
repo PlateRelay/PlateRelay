@@ -1,14 +1,17 @@
 /* Chinese is written first; en.ts must have exactly the same keys (the type checker enforces it). */
 export const zhCN = {
   appName: "PlateRelay",
-  notBuilt: "这一页还没做",
+  notBuilt: "此页面尚未完成",
+  account: {
+    roleAndUsername: "{{role}} · @{{username}}",
+  },
   theme: {
     system: "主题：跟随系统",
     light: "主题：浅色",
     dark: "主题：深色",
   },
   roles: {
-    APPLICANT: "申请者",
+    APPLICANT: "用户",
     STAFF: "操作员",
     ADMIN: "管理员",
   },

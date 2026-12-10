@@ -29,6 +29,8 @@ jobs:
           git diff --exit-code -- packages/shared/src/generated daemon/src/platerelay_daemon/protocol
 
       - run: pnpm --filter @platerelay/shared typecheck
+      - name: 前端界面文字都从文案文件取
+        run: pnpm --filter @platerelay/web lint
       - name: 面板这边的契约测试
         run: pnpm --filter @platerelay/shared exec vitest run test/contract
       - name: daemon 测试（含协议样例）
