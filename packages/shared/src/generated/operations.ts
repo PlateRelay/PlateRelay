@@ -1703,10 +1703,23 @@ export const operations = {
       "origin_rejected"
     ]
   },
-  "setModelBedTypes": {
-    "method": "PUT",
-    "path": "/catalog/models/{modelId}/bed-types",
-    "tag": "catalog",
+  "listPrinterModels": {
+    "method": "GET",
+    "path": "/printer-models",
+    "tag": "printers",
+    "permissions": [
+      "printer:operate"
+    ],
+    "hasJsonBody": false,
+    "errorCodes": [
+      "unauthenticated",
+      "forbidden"
+    ]
+  },
+  "updatePrinterModel": {
+    "method": "PATCH",
+    "path": "/printer-models/{modelId}",
+    "tag": "printers",
     "permissions": [
       "filament:catalog"
     ],
@@ -1715,6 +1728,7 @@ export const operations = {
       "validation_failed",
       "idempotency_key_required",
       "not_found",
+      "version_conflict",
       "idempotency_key_reused",
       "idempotency_in_progress",
       "unauthenticated",

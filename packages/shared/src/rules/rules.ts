@@ -149,7 +149,7 @@ export interface ResourceSettings {
   bulletin: string;
   /**
    * Per printer model id: hidden, note, manual wait range, sort order, and the bed types (slicer names,
-   * e.g. "Textured PEI Plate") this event has for it (打印板目录, E-BED; unset = what the printers report).
+   * e.g. "Textured PEI Plate") this event has for it (unset = what the printers report).
    */
   models: Record<string, { hidden?: boolean; note?: string; wait?: WaitBucket | null; order?: number; bedTypes?: string[] }>;
   /** Per material type: hidden, note, sort order. */

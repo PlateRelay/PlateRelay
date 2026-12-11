@@ -98,7 +98,8 @@
 | `createCatalogRow` | `POST /catalog` | R-SUB-12 |  |
 | `updateCatalogRow` | `PATCH /catalog/{rowId}` |  |  |
 | `deleteCatalogRow` | `DELETE /catalog/{rowId}` |  |  |
-| `setModelBedTypes` | `PUT /catalog/models/{modelId}/bed-types` | R-SUB-11 |  |
+| `listPrinterModels` | `GET /printer-models` | R-SUB-11、IF-ADP-02 |  |
+| `updatePrinterModel` | `PATCH /printer-models/{modelId}` | R-SUB-11、E-MODEL |  |
 | `listUsers` | `GET /users` |  |  |
 | `updateUser` | `PATCH /users/{userId}` | INV-13、API-AUTH-04、R-ACC-05 |  |
 | `listInvites` | `GET /invites` |  |  |

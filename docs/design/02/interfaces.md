@@ -44,6 +44,7 @@ class ModelDescription:
     controls: list[ControlSpec]                          # 设备控制的静态命令清单
     limits: SafetyLimits                                 # 给 IF-PARSE 用的限值（INV-11）
     silence_timeout_s: int                               # 连着但多久没收到报文算离线（MSG-HB-03）
+    bed_types: list[str]                                 # 能装的板型，取切片里的板型名；随 hello 报给面板（E-MODEL）
 
 @dataclass(frozen=True)
 class ControlSpec:

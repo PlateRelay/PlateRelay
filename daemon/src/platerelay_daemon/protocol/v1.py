@@ -786,9 +786,24 @@ class Envelope(BaseModel):
     body: dict[str, Any]
 
 
+class ModelInfo(BaseModel):
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    modelId: str
+    modelName: str
+    bedTypes: Annotated[
+        list[str], Field(description="这个机型能装的板型，取切片里的板型名")
+    ]
+
+
 class AdapterInfo(BaseModel):
     brand: str
     version: str
+    models: Annotated[
+        list[ModelInfo],
+        Field(description="这个适配器支持的机型，静态描述，同一适配器版本不变"),
+    ]
 
 
 class Hello(BaseModel):

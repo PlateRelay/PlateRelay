@@ -1318,11 +1318,42 @@
               },
               "version": {
                 "type": "string"
+              },
+              "models": {
+                "type": "array",
+                "description": "这个适配器支持的机型，静态描述，同一适配器版本不变",
+                "items": {
+                  "title": "ModelInfo",
+                  "type": "object",
+                  "properties": {
+                    "modelId": {
+                      "type": "string"
+                    },
+                    "modelName": {
+                      "type": "string"
+                    },
+                    "bedTypes": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "uniqueItems": true,
+                      "description": "这个机型能装的板型，取切片里的板型名"
+                    }
+                  },
+                  "required": [
+                    "modelId",
+                    "modelName",
+                    "bedTypes"
+                  ],
+                  "additionalProperties": false
+                }
               }
             },
             "required": [
               "brand",
-              "version"
+              "version",
+              "models"
             ]
           }
         }

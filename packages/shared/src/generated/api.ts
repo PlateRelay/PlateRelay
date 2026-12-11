@@ -1625,7 +1625,27 @@ export interface paths {
         patch: operations["updateCatalogRow"];
         trace?: never;
     };
-    "/catalog/models/{modelId}/bed-types": {
+    "/printer-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 机型列表
+         * @description 至少有一台打印机（含停用的）的机型，按名称排序。
+         */
+        get: operations["listPrinterModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/printer-models/{modelId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1633,13 +1653,16 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** 设置某个机型本场能用的板型（整组替换） */
-        put: operations["setModelBedTypes"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * 编辑机型：本场能用的板型（整组替换）和备注
+         * @description bedTypes 只能取 bedTypeOptions 里的，否则 422 validation_failed。
+         */
+        patch: operations["updatePrinterModel"];
         trace?: never;
     };
     "/users": {
@@ -3203,6 +3226,22 @@ export interface components {
             } | null;
             /** @description 自选板打开时为各机型板型的并集；提交页按选中各盘的机型取交集 */
             bedTypes: string[] | null;
+        };
+        PrinterModel: {
+            /** @description 适配器报的机型 ID */
+            id: string;
+            name: string;
+            brand: string;
+            /** @description 这个机型的打印机台数，含停用的 */
+            printers: number;
+            /** @description 这些打印机装着的喷嘴口径，去重升序 */
+            nozzleDiameters: number[];
+            /** @description 适配器声明这个机型能装的板型，取切片里的板型名 */
+            bedTypeOptions: string[];
+            /** @description 本场能用的板型，是 bedTypeOptions 的子集 */
+            bedTypes: string[];
+            note: string | null;
+            version: number;
         };
         /** @description 内置工作量证明。浏览器在 0 到 maxNumber 之间找出让 SHA-256(salt + 数) 等于 challenge 的数，答案连同签名原样带回 */
         PowChallenge: {
@@ -6454,7 +6493,28 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    setModelBedTypes: {
+    listPrinterModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterModel"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updatePrinterModel: {
         parameters: {
             query?: never;
             header: {
@@ -6469,12 +6529,23 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    bedTypes: string[];
+                    version: number;
+                    bedTypes?: string[];
+                    /** @description null 或空串清空 */
+                    note?: string | null;
                 };
             };
         };
         responses: {
-            204: components["responses"]["NoContent"];
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterModel"];
+                };
+            };
             default: components["responses"]["Problem"];
         };
     };

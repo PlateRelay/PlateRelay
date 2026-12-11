@@ -726,6 +726,18 @@ adapters: AdapterInfo[]
 export interface AdapterInfo {
 brand: string
 version: string
+/**
+ * 这个适配器支持的机型，静态描述，同一适配器版本不变
+ */
+models: ModelInfo[]
+}
+export interface ModelInfo {
+modelId: string
+modelName: string
+/**
+ * 这个机型能装的板型，取切片里的板型名
+ */
+bedTypes: string[]
 }
 /**
  * daemon 所在主机的状态，每 60 秒一次。磁盘指 daemon 临时目录所在的盘；拿不到的字段省略。面板只留最新一份，不需要确认。

@@ -6250,13 +6250,47 @@ export const openapiDocument: Record<string, unknown> = {
         }
       }
     },
-    "/catalog/models/{modelId}/bed-types": {
-      "put": {
-        "operationId": "setModelBedTypes",
+    "/printer-models": {
+      "get": {
+        "operationId": "listPrinterModels",
+        "x-error-codes": [
+          "unauthenticated",
+          "forbidden"
+        ],
+        "tags": [
+          "printers"
+        ],
+        "summary": "机型列表",
+        "x-permission": "printer:operate",
+        "description": "至少有一台打印机（含停用的）的机型，按名称排序。",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PrinterModel"
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/printer-models/{modelId}": {
+      "patch": {
+        "operationId": "updatePrinterModel",
         "x-error-codes": [
           "validation_failed",
           "idempotency_key_required",
           "not_found",
+          "version_conflict",
           "idempotency_key_reused",
           "idempotency_in_progress",
           "unauthenticated",
@@ -6264,10 +6298,11 @@ export const openapiDocument: Record<string, unknown> = {
           "origin_rejected"
         ],
         "tags": [
-          "catalog"
+          "printers"
         ],
-        "summary": "设置某个机型本场能用的板型（整组替换）",
+        "summary": "编辑机型：本场能用的板型（整组替换）和备注",
         "x-permission": "filament:catalog",
+        "description": "bedTypes 只能取 bedTypeOptions 里的，否则 422 validation_failed。",
         "parameters": [
           {
             "name": "modelId",
@@ -6288,16 +6323,27 @@ export const openapiDocument: Record<string, unknown> = {
               "schema": {
                 "type": "object",
                 "properties": {
+                  "version": {
+                    "type": "integer"
+                  },
                   "bedTypes": {
                     "type": "array",
                     "items": {
                       "type": "string"
                     },
                     "uniqueItems": true
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 500,
+                    "description": "null 或空串清空"
                   }
                 },
                 "required": [
-                  "bedTypes"
+                  "version"
                 ],
                 "additionalProperties": false
               }
@@ -6305,8 +6351,15 @@ export const openapiDocument: Record<string, unknown> = {
           }
         },
         "responses": {
-          "204": {
-            "$ref": "#/components/responses/NoContent"
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrinterModel"
+                }
+              }
+            }
           },
           "default": {
             "$ref": "#/components/responses/Problem"
@@ -11686,6 +11739,68 @@ export const openapiDocument: Record<string, unknown> = {
           "catalog",
           "wait",
           "bedTypes"
+        ],
+        "additionalProperties": false
+      },
+      "PrinterModel": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "适配器报的机型 ID"
+          },
+          "name": {
+            "type": "string"
+          },
+          "brand": {
+            "type": "string"
+          },
+          "printers": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "这个机型的打印机台数，含停用的"
+          },
+          "nozzleDiameters": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "这些打印机装着的喷嘴口径，去重升序"
+          },
+          "bedTypeOptions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "适配器声明这个机型能装的板型，取切片里的板型名"
+          },
+          "bedTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "本场能用的板型，是 bedTypeOptions 的子集"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "brand",
+          "printers",
+          "nozzleDiameters",
+          "bedTypeOptions",
+          "bedTypes",
+          "note",
+          "version"
         ],
         "additionalProperties": false
       },
