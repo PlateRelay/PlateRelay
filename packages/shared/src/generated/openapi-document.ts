@@ -5894,7 +5894,7 @@ export const openapiDocument: Record<string, unknown> = {
         ],
         "summary": "加一个耗材型号",
         "x-permission": "filament:catalog",
-        "description": "品牌、材料、子类型和已有型号重复时返回 409 state_conflict。",
+        "description": "品牌、材料、子类型、支撑及适配材料都和已有型号相同时返回 409 state_conflict。",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -5946,6 +5946,20 @@ export const openapiDocument: Record<string, unknown> = {
                     "minimum": 150,
                     "maximum": 350,
                     "description": "喷嘴温度上限，℃；不小于下限"
+                  },
+                  "support": {
+                    "type": "boolean",
+                    "description": "支撑专用耗材"
+                  },
+                  "pairsWith": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 30
+                    },
+                    "description": "支撑耗材适配的主体材料；非支撑耗材为空"
                   },
                   "colours": {
                     "type": "array",
@@ -6155,6 +6169,20 @@ export const openapiDocument: Record<string, unknown> = {
                     "minimum": 150,
                     "maximum": 350,
                     "description": "喷嘴温度上限，℃；不小于下限"
+                  },
+                  "support": {
+                    "type": "boolean",
+                    "description": "支撑专用耗材"
+                  },
+                  "pairsWith": {
+                    "type": "array",
+                    "maxItems": 10,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 30
+                    },
+                    "description": "支撑耗材适配的主体材料；非支撑耗材为空"
                   },
                   "colours": {
                     "type": "array",
@@ -11766,6 +11794,17 @@ export const openapiDocument: Record<string, unknown> = {
             ],
             "description": "喷嘴温度上限，℃；未知为 null"
           },
+          "support": {
+            "type": "boolean",
+            "description": "支撑专用耗材。派单映射不检查（用哪卷料由切片决定）"
+          },
+          "pairsWith": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "支撑耗材适配的主体材料，如 [PLA, PETG]；非支撑耗材为空。派单映射不检查"
+          },
           "colours": {
             "type": "array",
             "items": {
@@ -11793,6 +11832,8 @@ export const openapiDocument: Record<string, unknown> = {
           "subType",
           "nozzleTempMin",
           "nozzleTempMax",
+          "support",
+          "pairsWith",
           "colours",
           "origin",
           "version"

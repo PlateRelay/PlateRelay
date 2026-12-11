@@ -38,13 +38,25 @@ for (const c of codes) {
   let type = types.get(c.fila_id);
   if (!type) {
     const base = bases.get(c.fila_id);
-    /* "PETG HF" is PETG, sub-type HF; support filaments ("Support for PLA") take the material their profile prints as. */
-    const support = c.fila_type.startsWith("Support");
+    /*
+     * "PETG HF" is PETG, sub-type HF. Support filaments ("Support for PLA/PETG") are not a sub-type: they
+     * take the material their profile prints as, are marked support, and list the materials they pair with.
+     */
+    const support = base ? setting(base, "filament_is_support") === "1" : c.fila_type.startsWith("Support");
     const [first, ...others] = c.fila_type.split(" ");
     const material = support ? (base && setting(base, "filament_type")) || first : first;
-    const rest = support ? c.fila_type : others.join(" ");
+    const pairsWith = support ? (/for (.+)$/i.exec(c.fila_type)?.[1].split("/") ?? []) : [];
     const temp = (key) => (base ? Number(setting(base, key)) || null : null);
-    type = { brand: "Bambu", material, subType: rest || null, nozzleTempMin: temp("nozzle_temperature_range_low"), nozzleTempMax: temp("nozzle_temperature_range_high"), colours: [] };
+    type = {
+      brand: "Bambu",
+      material,
+      subType: support ? null : others.join(" ") || null,
+      nozzleTempMin: temp("nozzle_temperature_range_low"),
+      nozzleTempMax: temp("nozzle_temperature_range_high"),
+      support,
+      pairsWith,
+      colours: [],
+    };
     types.set(c.fila_id, type);
   }
   const colour = c.fila_color[0].slice(0, 7).toUpperCase();

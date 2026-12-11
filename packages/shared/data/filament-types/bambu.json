@@ -5,6 +5,8 @@
     "subType": null,
     "nozzleTempMin": 240,
     "nozzleTempMax": 280,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#FF6A13",
@@ -139,9 +141,13 @@
   {
     "brand": "Bambu",
     "material": "ABS",
-    "subType": "Support for ABS",
+    "subType": null,
     "nozzleTempMin": 240,
     "nozzleTempMax": 270,
+    "support": true,
+    "pairsWith": [
+      "ABS"
+    ],
     "colours": [
       {
         "colour": "#FFFFFF",
@@ -159,6 +165,8 @@
     "subType": null,
     "nozzleTempMin": 240,
     "nozzleTempMax": 280,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#F48438",
@@ -232,6 +240,8 @@
     "subType": null,
     "nozzleTempMin": 240,
     "nozzleTempMax": 280,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#2140B4",
@@ -289,6 +299,8 @@
     "subType": "Aero",
     "nozzleTempMin": 240,
     "nozzleTempMax": 280,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#F5F1DD",
@@ -306,6 +318,8 @@
     "subType": null,
     "nozzleTempMin": 250,
     "nozzleTempMax": 280,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#000000",
@@ -320,9 +334,14 @@
   {
     "brand": "Bambu",
     "material": "PA",
-    "subType": "Support for PA/PET",
+    "subType": null,
     "nozzleTempMin": 260,
     "nozzleTempMax": 300,
+    "support": true,
+    "pairsWith": [
+      "PA",
+      "PET"
+    ],
     "colours": [
       {
         "colour": "#C0DF16",
@@ -340,6 +359,8 @@
     "subType": null,
     "nozzleTempMin": 260,
     "nozzleTempMax": 300,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#000000",
@@ -357,6 +378,8 @@
     "subType": null,
     "nozzleTempMin": 260,
     "nozzleTempMax": 300,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#75AED8",
@@ -430,6 +453,8 @@
     "subType": null,
     "nozzleTempMin": 260,
     "nozzleTempMax": 300,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#000000",
@@ -447,6 +472,8 @@
     "subType": null,
     "nozzleTempMin": 260,
     "nozzleTempMax": 290,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#686865",
@@ -480,6 +507,8 @@
     "subType": "FR",
     "nozzleTempMin": 260,
     "nozzleTempMax": 290,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#A8A8AA",
@@ -513,6 +542,8 @@
     "subType": null,
     "nozzleTempMin": 260,
     "nozzleTempMax": 290,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#000000",
@@ -530,6 +561,8 @@
     "subType": "Basic",
     "nozzleTempMin": 230,
     "nozzleTempMax": 270,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#000000",
@@ -675,6 +708,8 @@
     "subType": "HF",
     "nozzleTempMin": 230,
     "nozzleTempMax": 270,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#F75403",
@@ -796,6 +831,8 @@
     "subType": "Matte",
     "nozzleTempMin": 230,
     "nozzleTempMax": 270,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#FFFFFF",
@@ -941,6 +978,8 @@
     "subType": "Translucent",
     "nozzleTempMin": 230,
     "nozzleTempMax": 270,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#FF911A",
@@ -1022,6 +1061,8 @@
     "subType": null,
     "nozzleTempMin": 240,
     "nozzleTempMax": 270,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#324585",
@@ -1076,9 +1117,54 @@
   {
     "brand": "Bambu",
     "material": "PLA",
+    "subType": null,
+    "nozzleTempMin": 190,
+    "nozzleTempMax": 240,
+    "support": true,
+    "pairsWith": [
+      "PLA",
+      "PETG"
+    ],
+    "colours": [
+      {
+        "colour": "#000000",
+        "names": {
+          "zh-CN": "半透明",
+          "en": "Nature"
+        },
+        "code": "S05-C0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PLA",
+    "subType": null,
+    "nozzleTempMin": 190,
+    "nozzleTempMax": 240,
+    "support": true,
+    "pairsWith": [
+      "PLA"
+    ],
+    "colours": [
+      {
+        "colour": "#FFFFFF",
+        "names": {
+          "zh-CN": "白色",
+          "en": "White"
+        },
+        "code": "S02-W1"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PLA",
     "subType": "Aero",
     "nozzleTempMin": 210,
     "nozzleTempMax": 260,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#CDCECA",
@@ -1112,6 +1198,8 @@
     "subType": "Basic",
     "nozzleTempMin": 190,
     "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#FF6A13",
@@ -1361,6 +1449,8 @@
     "subType": "Dynamic",
     "nozzleTempMin": 190,
     "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#FFFFFF",
@@ -1378,6 +1468,8 @@
     "subType": "Galaxy",
     "nozzleTempMin": 190,
     "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#594177",
@@ -1419,6 +1511,8 @@
     "subType": "Glow",
     "nozzleTempMin": 190,
     "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#FF9D5B",
@@ -1468,6 +1562,8 @@
     "subType": "Lite",
     "nozzleTempMin": 190,
     "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#000000",
@@ -1581,6 +1677,8 @@
     "subType": "Marble",
     "nozzleTempMin": 190,
     "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#F7F3F0",
@@ -1606,6 +1704,8 @@
     "subType": "Matte",
     "nozzleTempMin": 190,
     "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#F99963",
@@ -1815,6 +1915,8 @@
     "subType": "Metal",
     "nozzleTempMin": 190,
     "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#43403D",
@@ -1864,6 +1966,8 @@
     "subType": "Palette",
     "nozzleTempMin": 190,
     "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#0090DA",
@@ -1913,6 +2017,8 @@
     "subType": "Pure",
     "nozzleTempMin": 190,
     "nozzleTempMax": 220,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#FFFFFF",
@@ -1962,6 +2068,8 @@
     "subType": "Silk",
     "nozzleTempMin": 190,
     "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#147BD1",
@@ -2035,6 +2143,8 @@
     "subType": "Silk+",
     "nozzleTempMin": 190,
     "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#A8C6EE",
@@ -2148,6 +2258,8 @@
     "subType": "Sparkle",
     "nozzleTempMin": 190,
     "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#483D8B",
@@ -2202,43 +2314,11 @@
   {
     "brand": "Bambu",
     "material": "PLA",
-    "subType": "Support for PLA",
-    "nozzleTempMin": 190,
-    "nozzleTempMax": 240,
-    "colours": [
-      {
-        "colour": "#FFFFFF",
-        "names": {
-          "zh-CN": "白色",
-          "en": "White"
-        },
-        "code": "S02-W1"
-      }
-    ]
-  },
-  {
-    "brand": "Bambu",
-    "material": "PLA",
-    "subType": "Support for PLA/PETG",
-    "nozzleTempMin": 190,
-    "nozzleTempMax": 240,
-    "colours": [
-      {
-        "colour": "#000000",
-        "names": {
-          "zh-CN": "半透明",
-          "en": "Nature"
-        },
-        "code": "S05-C0"
-      }
-    ]
-  },
-  {
-    "brand": "Bambu",
-    "material": "PLA",
     "subType": "Tough",
     "nozzleTempMin": 190,
     "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#FF7F41",
@@ -2328,6 +2408,8 @@
     "subType": "Tough+",
     "nozzleTempMin": 220,
     "nozzleTempMax": 250,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#000000",
@@ -2393,6 +2475,8 @@
     "subType": "Translucent",
     "nozzleTempMin": 190,
     "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#B50011",
@@ -2482,6 +2566,8 @@
     "subType": "Wood",
     "nozzleTempMin": 190,
     "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#918669",
@@ -2539,6 +2625,8 @@
     "subType": null,
     "nozzleTempMin": 210,
     "nozzleTempMax": 250,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#2842AD",
@@ -2604,6 +2692,8 @@
     "subType": null,
     "nozzleTempMin": null,
     "nozzleTempMax": null,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#000000",
@@ -2621,6 +2711,8 @@
     "subType": null,
     "nozzleTempMin": 310,
     "nozzleTempMax": 340,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#000000",
@@ -2638,6 +2730,8 @@
     "subType": null,
     "nozzleTempMin": 210,
     "nozzleTempMax": 250,
+    "support": true,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#F0F1A8",
@@ -2655,6 +2749,8 @@
     "subType": "75A (2.85mm)",
     "nozzleTempMin": 200,
     "nozzleTempMax": 250,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#000000",
@@ -2744,6 +2840,8 @@
     "subType": "85A",
     "nozzleTempMin": 200,
     "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#F68B1B",
@@ -2793,6 +2891,8 @@
     "subType": "90A",
     "nozzleTempMin": 200,
     "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#000000",
@@ -2850,6 +2950,8 @@
     "subType": "95A",
     "nozzleTempMin": 200,
     "nozzleTempMax": 250,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#000000",
@@ -2875,6 +2977,8 @@
     "subType": "95A HF",
     "nozzleTempMin": 200,
     "nozzleTempMax": 250,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#0072CE",
@@ -2932,6 +3036,8 @@
     "subType": "for AMS",
     "nozzleTempMin": 220,
     "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
     "colours": [
       {
         "colour": "#5898DD",

@@ -1574,7 +1574,7 @@ export interface paths {
         put?: never;
         /**
          * 加一个耗材型号
-         * @description 品牌、材料、子类型和已有型号重复时返回 409 state_conflict。
+         * @description 品牌、材料、子类型、支撑及适配材料都和已有型号相同时返回 409 state_conflict。
          */
         post: operations["createFilamentType"];
         delete?: never;
@@ -3213,6 +3213,10 @@ export interface components {
             nozzleTempMin: number | null;
             /** @description 喷嘴温度上限，℃；未知为 null */
             nozzleTempMax: number | null;
+            /** @description 支撑专用耗材。派单映射不检查（用哪卷料由切片决定） */
+            support: boolean;
+            /** @description 支撑耗材适配的主体材料，如 [PLA, PETG]；非支撑耗材为空。派单映射不检查 */
+            pairsWith: string[];
             /** @description 色卡：这个系列出的颜色；通用型号一般为空 */
             colours: components["schemas"]["FilamentColour"][];
             /**
@@ -6408,6 +6412,10 @@ export interface operations {
                     nozzleTempMin?: number | null;
                     /** @description 喷嘴温度上限，℃；不小于下限 */
                     nozzleTempMax?: number | null;
+                    /** @description 支撑专用耗材 */
+                    support?: boolean;
+                    /** @description 支撑耗材适配的主体材料；非支撑耗材为空 */
+                    pairsWith?: string[];
                     /** @description 整张色卡，颜色值不重复 */
                     colours?: components["schemas"]["FilamentColour"][];
                 };
@@ -6512,6 +6520,10 @@ export interface operations {
                     nozzleTempMin?: number | null;
                     /** @description 喷嘴温度上限，℃；不小于下限 */
                     nozzleTempMax?: number | null;
+                    /** @description 支撑专用耗材 */
+                    support?: boolean;
+                    /** @description 支撑耗材适配的主体材料；非支撑耗材为空 */
+                    pairsWith?: string[];
                     /** @description 整张色卡，颜色值不重复 */
                     colours?: components["schemas"]["FilamentColour"][];
                 };
