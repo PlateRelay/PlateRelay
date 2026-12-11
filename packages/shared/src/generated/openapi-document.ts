@@ -3286,6 +3286,14 @@ export const openapiDocument: Record<string, unknown> = {
                     "minLength": 1,
                     "writeOnly": true,
                     "description": "面板经 daemon 的已认证连接转交，不落库、不进日志"
+                  },
+                  "note": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 2000,
+                    "description": "备注，给工作人员看；重新绑定时不传则保留原来的"
                   }
                 },
                 "required": [
@@ -6685,7 +6693,10 @@ export const openapiDocument: Record<string, unknown> = {
           "admin"
         ],
         "summary": "daemon 列表",
-        "x-permission": "daemon:manage",
+        "x-permission": [
+          "daemon:manage",
+          "printer:manage"
+        ],
         "description": "不含已删除的。",
         "responses": {
           "200": {
@@ -10870,11 +10881,18 @@ export const openapiDocument: Record<string, unknown> = {
               "null"
             ]
           },
-          "name": {
+          "modelName": {
             "type": [
               "string",
               "null"
             ]
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "打印机广播的名字"
           },
           "lastSeenAt": {
             "type": "string",
@@ -10890,14 +10908,22 @@ export const openapiDocument: Record<string, unknown> = {
                 "type": "string",
                 "format": "uuid"
               },
+              "daemonName": {
+                "type": "string"
+              },
               "printerId": {
                 "type": "string",
                 "format": "uuid"
+              },
+              "printerName": {
+                "type": "string"
               }
             },
             "required": [
               "daemonId",
-              "printerId"
+              "daemonName",
+              "printerId",
+              "printerName"
             ],
             "additionalProperties": false,
             "description": "已被一个在用的守护进程绑定"
@@ -10914,11 +10940,23 @@ export const openapiDocument: Record<string, unknown> = {
               },
               "name": {
                 "type": "string"
+              },
+              "daemonName": {
+                "type": "string",
+                "description": "原守护进程的名字"
+              },
+              "note": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
               "printerId",
-              "name"
+              "name",
+              "daemonName",
+              "note"
             ],
             "additionalProperties": false,
             "description": "原守护进程已删除的打印机；用 createPrinter 重新绑定，只需重填访问码，保留 ID 和记录"
@@ -12237,6 +12275,26 @@ export const openapiDocument: Record<string, unknown> = {
           "needsUpgrade": {
             "type": "boolean"
           },
+          "adapters": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "brand": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "brand",
+                "version"
+              ],
+              "additionalProperties": false
+            },
+            "description": "最近一次连上时报的适配器；从没连上过为空"
+          },
           "version": {
             "type": "integer"
           }
@@ -12245,6 +12303,7 @@ export const openapiDocument: Record<string, unknown> = {
           "id",
           "name",
           "online",
+          "adapters",
           "daemonVersion",
           "protocolVersion",
           "platform",

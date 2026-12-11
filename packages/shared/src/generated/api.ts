@@ -2984,6 +2984,8 @@ export interface components {
             serial: string;
             host: string;
             modelId: string | null;
+            modelName?: string | null;
+            /** @description 打印机广播的名字 */
             name: string | null;
             /** Format: date-time */
             lastSeenAt: string;
@@ -2991,14 +2993,19 @@ export interface components {
             claimedBy: {
                 /** Format: uuid */
                 daemonId: string;
+                daemonName: string;
                 /** Format: uuid */
                 printerId: string;
+                printerName: string;
             } | null;
             /** @description 原守护进程已删除的打印机；用 createPrinter 重新绑定，只需重填访问码，保留 ID 和记录 */
             rebind: {
                 /** Format: uuid */
                 printerId: string;
                 name: string;
+                /** @description 原守护进程的名字 */
+                daemonName: string;
+                note: string | null;
             } | null;
         };
         /** @description 任务：一次单盘执行，所有 source 共用。受理打印请求或观察到外部运行时建立；包含本次文件传输；重打建立新任务。未知的订单、版本、文件、操作者、物理时间为 null */
@@ -3362,6 +3369,11 @@ export interface components {
             /** @description 最近一次主机状态，只在内存里，不存历史；不在线或还没报过为 null。只给管理员 */
             hostStats: null | components["schemas"]["DaemonHostStats"];
             needsUpgrade: boolean;
+            /** @description 最近一次连上时报的适配器；从没连上过为空 */
+            adapters: {
+                brand: string;
+                version: string;
+            }[];
             version: number;
         };
         /** @description daemon 所在主机的状态，拿不到的字段为 null；磁盘指 daemon 临时目录所在的盘 */
@@ -5138,6 +5150,8 @@ export interface operations {
                     name: string;
                     /** @description 面板经 daemon 的已认证连接转交，不落库、不进日志 */
                     accessCode: string;
+                    /** @description 备注，给工作人员看；重新绑定时不传则保留原来的 */
+                    note?: string | null;
                 };
             };
         };

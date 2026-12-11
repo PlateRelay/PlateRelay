@@ -1824,7 +1824,8 @@ export const operations = {
     "path": "/daemons",
     "tag": "admin",
     "permissions": [
-      "daemon:manage"
+      "daemon:manage",
+      "printer:manage"
     ],
     "hasJsonBody": false,
     "errorCodes": [

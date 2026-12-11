@@ -1379,6 +1379,7 @@ paths:
                 host: {type: string}
                 name: {type: string}
                 accessCode: {type: string, minLength: 1, writeOnly: true, description: 面板经 daemon 的已认证连接转交，不落库、不进日志}
+                note: {type: [string, 'null'], maxLength: 2000, description: 备注，给工作人员看；重新绑定时不传则保留原来的}
               required: [daemonId, brand, serial, host, name, accessCode]
               additionalProperties: false
       responses:
@@ -2768,7 +2769,7 @@ paths:
       x-error-codes: [unauthenticated, forbidden]
       tags: [admin]
       summary: daemon 列表
-      x-permission: daemon:manage
+      x-permission: ['daemon:manage', 'printer:manage']
       description: 不含已删除的。
       responses:
         '200':
@@ -4356,14 +4357,17 @@ components:
         serial: {type: string}
         host: {type: string}
         modelId: {type: [string, 'null']}
-        name: {type: [string, 'null']}
+        modelName: {type: [string, 'null']}
+        name: {type: [string, 'null'], description: 打印机广播的名字}
         lastSeenAt: {type: string, format: date-time}
         claimedBy:
           type: [object, 'null']
           properties:
             daemonId: {type: string, format: uuid}
+            daemonName: {type: string}
             printerId: {type: string, format: uuid}
-          required: [daemonId, printerId]
+            printerName: {type: string}
+          required: [daemonId, daemonName, printerId, printerName]
           additionalProperties: false
           description: 已被一个在用的守护进程绑定
         rebind:
@@ -4371,7 +4375,9 @@ components:
           properties:
             printerId: {type: string, format: uuid}
             name: {type: string}
-          required: [printerId, name]
+            daemonName: {type: string, description: 原守护进程的名字}
+            note: {type: [string, 'null']}
+          required: [printerId, name, daemonName, note]
           additionalProperties: false
           description: 原守护进程已删除的打印机；用 createPrinter 重新绑定，只需重填访问码，保留 ID 和记录
       required: [brand, serial, host, modelId, name, lastSeenAt, claimedBy, rebind]
@@ -4768,11 +4774,22 @@ components:
           - $ref: '#/components/schemas/DaemonHostStats'
           description: 最近一次主机状态，只在内存里，不存历史；不在线或还没报过为 null。只给管理员
         needsUpgrade: {type: boolean}
+        adapters:
+          type: array
+          items:
+            type: object
+            properties:
+              brand: {type: string}
+              version: {type: string}
+            required: [brand, version]
+            additionalProperties: false
+          description: 最近一次连上时报的适配器；从没连上过为空
         version: {type: integer}
       required:
       - id
       - name
       - online
+      - adapters
       - daemonVersion
       - protocolVersion
       - platform

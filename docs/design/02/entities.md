@@ -172,6 +172,7 @@
 | `key_fingerprint` | text | 公钥 SHA-256，唯一。安装终端和面板的 daemon 卡片上都显示，给 daemon 绑打印机前管理员核对两边一致（MSG-ENR 步骤 6，Q330） |
 | `protocol_version` | text | 最近一次握手报的协议版本（F-DMN-05） |
 | `daemon_version` | text | |
+| `adapters` | jsonb | 最近一次握手报的适配器 `[{brand, version}]`，手动添加打印机时据此定品牌 |
 | `platform` | text | `linux` / `windows` / `docker`（F-DMN-06） |
 | `last_seen_at` | timestamptz? | |
 | `deleted_at` | timestamptz? | 删除后拒绝连接（`4403`），名下打印机解除绑定，可被别的守护进程重新绑定（R-OPS-04，Q510） |
