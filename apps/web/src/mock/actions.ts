@@ -1,4 +1,5 @@
 import type { components } from "@platerelay/shared/api";
+import { ORDERS } from "./orders";
 import { PRINTERS } from "./printers";
 
 /*
@@ -9,8 +10,6 @@ import { PRINTERS } from "./printers";
 type Detail = components["schemas"]["PrinterDetail"];
 
 const id = (n: number) => `0193a000-0000-7000-8000-${String(n).padStart(12, "0")}`;
-const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
-const person = (n: number, name: string) => ({ id: id(900 + n), name, avatarUrl: null });
 
 const now = () => new Date().toISOString();
 
@@ -64,11 +63,11 @@ export function resolveUnknown(orderId: string) {
 }
 
 export function link(jobId: string, orderId: string) {
-  const order = QUEUED.find((o) => o.id === orderId);
+  const order = ORDERS.find((o) => o.id === orderId && o.status === "QUEUED");
   const p = PRINTERS.find((x) => x.job?.jobId === jobId);
   if (!order) return false;
   if (p?.job) p.job = { ...p.job, orderId: order.id, orderNumber: order.number, owner: order.owner };
-  QUEUED.splice(QUEUED.indexOf(order), 1);
+  Object.assign(order, { status: "PRINTING", queue: null, printer: p ? { id: p.id, name: p.name, state: p.state, reasons: [] } : null });
   return true;
 }
 
@@ -104,46 +103,6 @@ export function orderDetail(orderId: string) {
     unknownOutcome: judge ? { jobId: p.job.jobId, resolvable: true, blockedReason: null, needsSiteConfirmation: true } : null,
   };
 }
-
-const plate = (model: string, minutes: number, grams: number): components["schemas"]["Plate"] => ({
-  index: 1,
-  name: "",
-  modelId: model,
-  modelName: model,
-  nozzles: [{ extruder: 1, side: null, diameterMm: 0.4, flow: "STANDARD" }],
-  filaments: [],
-  printSeconds: minutes * 60,
-  weightGrams: grams,
-  thumbnailUrl: null,
-  parts: [],
-  submittable: true,
-  hints: [],
-});
-
-const queued = (n: number, file: string, owner: [number, string], position: number, model: string, minutes: number, grams: number): components["schemas"]["OrderSummary"] => ({
-  id: id(n),
-  number: n,
-  status: "QUEUED",
-  frozen: false,
-  owner: person(...owner),
-  isMine: false,
-  fileName: file,
-  plate: plate(model, minutes, grams),
-  colourPref: "SIMILAR" as components["schemas"]["OrderSummary"]["colourPref"],
-  bedType: null,
-  submittedAt: ago(90 + position * 10),
-  queue: { position, ahead: position - 1, wait: null },
-  printer: null,
-  progress: null,
-  storageSlot: null,
-});
-
-export const QUEUED: components["schemas"]["OrderSummary"][] = [
-  queued(38, "传感器支架.gcode.3mf", [4, "孙一鸣"], 1, "H2C", 110, 42),
-  queued(31, "齿轮箱外壳_v2.gcode.3mf", [2, "赵乐"], 2, "H2C", 108, 36),
-  queued(43, "名牌.gcode.3mf", [3, "李想"], 3, "H2C", 36, 12),
-  queued(52, "Benchy.gcode.3mf", [7, "周岚"], 4, "H2D", 52, 14),
-];
 
 export const SLOTS: components["schemas"]["StorageSlots"] = {
   zones: [

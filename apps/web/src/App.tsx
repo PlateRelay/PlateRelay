@@ -47,6 +47,8 @@ const router = createBrowserRouter([
       { path: "more", lazy: async () => ({ Component: (await import("@/pages/console/MorePage")).MorePage }) },
       { path: "todo", ...consolePage("todo") },
       { path: "review/*", ...consolePage("review") },
+      { path: "orders", lazy: async () => ({ Component: (await import("@/pages/console/OrdersPage")).OrdersPage }) },
+      { path: "orders/print", lazy: async () => ({ Component: (await import("@/pages/console/OrdersPage")).OrdersPage }) },
       { path: "orders/*", ...consolePage("consoleOrders") },
       { path: "printers", lazy: async () => ({ Component: (await import("@/pages/console/PrintersPage")).PrintersPage }) },
       { path: "printers/add", lazy: async () => ({ Component: (await import("@/pages/console/PrintersPage")).PrintersPage }) },

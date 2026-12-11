@@ -2,10 +2,11 @@ import { ROLE_PERMISSIONS, type Role } from "@platerelay/shared";
 import type { components } from "@platerelay/shared/api";
 import type { ApiClient } from "@platerelay/shared/api";
 import { ANNOUNCEMENT, MY_ORDERS, TODO } from "./overview";
-import { clearBed, link, orderDetail, QUEUED, release, resolveUnknown, setControl, setGrams, SLOTS, stop, storeFor } from "./actions";
+import { clearBed, link, orderDetail, release, resolveUnknown, setControl, setGrams, SLOTS, stop, storeFor } from "./actions";
 import { addPrinter, DAEMONS, discovered } from "./daemons";
 import { CATALOG, FILAMENT_TYPES } from "./filaments";
 import { models, updateModel } from "./models";
+import { listOrders } from "./orders";
 import { cardsOf, eventsOf, jobById, jobsOf, PRINTERS } from "./printers";
 
 /*
@@ -110,10 +111,7 @@ const HANDLERS: Record<string, Handler> = {
   "POST /orders/:orderId/store": (_req, _url, { orderId }) => staffOnly() ?? (storeFor(orderId) ? json({ id: orderId, status: "READY" }) : problem(409, "state_conflict")),
   "POST /orders/:orderId/resolve-unknown": (_req, _url, { orderId }) => staffOnly() ?? (resolveUnknown(orderId) ? json({ id: orderId }) : problem(409, "state_conflict")),
   "GET /orders/:orderId": (_req, _url, { orderId }) => staffOnly() ?? (orderDetail(orderId) ? json(orderDetail(orderId)) : problem(404, "not_found")),
-  "GET /orders": (_req, url) => {
-    const statuses = url.searchParams.get("status")?.split(",");
-    return staffOnly() ?? json({ items: statuses && !statuses.includes("QUEUED") ? [] : QUEUED, nextCursor: null });
-  },
+  "GET /orders": (_req, url) => staffOnly() ?? json(listOrders(url)),
   "POST /jobs/:jobId/link": async (req, _url, { jobId }) => {
     const { orderId } = (await req.json()) as { orderId: string };
     return staffOnly() ?? (link(jobId, orderId) ? json(jobById(jobId) ?? { id: jobId }) : problem(409, "state_conflict"));

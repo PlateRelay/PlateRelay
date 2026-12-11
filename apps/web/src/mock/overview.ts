@@ -195,7 +195,7 @@ const order = (n: number, over: Partial<Order>): Order => ({
 export const MY_ORDERS: Order[] = [
   order(39, { status: "READY", fileName: "外壳卡扣.gcode.3mf", storageSlot: "A-2-3" }),
   order(41, { status: "PRINTING", fileName: "机械臂轴承座.gcode.3mf", printer: { id: id(101), name: "X2D-01", state: "WORKING", reasons: [] }, progress: { percent: 62, remainingSeconds: 64 * 60 } }),
-  order(44, { status: "QUEUED", fileName: "云台底座.gcode.3mf", queue: { position: 3, ahead: 2, wait: { minSeconds: 3600, maxSeconds: 7200 } } }),
+  order(44, { status: "QUEUED", fileName: "云台底座.gcode.3mf", queue: { position: 3, ahead: 2, wait: { minSeconds: 3600, maxSeconds: 7200 }, bypassCount: null } }),
 ];
 
 export const ANNOUNCEMENT: components["schemas"]["Announcement"] = {
