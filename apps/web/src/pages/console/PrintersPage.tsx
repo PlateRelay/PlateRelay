@@ -59,22 +59,7 @@ export function PrintersPage() {
 
   return (
     <ConsolePage wide>
-      <PageHeader
-        title={t("nav.printers")}
-        compact={!desktop}
-        actions={
-          can(me, MANAGE) && (
-            <Link to="/console/printers/add" className="inline-flex h-9 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground">
-              <Plus className="size-4" aria-hidden />
-              {desktop && t("printers.add")}
-            </Link>
-          )
-        }
-      />
-      <nav aria-label={t("printers.views")} className="flex gap-6 shadow-[inset_0_-1px_0_var(--border)]">
-        <ViewTab to="/console/printers" end label={t("printers.tabPrinters")} />
-        <ViewTab to="/console/printers/models" label={t("printers.tabModels")} />
-      </nav>
+      <PrintersHeader />
       {chosen.length > 0 ? (
         <SelectionBar
           printers={chosen}
@@ -102,6 +87,33 @@ export function PrintersPage() {
           <PhoneList rows={rows} />
         ))}
     </ConsolePage>
+  );
+}
+
+/** The page title, the add button and the printers / models tabs, shared by both tabs. */
+export function PrintersHeader() {
+  const { t } = useTranslation();
+  const desktop = useMedia(DESKTOP);
+  const me = useSession();
+  return (
+    <>
+      <PageHeader
+        title={t("nav.printers")}
+        compact={!desktop}
+        actions={
+          can(me, MANAGE) && (
+            <Link to="/console/printers/add" className="inline-flex h-9 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground">
+              <Plus className="size-4" aria-hidden />
+              {desktop && t("printers.add")}
+            </Link>
+          )
+        }
+      />
+      <nav aria-label={t("printers.views")} className="flex gap-6 shadow-[inset_0_-1px_0_var(--border)]">
+        <ViewTab to="/console/printers" end label={t("printers.tabPrinters")} />
+        <ViewTab to="/console/printers/models" label={t("printers.tabModels")} />
+      </nav>
+    </>
   );
 }
 

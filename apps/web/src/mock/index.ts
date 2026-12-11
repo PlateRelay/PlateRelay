@@ -4,6 +4,7 @@ import type { ApiClient } from "@platerelay/shared/api";
 import { ANNOUNCEMENT, MY_ORDERS, TODO } from "./overview";
 import { clearBed, link, orderDetail, QUEUED, release, resolveUnknown, setControl, setGrams, SLOTS, stop, storeFor } from "./actions";
 import { CATALOG, FILAMENT_TYPES } from "./filaments";
+import { models, updateModel } from "./models";
 import { cardsOf, eventsOf, jobById, jobsOf, PRINTERS } from "./printers";
 
 /*
@@ -117,6 +118,15 @@ const HANDLERS: Record<string, Handler> = {
     return staffOnly() ?? (link(jobId, orderId) ? json(jobById(jobId) ?? { id: jobId }) : problem(409, "state_conflict"));
   },
   "GET /pickup/slots": () => staffOnly() ?? json(SLOTS),
+  "GET /printer-models": () => staffOnly() ?? json(models()),
+  "PATCH /printer-models/:modelId": async (req, _url, { modelId }) => {
+    const denied = staffOnly();
+    if (denied) return denied;
+    const result = updateModel(modelId, await req.json());
+    if (result === "conflict") return problem(409, "version_conflict");
+    if (result === "invalid") return problem(422, "validation_failed");
+    return result ? json(result) : problem(404, "not_found");
+  },
   "GET /filament-types": () => staffOnly() ?? json(FILAMENT_TYPES),
   "GET /catalog": () => staffOnly() ?? json(CATALOG),
   "PUT /printers/:printerId/trays/:unit/:slot/filament": async (req, _url, { printerId, unit, slot }) =>
