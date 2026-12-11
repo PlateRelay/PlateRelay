@@ -1,6 +1,6 @@
 # 2.2 · HTTP 接口约定
 
-> 属于 [文档 2](README.md)。编号 `API-`。现有接口具体定义在 [openapi.yaml](../../../packages/shared/schema/openapi.yaml)；本轮设计尚未同步契约代码，差异见 [README](README.md#和现有代码的差异)。下面的通用约定及新增设计动作不能被解释为现有契约已经具备该能力。
+> 属于 [文档 2](README.md)。编号 `API-`。现有接口具体定义在 [openapi.yaml](../../../packages/shared/schema/openapi.yaml)；本轮设计已同步契约，变更见 [README](README.md#本轮新增设计与契约同步)。
 
 ## 1. 基本
 
@@ -70,7 +70,7 @@
 | 类型 | 错误码 | 运行日志级别 |
 | --- | --- | --- |
 | 输入错误 | `bad_request` `validation_failed` `unsupported_file` `payload_too_large` `captcha_required` `idempotency_key_required` `bad_credentials` `username_taken` `bad_public_key` `pickup_code_invalid` `not_found` | 只在请求摘要里 |
-| 业务冲突 | `state_conflict` `job_mismatch` `version_conflict` `idempotency_key_reused` `idempotency_in_progress` `printer_not_available` `file_expired` `model_not_supported` `queue_limit_reached` `revision_limit_reached` `order_dispatched` `order_started` `reprint_not_allowed` `skip_all_parts` `rule_violation` `camera_limit` `already_enrolled` `key_changed` `bed_type_mismatch` `mapping_blocked` `mapping_reason_required` | info |
+| 业务冲突 | `state_conflict` `job_mismatch` `version_conflict` `idempotency_key_reused` `idempotency_in_progress` `printer_not_available` `file_expired` `model_not_supported` `queue_limit_reached` `revision_limit_reached` `order_dispatched` `order_started` `reprint_not_allowed` `skip_all_parts` `rule_violation` `camera_limit` `already_enrolled` `key_changed` `bed_type_mismatch` `mapping_blocked` `mapping_reason_required` `printer_in_maintenance` `still_running` `status_unclear` `site_confirmation_required` `pending_start_not_voided` `job_already_linked` `file_not_ready` `queue_not_empty` `backup_in_progress` `file_rejected` `file_mismatch` `match_unconfirmed` `parts_unknown` `order_not_stored` | info |
 | 认证与权限 | `unauthenticated` `forbidden` `origin_rejected` `rate_limited` `bad_enrollment_token` | `origin_rejected` 为 warn，其余 info |
 | 依赖不可用 | `printer_unreachable` `stream_unavailable` `storage_full` `maintenance` `parse_busy` `upstream_unavailable` | warn |
 | 内部缺陷 | `internal` | error，带堆栈 |
@@ -110,6 +110,7 @@
 | API-PAGE-02 | 每个列表接口的排序是固定的（在 openapi.yaml 里写明），不开放任意排序。游标是不透明字符串。 |
 | API-PAGE-03 | 筛选用查询参数，多选用逗号分隔：`?status=QUEUED,DISPATCHED`。 |
 | API-PAGE-04 | 队列（`GET /queue`）和概况（`GET /overview`）不分页，一次返回全部，因为它们的大小受打印机和订单数量自然限制。 |
+| API-PAGE-05 | 例外：订单管理列表（`GET /orders`）按页码分页：`?page=1&limit=50`，响应 `{ items, total, counts }`，`total` 为符合筛选的条数，`counts` 为各进行中状态的订单数且不受筛选影响。控制台按页码翻页、状态页签带计数。 |
 
 ## 8. 打印机命令是异步的
 
@@ -136,7 +137,7 @@
 
 | 编号 | 约定 |
 | --- | --- |
-| API-FILE-01 | 上传：`POST /files`，`multipart/form-data`，单个文件上限默认 200 MB，部署时可以用环境变量改（Q155）。返回文件 ID，解析和安全校验在后台跑（F-SUB-02），完成后推 `file.checked`，也可以轮询 `GET /files/{id}/check`。 |
+| API-FILE-01 | 上传：`POST /files`，`multipart/form-data`，单个文件上限默认 200 MB，部署时可以用环境变量改（Q155）；图片（头像、入库照片、设置用图片）上限默认 15 MB，同样可用环境变量改。两项上限经公开设置 `uploadLimits` 下发，前端按此值在上传前拦截，代码中不写死上限；超限返回 413 `payload_too_large`，`params.maxBytes` 为对应上限。返回文件 ID，解析和安全校验在后台跑（F-SUB-02），完成后推 `file.checked`，也可以轮询 `GET /files/{id}/check`。 |
 | API-FILE-02 | 下载（模型文件、预览图、入库照片、延时摄影）：接口返回 `302` 跳到对象所在后端的短期签名链接，有效 5 分钟（Q154）；v1 只有本地目录后端，由面板签名并输出（IF-STO）；以后的 S3 桶不公开。 |
 | API-FILE-03 | 看延时摄影每次都记审计（F-PRT-10）。 |
 | API-CAM-01 | 实况：`POST /printers/{id}/camera/session` 申请观看。H.264 机型返回 WebRTC（WHEP）地址和 LL-HLS 地址（"自动"时前端先试 WebRTC，不通换 LL-HLS），带一次性令牌；JPEG 帧机型返回一个 WebSocket 地址（Q162、Q173、MSG-MEDIA）。播放器：WHEP 用 mediamtx 自带的读取脚本，LL-HLS 用 hls.js。浏览器关掉播放器或页面时连接断开，面板据此算观众数。用户被停用或改角色时，他手上的观看令牌立刻作废、连接断开（API-AUTH-04，Q235）。 |
@@ -179,7 +180,8 @@ openapi.yaml 按下面的分组（tag）组织：
 | pickup | `/pickup/*` | R-PCK |
 | overview | `/overview`、`/resources`、`/todo` | F-UI-01、R-SUB-11 |
 | catalog | `/catalog/*` | §9.2 耗材目录 |
-| admin | `/users/*`、`/invites/*`、`/daemons/*`、`/form`、`/settings/*`、`/audit` | §9；归档仅后续，不属 v1 |
+| jobs | `/jobs/*` | §4A、R-JOB |
+| admin | `/users/*`、`/invites/*`、`/daemons/*`、`/form`、`/settings/*`、`/audit`、`/backups/*` | §9、R-OPS-05；归档仅后续，不属 v1 |
 | notifications | `/notifications/*` | R-NTF |
 | stream | `/stream` | API-RT |
 
@@ -198,9 +200,9 @@ Q511。面板一般放在反向代理后面（自带的 Caddy，或者已有的 
 | API-DEPLOY-07 | 启动时先校验环境变量、数据库连接和迁移、当前写入存储，任何一项不通过就写一条 error 运行日志并退出，不带病运行（Q571）。 |
 
 
-## 15. 尚未同步契约的设计动作
+## 15. 本轮新增设计动作
 
-以下描述本轮 v1 目标，不分配虚构的现有 `operationId`；具体路径以及请求和响应 schema 必须在后续契约代码同步时定义（R-JOB-*、R-PRT-30、R-PRT-31、R-OPS-05）。
+以下为本轮 v1 目标（R-JOB-*、R-PRT-30、R-PRT-31、R-OPS-05）。对应操作：普通打印请求 `dispatchOrder`、`printFile`；任务 `getJob`、`linkJobOrder`、`skipJobParts`、`closeUnknownJob`；未知结局订单 `resolveUnknownOrder`；维护 `setMaintenance`、`clearMaintenance`；备份 `listBackups`、`createBackup`、`downloadBackup`。映射见 [api-rules.md](api-rules.md)。
 
 - **普通打印请求**：操作员、管理员可选择合格订单，自动带当前审核通过版本及盘并关联；也可上传 `.gcode.3mf` 发起无订单打印。两者均先解析并复核安全条件、当前占用和清板要求，受理才创建普通任务，包含为本次执行进行的传输。维护下的明确选择仅越过维护标记，不规定界面布局，不新增纯 `.gcode`（Q515、Q524）。
 - **任务查询、零件与补关联**：所有来源共用任务视图，订单、版本、已知文件和物理时间可空；零件清单和已跳过状态取任务，不复制“实际零件”到订单。任务进行中或结束后可关联仍排队且已通过、无另一活跃任务的订单，实际文件须对应通过版本。系统可核对则自动核对，外部未知内容可由操作员确认并记录人、时间和依据；不是补做系统安全复核。只映射已有阶段及已知结局，不开打、不重放扣料或拍照等副作用，不改变外部文件所有权（Q515、Q516）。

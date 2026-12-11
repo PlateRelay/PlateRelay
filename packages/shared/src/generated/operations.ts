@@ -651,30 +651,9 @@ export const operations = {
       "origin_rejected"
     ]
   },
-  "reconcileOrder": {
+  "resolveUnknownOrder": {
     "method": "POST",
-    "path": "/orders/{orderId}/reconcile",
-    "tag": "orders",
-    "permissions": [
-      "printer:operate"
-    ],
-    "hasJsonBody": true,
-    "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "rule_violation",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
-    ]
-  },
-  "printOrderOffline": {
-    "method": "POST",
-    "path": "/orders/{orderId}/offline-print",
+    "path": "/orders/{orderId}/resolve-unknown",
     "tag": "orders",
     "permissions": [
       "order:dispatch"
@@ -683,38 +662,18 @@ export const operations = {
     "errorCodes": [
       "validation_failed",
       "idempotency_key_required",
-      "not_found",
-      "state_conflict",
       "idempotency_key_reused",
       "idempotency_in_progress",
-      "file_expired",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
-    ]
-  },
-  "skipParts": {
-    "method": "POST",
-    "path": "/orders/{orderId}/skip-parts",
-    "tag": "orders",
-    "permissions": [
-      "order:skip-parts:own",
-      "order:skip-parts:any"
-    ],
-    "hasJsonBody": true,
-    "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
+      "origin_rejected",
       "not_found",
       "state_conflict",
       "job_mismatch",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "skip_all_parts",
+      "still_running",
+      "status_unclear",
+      "site_confirmation_required",
+      "pending_start_not_voided",
       "unauthenticated",
-      "forbidden",
-      "origin_rejected",
-      "printer_unreachable"
+      "forbidden"
     ]
   },
   "storeOrder": {
@@ -731,26 +690,6 @@ export const operations = {
       "not_found",
       "state_conflict",
       "job_mismatch",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
-    ]
-  },
-  "failOrderOnStore": {
-    "method": "POST",
-    "path": "/orders/{orderId}/store-failed",
-    "tag": "orders",
-    "permissions": [
-      "order:store"
-    ],
-    "hasJsonBody": false,
-    "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
       "idempotency_key_reused",
       "idempotency_in_progress",
       "unauthenticated",
@@ -917,7 +856,38 @@ export const operations = {
       "unauthenticated",
       "forbidden",
       "origin_rejected",
-      "printer_unreachable"
+      "printer_unreachable",
+      "printer_in_maintenance"
+    ]
+  },
+  "printFile": {
+    "method": "POST",
+    "path": "/printers/{printerId}/print-file",
+    "tag": "queue",
+    "permissions": [
+      "order:dispatch"
+    ],
+    "hasJsonBody": true,
+    "errorCodes": [
+      "validation_failed",
+      "idempotency_key_required",
+      "idempotency_key_reused",
+      "idempotency_in_progress",
+      "origin_rejected",
+      "not_found",
+      "state_conflict",
+      "printer_not_available",
+      "printer_in_maintenance",
+      "file_not_ready",
+      "file_rejected",
+      "file_expired",
+      "model_not_supported",
+      "bed_type_mismatch",
+      "mapping_blocked",
+      "mapping_reason_required",
+      "printer_unreachable",
+      "unauthenticated",
+      "forbidden"
     ]
   },
   "listPrinters": {
@@ -1047,6 +1017,27 @@ export const operations = {
       "origin_rejected"
     ]
   },
+  "setTrayFilament": {
+    "method": "PUT",
+    "path": "/printers/{printerId}/trays/{unit}/{slot}/filament",
+    "tag": "printers",
+    "permissions": [
+      "printer:control"
+    ],
+    "hasJsonBody": true,
+    "errorCodes": [
+      "validation_failed",
+      "idempotency_key_required",
+      "not_found",
+      "state_conflict",
+      "idempotency_key_reused",
+      "idempotency_in_progress",
+      "unauthenticated",
+      "forbidden",
+      "origin_rejected",
+      "printer_unreachable"
+    ]
+  },
   "setPrinterStar": {
     "method": "PUT",
     "path": "/printers/{printerId}/star",
@@ -1066,9 +1057,9 @@ export const operations = {
       "origin_rejected"
     ]
   },
-  "enterMaintenance": {
-    "method": "POST",
-    "path": "/printers/{printerId}/maintenance/enter",
+  "setMaintenance": {
+    "method": "PUT",
+    "path": "/printers/{printerId}/maintenance",
     "tag": "printers",
     "permissions": [
       "printer:maintenance"
@@ -1077,73 +1068,32 @@ export const operations = {
     "errorCodes": [
       "validation_failed",
       "idempotency_key_required",
-      "not_found",
-      "state_conflict",
       "idempotency_key_reused",
       "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
-    ]
-  },
-  "exitMaintenance": {
-    "method": "POST",
-    "path": "/printers/{printerId}/maintenance/exit",
-    "tag": "printers",
-    "permissions": [
-      "printer:maintenance"
-    ],
-    "hasJsonBody": true,
-    "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
+      "origin_rejected",
       "not_found",
       "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
       "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "forbidden"
     ]
   },
-  "takeOverPrinter": {
-    "method": "POST",
-    "path": "/printers/{printerId}/takeover",
-    "tag": "printers",
-    "permissions": [
-      "printer:operate"
-    ],
-    "hasJsonBody": true,
-    "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
-    ]
-  },
-  "endTakeover": {
+  "clearMaintenance": {
     "method": "DELETE",
-    "path": "/printers/{printerId}/takeover",
+    "path": "/printers/{printerId}/maintenance",
     "tag": "printers",
     "permissions": [
-      "printer:operate"
+      "printer:maintenance"
     ],
-    "hasJsonBody": true,
+    "hasJsonBody": false,
     "errorCodes": [
-      "validation_failed",
       "idempotency_key_required",
-      "not_found",
-      "state_conflict",
       "idempotency_key_reused",
       "idempotency_in_progress",
+      "origin_rejected",
+      "not_found",
+      "state_conflict",
       "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "forbidden"
     ]
   },
   "setPrinterAccessCode": {
@@ -1317,7 +1267,8 @@ export const operations = {
       "idempotency_in_progress",
       "unauthenticated",
       "forbidden",
-      "origin_rejected"
+      "origin_rejected",
+      "order_not_stored"
     ]
   },
   "listPrinterErrors": {
@@ -1416,6 +1367,92 @@ export const operations = {
       "unauthenticated",
       "forbidden",
       "stream_unavailable"
+    ]
+  },
+  "getJob": {
+    "method": "GET",
+    "path": "/jobs/{jobId}",
+    "tag": "jobs",
+    "permissions": [
+      "printer:operate"
+    ],
+    "hasJsonBody": false,
+    "errorCodes": [
+      "not_found",
+      "unauthenticated",
+      "forbidden"
+    ]
+  },
+  "linkJobOrder": {
+    "method": "POST",
+    "path": "/jobs/{jobId}/link",
+    "tag": "jobs",
+    "permissions": [
+      "order:dispatch"
+    ],
+    "hasJsonBody": true,
+    "errorCodes": [
+      "validation_failed",
+      "idempotency_key_required",
+      "idempotency_key_reused",
+      "idempotency_in_progress",
+      "origin_rejected",
+      "not_found",
+      "state_conflict",
+      "job_already_linked",
+      "file_mismatch",
+      "match_unconfirmed",
+      "unauthenticated",
+      "forbidden"
+    ]
+  },
+  "skipJobParts": {
+    "method": "POST",
+    "path": "/jobs/{jobId}/skip-parts",
+    "tag": "jobs",
+    "permissions": [
+      "order:skip-parts:own",
+      "order:skip-parts:any"
+    ],
+    "hasJsonBody": true,
+    "errorCodes": [
+      "validation_failed",
+      "idempotency_key_required",
+      "idempotency_key_reused",
+      "idempotency_in_progress",
+      "origin_rejected",
+      "not_found",
+      "state_conflict",
+      "job_mismatch",
+      "parts_unknown",
+      "skip_all_parts",
+      "printer_unreachable",
+      "unauthenticated",
+      "forbidden"
+    ]
+  },
+  "closeUnknownJob": {
+    "method": "POST",
+    "path": "/jobs/{jobId}/close",
+    "tag": "jobs",
+    "permissions": [
+      "printer:operate"
+    ],
+    "hasJsonBody": true,
+    "errorCodes": [
+      "validation_failed",
+      "idempotency_key_required",
+      "idempotency_key_reused",
+      "idempotency_in_progress",
+      "origin_rejected",
+      "not_found",
+      "state_conflict",
+      "still_running",
+      "status_unclear",
+      "site_confirmation_required",
+      "pending_start_not_voided",
+      "unauthenticated",
+      "forbidden"
     ]
   },
   "listRedemptions": {
@@ -1552,6 +1589,100 @@ export const operations = {
       "origin_rejected"
     ]
   },
+  "listFilamentTypes": {
+    "method": "GET",
+    "path": "/filament-types",
+    "tag": "catalog",
+    "permissions": [
+      "filament:catalog",
+      "printer:control"
+    ],
+    "hasJsonBody": false,
+    "errorCodes": [
+      "unauthenticated",
+      "forbidden"
+    ]
+  },
+  "createFilamentType": {
+    "method": "POST",
+    "path": "/filament-types",
+    "tag": "catalog",
+    "permissions": [
+      "filament:catalog"
+    ],
+    "hasJsonBody": true,
+    "errorCodes": [
+      "validation_failed",
+      "idempotency_key_required",
+      "state_conflict",
+      "idempotency_key_reused",
+      "idempotency_in_progress",
+      "unauthenticated",
+      "forbidden",
+      "origin_rejected"
+    ]
+  },
+  "importFilamentColours": {
+    "method": "POST",
+    "path": "/filament-types/import",
+    "tag": "catalog",
+    "permissions": [
+      "filament:catalog"
+    ],
+    "hasJsonBody": false,
+    "errorCodes": [
+      "validation_failed",
+      "unsupported_file",
+      "payload_too_large",
+      "idempotency_key_required",
+      "idempotency_key_reused",
+      "idempotency_in_progress",
+      "unauthenticated",
+      "forbidden",
+      "origin_rejected"
+    ]
+  },
+  "updateFilamentType": {
+    "method": "PATCH",
+    "path": "/filament-types/{typeId}",
+    "tag": "catalog",
+    "permissions": [
+      "filament:catalog"
+    ],
+    "hasJsonBody": true,
+    "errorCodes": [
+      "validation_failed",
+      "idempotency_key_required",
+      "not_found",
+      "state_conflict",
+      "version_conflict",
+      "idempotency_key_reused",
+      "idempotency_in_progress",
+      "unauthenticated",
+      "forbidden",
+      "origin_rejected"
+    ]
+  },
+  "deleteFilamentType": {
+    "method": "DELETE",
+    "path": "/filament-types/{typeId}",
+    "tag": "catalog",
+    "permissions": [
+      "filament:catalog"
+    ],
+    "hasJsonBody": true,
+    "errorCodes": [
+      "validation_failed",
+      "idempotency_key_required",
+      "not_found",
+      "state_conflict",
+      "idempotency_key_reused",
+      "idempotency_in_progress",
+      "unauthenticated",
+      "forbidden",
+      "origin_rejected"
+    ]
+  },
   "updateCatalogRow": {
     "method": "PATCH",
     "path": "/catalog/{rowId}",
@@ -1592,10 +1723,23 @@ export const operations = {
       "origin_rejected"
     ]
   },
-  "setModelBedTypes": {
-    "method": "PUT",
-    "path": "/catalog/models/{modelId}/bed-types",
-    "tag": "catalog",
+  "listPrinterModels": {
+    "method": "GET",
+    "path": "/printer-models",
+    "tag": "printers",
+    "permissions": [
+      "printer:operate"
+    ],
+    "hasJsonBody": false,
+    "errorCodes": [
+      "unauthenticated",
+      "forbidden"
+    ]
+  },
+  "updatePrinterModel": {
+    "method": "PATCH",
+    "path": "/printer-models/{modelId}",
+    "tag": "printers",
     "permissions": [
       "filament:catalog"
     ],
@@ -1604,6 +1748,7 @@ export const operations = {
       "validation_failed",
       "idempotency_key_required",
       "not_found",
+      "version_conflict",
       "idempotency_key_reused",
       "idempotency_in_progress",
       "unauthenticated",
@@ -1699,7 +1844,8 @@ export const operations = {
     "path": "/daemons",
     "tag": "admin",
     "permissions": [
-      "daemon:manage"
+      "daemon:manage",
+      "printer:manage"
     ],
     "hasJsonBody": false,
     "errorCodes": [
@@ -1874,7 +2020,9 @@ export const operations = {
       "rule_violation",
       "unauthenticated",
       "forbidden",
-      "origin_rejected"
+      "origin_rejected",
+      "queue_not_empty",
+      "version_conflict"
     ]
   },
   "listServiceStatus": {
@@ -1906,6 +2054,47 @@ export const operations = {
       "unauthenticated",
       "forbidden",
       "origin_rejected"
+    ]
+  },
+  "testNotificationEvent": {
+    "method": "POST",
+    "path": "/settings/notifications/events/{event}/test",
+    "tag": "admin",
+    "permissions": [
+      "settings:manage"
+    ],
+    "hasJsonBody": true,
+    "errorCodes": [
+      "validation_failed",
+      "idempotency_key_required",
+      "idempotency_key_reused",
+      "idempotency_in_progress",
+      "origin_rejected",
+      "not_found",
+      "rate_limited",
+      "unauthenticated",
+      "forbidden"
+    ]
+  },
+  "uploadSettingsImage": {
+    "method": "POST",
+    "path": "/settings/images",
+    "tag": "admin",
+    "permissions": [
+      "settings:manage"
+    ],
+    "hasJsonBody": false,
+    "errorCodes": [
+      "validation_failed",
+      "idempotency_key_required",
+      "idempotency_key_reused",
+      "idempotency_in_progress",
+      "origin_rejected",
+      "unsupported_file",
+      "payload_too_large",
+      "storage_full",
+      "unauthenticated",
+      "forbidden"
     ]
   },
   "getStorageUsage": {
@@ -1957,23 +2146,51 @@ export const operations = {
     "hasJsonBody": false,
     "errorCodes": []
   },
-  "archivePeriod": {
-    "method": "POST",
-    "path": "/archive",
+  "listBackups": {
+    "method": "GET",
+    "path": "/backups",
     "tag": "admin",
     "permissions": [
       "settings:manage"
     ],
-    "hasJsonBody": true,
+    "hasJsonBody": false,
     "errorCodes": [
-      "validation_failed",
+      "unauthenticated",
+      "forbidden"
+    ]
+  },
+  "createBackup": {
+    "method": "POST",
+    "path": "/backups",
+    "tag": "admin",
+    "permissions": [
+      "settings:manage"
+    ],
+    "hasJsonBody": false,
+    "errorCodes": [
       "idempotency_key_required",
-      "state_conflict",
       "idempotency_key_reused",
       "idempotency_in_progress",
+      "origin_rejected",
+      "backup_in_progress",
+      "storage_full",
       "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "forbidden"
+    ]
+  },
+  "downloadBackup": {
+    "method": "GET",
+    "path": "/backups/{backupId}/file",
+    "tag": "admin",
+    "permissions": [
+      "settings:manage"
+    ],
+    "hasJsonBody": false,
+    "errorCodes": [
+      "not_found",
+      "state_conflict",
+      "unauthenticated",
+      "forbidden"
     ]
   },
   "getAnnouncement": {

@@ -13,12 +13,13 @@
       "type": "string",
       "enum": [
         "accepted",
+        "sent",
         "done",
         "rejected",
         "expired",
         "failed"
       ],
-      "description": "accepted = 打印机收下了，不代表做完，结果看后面的事件；done = 命令本身就是结果；rejected = daemon 没执行；expired = 收到时已过期，没执行，也保证以后不再执行；failed = 执行了但失败。一条命令可能先回 accepted 再回 done 或 failed，以最后一次为准。"
+      "description": "accepted：job.start 的传输流水线已受理，未开打。sent：设备动作已调用一次发送且本地发送成功；不保证固件接受或执行，不推进任务阶段。done：只读查询或 daemon 技术工作已完成（如列目录）；不表示设备动作完成。rejected：未发送（不在白名单、状态不允许、目标运行已变、参数无效）。expired：受理时已过期，未发送，且此后不再发送。failed：发送调用或传输流水线失败；不等于打印失败。同一命令可先回 accepted 再回 sent 或 failed，以最后一次为准。任务开始与结束仅依据固件事件。"
     },
     "code": {
       "title": "CommandResultCode",
@@ -38,9 +39,10 @@
         "stream_unavailable",
         "internal",
         "not_running",
+        "stale_generation",
         null
       ],
-      "description": "机器可读的原因。rejected：unsupported_command 不认识或不在白名单；not_allowed_in_state 打印机当前状态或模式不允许（message 写具体哪种，如 printer_busy、printer_used）；run_mismatch 目标运行已变化；invalid_params 参数不对、超设备限值或这台打印机不归这个 daemon。expired：expired。failed：device_rejected 固件拒绝，message 照传原文；send_failed 发送调用失败；transfer_failed 传文件重试耗尽或 daemon 在发起打印前重启；stream_unavailable 拉不到实况；internal daemon 自身出错。done：not_running 停止的目标没在打印机上跑，只记下不再开打，什么都没发给打印机。其余情况为 null。"
+      "description": "机器可读的原因。rejected：unsupported_command 不认识或不在白名单；not_allowed_in_state 打印机当前状态或模式不允许（message 写具体哪种，如 printer_busy、printer_used）；run_mismatch 目标运行已变化；invalid_params 参数不对、超设备限值或这台打印机不归这个 daemon；stale_generation 命令的 recoveryGeneration 不是 daemon 当前记录的恢复代次。expired：expired。failed：device_rejected 固件拒绝，message 照传原文；send_failed 发送调用失败；transfer_failed 传文件重试耗尽或 daemon 在发起打印前重启；stream_unavailable 拉不到实况；internal daemon 自身出错。done：not_running 停止的目标没在打印机上跑，只记下不再开打，什么都没发给打印机。其余情况为 null。"
     },
     "message": {
       "type": [

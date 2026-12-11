@@ -31,7 +31,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "generate": "node scripts/generate-contract.mjs",
-    "check:contract": "node scripts/check-contract.mjs"
+    "check:contract": "node scripts/check-contract.mjs",
+    "bambu-filaments": "node scripts/bambu-filaments.mjs"
   },
   "dependencies": {
     "ajv": "8.20.0",

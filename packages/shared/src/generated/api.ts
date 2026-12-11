@@ -313,7 +313,7 @@ export interface paths {
         put?: never;
         /**
          * 上传 .gcode.3mf
-         * @description 返回时校验通常还没完成，等 file.checked 推送或轮询。这个人手上没提交的文件达到设置的个数（默认从第 3 个起；校验被拒的和已提交的不算）时要带 captcha（先调 issueCaptcha），没带返回 422 captcha_required，和登录一样。没提交的文件过了设置的保留时间（默认 2 小时）自动删除，没有删除接口。
+         * @description 返回时校验通常还没完成，等 file.checked 推送或轮询。大小上限见 getPublicSettings 的 uploadLimits.modelFileBytes，超限返回 413 payload_too_large。这个人手上没提交的文件达到设置的个数（默认从第 3 个起；校验被拒的和已提交的不算）时要带 captcha（先调 issueCaptcha），没带返回 422 captcha_required，和登录一样。没提交的文件过了设置的保留时间（默认 2 小时）自动删除，没有删除接口。
          */
         post: operations["uploadFile"];
         delete?: never;
@@ -351,7 +351,7 @@ export interface paths {
         };
         /**
          * 全部订单（订单管理）
-         * @description 按提交时间倒序。
+         * @description 按提交时间倒序，按页码分页。counts 是各进行中状态的订单数，不受筛选影响。
          */
         get: operations["listOrders"];
         put?: never;
@@ -592,7 +592,9 @@ export interface paths {
         put?: never;
         /**
          * 重打
-         * @description 文件过期返回 410 file_expired；归档过或被标为不重打的失败订单返回 422 reprint_not_allowed，params.reason 为 ARCHIVED / DECLINED（不看申请者账户是否停用）。
+         * @description 订单 FAILED / PRINTED → QUEUED，恢复原排序值；文件、版本、修改次数不变；清空文件到期时间。下次打印建立新任务；原任务不变。不检查提交上限；不变更打印机清板状态。
+         *     前置条件：订单最近一个任务为 ENDED；PRINTED 订单未入库；文件未过期；订单未标记不重打。
+         *     错误：409 state_conflict（任务未 ENDED）；410 file_expired；422 reprint_not_allowed（params.reason = DECLINED，与申请者账户状态无关）。
          */
         post: operations["reprintOrder"];
         delete?: never;
@@ -612,12 +614,12 @@ export interface paths {
         put?: never;
         /**
          * 不重打，请申请者重新提交
-         * @description 只用于申请者模型本身的问题。订单仍是失败，记下不重打，重打按钮隐藏，移出操作员待办，通知申请者并带原因。时间线记 reprint.declined，挂在打印节点下，原因默认申请者可见。归档过或已经标过返回 409 state_conflict。
+         * @description 只用于申请者模型本身的问题。订单仍是失败，记下不重打，重打按钮隐藏，移出操作员待办，通知申请者并带原因。时间线记 reprint.declined，挂在打印节点下，原因默认申请者可见。已经标过返回 409 state_conflict。
          */
         post: operations["declineReprint"];
         /**
          * 撤销不重打
-         * @description 只有管理员。清掉不重打标记，重打按钮恢复，订单回操作员待办；时间线记 reprint.decline_revoked，记审计。没标过或归档过返回 409 state_conflict。
+         * @description 只有管理员。清掉不重打标记，重打按钮恢复，订单回操作员待办；时间线记 reprint.decline_revoked，记审计。没标过返回 409 state_conflict。
          */
         delete: operations["revokeReprintDecline"];
         options?: never;
@@ -625,7 +627,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/orders/{orderId}/reconcile": {
+    "/orders/{orderId}/resolve-unknown": {
         parameters: {
             query?: never;
             header?: never;
@@ -635,50 +637,26 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 标记结果：失败、打印完成或没开打
-         * @description 以下情况可用，否则 409 state_conflict：打印机挂着 JUDGE 原因（对账分不清任务结局，或开打指令可能没到）；任务所在的打印机离线（包括手动接管）；这是线下打印的任务。打印机报过开打的任务不能标记为没开打，返回 422 rule_violation。解除异常时的结果标记走 releasePrinter。打印机上报这个任务正在运行时不能判，返回 409 state_conflict。标记为没开打（NOT_STARTED）：任务以 STOPPED_BEFORE_START 结束，订单回排队原位，打印机进待清板，面板给 daemon 发 job.stop 让它记下不再开打（线下打印的任务不发，也不占打印机）。
+         * 处置结局未知的订单
+         * @description 处置关联任务结局未知的订单。仅变更订单状态；任务 outcome 保持 null；不下发设备命令。
+         *     动作：
+         *     - CONFIRM_PRINTED：订单 DISPATCHED / PRINTING → PRINTED。
+         *     - REQUEUE：订单 DISPATCHED / PRINTING → QUEUED，恢复原排序值；文件、版本、修改次数不变；清空文件到期时间；下次打印建立新任务。
+         *     不变更：打印机清板状态、其他运行；派单安全要求不变。
+         *     前置条件（同一事务内核对订单、任务、打印机）：
+         *     - 打印机有新鲜报告，且报告另一运行；或报告空闲且 siteConfirmed = true。
+         *     - 该任务的待执行开打请求均已作废；已发送的开打不重放。
+         *     - 订单未经处置。
+         *     错误（409）：
+         *     - job_mismatch：关联任务不是 expectedJobId，或该任务已有 outcome。
+         *     - still_running：固件报告该运行处于 PREPARING / PRINTING / PAUSED。
+         *     - status_unclear：无新鲜报告。
+         *     - site_confirmation_required：报告空闲且 siteConfirmed ≠ true。
+         *     - pending_start_not_voided：存在未作废的待执行开打请求。
+         *     - state_conflict：订单已处置。
+         *     副作用：任务未收束时收束为 ENDED（closure.reason = NO_LONGER_CURRENT），outcome、endedAt 保持 null；订单时间线与审计记录处置人、时间、动作、任务。此后到达的同一运行固件结局仅写入任务，不变更订单、打印机状态，不重放开打、扣料、拍照。
          */
-        post: operations["reconcileOrder"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/orders/{orderId}/offline-print": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * 记为线下打印
-         * @description 驱动或 daemon 出问题时的人工兜底：操作员已自己下载文件、在打印机上开打，再调这个接口。订单进已派单，新建一个线下任务；不检查打印机状态、映射和板型，不给 daemon 发任何命令，打印机事件也不落到这个任务上。越过队首照样记为被越过。结束只能由人标记结果（reconcileOrder）。
-         */
-        post: operations["printOrderOffline"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/orders/{orderId}/skip-parts": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * 跳过零件
-         * @description 只在任务打印中或暂停中可用（准备中 409 state_conflict）；跳完至少剩一个没跳的零件，否则 422 skip_all_parts（全跳等于停止，申请者不能停止打印）。不能撤回，前端先二次确认。是控制命令，没有命令锁。已跳过列表以打印机上报为准写进打印任务的 skipped_parts；时间线打印节点记 parts.skipped，默认申请者可见，操作员只显示角色。
-         */
-        post: operations["skipParts"];
+        post: operations["resolveUnknownOrder"];
         delete?: never;
         options?: never;
         head?: never;
@@ -696,29 +674,11 @@ export interface paths {
         put?: never;
         /**
          * 铲件入库
-         * @description 只要求订单是待入库。打印机在待清板时同一个事务里放行到可用；不在待清板时只入库订单，打印机状态不动。暂存位只能从布局里选，不在布局里返回 422 slot_unknown；已有待取件订单占着返回 409 slot_occupied。
+         * @description 订单 PRINTED → READY。登记格位、入库照片、清板确认；不评判成品质量；不变更任务结果。
+         *     打印机联动：expectedJobId 为打印机当前 CLEARING_REQUIRED 对象时，同一事务内打印机 → AVAILABLE；否则打印机状态、异常原因、维护标记均不变。
+         *     错误：422 slot_unknown（格位不在布局内）；409 slot_occupied（格位已有 READY 订单）。
          */
         post: operations["storeOrder"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/orders/{orderId}/store-failed": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * 入库时改判失败
-         * @description 铲件时发现打坏了，或打印机报的打印完成不对。订单从待入库进失败，之后照常重打或不重打；任务结局不改，订单上另记改判的时间、人和原因，料位克数不再调整。打印机在待清板且这张单是它最近结束的任务时，同一个事务里进可用，和入库一样。
-         */
-        post: operations["failOrderOnStore"];
         delete?: never;
         options?: never;
         head?: never;
@@ -867,8 +827,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 某单派到某台的可行性和映射建议
-         * @description 打印机不是可用或已停用时返回 409 printer_not_available，params.state 和 params.reasons 列出原因。
+         * 某单或某个文件派到某台的可行性和映射建议
+         * @description orderId 与 fileId 二选一。orderId：使用订单当前通过版本及其盘。fileId：已完成校验的上传文件，plate 指定盘，用于不关联订单的打印。
+         *     维护中的打印机正常返回，maintenance = true。
+         *     错误：409 printer_not_available（打印机非 AVAILABLE 或已停用；params.state、params.reasons）。
          */
         get: operations["getDispatchOptions"];
         put?: never;
@@ -889,10 +851,36 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 派单
-         * @description 服务端按提交的映射重新校验；有 BLOCK 项返回 422，有 WARN 项但没填原因也返回 422。打印机不是可用或已停用返回 409 printer_not_available（params.state、params.reasons），手动派单也一样。
+         * 派单（关联订单的打印请求）
+         * @description 以订单当前通过版本及其盘发起打印请求。受理时建立任务（source = PANEL）并关联订单；任务包含本次文件传输。订单 QUEUED → DISPATCHED。
+         *     校验：映射、安全限值、当前占用、清板。maintenanceConfirmed 仅豁免维护标记，不豁免异常原因、占用、清板、安全校验。
+         *     错误：422（映射有 BLOCK 项；有 WARN 项未填原因）；409 printer_not_available（params.state、params.reasons）；409 printer_in_maintenance（打印机在维护中且 maintenanceConfirmed ≠ true）。
+         *     响应 jobId 为新任务。
          */
         post: operations["dispatchOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/printers/{printerId}/print-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 不关联订单直接打印上传的文件
+         * @description 以上传文件（uploadFile）的指定盘发起打印请求，不关联订单。受理时建立任务（source = PANEL，order = null）；任务包含本次文件传输。
+         *     校验与维护豁免同 dispatchOrder。
+         *     任务结束后打印机仅需清板（confirmBedCleared），不经入库。任务可经 linkJobOrder 关联订单。文件按任务保留期保留，不按临时上传期清理。
+         *     错误：409 file_not_ready（校验未完成）；422 file_rejected（校验拒收）；其余同 dispatchOrder。
+         */
+        post: operations["printFile"];
         delete?: never;
         options?: never;
         head?: never;
@@ -982,6 +970,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/printers/{printerId}/trays/{unit}/{slot}/filament": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 设置料位耗材
+         * @description 把料位设成一个耗材型号和一个颜色。面板把型号展开为品牌、材料、子类型和喷嘴温度范围，连同颜色经 daemon 写给打印机；由打印机驱动换成本品牌的耗材编号，对不上时用该材料的通用预设。颜色原样下发，格式由驱动转换。
+         *     是设定值命令：只追踪送达和发送，料位显示以打印机之后的上报为准。不改面板记的克数。
+         *     错误：409 state_conflict（RFID 料位、空料位，或打印中正在使用的料位）；404 not_found（料位或型号不存在）；409 printer_unreachable。
+         */
+        put: operations["setTrayFilament"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/printers/{printerId}/star": {
         parameters: {
             query?: never;
@@ -999,7 +1009,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/printers/{printerId}/maintenance/enter": {
+    "/printers/{printerId}/maintenance": {
         parameters: {
             query?: never;
             header?: never;
@@ -1007,57 +1017,22 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
         /**
-         * 挂上维护原因
-         * @description 给打印机挂异常原因 MAINTENANCE，任何状态都能挂；有当前任务时任务照常推进。
+         * 挂上维护标记
+         * @description 设置维护标记。维护标记独立于打印机状态和异常原因。
+         *     不影响：设备连接、状态上报、摄像头、控制、当前任务；不产生告警。
+         *     影响：打印机不进入公共推荐和派单建议；派单与 printFile 须 maintenanceConfirmed = true。
+         *     已设置时更新 reason。写审计。
          */
-        post: operations["enterMaintenance"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/printers/{printerId}/maintenance/exit": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
+        put: operations["setMaintenance"];
+        post?: never;
         /**
-         * 去掉维护原因
-         * @description 去掉 MAINTENANCE 原因。没有别的原因时，打印机还在跑东西（如测试打印）进工作，否则进待清板，由人确认清板后才可用；不再需要勾"热床已清理"。
+         * 去掉维护标记
+         * @description 清除维护标记。仅由本接口清除；任务结束与入库不清除。
+         *     结果：打印机无运行中任务且无异常原因时 → CLEARING_REQUIRED；其他情况状态不变。写审计。
+         *     错误：409 state_conflict（未设置维护标记）。
          */
-        post: operations["exitMaintenance"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/printers/{printerId}/takeover": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * 手动接管
-         * @description 打印机的上报不可信时（如驱动出错）用。任何状态都能接管，有当前任务也行；已停用的返回 409 state_conflict。打印机挂 OFFLINE，daemon 断开这台打印机、不收它的报文、不执行给它的命令，把还没发开打的任务记为不再开打；接管期间没有实况和抓拍。当前任务由人标记结果，订单可以线下打印，入库不等打印机。写审计。
-         */
-        post: operations["takeOverPrinter"];
-        /**
-         * 结束手动接管
-         * @description daemon 重新连上这台打印机并对账；离线去掉后先进待清板，不会直接回可用。没在接管返回 409 state_conflict。写审计。
-         */
-        delete: operations["endTakeover"];
+        delete: operations["clearMaintenance"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1094,7 +1069,12 @@ export interface paths {
         put?: never;
         /**
          * 停止打印
-         * @description 前端先让人选原因并二次确认。任务在传文件（daemon 中止传输并确认没开打）、准备中、打印中、暂停中都发 job.stop，没有命令锁；打印机还报打印中或暂停中时可以再点。打印机报告没开打就停下 → 订单回原位；开打后停下 → 失败。"开打可能没到"待办里的"停止并退回队列"也是调这个接口：订单只在打印机报已停止 / 已取消，或 daemon 确认没开打后才回原位；daemon 确认不了时打印机挂 JUDGE，由人标记结果。
+         * @description 停止指定任务。须带 reason；客户端须二次确认。适用阶段：TRANSFERRING、PREPARING、PRINTING、PAUSED；适用所有 source；不受维护标记限制。不排在其他命令之后。
+         *     目标核对：面板锁行后核对 expectedJobId、expectedRunIdentity；daemon 发送前再次核对。不一致时返回 409 job_mismatch（或命令结果 rejected / job_mismatch）。不发送无目标停止。
+         *     结果：
+         *     - 未发送开打：daemon 中止传输并持久化不再开打；任务 outcome = STOPPED_BEFORE_START；关联订单 → QUEUED（原排序值）。
+         *     - 已发送开打：以固件取消事实为准；关联订单 → FAILED。
+         *     命令发送成功不表示设备已停止；同一运行仍被报告时可再次请求。固件仅支持无条件停止时，核对与执行之间不保证原子。
          */
         post: operations["stopPrint"];
         delete?: never;
@@ -1114,7 +1094,9 @@ export interface paths {
         put?: never;
         /**
          * 处理报错
-         * @description 同一条报错只接受第一个处理动作，后到的返回 409。requiresOnSite 的选项要 onSiteConfirmed=true。
+         * @description 对报错执行一个标准动作。每条报错仅受理第一个动作，其后返回 409 state_conflict。
+         *     requiresOnSite = true 的动作须 onSiteConfirmed = true。
+         *     destructive = true 的动作须带 expectedJobId、expectedRunIdentity，核对规则同 stopPrint；不一致返回 409 job_mismatch。
          */
         post: operations["resolveError"];
         delete?: never;
@@ -1188,7 +1170,11 @@ export interface paths {
         put?: never;
         /**
          * 解除异常
-         * @description 去掉这台打印机除 OFFLINE 以外的全部异常原因，没有别的原因就进待清板；还离线的留在异常，重连后再进待清板。打印机连着且最新上报正在运行时返回 409 state_conflict；挂着 OFFLINE 时不看旧上报。有当前任务时必须带 expectedJobId 和 outcome，没有时两者都不带，否则 422。标记为没开打时给 daemon 发 job.stop。写审计。
+         * @description 解除可人工解除的异常原因：SEND_FAILED；无待处理暂停类报错时的 ERROR。
+         *     不可解除：OFFLINE、固件仍在报告的报错、DAEMON_UPGRADE、JUDGE（经 closeUnknownJob / resolveUnknownOrder 处理）。
+         *     不变更：任务阶段与结果、维护标记。
+         *     结果：无剩余异常原因且无运行中任务时 → CLEARING_REQUIRED。写审计。
+         *     错误：409 state_conflict（打印机在线且最新报告为运行中）。打印机 OFFLINE 时不依据离线前报告判断。
          */
         post: operations["releasePrinter"];
         delete?: never;
@@ -1228,7 +1214,8 @@ export interface paths {
         put?: never;
         /**
          * 确认清板
-         * @description 这台打印机上还有待入库的订单时返回 422，要走铲件入库。
+         * @description 打印机 CLEARING_REQUIRED → AVAILABLE。expectedJobId 为打印机当前待清板任务；无对应任务（清除维护、重连后）时为 null。维护标记不变。
+         *     错误：409 job_mismatch（expectedJobId 不是当前待清板对象）；422 order_not_stored（该任务的关联订单为 PRINTED，须经 storeOrder）。
          */
         post: operations["confirmBedCleared"];
         delete?: never;
@@ -1284,7 +1271,7 @@ export interface paths {
         };
         /**
          * 打印机的打印记录
-         * @description 打印机详情里的"打印记录"：这台打印机的打印任务，最新派的在前（按 dispatchedAt 倒序），游标翻页。任务不单独成页，也没有跨打印机的任务列表。每条点开进订单详情。申请者按通常的可见性规则返回。
+         * @description 打印机详情里的"打印记录"：这台打印机的全部任务（面板发起的、外部来源的、有没有关联订单都算），最新观察到的在前（按 observedAt 倒序），游标翻页。没有跨打印机的任务列表。有订单的点开进订单详情，没有订单的只在这里看，不伪造订单号和申请者。
          */
         get: operations["listPrinterJobs"];
         put?: never;
@@ -1326,6 +1313,97 @@ export interface paths {
         get: operations["cameraSnapshot"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{jobId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 任务详情
+         * @description 任务完整记录。所有 source 共用；未知的订单、版本、文件、物理时间为 null。
+         */
+        get: operations["getJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{jobId}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 把任务补关联到订单
+         * @description 将未关联订单的任务关联到订单。任务阶段为执行中或 ENDED 均可。
+         *     前置条件（同一事务内锁定订单、任务、打印机，取排队锁）：订单已通过审核、状态 QUEUED、无其他活跃任务；任务实际文件对应订单当前通过版本。
+         *     文件核对：可核对时由系统核对（link.basis = VERIFIED）；内容未知时须 confirmMatch = true（link.basis = OPERATOR_CONFIRMED，记录确认人、时间），不视为已完成系统安全复核。
+         *     结果：分配 attempt；按任务已有阶段与固件结局推进订单。不下发开打；不重复扣料、拍照；不变更外部文件所有权。
+         *     错误：422 file_mismatch（系统核对不一致）；422 match_unconfirmed（无法核对且 confirmMatch ≠ true）；409 state_conflict（订单非 QUEUED 或已有活跃任务）；409 job_already_linked。
+         */
+        post: operations["linkJobOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{jobId}/skip-parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 跳过零件
+         * @description 跳过当前运行中的零件。不可撤回；客户端须二次确认。
+         *     前置条件：固件报告该运行为 PRINTING，或由 PRINTING 进入的 PAUSED；机型支持跳过零件；零件清单已知。order:skip-parts:own 仅限本人订单关联的任务。
+         *     受理（同一事务）：合计固件已确认跳过、已受理未确认、本次目标；持久化本次意图。
+         *     结果：发送控制命令，不等待完成。任务 skippedParts 仅按固件确认写入；未确认意图只存命令记录。订单时间线打印节点记 parts.skipped，默认申请者可见。
+         *     错误：409 state_conflict（阶段不符，如 PREPARING）；409 job_mismatch（expectedRunIdentity 不一致）；422 parts_unknown（零件清单未知）；422 skip_all_parts（调用者无 printer:stop 且合计将跳过全部零件）。
+         */
+        post: operations["skipJobParts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{jobId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 收束结局未知的任务记录
+         * @description 收束结局未知的任务：phase → ENDED，closure.reason = NO_LONGER_CURRENT；outcome、endedAt 保持 null。解除该任务对打印机的占用。
+         *     前置条件与错误码同 resolveUnknownOrder（新鲜报告为另一运行，或报告空闲且 siteConfirmed = true；待执行开打请求均已作废，已发送的开打不重放）。
+         *     不变更：关联订单（经 resolveUnknownOrder 处置）、其他运行、打印机清板状态。
+         *     此后到达的同一运行固件结局写入任务。
+         */
+        post: operations["closeUnknownJob"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1472,13 +1550,82 @@ export interface paths {
         put?: never;
         /**
          * 手动加一行
-         * @description 材料、子类型、颜色和已有行重复时返回 409，改已有行的适用机型即可。
+         * @description 型号和颜色与已有行重复时返回 409，改已有行的适用机型即可。
          */
         post: operations["createCatalogRow"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/filament-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 耗材型号
+         * @description 品牌、材料、子类型、喷嘴温度范围和色卡。设置料位耗材时从这里选型号，颜色从色卡选或自定义。
+         */
+        get: operations["listFilamentTypes"];
+        put?: never;
+        /**
+         * 加一个耗材型号
+         * @description 品牌、材料、子类型、支撑及适配材料都和已有型号相同时返回 409 state_conflict。
+         */
+        post: operations["createFilamentType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/filament-types/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 导入色卡
+         * @description 从文件导入型号和色卡。支持 Bambu Studio 的 filaments_color_codes.json，和 CSV（列：brand、material、subType、colour、code，以及每种语言一列 name.<语言>，如 name.zh-CN）。
+         *     按品牌、材料、子类型找型号，没有就新建；同一型号内按颜色值合并，新的覆盖旧的色名和色号。内置型号跳过。
+         */
+        post: operations["importFilamentColours"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/filament-types/{typeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 删一个耗材型号
+         * @description 还有目录行引用它时返回 409 state_conflict，先删或改这些行。
+         */
+        delete: operations["deleteFilamentType"];
+        options?: never;
+        head?: never;
+        /**
+         * 改一个耗材型号
+         * @description 引用它的目录行一起改变；之后设置料位按新的温度范围下发，已写入打印机的料位不变。内置型号改色卡返回 409 state_conflict。
+         */
+        patch: operations["updateFilamentType"];
         trace?: never;
     };
     "/catalog/{rowId}": {
@@ -1499,7 +1646,27 @@ export interface paths {
         patch: operations["updateCatalogRow"];
         trace?: never;
     };
-    "/catalog/models/{modelId}/bed-types": {
+    "/printer-models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 机型列表
+         * @description 至少有一台打印机（含停用的）的机型，按名称排序。
+         */
+        get: operations["listPrinterModels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/printer-models/{modelId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1507,13 +1674,16 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** 设置某个机型本场能用的板型（整组替换） */
-        put: operations["setModelBedTypes"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * 编辑机型：本场能用的板型（整组替换）和备注
+         * @description bedTypes 只能取 bedTypeOptions 里的，否则 422 validation_failed。
+         */
+        patch: operations["updatePrinterModel"];
         trace?: never;
     };
     "/users": {
@@ -1751,7 +1921,7 @@ export interface paths {
         get?: never;
         /**
          * 按分区保存
-         * @description filament 分区要 resource:configure，其他要 settings:manage。范围和关联校验失败返回 422。按分区保存，同一分区的参数一起提交。
+         * @description filament 分区要 resource:configure，其他要 settings:manage。范围和关联校验失败返回 422。按分区保存，同一分区的参数一起提交。orders 分区变更排序政策（首次提交 / 首次通过）须无 PENDING_REVIEW 与 QUEUED 订单，否则 409 queue_not_empty；变更不影响已派任务。
          */
         put: operations["saveSettingsSection"];
         post?: never;
@@ -1792,6 +1962,50 @@ export interface paths {
          * @description 用当前保存的配置连一次，结果同时更新这个服务的最近一次成功或失败。邮件会发一封测试邮件给当前管理员。
          */
         post: operations["testService"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/notifications/events/{event}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 发送一条事件测试通知
+         * @description 用该事件的模板渲染一条通知，变量取示例值，经每个已启用的通知渠道发给当前用户。不写站内通知，不记发送历史。
+         *     模板：带 template 时用请求中的内容（可为未保存的编辑内容），否则用已保存的模板；不保存。
+         *     结果：逐渠道返回投递结果；当前用户在某渠道没有收件方（没有邮箱、没绑飞书）时该渠道 ok = false。渠道连接本身的测试用 testService。
+         */
+        post: operations["testNotificationEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 上传设置用图片
+         * @description 上传站点图标或登录提供方图标。接受 PNG、JPEG、WebP，不接受 SVG；服务端重新编码，去除元数据。
+         *     结果：返回 imageId；在 site 分区（站点图标）或 accounts 分区（登录提供方图标）的 values 中引用后随该分区保存生效。未被任何已保存设置引用的图片按未提交文件保留时长删除。
+         *     错误：413 payload_too_large；415 unsupported_file；422 validation_failed（无法解码）。
+         */
+        post: operations["uploadSettingsImage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1878,17 +2092,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/archive": {
+    "/backups": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * 备份快照列表
+         * @description 本机备份库中的快照（手动、定时、迁移前），按 startedAt 倒序；含失败的尝试。无远端目的地。保留份数按定时备份设置，删旧快照只删不再被任何保留快照引用的对象。
+         */
+        get: operations["listBackups"];
         put?: never;
-        /** 归档本期 */
-        post: operations["archivePeriod"];
+        /**
+         * 立即备份
+         * @description 异步往本机备份库加一份快照（kind = MANUAL），与定时备份相同。
+         *     内容：一致性数据库快照与必要部署配置（不含密钥），每次全量；仍需保留的对象（模型、预览、照片、未过期延时摄影）按 ID 原样复制，库中已有的跳过；最后写快照清单（版本、引用对象及其大小和哈希、主密钥指纹）。
+         *     不含：主密钥、daemon 程序、私钥、访问码、临时文件；不访问打印机存储。备份库不加密。
+         *     失败判定：任一必需对象缺失、读取失败或哈希不符 → status = FAILED，不写清单，该快照不可用于恢复。
+         *     恢复仅经命令行。写审计。
+         *     错误：409 backup_in_progress。
+         */
+        post: operations["createBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/backups/{backupId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 导出备份快照
+         * @description 把一份快照及其引用的对象打包成单个文件下载，可用于命令行恢复。不加密、不含主密钥，由管理员保管。仅 status = SUCCEEDED 可导出，否则 409 state_conflict。每次导出写审计。
+         */
+        get: operations["downloadBackup"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2007,7 +2253,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 实时推送（SSE） */
+        /**
+         * 实时推送（SSE）
+         * @description 事件：printer.updated、order.updated、queue.changed、todo.changed、notification.created、command.updated、printer.presence、stream.opened、file.checked、snapshot.updated、resync。内容按连接权限裁剪。
+         *     command.updated 仅推送给发起该命令的会话；不广播他人操作。printer.presence 仅推送给对该打印机有 printer:operate 且已登记在场的连接。
+         */
         get: operations["stream"];
         put?: never;
         post?: never;
@@ -2053,7 +2303,7 @@ export interface components {
          *     - bad_request（400）：请求格式不对、JSON 解析失败
          *     - validation_failed（422）：参数校验失败，带 errors，path 是 JSON Pointer
          *     - unsupported_file（415）：文件类型不支持，比如不是 .gcode.3mf
-         *     - payload_too_large（413）：上传超过上限
+         *     - payload_too_large（413）：上传超过上限，params.maxBytes 是该类上传的上限
          *     - captcha_required（422）：这次请求要先过人机验证
          *     - idempotency_key_required（428）：写请求没带幂等键
          *     - bad_credentials（401；改密码时 422）：用户名或密码不对
@@ -2084,6 +2334,20 @@ export interface components {
          *     - bed_type_mismatch（422）：热床板类型和文件要求的不一致
          *     - mapping_blocked（422）：耗材映射有拦截级的问题
          *     - mapping_reason_required（422）：耗材映射有警告，需要填写原因才能继续
+         *     - printer_in_maintenance（409）：打印机有维护标记，请求没有确认维护
+         *     - still_running（409）：打印机仍报告同一次运行在准备、打印或暂停，不能处置或收束
+         *     - status_unclear（409）：没有打印机当前的新鲜报告，无法判断旧运行是否结束
+         *     - site_confirmation_required（409）：打印机报告空闲，需要现场确认旧运行不会继续
+         *     - pending_start_not_voided（409）：仍有未作废的待执行开打请求
+         *     - job_already_linked（409）：任务已经关联了订单
+         *     - file_not_ready（409）：上传的文件还没完成解析和校验
+         *     - queue_not_empty（409）：还有待审核或排队中的订单，不能切换排序政策
+         *     - backup_in_progress（409）：已有备份在进行
+         *     - file_rejected（422）：上传的文件校验没通过
+         *     - file_mismatch（422）：任务的文件和订单当前通过的版本不一致
+         *     - match_unconfirmed（422）：系统无法核对任务文件，需要确认与订单一致
+         *     - parts_unknown（422）：任务的零件清单未知，不能跳过零件
+         *     - order_not_stored（422）：该任务的订单还没入库，要先入库
          *
          *     认证与权限：
          *     - unauthenticated（401）：需要登录
@@ -2104,7 +2368,7 @@ export interface components {
          *     - internal（500）：服务端错误，只带 requestId
          * @enum {string}
          */
-        ProblemCode: "bad_request" | "validation_failed" | "unsupported_file" | "payload_too_large" | "captcha_required" | "idempotency_key_required" | "bad_credentials" | "username_taken" | "bad_public_key" | "pickup_code_invalid" | "not_found" | "state_conflict" | "job_mismatch" | "version_conflict" | "idempotency_key_reused" | "idempotency_in_progress" | "printer_not_available" | "file_expired" | "model_not_supported" | "queue_limit_reached" | "revision_limit_reached" | "order_dispatched" | "order_started" | "reprint_not_allowed" | "skip_all_parts" | "rule_violation" | "camera_limit" | "already_enrolled" | "key_changed" | "bed_type_mismatch" | "mapping_blocked" | "mapping_reason_required" | "unauthenticated" | "forbidden" | "origin_rejected" | "rate_limited" | "bad_enrollment_token" | "printer_unreachable" | "stream_unavailable" | "storage_full" | "maintenance" | "parse_busy" | "upstream_unavailable" | "internal";
+        ProblemCode: "bad_request" | "validation_failed" | "unsupported_file" | "payload_too_large" | "captcha_required" | "idempotency_key_required" | "bad_credentials" | "username_taken" | "bad_public_key" | "pickup_code_invalid" | "not_found" | "state_conflict" | "job_mismatch" | "version_conflict" | "idempotency_key_reused" | "idempotency_in_progress" | "printer_not_available" | "file_expired" | "model_not_supported" | "queue_limit_reached" | "revision_limit_reached" | "order_dispatched" | "order_started" | "reprint_not_allowed" | "skip_all_parts" | "rule_violation" | "camera_limit" | "already_enrolled" | "key_changed" | "bed_type_mismatch" | "mapping_blocked" | "mapping_reason_required" | "printer_in_maintenance" | "still_running" | "status_unclear" | "site_confirmation_required" | "pending_start_not_voided" | "job_already_linked" | "file_not_ready" | "queue_not_empty" | "backup_in_progress" | "file_rejected" | "file_mismatch" | "match_unconfirmed" | "parts_unknown" | "order_not_stored" | "unauthenticated" | "forbidden" | "origin_rejected" | "rate_limited" | "bad_enrollment_token" | "printer_unreachable" | "stream_unavailable" | "storage_full" | "maintenance" | "parse_busy" | "upstream_unavailable" | "internal";
         /** @description 系统日志的一行：同一个问题（来源 + 错误码或异常类型 + 出错位置）只占一行，累计次数。 */
         SystemLogEntry: {
             /** Format: uuid */
@@ -2136,12 +2400,17 @@ export interface components {
             lastFailureCode: string | null;
             lastFailureMessage: string | null;
         };
-        /** @description 命令已记下并发出。结果通过实时推送到达。 */
+        /** @description 命令已受理并交付 daemon；不表示设备已执行。发送结果经 command.updated 仅推送给发起会话；任务进展以固件事件为准。 */
         CommandAccepted: {
             /** Format: uuid */
             commandId: string;
             /** Format: uuid */
             printerId: string;
+            /**
+             * Format: uuid
+             * @description 打印请求（dispatchOrder、printFile）建立的任务；其他命令无此字段
+             */
+            jobId?: string;
         };
         /** @description 显示名和头像（order:submitter-name:view-others）。系统动作时 id 为 null。 */
         Person: {
@@ -2154,7 +2423,7 @@ export interface components {
         /** @enum {string} */
         Role: "APPLICANT" | "STAFF" | "ADMIN";
         /**
-         * @description 订单状态。DISPATCHED = 订单有一个指定了打印机的当前任务，打印机还没报开始打印，传文件和准备中都算
+         * @description 订单状态。DISPATCHED = 订单有当前任务且固件未报告开始打印，含 TRANSFERRING、PREPARING。PRINTED = 待入库：固件确认完成，或结局未知时经处置确认已打印
          * @enum {string}
          */
         OrderStatus: "PENDING_REVIEW" | "REJECTED" | "QUEUED" | "DISPATCHED" | "PRINTING" | "FAILED" | "PRINTED" | "READY" | "COMPLETED" | "CANCELLED" | "DISPOSED";
@@ -2164,10 +2433,25 @@ export interface components {
          */
         PrinterState: "AVAILABLE" | "WORKING" | "ATTENTION" | "CLEARING_REQUIRED";
         /**
-         * @description 打印机处于异常的原因，可以同时有多个
+         * @description 打印机处于异常的原因，可以同时有多个。维护不是异常原因，见 maintenance 字段
          * @enum {string}
          */
-        AttentionReason: "OFFLINE" | "ERROR" | "MAINTENANCE" | "JUDGE" | "SEND_FAILED" | "DAEMON_UPGRADE";
+        AttentionReason: "OFFLINE" | "ERROR" | "JUDGE" | "SEND_FAILED" | "DAEMON_UPGRADE";
+        /**
+         * @description PANEL：面板受理的打印请求；EXTERNAL：设备屏幕或其他软件发起、经 daemon 观察到的运行。两者生命周期相同
+         * @enum {string}
+         */
+        JobSource: "PANEL" | "EXTERNAL";
+        /**
+         * @description 任务阶段。ENDED 仅表示记录已收束；物理结束与结局以 outcome、endedAt 为准
+         * @enum {string}
+         */
+        JobPhase: "TRANSFERRING" | "PREPARING" | "PRINTING" | "PAUSED" | "ENDED";
+        /**
+         * @description FINISHED、FAILED 仅来自固件。SEND_FAILED、STOPPED_BEFORE_START 为 daemon 可证明的技术结束，不属打印失败
+         * @enum {string}
+         */
+        JobOutcome: "SEND_FAILED" | "START_FAILED" | "STOPPED_BEFORE_START" | "FAILED" | "FINISHED";
         /** @enum {string} */
         PauseReason: "USER" | "ERROR" | "RUNOUT";
         /** @enum {string} */
@@ -2300,6 +2584,8 @@ export interface components {
                     minSeconds: number;
                     maxSeconds: number;
                 } | null;
+                /** @description 自上次派单以来被后面的单越过的次数；无 order:dispatch 时为 null */
+                bypassCount: number | null;
             } | null;
             printer?: {
                 /** Format: uuid */
@@ -2312,6 +2598,8 @@ export interface components {
                 percent: number;
                 remainingSeconds: number | null;
             } | null;
+            /** @description 待取件时存放的格位，如 A-2-3；其他状态为 null */
+            storageSlot?: string | null;
         };
         OrderSummary: components["schemas"]["OrderSummaryFields"];
         TimelineNode: {
@@ -2346,48 +2634,37 @@ export interface components {
                  */
                 photoUrl: string | null;
             } | null;
+            /** @description 当前任务的零件清单与固件确认的跳过情况；无当前任务或清单未知时为 null */
             parts?: {
+                /** Format: uuid */
+                jobId: string;
                 total: number;
                 skipped: number[];
                 canSkip: boolean;
             } | null;
-            /** @description 当前用户此刻能做的操作的 operationId，前端据此显示按钮 */
-            actions: string[];
-            /** @description 打印记录：这个订单的每个打印任务，最新的在前。任务阶段不单独显示。endPhoto 订单本人也能看，前端放在打印节点下；默认只展开最新一次，之前的折叠 */
-            printJobs?: {
+            /** @description 仅当订单为 DISPATCHED / PRINTING 且关联任务对账后无可靠结局时存在；供 resolveUnknownOrder 使用 */
+            unknownOutcome?: {
                 /** Format: uuid */
                 jobId: string;
-                /** @description 第 N 次 */
-                attempt: number;
-                /** @description 线下打印的任务 */
-                offline: boolean;
-                /** @description 线下打印没选打印机时为 null */
-                printerName: string | null;
-                /** Format: date-time */
-                startedAt: string | null;
-                /** Format: date-time */
-                endedAt: string | null;
-                /** @enum {string|null} */
-                outcome: "SEND_FAILED" | "START_FAILED" | "STOPPED_BEFORE_START" | "FAILED" | "FINISHED" | null;
-                endPhoto: {
-                    /** Format: date-time */
-                    capturedAt: string;
-                    /**
-                     * Format: uri
-                     * @description 短期签名链接
-                     */
-                    url: string;
-                } | null;
-            }[];
-            /** @description 如 file_expired、archived、declined */
-            reprintBlockedReason?: string | null;
-            /** @description 入库时改判失败。reason 按 reasonVisible 对申请者裁剪 */
-            storeFailed?: {
-                /** Format: date-time */
-                at: string;
-                by: components["schemas"]["Person"] | null;
-                reason: string | null;
+                /** @description 当前是否满足处置前置条件 */
+                resolvable: boolean;
+                /**
+                 * @description 不满足的条件；resolvable = true 时为 null
+                 * @enum {string|null}
+                 */
+                blockedReason: "still_running" | "status_unclear" | "pending_start_not_voided" | null;
+                /** @description 打印机报告空闲；处置须 siteConfirmed = true */
+                needsSiteConfirmation: boolean;
             } | null;
+            /** @description 当前用户此刻能做的操作的 operationId，前端据此显示按钮 */
+            actions: string[];
+            /** @description 关联本订单的全部任务（含事后关联），按 observedAt 倒序。endPhoto 订单本人可见，显示于打印节点；默认仅展开最新一项 */
+            printJobs?: components["schemas"]["Job"][];
+            /**
+             * @description 不能重打的原因；job_active = 最近任务未 ENDED
+             * @enum {string|null}
+             */
+            reprintBlockedReason?: "file_expired" | "declined" | "job_active" | null;
             /** @description 操作员点了不重打。reason 按 reasonVisible 对申请者裁剪 */
             reprintDeclined?: {
                 /** Format: date-time */
@@ -2441,13 +2718,28 @@ export interface components {
             unit: number;
             slot: number;
         };
+        /**
+         * @description 单色 / 渐变 / 多拼色
+         * @enum {string}
+         */
+        ColourPattern: "SOLID" | "GRADIENT" | "MULTI";
+        /**
+         * @description 不透明 / 半透明 / 完全透明
+         * @enum {string}
+         */
+        Transparency: "NONE" | "TRANSLUCENT" | "TRANSPARENT";
         Tray: {
             unit: number;
             slot: number;
             label: string;
             material?: string | null;
             subType?: string | null;
+            /** @description #RRGGBB；多色料卷为第一个颜色 */
             colour?: string | null;
+            /** @description 全部颜色（#RRGGBB，按顺序）；空料位为空数组 */
+            colours: string[];
+            pattern: components["schemas"]["ColourPattern"] | null;
+            transparency: components["schemas"]["Transparency"] | null;
             /** @description 面板记的料位克数，不是打印机估的余量 */
             remainingGrams: number;
             /** @description 换料后重置为默认净重、还没人确认 */
@@ -2457,6 +2749,17 @@ export interface components {
             /** @description RFID 耗材卷的序列号（拓竹 `tray_uuid`），只读显示；非 RFID 料位为 null */
             serial: string | null;
             extruders: number[];
+            /** @description 打印机报告正在从这个料位送料 */
+            active: boolean;
+            /**
+             * Format: uuid
+             * @description 按品牌、材料、子类型匹配到的耗材型号；对不上为 null
+             */
+            typeId: string | null;
+            /** @description 按型号色卡取的色名（当前语言）：先比打印机报的厂商色号，再比颜色值；对不上为 null，显示为自定义色 */
+            colourName: string | null;
+            /** @description 打印机报告这个料位断料或为空 */
+            runout: boolean;
         };
         /** @description BLOCK = 物理约束或配置为拦下；物理约束没有放行 */
         MappingCheck: {
@@ -2470,6 +2773,8 @@ export interface components {
             sliceSlot: number;
             extruder?: number | null;
             tray: components["schemas"]["TrayRef"];
+            /** @description 热端（HotendSlot.label）；只在带热端挂架的机型上填 */
+            hotend?: string | null;
             /** @description 设置里「映射不符的原因列表」中的一项；有 WARN 时必选 */
             mismatchReason?: string | null;
             /** @default true */
@@ -2478,8 +2783,20 @@ export interface components {
         DispatchOptions: {
             /** Format: uuid */
             printerId: string;
-            /** Format: uuid */
-            orderId: string;
+            /**
+             * Format: uuid
+             * @description 按订单查询时有值
+             */
+            orderId: string | null;
+            /**
+             * Format: uuid
+             * @description 按上传文件查询时有值
+             */
+            fileId: string | null;
+            /** @description 盘序号 */
+            plate: number;
+            /** @description 打印机在维护中；dispatchOrder、printFile 须 maintenanceConfirmed = true */
+            maintenance: boolean;
             feasible: boolean;
             /** @description 不能派的原因 */
             blockers: {
@@ -2493,6 +2810,21 @@ export interface components {
                 needsConfirmation: boolean;
             };
             trays: components["schemas"]["Tray"][];
+            /** @description 热端挂架和工具头；只有带热端挂架的机型有，其他为空数组 */
+            hotends: components["schemas"]["HotendSlot"][];
+            /** @description 当前映射设置，供人工改映射后在前端重新校验；以受理时服务端校验为准 */
+            mappingRules: {
+                /** @enum {string} */
+                materialMismatch: "BLOCK" | "WARN";
+                /** @enum {string} */
+                subTypeMismatch: "BLOCK" | "WARN" | "IGNORE";
+                /** @description 色差不超过它算一致（ΔE2000） */
+                sameColourDeltaE: number;
+                /** @description 色差不超过它算相近（ΔE2000） */
+                similarColourDeltaE: number;
+                /** @description 有警告时可选的原因 */
+                mismatchReasons: string[];
+            };
             proposal: {
                 entry: components["schemas"]["MappingEntry"];
                 checks: components["schemas"]["MappingCheck"][];
@@ -2505,6 +2837,20 @@ export interface components {
             };
             /** @description 派这一单会越过的排队中订单 */
             bypasses: string[];
+        };
+        HotendSlot: {
+            /** @description 挂架位号（如 1–6）或工具头（如 L、R） */
+            label: string;
+            /** @enum {string} */
+            place: "RACK" | "TOOLHEAD";
+            /** @description 能装到哪个挤出机 */
+            extruder: number;
+            /** @description 空位为 null */
+            hotend: {
+                diameterMm: number;
+                /** @enum {string} */
+                flow: "STANDARD" | "HIGH";
+            } | null;
         };
         ActiveError: {
             errorId: string;
@@ -2523,6 +2869,38 @@ export interface components {
             }[];
             /** Format: date-time */
             raisedAt: string;
+        };
+        /** @description 设定值类控制的当前值，取打印机最近一次上报；不支持或没报过的为 null */
+        ControlState: {
+            /** @description 腔体灯是否开着 */
+            light: boolean | null;
+            /**
+             * @description 打印速度档位
+             * @enum {string|null}
+             */
+            speed: "SILENT" | "STANDARD" | "SPORT" | "LUDICROUS" | null;
+            /** @description 风扇转速，百分比 */
+            fans: {
+                /** @description 部件冷却风扇 */
+                part: number | null;
+                /** @description 辅助风扇 */
+                aux: number | null;
+                /** @description 机箱风扇 */
+                chamber: number | null;
+            };
+        };
+        AmsUnit: {
+            /** @description AMS 编号，和料位的 unit 一致 */
+            unit: number;
+            /** @description 单元型号，如 AMS、AMS_2_PRO、AMS_HT、AMS_LITE；原样透传 */
+            kind: string;
+            humidityPercent: number | null;
+            temperatureC: number | null;
+            /** @description 正在烘干时存在 */
+            drying: {
+                targetC: number;
+                remainingSeconds: number | null;
+            } | null;
         };
         ControlSpec: {
             action: string;
@@ -2548,32 +2926,39 @@ export interface components {
             pauseReason?: components["schemas"]["PauseReason"] | null;
             /** @description 异常原因；空 = 不在异常 */
             reasons?: components["schemas"]["AttentionReason"][];
-            /** @description 工作（外部任务） */
-            externalRunning?: boolean;
+            /** @description 维护标记，独立于状态与异常原因；null = 未设置 */
+            maintenance: {
+                /** Format: date-time */
+                since: string;
+                by?: components["schemas"]["Person"] | null;
+                reason?: string;
+            } | null;
             starred: boolean;
             openToApplicants: boolean;
+            /** @description 当前任务；CLEARING_REQUIRED 时为待清板任务 */
             job?: {
-                /** Format: uuid */
+                /**
+                 * Format: uuid
+                 * @description 停止、清板时用作 expectedJobId
+                 */
+                jobId: string;
+                source: components["schemas"]["JobSource"];
+                /** @description 运行标识，停止时用作 expectedRunIdentity；尚未观察到运行时为 null */
+                runIdentity?: string | null;
+                /**
+                 * Format: uuid
+                 * @description 未关联订单时为 null
+                 */
                 orderId: string | null;
                 orderNumber: number | null;
                 owner: components["schemas"]["Person"] | null;
-                /** @description x-requires: overview:filename:view（访客看「访客可看打印中的文件名」设置）。本系统派的任务 = 申请者上传时的原文件名，不是打印机上的 pr-<jobRef 后 12 位> 文件名；external 为 true 时是打印机上报的文件名，只给 order:view:any */
+                /** @description x-requires: overview:filename:view（访客按「访客可看打印中的文件名」设置）。已关联订单：申请者上传时的原文件名，不是打印机上的 pr-<jobRef 后 12 位> 文件名。未关联订单（含 EXTERNAL）：仅 order:view:any 可见 */
                 fileName?: string;
-                external: boolean;
                 percent: number | null;
                 remainingSeconds: number | null;
                 layer?: number | null;
                 totalLayers?: number | null;
-                /**
-                 * Format: uuid
-                 * @description 本系统派的任务的 ID，停止时作为 expectedJobId 带回；外部任务为 null
-                 */
-                jobId?: string | null;
-                /**
-                 * @description 任务阶段，按打印机上报推进；外部任务为 null
-                 * @enum {string|null}
-                 */
-                phase?: "TRANSFERRING" | "PREPARING" | "PRINTING" | "PAUSED" | null;
+                phase: components["schemas"]["JobPhase"];
                 /**
                  * @description 暂停前所在的阶段，只在 phase 为 PAUSED 时有值
                  * @enum {string|null}
@@ -2581,6 +2966,7 @@ export interface components {
                 pausedFrom?: "PREPARING" | "PRINTING" | null;
                 /** @description 打印机上报的准备子阶段（如加热、调平），原样透传 */
                 substage?: string | null;
+                outcome: components["schemas"]["JobOutcome"] | null;
             } | null;
             temps?: {
                 [key: string]: {
@@ -2597,6 +2983,15 @@ export interface components {
             };
             /** @description 能不能点开详情 */
             openable: boolean;
+            nozzles: components["schemas"]["Nozzle"][];
+            trays: components["schemas"]["Tray"][];
+            /** @description 打印机当前报告的待处理报错，原样透传 */
+            activeErrors: components["schemas"]["ActiveError"][];
+            /**
+             * Format: date-time
+             * @description 最近一次收到打印机报告的时间；离线时显示，也用于判断报告新鲜度
+             */
+            lastReportAt: string | null;
         };
         PrinterCard: components["schemas"]["PrinterCardFields"];
         PrinterDetail: components["schemas"]["PrinterCardFields"] & {
@@ -2617,8 +3012,15 @@ export interface components {
              */
             disabledAt?: string | null;
             modelId?: string | null;
-            nozzles: components["schemas"]["Nozzle"][];
-            trays: components["schemas"]["Tray"][];
+            /** @description 打印机上报的固件版本；没报过时为 null */
+            firmware: string | null;
+            /** @description 工作人员写的备注 */
+            note: string | null;
+            /**
+             * Format: date-time
+             * @description 添加时间
+             */
+            createdAt: string;
             bedType?: string | null;
             storage: {
                 /** @enum {string} */
@@ -2634,35 +3036,27 @@ export interface components {
                 since: string;
                 /** Format: uuid */
                 jobId: string | null;
-                /** @description 维护原因等 */
+                /** @description 解除时填写的原因 */
                 note: string | null;
             }[];
-            activeErrors: components["schemas"]["ActiveError"][];
             controls: components["schemas"]["ControlSpec"][];
-            maintenanceReason?: string | null;
+            controlState: components["schemas"]["ControlState"];
+            /** @description 接着的 AMS 单元；外挂料不在其中 */
+            amsUnits: components["schemas"]["AmsUnit"][];
             /**
              * Format: date-time
              * @description 访问码最近一次交给 daemon 并确认的时间；访问码本身面板不存、永远不返回
              */
             accessCodeSetAt: string | null;
-            /** @description 手动接管中 */
-            takenOver: {
-                /** Format: date-time */
-                at: string;
-                by: components["schemas"]["Person"] | null;
-                reason: string;
-            } | null;
-            /** Format: uuid */
-            currentDispatchId?: string | null;
             version: number;
-            /** Format: date-time */
-            lastReportAt?: string | null;
         };
         DiscoveredPrinter: {
             brand: string;
             serial: string;
             host: string;
             modelId: string | null;
+            modelName?: string | null;
+            /** @description 打印机广播的名字 */
             name: string | null;
             /** Format: date-time */
             lastSeenAt: string;
@@ -2670,15 +3064,149 @@ export interface components {
             claimedBy: {
                 /** Format: uuid */
                 daemonId: string;
+                daemonName: string;
                 /** Format: uuid */
                 printerId: string;
+                printerName: string;
             } | null;
             /** @description 原守护进程已删除的打印机；用 createPrinter 重新绑定，只需重填访问码，保留 ID 和记录 */
             rebind: {
                 /** Format: uuid */
                 printerId: string;
                 name: string;
+                /** @description 原守护进程的名字 */
+                daemonName: string;
+                note: string | null;
             } | null;
+        };
+        /** @description 任务：一次单盘执行，所有 source 共用。受理打印请求或观察到外部运行时建立；包含本次文件传输；重打建立新任务。未知的订单、版本、文件、操作者、物理时间为 null */
+        Job: {
+            /** Format: uuid */
+            id: string;
+            source: components["schemas"]["JobSource"];
+            printer: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            };
+            /** @description 运行标识；尚未观察到运行时为 null */
+            runIdentity?: string | null;
+            /** @description 关联订单；未关联时为 null */
+            order: {
+                /** Format: uuid */
+                id: string;
+                number: number;
+                owner: components["schemas"]["Person"];
+                versionN: number;
+            } | null;
+            /** @description 关联订单的第 N 次执行；未关联时为 null */
+            attempt: number | null;
+            /** @description 已关联订单：申请者原文件名。未关联订单：仅 printer:operate 可见。未知时为 null */
+            fileName: string | null;
+            plateIndex: number | null;
+            phase: components["schemas"]["JobPhase"];
+            /** @enum {string|null} */
+            pausedFrom: "PREPARING" | "PRINTING" | null;
+            pauseReason: components["schemas"]["PauseReason"] | null;
+            outcome: components["schemas"]["JobOutcome"] | null;
+            /** @description 固件或技术失败原因原文、停止原因；不含人工判定 */
+            failReason: string | null;
+            /**
+             * Format: date-time
+             * @description 任务建立时间（面板受理，或首次观察到外部运行）
+             */
+            observedAt: string;
+            /**
+             * Format: date-time
+             * @description 面板受理时间；EXTERNAL 为 null
+             */
+            dispatchedAt: string | null;
+            dispatchedBy?: components["schemas"]["Person"] | null;
+            /**
+             * Format: date-time
+             * @description 固件确认的开打时间；未知为 null
+             */
+            startedAt: string | null;
+            /**
+             * Format: date-time
+             * @description 固件确认的结束时间；未知为 null（含经收束的未知任务）
+             */
+            endedAt: string | null;
+            /** @description 打印机最近一次上报的本任务进度；固件确认结束后保留结束前最后一次。未收到进度时为 null。不表示任务仍在运行 */
+            lastProgress: {
+                percent: number;
+                layer: number | null;
+                totalLayers: number | null;
+                /** Format: date-time */
+                reportedAt: string;
+            } | null;
+            /** @description 收束记录。技术结束或确认运行不会继续时存在；不表示打印成功或失败 */
+            closure?: {
+                /** Format: date-time */
+                at: string;
+                /** @enum {string} */
+                reason: "TECHNICAL_END" | "NO_LONGER_CURRENT";
+            } | null;
+            /** @description 事后关联记录；受理时已关联订单的任务为 null */
+            link?: {
+                /** Format: date-time */
+                at: string;
+                by: components["schemas"]["Person"] | null;
+                /**
+                 * @description VERIFIED：系统核对文件一致；OPERATOR_CONFIRMED：内容未知，经操作员确认
+                 * @enum {string}
+                 */
+                basis: "VERIFIED" | "OPERATOR_CONFIRMED";
+            } | null;
+            /** @description 本次输入的零件清单；未知为 null */
+            parts: components["schemas"]["Part"][] | null;
+            /** @description 固件确认已跳过的零件。未知为 null；已知且无跳过为空数组。与任务结果无关 */
+            skippedParts: number[] | null;
+            endPhoto: {
+                /** Format: date-time */
+                capturedAt: string;
+                /**
+                 * Format: uri
+                 * @description 短期签名链接
+                 */
+                url: string;
+            } | null;
+        };
+        /** @description 外部服务测试结果 */
+        TestResult: {
+            ok: boolean;
+            /** @description 失败时的原因 */
+            detail: string | null;
+        };
+        /** @description 本机备份库中的一份快照 */
+        Backup: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "MANUAL" | "SCHEDULED" | "PRE_MIGRATION";
+            /** @enum {string} */
+            status: "RUNNING" | "SUCCEEDED" | "FAILED";
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            finishedAt: string | null;
+            /**
+             * Format: date-time
+             * @description 数据库快照时刻；恢复后数据截至此刻
+             */
+            snapshotAt: string | null;
+            /** @description 本次写入备份库的新增大小（数据库快照、配置与库中原先没有的对象）；未完成时为 null */
+            addedBytes: number | null;
+            /** @description 读取失败或哈希不符的对象数；未失败或非对象原因失败时为 null */
+            failedObjects: number | null;
+            /**
+             * @description 失败原因分类；storage_full 备份目录写不进去，objects_unreadable 有对象缺失、读取失败或哈希不符
+             * @enum {string|null}
+             */
+            errorCode: "storage_full" | "objects_unreadable" | "internal" | null;
+            /** @description 失败时的完整原因，只给管理员 */
+            error: string | null;
+            createdBy: components["schemas"]["Person"] | null;
         };
         PickupCode: {
             /** @description 只在签发时返回一次 */
@@ -2698,14 +3226,65 @@ export interface components {
             printers: components["schemas"]["PrinterCard"][];
             queue: {
                 waiting: number;
+                /** @description 新提交订单的预计等待区间；关闭「向用户显示预计等待时间」或资料不足无法估计时为 null */
+                wait: {
+                    minSeconds: number;
+                    maxSeconds: number;
+                } | null;
                 /** @description x-requires: order:review */
                 pendingReview?: number;
+                /**
+                 * Format: date-time
+                 * @description x-requires: order:review。等得最久的一单进入待审核的时间；没有待审核时为 null
+                 */
+                pendingReviewSince?: string | null;
+                /** @description x-requires: order:review。待审核里属于修改文件的单数 */
+                pendingRevisions?: number;
                 /**
                  * Format: date-time
                  * @description x-requires: settings:manage。数据恢复到的时间，有值时管理员看到横幅"数据已恢复到 <时间>，之后提交的订单需要申请者重新提交"
                  */
                 restoredTo?: string | null;
             };
+        };
+        /** @description 耗材型号：品牌、材料、子类型、喷嘴温度范围和色卡。颜色是目录行和料位各自的属性，色卡只给颜色起名 */
+        FilamentType: {
+            /** Format: uuid */
+            id: string;
+            /** @description 品牌，如 Bambu；null = 通用 */
+            brand: string | null;
+            material: string;
+            subType: string | null;
+            /** @description 喷嘴温度下限，℃；未知为 null */
+            nozzleTempMin: number | null;
+            /** @description 喷嘴温度上限，℃；未知为 null */
+            nozzleTempMax: number | null;
+            /** @description 支撑专用耗材。派单映射不检查（用哪卷料由切片决定） */
+            support: boolean;
+            /** @description 支撑耗材适配的主体材料，如 [PLA, PETG]；非支撑耗材为空。派单映射不检查 */
+            pairsWith: string[];
+            /** @description 色卡：这个系列出的颜色；通用型号一般为空 */
+            colours: components["schemas"]["FilamentColour"][];
+            /**
+             * @description 手动添加 / 打印机换料时自动加入 / 随版本内置。内置型号的色卡随版本更新，不能手动改
+             * @enum {string}
+             */
+            origin: "MANUAL" | "PRINTER" | "BUILTIN";
+            version: number;
+        };
+        FilamentColour: {
+            /** @description 主色，多色为第一个颜色；按它匹配颜色值 */
+            colour: string;
+            /** @description 全部颜色，单色就一个；渐变、多拼色按顺序 */
+            colours: string[];
+            pattern: components["schemas"]["ColourPattern"];
+            transparency: components["schemas"]["Transparency"];
+            /** @description 按语言的色名，如 {"zh-CN": "湖蓝", "en": "Lake Blue"}；当前语言没有时取任一 */
+            names: {
+                [key: string]: string;
+            };
+            /** @description 厂商色号，与打印机上报的料位色号同格式（如拓竹「A01-K1」） */
+            code: string | null;
         };
         CatalogRow: {
             /** Format: uuid */
@@ -2716,9 +3295,10 @@ export interface components {
              */
             origin: "MANUAL" | "PRINTER";
             modelIds: string[];
-            material: string;
-            subType: string | null;
+            type: components["schemas"]["FilamentType"];
+            /** @description #RRGGBB */
             colour: string;
+            /** @description 色名，只用于显示；没填时按型号色卡取（当前语言） */
             colourName: string | null;
             /** @description 已装上 / 需要换料。按开放给选手的打印机当前料位现算，只用于显示 */
             loaded: boolean;
@@ -2745,6 +3325,22 @@ export interface components {
             /** @description 自选板打开时为各机型板型的并集；提交页按选中各盘的机型取交集 */
             bedTypes: string[] | null;
         };
+        PrinterModel: {
+            /** @description 适配器报的机型 ID */
+            id: string;
+            name: string;
+            brand: string;
+            /** @description 这个机型的打印机台数，含停用的 */
+            printers: number;
+            /** @description 这些打印机装着的喷嘴口径，去重升序 */
+            nozzleDiameters: number[];
+            /** @description 适配器声明这个机型能装的板型，取切片里的板型名 */
+            bedTypeOptions: string[];
+            /** @description 本场能用的板型，是 bedTypeOptions 的子集 */
+            bedTypes: string[];
+            note: string | null;
+            version: number;
+        };
         /** @description 内置工作量证明。浏览器在 0 到 maxNumber 之间找出让 SHA-256(salt + 数) 等于 challenge 的数，答案连同签名原样带回 */
         PowChallenge: {
             /** @enum {string} */
@@ -2768,13 +3364,17 @@ export interface components {
         };
         TodoItem: {
             /** @enum {string} */
-            kind: "STORE" | "ATTENTION" | "PAUSED_TOO_LONG" | "START_UNCONFIRMED" | "UNCLAIMED" | "CLEAR_BED" | "LOW_FILAMENT";
+            kind: "STORE" | "ATTENTION" | "PAUSED_TOO_LONG" | "START_UNCONFIRMED" | "UNKNOWN_OUTCOME" | "UNCLAIMED" | "CLEAR_BED" | "LOW_FILAMENT";
             /** Format: date-time */
             since: string;
             /** Format: uuid */
             orderId: string | null;
+            /** @description 订单号，界面上显示成 #0027；与订单无关时为 null */
+            orderNumber: number | null;
             /** Format: uuid */
             printerId: string | null;
+            /** @description 与打印机无关时为 null */
+            printerName: string | null;
             data: {
                 [key: string]: unknown;
             };
@@ -2805,6 +3405,11 @@ export interface components {
             oidc: {
                 id: string;
                 displayName: string;
+                /**
+                 * Format: uri
+                 * @description 提供方图标；未设置时为 null
+                 */
+                iconUrl: string | null;
             }[];
             emailDomains: string[] | null;
             setupRequired: boolean;
@@ -2855,6 +3460,11 @@ export interface components {
             /** @description 最近一次主机状态，只在内存里，不存历史；不在线或还没报过为 null。只给管理员 */
             hostStats: null | components["schemas"]["DaemonHostStats"];
             needsUpgrade: boolean;
+            /** @description 最近一次连上时报的适配器；从没连上过为空 */
+            adapters: {
+                brand: string;
+                version: string;
+            }[];
             version: number;
         };
         /** @description daemon 所在主机的状态，拿不到的字段为 null；磁盘指 daemon 临时目录所在的盘 */
@@ -2941,6 +3551,13 @@ export interface components {
                     set: boolean;
                     /** @description 由同名环境变量提供，以环境变量为准，不能通过接口替换 */
                     fromEnv: boolean;
+                    /**
+                     * Format: date-time
+                     * @description 经接口最近一次替换的时间；未设置或 fromEnv = true 时为 null
+                     */
+                    updatedAt: string | null;
+                    /** @description 密钥末 4 位，用于辨认；未设置、fromEnv = true 或密钥短于 12 位时为 null */
+                    hint: string | null;
                 };
             };
             /** @description 只读信息，不能通过接口修改，如对象存储的提供商、Endpoint、Bucket，外部登录的回调地址 */
@@ -2954,10 +3571,22 @@ export interface components {
         };
         PublicSettings: {
             orgName: string;
+            /**
+             * Format: uri
+             * @description 站点图标；未设置时为 null，界面用默认图标
+             */
+            siteIconUrl: string | null;
             timezone: string;
             defaultLocale: string;
             overviewPublic: boolean;
             guestStream: boolean;
+            /** @description 上传大小上限，由部署配置提供。前端按此值在上传前拦截；服务端超限返回 413 payload_too_large，params.maxBytes 为对应上限 */
+            uploadLimits: {
+                /** @description .gcode.3mf 文件（uploadFile） */
+                modelFileBytes: number;
+                /** @description 图片（头像、入库照片、设置用图片） */
+                imageBytes: number;
+            };
         };
         AuditEntry: {
             id: number;
@@ -3034,6 +3663,11 @@ export interface components {
             providers: {
                 providerId: string;
                 displayName: string;
+                /**
+                 * Format: uri
+                 * @description 提供方图标；未设置时为 null
+                 */
+                iconUrl: string | null;
                 /** @description 管理员要求必须绑定；没绑的不能提交订单，绑了的不能解绑 */
                 required: boolean;
                 identity: {
@@ -3083,6 +3717,7 @@ export interface components {
     parameters: {
         OrderId: string;
         PrinterId: string;
+        JobId: string;
         VersionN: number;
         AnnouncementId: string;
         Limit: number;
@@ -3640,12 +4275,13 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: components["parameters"]["Limit"];
-                cursor?: components["parameters"]["Cursor"];
+                page?: number;
+                /** @description 逗号分隔的状态 */
                 status?: string;
                 ownerId?: string;
                 printerId?: string;
                 number?: number;
-                /** @description 搜文件名、申请者 */
+                /** @description 搜文件名、订单号、申请者 */
                 q?: string;
                 submittedFrom?: string;
                 submittedTo?: string;
@@ -3664,7 +4300,17 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["OrderSummary"][];
-                        nextCursor: string | null;
+                        /** @description 符合筛选的订单数 */
+                        total: number;
+                        counts: {
+                            PENDING_REVIEW: number;
+                            QUEUED: number;
+                            DISPATCHED: number;
+                            PRINTING: number;
+                            FAILED: number;
+                            PRINTED: number;
+                            READY: number;
+                        };
                     };
                 };
             };
@@ -4102,7 +4748,7 @@ export interface operations {
             content: {
                 "application/json": {
                     /** @enum {string} */
-                    expectedStatus: "FAILED";
+                    expectedStatus: "FAILED" | "PRINTED";
                     /** @description 备注 */
                     note?: string | null;
                 };
@@ -4183,7 +4829,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    reconcileOrder: {
+    resolveUnknownOrder: {
         parameters: {
             query?: never;
             header: {
@@ -4198,53 +4844,20 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /**
-                     * @description 已派单也能人工对账
-                     * @enum {string}
-                     */
+                    /** @enum {string} */
                     expectedStatus: "DISPATCHED" | "PRINTING";
-                    /** @enum {string} */
-                    outcome: "FAILED" | "PRINTED" | "NOT_STARTED";
-                    /** @description 原因，必填，写审计 */
-                    note: string;
-                };
-            };
-        };
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OrderDetail"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    printOrderOffline: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                orderId: components["parameters"]["OrderId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    expectedStatus: "QUEUED";
                     /**
                      * Format: uuid
-                     * @description 在哪台打印机上打的，只作记录，任何状态都能选
+                     * @description 结局未知的关联任务
                      */
-                    printerId?: string | null;
+                    expectedJobId: string;
+                    /** @enum {string} */
+                    action: "CONFIRM_PRINTED" | "REQUEUE";
+                    /**
+                     * @description 现场确认该任务的运行不会继续。打印机报告空闲时必须为 true
+                     * @default false
+                     */
+                    siteConfirmed?: boolean;
                     note?: string | null;
                 };
             };
@@ -4259,37 +4872,6 @@ export interface operations {
                     "application/json": components["schemas"]["OrderDetail"];
                 };
             };
-            default: components["responses"]["Problem"];
-        };
-    };
-    skipParts: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                orderId: components["parameters"]["OrderId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    expectedStatus: "PRINTING";
-                    /**
-                     * Format: uuid
-                     * @description 防止跳到重打后的新任务上；对不上 409 job_mismatch
-                     */
-                    expectedJobId: string;
-                    partIds: number[];
-                };
-            };
-        };
-        responses: {
-            202: components["responses"]["Accepted"];
             default: components["responses"]["Problem"];
         };
     };
@@ -4310,51 +4892,13 @@ export interface operations {
                 "multipart/form-data": {
                     /** @enum {string} */
                     expectedStatus: "PRINTED";
+                    /**
+                     * Format: uuid
+                     * @description 订单最近一个 ENDED 任务
+                     */
+                    expectedJobId: string;
                     /** @description 区-排-格，如 A-2-3 */
                     slot: string;
-                    /** @enum {string} */
-                    bedCleared: "true";
-                    photo: string;
-                };
-            };
-        };
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["OrderDetail"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    failOrderOnStore: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                orderId: components["parameters"]["OrderId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": {
-                    /** @enum {string} */
-                    expectedStatus: "PRINTED";
-                    reason: string;
-                    /**
-                     * @description 失败原因申请者是否可见
-                     * @default true
-                     * @enum {string}
-                     */
-                    reasonVisible?: "true" | "false";
                     /** @enum {string} */
                     bedCleared: "true";
                     photo: string;
@@ -4567,6 +5111,9 @@ export interface operations {
         parameters: {
             query?: {
                 orderId?: string;
+                fileId?: string;
+                /** @description 盘序号，与 fileId 同用 */
+                plate?: number;
             };
             header?: never;
             path: {
@@ -4612,6 +5159,48 @@ export interface operations {
                     bedType?: string | null;
                     /** @default false */
                     bedTypeMismatchConfirmed?: boolean;
+                    /**
+                     * @description 豁免维护标记
+                     * @default false
+                     */
+                    maintenanceConfirmed?: boolean;
+                    mapping: components["schemas"]["MappingEntry"][];
+                };
+            };
+        };
+        responses: {
+            202: components["responses"]["Accepted"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    printFile: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                printerId: components["parameters"]["PrinterId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    fileId: string;
+                    plate: number;
+                    /** @enum {string} */
+                    expectedState: "AVAILABLE";
+                    bedType?: string | null;
+                    /** @default false */
+                    bedTypeMismatchConfirmed?: boolean;
+                    /**
+                     * @description 豁免维护标记
+                     * @default false
+                     */
+                    maintenanceConfirmed?: boolean;
                     mapping: components["schemas"]["MappingEntry"][];
                 };
             };
@@ -4663,6 +5252,8 @@ export interface operations {
                     name: string;
                     /** @description 面板经 daemon 的已认证连接转交，不落库、不进日志 */
                     accessCode: string;
+                    /** @description 备注，给工作人员看；重新绑定时不传则保留原来的 */
+                    note?: string | null;
                 };
             };
         };
@@ -4749,6 +5340,8 @@ export interface operations {
                     /** @description 改 daemonId 时必填；面板只转交给 daemon，不落库 */
                     accessCode?: string;
                     disabled?: boolean;
+                    /** @description 备注，给工作人员看；null 或空串清空 */
+                    note?: string | null;
                 };
             };
         };
@@ -4833,6 +5426,38 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    setTrayFilament: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                printerId: components["parameters"]["PrinterId"];
+                /** @description AMS 编号；外挂料 = -1 */
+                unit: number;
+                slot: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description 耗材型号
+                     */
+                    typeId: string;
+                    colour: string;
+                };
+            };
+        };
+        responses: {
+            202: components["responses"]["Accepted"];
+            default: components["responses"]["Problem"];
+        };
+    };
     setPrinterStar: {
         parameters: {
             query?: never;
@@ -4865,7 +5490,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    enterMaintenance: {
+    setMaintenance: {
         parameters: {
             query?: never;
             header: {
@@ -4880,7 +5505,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    expectedState: components["schemas"]["PrinterState"];
                     reason: string;
                 };
             };
@@ -4898,7 +5522,7 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    exitMaintenance: {
+    clearMaintenance: {
         parameters: {
             query?: never;
             header: {
@@ -4910,80 +5534,7 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    expectedState: "ATTENTION";
-                };
-            };
-        };
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PrinterDetail"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    takeOverPrinter: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                printerId: components["parameters"]["PrinterId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    expectedState: components["schemas"]["PrinterState"];
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description 成功 */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PrinterDetail"];
-                };
-            };
-            default: components["responses"]["Problem"];
-        };
-    };
-    endTakeover: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
-                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
-            };
-            path: {
-                printerId: components["parameters"]["PrinterId"];
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    expectedState: "ATTENTION";
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description 成功 */
             200: {
@@ -5047,9 +5598,11 @@ export interface operations {
                     expectedState: components["schemas"]["PrinterState"];
                     /**
                      * Format: uuid
-                     * @description 用户看到的当前任务；锁行后和状态一起核对，对不上 409 job_mismatch。外部任务时不带
+                     * @description 目标任务
                      */
-                    expectedJobId?: string;
+                    expectedJobId: string;
+                    /** @description 目标运行（job.runIdentity）；任务尚无运行标识时为 null */
+                    expectedRunIdentity: string | null;
                     reason: string;
                     /** @default true */
                     reasonVisible?: boolean;
@@ -5081,6 +5634,13 @@ export interface operations {
                     action: string;
                     /** @default false */
                     onSiteConfirmed?: boolean;
+                    /**
+                     * Format: uuid
+                     * @description destructive 动作必填
+                     */
+                    expectedJobId?: string | null;
+                    /** @description destructive 动作且任务有运行标识时必填 */
+                    expectedRunIdentity?: string | null;
                 };
             };
         };
@@ -5199,16 +5759,6 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     expectedState: "ATTENTION";
-                    /**
-                     * Format: uuid
-                     * @description 用户看到的当前任务；对不上 409 job_mismatch
-                     */
-                    expectedJobId?: string | null;
-                    /**
-                     * @description 当前任务的结果标记
-                     * @enum {string|null}
-                     */
-                    outcome?: "FAILED" | "PRINTED" | "NOT_STARTED" | null;
                     /** @description 必填，写进审计 */
                     reason: string;
                 };
@@ -5250,12 +5800,22 @@ export interface operations {
                         items: {
                             /** Format: uuid */
                             id: string;
-                            /** @enum {string} */
-                            kind: "PAUSED" | "RESUMED" | "ERROR" | "HMS" | "CONNECTION_DOWN" | "CONNECTION_UP" | "REFILL";
+                            /**
+                             * @description data 按种类带：
+                             *     JOB_STARTED、JOB_ENDED：fileName、orderNumber（无订单为 null）；JOB_ENDED 另带 outcome（FINISHED、FAILED，未知为 null）。
+                             *     PAUSED：reason（USER、ERROR、RUNOUT）；ERROR、HMS、ERROR_CLEARED：vendorCode、message。
+                             *     CONNECTION_UP：downSeconds（断开了多久）；REFILL：tray（料位标签）。
+                             *     SETTING_CHANGED：setting（如 nozzle1、bed、speed、light、fan.part）、from、to。
+                             *     MAINTENANCE_SET：reason；ATTENTION_RELEASED：reason（解除时填写的原因）。
+                             * @enum {string}
+                             */
+                            kind: "JOB_STARTED" | "JOB_ENDED" | "PAUSED" | "RESUMED" | "ERROR" | "HMS" | "ERROR_CLEARED" | "CONNECTION_DOWN" | "CONNECTION_UP" | "REFILL" | "SETTING_CHANGED" | "BED_CLEARED" | "MAINTENANCE_SET" | "MAINTENANCE_CLEARED" | "ATTENTION_RELEASED";
                             /** Format: date-time */
                             at: string;
                             /** Format: uuid */
                             jobId: string | null;
+                            /** @description 谁做的；设备上报和系统动作为 null */
+                            actor: components["schemas"]["Person"] | null;
                             data: Record<string, never>;
                         }[];
                         nextCursor: string | null;
@@ -5282,6 +5842,8 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     expectedState: "CLEARING_REQUIRED";
+                    /** Format: uuid */
+                    expectedJobId: string | null;
                 };
             };
         };
@@ -5407,35 +5969,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        items: {
-                            /** Format: uuid */
-                            jobId: string;
-                            /** @description 这个订单的第 N 次 */
-                            attempt: number;
-                            /** Format: uuid */
-                            orderId: string;
-                            orderNumber: number;
-                            owner: components["schemas"]["Person"] | null;
-                            /** @enum {string} */
-                            phase: "TRANSFERRING" | "PREPARING" | "PRINTING" | "PAUSED" | "ENDED";
-                            /** @enum {string|null} */
-                            outcome: "SEND_FAILED" | "START_FAILED" | "STOPPED_BEFORE_START" | "FAILED" | "FINISHED" | null;
-                            /** Format: date-time */
-                            dispatchedAt: string;
-                            /** Format: date-time */
-                            startedAt: string | null;
-                            /** Format: date-time */
-                            endedAt: string | null;
-                            endPhoto: {
-                                /** Format: date-time */
-                                capturedAt: string;
-                                /**
-                                 * Format: uri
-                                 * @description 短期签名链接
-                                 */
-                                url: string;
-                            } | null;
-                        }[];
+                        items: components["schemas"]["Job"][];
                         nextCursor: string | null;
                     };
                 };
@@ -5524,6 +6058,130 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    getJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    linkJobOrder: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                jobId: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    orderId: string;
+                    /** @enum {string} */
+                    expectedOrderStatus: "QUEUED";
+                    /**
+                     * @description 确认任务内容与订单当前通过版本一致；系统无法核对时必须为 true
+                     * @default false
+                     */
+                    confirmMatch?: boolean;
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    skipJobParts: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                jobId: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description 目标运行 */
+                    expectedRunIdentity: string;
+                    partIds: number[];
+                };
+            };
+        };
+        responses: {
+            202: components["responses"]["Accepted"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    closeUnknownJob: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                jobId: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default false */
+                    siteConfirmed?: boolean;
+                    note?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
             };
             default: components["responses"]["Problem"];
         };
@@ -5735,9 +6393,13 @@ export interface operations {
             content: {
                 "application/json": {
                     modelIds: string[];
-                    material: string;
-                    subType?: string | null;
+                    /**
+                     * Format: uuid
+                     * @description 耗材型号
+                     */
+                    typeId: string;
                     colour: string;
+                    /** @description 色名，只用于显示；不填按型号色卡取 */
                     colourName?: string | null;
                     note?: string | null;
                     sort?: number;
@@ -5752,6 +6414,180 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogRow"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    listFilamentTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilamentType"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createFilamentType: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description 品牌，如 Bambu；null = 通用 */
+                    brand: string | null;
+                    /** @description 如 PLA、PETG */
+                    material: string;
+                    /** @description 如 Basic、Matte、Metal、HF */
+                    subType: string | null;
+                    /** @description 喷嘴温度下限，℃ */
+                    nozzleTempMin?: number | null;
+                    /** @description 喷嘴温度上限，℃；不小于下限 */
+                    nozzleTempMax?: number | null;
+                    /** @description 支撑专用耗材 */
+                    support?: boolean;
+                    /** @description 支撑耗材适配的主体材料；非支撑耗材为空 */
+                    pairsWith?: string[];
+                    /** @description 整张色卡，颜色值不重复 */
+                    colours?: components["schemas"]["FilamentColour"][];
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilamentType"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    importFilamentColours: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        typesCreated: number;
+                        coloursAdded: number;
+                        coloursUpdated: number;
+                        /** @description 属于内置型号而跳过的颜色数 */
+                        skippedBuiltin: number;
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    deleteFilamentType: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                typeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            204: components["responses"]["NoContent"];
+            default: components["responses"]["Problem"];
+        };
+    };
+    updateFilamentType: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                typeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    version: number;
+                    /** @description 品牌，如 Bambu；null = 通用 */
+                    brand?: string | null;
+                    /** @description 如 PLA、PETG */
+                    material?: string;
+                    /** @description 如 Basic、Matte、Metal、HF */
+                    subType?: string | null;
+                    /** @description 喷嘴温度下限，℃ */
+                    nozzleTempMin?: number | null;
+                    /** @description 喷嘴温度上限，℃；不小于下限 */
+                    nozzleTempMax?: number | null;
+                    /** @description 支撑专用耗材 */
+                    support?: boolean;
+                    /** @description 支撑耗材适配的主体材料；非支撑耗材为空 */
+                    pairsWith?: string[];
+                    /** @description 整张色卡，颜色值不重复 */
+                    colours?: components["schemas"]["FilamentColour"][];
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FilamentType"];
                 };
             };
             default: components["responses"]["Problem"];
@@ -5798,8 +6634,8 @@ export interface operations {
                 "application/json": {
                     version: number;
                     modelIds?: string[];
-                    material?: string;
-                    subType?: string | null;
+                    /** Format: uuid */
+                    typeId?: string;
                     colour?: string;
                     colourName?: string | null;
                     hidden?: boolean;
@@ -5821,7 +6657,28 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
-    setModelBedTypes: {
+    listPrinterModels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterModel"][];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    updatePrinterModel: {
         parameters: {
             query?: never;
             header: {
@@ -5836,12 +6693,23 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    bedTypes: string[];
+                    version: number;
+                    bedTypes?: string[];
+                    /** @description null 或空串清空 */
+                    note?: string | null;
                 };
             };
         };
         responses: {
-            204: components["responses"]["NoContent"];
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrinterModel"];
+                };
+            };
             default: components["responses"]["Problem"];
         };
     };
@@ -6329,10 +7197,85 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/json": components["schemas"]["TestResult"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    testNotificationEvent: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                event: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description 该事件的模板内容，键同 notifications 分区中的事件模板 */
+                    template?: {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description 逐渠道投递结果 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
                     "application/json": {
+                        /** @description 通知渠道标识 */
+                        channel: string;
                         ok: boolean;
-                        /** @description 失败时的完整原因 */
+                        /** @description 失败时的原因 */
                         detail: string | null;
+                    }[];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    uploadSettingsImage: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 已上传 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        imageId: string;
+                        /**
+                         * Format: uri
+                         * @description 预览链接
+                         */
+                        url: string;
                     };
                 };
             };
@@ -6449,7 +7392,34 @@ export interface operations {
             };
         };
     };
-    archivePeriod: {
+    listBackups: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Backup"][];
+                        nextCursor: string | null;
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    createBackup: {
         parameters: {
             query?: never;
             header: {
@@ -6459,30 +7429,38 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    confirm: "true";
-                    export: boolean;
-                };
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description 成功 */
-            201: {
+            /** @description 已开始；状态见 listBackups */
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        archiveId: string;
-                        cancelled: number;
-                        disposed: number;
-                        /** Format: uri */
-                        exportUrl: string | null;
-                    };
+                    "application/json": components["schemas"]["Backup"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    downloadBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                backupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 快照导出文件（ZIP，不加密） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
                 };
             };
             default: components["responses"]["Problem"];

@@ -43,15 +43,18 @@
       "properties": {
         "jobRef": {
           "$ref": "common.schema.json#/$defs/Uuid",
-          "description": "系统任务的打印任务 ID；外部任务没有"
+          "description": "任务 ID。PANEL：受理时的 ID；EXTERNAL：daemon 首次观察到时生成并持久化"
         },
-        "external": {
-          "type": "boolean",
-          "description": "true = 不是系统下发的任务"
+        "runIdentity": {
+          "$ref": "common.schema.json#/$defs/RunIdentity",
+          "description": "尚未观察到设备运行时省略。用于停止命令的目标核对"
+        },
+        "source": {
+          "$ref": "common.schema.json#/$defs/JobSource"
         },
         "name": {
           "type": "string",
-          "description": "打印机上的任务名或文件名"
+          "description": "打印机上的任务名或文件名；仅用于显示，不作为运行判定依据"
         },
         "percent": {
           "type": "integer",
@@ -75,12 +78,13 @@
           "items": {
             "type": "integer"
           },
-          "description": "打印机上报的已跳过零件"
+          "description": "固件确认已跳过的零件；未知时省略，不以空列表代替"
         }
       },
       "description": "打印机正在跑或刚结束的任务，没有为 null。",
       "required": [
-        "external"
+        "jobRef",
+        "source"
       ]
     },
     "pendingStarts": {
@@ -107,7 +111,7 @@
           "stage"
         ]
       },
-      "description": "daemon 手里还没发出开打指令的任务；已经停下、不会再开打的不列。对账靠它认出任务还在进行。"
+      "description": "daemon 已受理、尚未发送开打指令的任务（处于本次执行的文件传输中）。已持久化为不再开打的不列。用于对账识别进行中的任务。"
     },
     "temps": {
       "type": "object",
@@ -151,6 +155,42 @@
         ]
       }
     },
+    "hotends": {
+      "type": "array",
+      "description": "热端挂架和工具头上的热端；只有带热端挂架的机型上报，其他机型省略",
+      "items": {
+        "title": "SnapshotHotend",
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "挂架位号（如 1–6）或工具头（如 L、R）"
+          },
+          "place": {
+            "type": "string",
+            "enum": ["RACK", "TOOLHEAD"]
+          },
+          "extruder": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "能装到哪个挤出机"
+          },
+          "diameterMm": {
+            "type": "number",
+            "description": "空位省略"
+          },
+          "flow": {
+            "type": "string",
+            "enum": ["STANDARD", "HIGH"]
+          }
+        },
+        "required": [
+          "label",
+          "place",
+          "extruder"
+        ]
+      }
+    },
     "trays": {
       "type": "array",
       "items": {
@@ -167,6 +207,10 @@
           "label": {
             "type": "string"
           },
+          "brand": {
+            "type": "string",
+            "description": "耗材品牌，读得到才填（如拓竹 RFID 卷为 Bambu）"
+          },
           "material": {
             "type": "string"
           },
@@ -175,7 +219,28 @@
           },
           "colour": {
             "type": "string",
-            "description": "#RRGGBB"
+            "description": "#RRGGBB，多色料卷为第一个颜色"
+          },
+          "colours": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "多色料卷的全部颜色（#RRGGBB，按顺序）；单色省略"
+          },
+          "pattern": {
+            "type": "string",
+            "enum": ["SOLID", "GRADIENT", "MULTI"],
+            "description": "单色 / 渐变 / 多拼色；读不到省略"
+          },
+          "transparency": {
+            "type": "string",
+            "enum": ["NONE", "TRANSLUCENT", "TRANSPARENT"],
+            "description": "不透明 / 半透明 / 完全透明；读不到省略"
+          },
+          "colourCode": {
+            "type": "string",
+            "description": "厂商色号，原样转发（如拓竹 tray_id_name「A01-K1」）；读不到省略。面板按型号色卡取色名"
           },
           "rfidUid": {
             "type": "string",
@@ -245,8 +310,55 @@
       "description": "给人看的机型名"
     },
     "controls": {
+      "title": "ControlState",
       "type": "object",
-      "description": "设定值类控制的当前值，如灯、速度档"
+      "description": "设定值类控制的当前值，取打印机最近一次上报；不支持或没报过的项省略",
+      "properties": {
+        "light": {
+          "type": "boolean",
+          "description": "腔体灯是否开着"
+        },
+        "speed": {
+          "type": "string",
+          "enum": ["SILENT", "STANDARD", "SPORT", "LUDICROUS"],
+          "description": "打印速度档位"
+        },
+        "fans": {
+          "title": "FanSpeeds",
+          "type": "object",
+          "description": "风扇转速，百分比",
+          "properties": {
+            "part": { "type": "integer", "minimum": 0, "maximum": 100, "description": "部件冷却风扇" },
+            "aux": { "type": "integer", "minimum": 0, "maximum": 100, "description": "辅助风扇" },
+            "chamber": { "type": "integer", "minimum": 0, "maximum": 100, "description": "机箱风扇" }
+          }
+        }
+      }
+    },
+    "amsUnits": {
+      "type": "array",
+      "description": "接着的 AMS 单元；外挂料不在其中",
+      "items": {
+        "title": "AmsUnit",
+        "type": "object",
+        "properties": {
+          "unit": { "type": "integer", "minimum": 0, "description": "AMS 编号，和料位的 unit 一致" },
+          "kind": { "type": "string", "description": "单元型号，如 AMS、AMS_2_PRO、AMS_HT、AMS_LITE；原样透传" },
+          "humidityPercent": { "type": "integer", "minimum": 0, "maximum": 100, "description": "相对湿度；不支持时省略" },
+          "temperatureC": { "type": "number", "description": "单元内温度；不支持时省略" },
+          "drying": {
+            "title": "AmsDrying",
+            "type": "object",
+            "description": "正在烘干时存在",
+            "properties": {
+              "targetC": { "type": "number" },
+              "remainingSeconds": { "type": "integer", "minimum": 0 }
+            },
+            "required": ["targetC"]
+          }
+        },
+        "required": ["unit", "kind"]
+      }
     },
     "camera": {
       "title": "CameraCapabilities",
@@ -271,7 +383,7 @@
     "runSeq": {
       "type": "integer",
       "minimum": 0,
-      "description": "daemon 给这台打印机记的运行序号，落盘、只增不减：每看到打印机开始一次运行加一；有一段时间看不到打印机、证明不了它没跑过东西的也加一。只用于开打前检查和确认任务没开打。"
+      "description": "daemon 为该打印机维护的保守运行序号，持久化，单调递增：观察到一次新运行加一；失去观察期间无法证明未运行也加一。仅用于开打前检查（防止在可能未清板时开打）；不作为建立任务、判定旧任务失败或运行身份的依据。"
     }
   },
   "required": [

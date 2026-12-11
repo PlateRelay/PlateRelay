@@ -1,6 +1,6 @@
 # 2.3 · daemon 协议
 
-> 属于 [文档 2](README.md)。编号 `MSG-`。本文定义目标协议；`packages/shared/schema/daemon/v1/` 下的 JSON Schema、生成类型及实现尚未同步本轮普通任务、运行身份、命令送达、秘密消息隔离及未知结局订单人工处置等变更。本轮只修订设计，不表示现有 Schema 已支持这些字段和消息；后续应先按本文同步 Schema，再生成 TypeScript / Python 类型并实现。
+> 属于 [文档 2](README.md)。编号 `MSG-`。本文定义协议；`packages/shared/schema/daemon/v1/` 下的 JSON Schema 及生成类型已按本文同步（普通任务、运行身份、命令送达、恢复代次、秘密消息隔离）。daemon 与面板实现另行跟进。
 
 ## 1. 总体
 
@@ -255,9 +255,10 @@ daemon                                  面板
 | --- | --- | --- | --- | --- | --- |
 | `job.start` | `{ jobRef, expectedRunSeq, file: { fileId, sha256, sizeBytes }, plateIndex, bedType, mapping: [{ sliceSlot, extruder, unit, slot }], timelapse }` | 60 秒 | 控制 | 打印机进入准备中、开始打印或报开打前失败；传文件见 MSG-CMD-START | S-ORD-T08 |
 | `job.stop` | 已观察运行：`{ jobRef, expectedRunIdentity }`；尚未开打：`{ jobRef }` | 60 秒 | 控制 | 面板先核对用户所见任务及运行，daemon 发送前再次核对 `jobRef` 和 `expectedRunIdentity`；外部任务也必须携带预期运行身份，不再允许无目标的 `{ external: true }`。目标已变化或不能确认时拒绝。设备结束只看固件事件；传输中停止见 MSG-CMD-START | R-PRT-04、R-PRT-05 |
-| `job.skip_parts` | `{ jobRef, partIds }` | 60 秒 | 控制 | 发送不等于已跳过；仅固件确认后更新任务跳过列表 | F-SUB-07、R-JOB-06 |
+| `job.skip_parts` | `{ jobRef, expectedRunIdentity, partIds }` | 60 秒 | 控制 | daemon 发送前核对目标运行，不一致回 `rejected`（`job_mismatch`）；发送不等于已跳过；仅固件确认后更新任务跳过列表 | F-SUB-07、R-SKP-02、R-JOB-06 |
 | `error.resolve` | `{ errorId, action, jobRef?, expectedRunIdentity? }` | 60 秒 | 控制；动作是“停止”时必须按 `job.stop` 携带和复核目标运行 | 报错消失或状态改变仍看固件，不等其物理完成才回发送结果 | R-PRT-14 |
 | `control` | `{ action, args }`，`action` 必须在静态命令清单（IF-ADP-02）；若动作是停止，必须改走带目标运行的 `job.stop` | 30 秒 | 按动作的 `category`：`light` `temperature` `fan` `speed` 是设定值，其余（`pause` `resume` `filament` `dry` `motion`）是控制 | 只追踪送达和一次发送，不等物理完成；设定值短暂保持用户目标值后显示真实上报（R-CMD-06） | R-PRT-15 |
+| `tray.set` | `{ unit, slot, filament: { brand, material, subType, colour, nozzleTempMin, nozzleTempMax } }`，耗材描述与品牌无关 | 30 秒 | 设定值 | 驱动换成本品牌耗材编号后一次发送；RFID 料位、空料位、在跑任务正在用的料位回 `rejected`（`not_allowed_in_state`）（IF-ADP-05、IF-ADP-09） | R-DSP-14 |
 | `refresh` | `{}` | 10 秒 | 只读 | — | R-PRT-12（拓竹 = 一次 `pushall`，只读） |
 | `storage.list` | `{}` | 10 秒 | 只读 | — | R-PRT-22、F-PRT-11。回 `done`，`data = { media: [{ medium, present, freeBytes, totalBytes }], files: [{ medium, name, sizeBytes, modifiedAt, system }] }`；`system` 按 MSG-JOBREF-02 判断。只列，不删不下载 |
 | `camera.open` | H.264 机型：`{ srtUrl, rtspsUrl, publishToken, latencyMs, expiresAt }`；JPEG 帧机型：`{ framesUrl }` | 30 秒 | 只读 | — | MSG-MEDIA、R-CAM-06 |
@@ -327,7 +328,7 @@ daemon                                  面板
 - 必须先有设备当前可信、新鲜的状态报告，不能使用断线前缓存。仍可能发送开打的旧待执行请求及流水线必须全部取消或明确失效，并通过既有命令台账、不再开打标记及恢复规则持久确认不会再发；已实际发送或可能已发送的开打绝不重放，也不能改记为取消或未开打。若台账已确认没有旧待执行请求，无须为了处置订单再发一次停止。只看到送达超时或面板本地 `expiresAt` 已过不够，在有效期内已受理的流水线不会自行过期。确需取消尚未开打的请求时，沿用匹配 `jobRef` 的停止和技术终止流程，不另建人工任务结局命令。
 - 在上述条件下，只有两种情况可确认旧执行不再继续：固件明确报告当前是另一次可区分的运行；或设备当前真实报告空闲，且操作员或管理员确认现场旧执行不会继续。固件仍报告旧运行处于准备、打印或暂停时拒绝人工处置；需要停止该运行时沿用带预期运行身份的既有停止流程，不能把发送停止当成已经结束。当前身份看不清、状态不新鲜或仍有可能发送开打的旧请求未作废时继续待确认结果。只有旧快照、超时、同名文件、掉线或相似时间都不能释放。
 - 通过检查只证明旧执行现在不再继续，不证明过去打印成功或失败。旧跟踪记录可收束为 `ENDED`，记 `closed_at`、`closure_reason` 和 `closure_evidence`，未知的 `outcome`、实际 `started_at`、实际 `ended_at` 仍留空，已有可信字段不覆盖。这些字段只留存上述状态、现场确认和取消事实，不另建证据系统。
-- 对结局仍未知且处于已派单或打印中的关联订单，操作员或管理员可“确认已打印”转待入库（S-ORD-T24），或“重新排队”回原排序值（S-ORD-T25）；记录处理人、处理时间和选择，沿用既有备注及审计，不新增必填质量判断或原因。这是面板的订单业务动作，不发送 `job.finished`、`job.failed`，也不伪造固件取消或未开打结果。不得把旧 `reconcileOrder.outcome` 当成本动作的现有契约；新增动作仍待契约同步。
+- 对结局仍未知且处于已派单或打印中的关联订单，操作员或管理员可“确认已打印”转待入库（S-ORD-T24），或“重新排队”回原排序值（S-ORD-T25）；记录处理人、处理时间和选择，沿用既有备注及审计，不新增必填质量判断或原因。这是面板的订单业务动作，不发送 `job.finished`、`job.failed`，也不伪造固件取消或未开打结果。对应 HTTP 操作 `resolveUnknownOrder`；已删除的 `reconcileOrder.outcome` 不得复用。
 - 人工处置不自动停止当前不同运行、不自动确认清板，也不自动重发开打。只移除旧执行造成的待确认结果和占用；若另一运行仍在工作，保留其占用；否则仍须满足现有清板、异常与安全条件才能再派单。
 
 同一个文件或旧 `jobRef` 名称再次运行，只有明确证明是新一次运行才建立新的普通任务；不覆盖旧结果、不自动挂回原订单。无法区分重连观察和新运行时先待确认结果，不凭名称重复建任务。

@@ -21,7 +21,8 @@
 - 每个品牌一个目录：`platerelay_daemon/adapters/<brand>/`，接口和类型在 `platerelay_daemon/adapter_api/`。适配器跟 daemon 一起安装、一起定版本，v1 不用 entry point（Q251、DAE-ADP-01）。`adapters` 只能 import `adapter_api`，CI 用 import-linter 检查。
 - 品牌库的类型（比如 pybambu 的对象）不越过适配器边界（F-PRT-01）：适配器对外只用本节定义的类型。
 - 适配器只报“这台打印机现在是什么样”，不认识 `jobRef`；面板和外部来源的运行关联、`job.*` 事件、`runIdentity` 和 `beforeStart` 在 daemon 核心处理。来源不产生特殊任务类型；不知道的输入、操作者或物理时间留未知（R-JOB-01、Q515、DAE-ADP-02、DAE-ADP-03）。人工订单处置由面板按 R-PRT-31 执行，不增加适配器人工结果调用。
-- 适配器有"只读模式"：打开时拒绝一切会改变打印机状态的调用，抛 `ControlNotAllowed`。开发和调试默认打开（项目开发规则：除非用户在开发驱动时明确同意，否则不发控制命令）。
+- 适配器有"只读模式"：打开时拒绝一切会改变打印机状态的调用，抛 `ControlNotAllowed`。开关为 daemon 本机配置中每台打印机的 `readOnly`，默认 `false`，不由面板下发；本地开发和调试真机时设为 `true`（项目开发规则：除非用户在开发驱动时明确同意，否则不发控制命令）。
+- 版本：daemon 版本标识发布包；适配器接口版本（`adapter_api` 中的常量）标识核心与适配器之间的接口，适配器声明所需接口版本，不匹配时 daemon 拒绝加载该适配器；每个适配器另有自身 `version`，经 `hello.adapters` 上报，用于排查。适配器随 daemon 一起发布，v1 不单独发布适配器（DAE-ADP-01）。
 
 ### IF-ADP-02 静态描述
 
@@ -43,6 +44,7 @@ class ModelDescription:
     controls: list[ControlSpec]                          # 设备控制的静态命令清单
     limits: SafetyLimits                                 # 给 IF-PARSE 用的限值（INV-11）
     silence_timeout_s: int                               # 连着但多久没收到报文算离线（MSG-HB-03）
+    bed_types: list[str]                                 # 能装的板型，取切片里的板型名；随 hello 报给面板（E-MODEL）
 
 @dataclass(frozen=True)
 class ControlSpec:
@@ -71,12 +73,14 @@ class SafetyLimits:
 class PrinterSession(Protocol):
     """一台打印机的一次连接。daemon 为每台分配到的打印机建一个。"""
 
-    async def connect(self, host: str, serial: str, access_code: SecretStr) -> None: ...
+    # 会话由 Adapter.open(PrinterTarget) 创建；PrinterTarget = { host, serial, access_code: Callable[[], str] }，
+    # 访问码在用到时调用取得，不存进会话字段、不落盘、不进日志
+    async def connect(self) -> None: ...
     async def close(self) -> None: ...
 
     def events(self) -> AsyncIterator[DriverEvent]: ...  # 只有设备层面的变化（连接、状态、报错、存储）；
                                                           # job.* 由 daemon 核心比较快照合成（Q258）
-    async def snapshot(self) -> DeviceSnapshot: ...       # 合并后的完整状态；daemon 转成 MSG-SNAPSHOT，不保证这是新收到的设备报告
+    def snapshot(self) -> DeviceSnapshot: ...             # 合并后的完整状态，返回缓存，不发起网络请求；daemon 转成 MSG-SNAPSHOT，不保证这是新收到的设备报告
     async def refresh(self) -> None: ...                  # 只读，拓竹 = pushall（R-PRT-12）
     async def ran_during_gap(self, since: datetime) -> bool | None: ...  # 看不到打印机的这段时间它跑没跑过东西；
                                                           # None = 证明不了，核心按跑过算，runSeq 加一（DAE-ADP-02）
@@ -103,6 +107,8 @@ class Discovery(Protocol):
     """被动监听局域网广播，只听不发（F-PRT-12）。"""
     def listen(self) -> AsyncIterator[DiscoveredPrinter]: ...
 ```
+
+`DeviceSnapshot.job`（`DeviceJob`）含 `device_run_id: str | None`：固件提供的运行标识，适配器原样转交，核心视为不透明字符串，用作 `runIdentity` 的依据；另含 `device_started_at: datetime | None`：固件报告的开打时间。固件不提供时为 `None`，核心按无法判定处理，不以文件名或任务名代替。拓竹的取值字段待真机录制确认。
 
 `StartJob = { remote_file, task_name, plate_index, bed_type, mapping, timelapse }`，`remote_file` 和 `task_name` 由核心按 MSG-JOBREF-01 起名（`pr-<jobRef 后 12 位>`），适配器不认识 `jobRef`（Q258）。适配器负责把 `mapping` 翻译成品牌自己的格式（拓竹是 `ams_mapping`），不改切片里定好的挤出机分配（R-DSP-11）。
 
@@ -150,6 +156,16 @@ class Discovery(Protocol):
 
 离线时所有命令都发不出去；维护标记不等于离线或异常，不强制断开，控制仍看真实上报状态和能力。上表不是物理完成队列：普通命令只追踪有效期内送达与设备发送结果，不等待物理完成，不用固定延时猜完成。有冲突的受理校验与记录须原子化，跳过校验须合并已确认及已受理未确认意图，停止不能排在普通动作后等它物理完成（Q522、Q524）。
 
+### IF-ADP-09 料位耗材写入
+
+- 面板给的是与品牌无关的耗材描述：品牌（可空，表示通用）、材料、子类型、喷嘴温度范围来自耗材型号（E-FTYPE），颜色另给。可选的耗材由面板决定，不由驱动上报。
+- 驱动维护本品牌的对照：品牌、材料、子类型对得上就用本品牌的耗材编号；对不上（其他品牌、通用耗材、本品牌没有的子类型）就用该材料的通用预设，温度范围按描述下发。
+- 颜色是 `#RRGGBB`，驱动按本品牌要求转换格式（如带透明度）后写入，不维护颜色对照表；温度范围照描述写入；驱动不改面板记的克数。
+- 不能写的料位（RFID、空料位、在跑任务正在用的料位）按 IF-ADP-05 拒绝。
+- 上报料位时，多色料卷带全部颜色和花色（单色 / 渐变 / 多拼色），透明耗材按半透明或完全透明上报（如拓竹颜色值的透明位 80 / 00），只做格式转换。
+- 带热端挂架的机型上报挂架各位和工具头上的热端（直径、标准或高流量，空位也报）；派单映射为每个耗材选料位，在这类机型上还选热端（MappingEntry.hotend）。其他机型不报，映射也不选热端。具体字段待真机抓包确认。
+- 上报料位时带上能读到的品牌和厂商色号（如拓竹 RFID 卷的 `tray_id_name`），原样转发、只做格式转换；色名由面板按型号色卡取（E-FTYPE），驱动不带色名，也不带任何耗材品牌的色表。
+
 ### IF-ADP-06 对照 Moonraker（F-PRT-02）
 
 | 接口 | Moonraker 对应 | 结论 |
@@ -182,9 +198,9 @@ class Discovery(Protocol):
 
 ### IF-ADP-08 测试
 
-- `adapters/fake` 是一台带完整状态机的模拟打印机，能注入报错、断料、断线、重启、固件拒绝、传输中断，用来测控制类流程（DAE-TST-01，Q260）。
+- 模拟打印机是独立驱动 `adapters/sim`，配套独立进程的设备本体 `platerelay_sim`（局域网接口加现场操作接口，可同时运行多台），不随 daemon 生产安装包发布。核心对 `sim` 无特殊处理（含访问码流程）。它是一台带完整状态机的模拟打印机，能注入报错、断料、断线、重启、固件拒绝、传输中断，用来测控制类流程（DAE-TST-01，Q260）。
 - 品牌适配器另用录下来的真机消息回放，测状态换算（MSG-SCH-04、DAE-TST-02）。
-- 一致性测试套件对所有适配器跑同一组用例：状态换算、事件顺序、白名单拒绝、只读模式拒绝、文件清单只删自己的。
+- 一致性测试套件对所有适配器（`bambu`、`sim`）跑同一组用例：状态换算、事件顺序、白名单拒绝、只读模式拒绝、文件清单只删自己的。
 
 ## 2. 对象存储（IF-STO）
 
@@ -247,7 +263,8 @@ interface ObjectStore {
 - 每次备份先取得数据库一致性快照和对应的 E-BLOB 清单。面板用 `get` 只读拉取备份库里还没有的对象：未过期模型、永久保留的预览、入库及结束照片、未过期延时摄影，以及恢复所需的其他被引用对象；不要求管理员逐个下载。备份期间保留清单里的对象，不能让并发清理破坏一致性。
 - 清单含格式版本、应用版本、数据库版本、引用的对象及其大小、哈希和 `enc`。必需对象缺失、下载失败、大小或哈希不符即这次备份失败，不写清单，不能报告可恢复成功。没有清单的快照不算数。
 - 按 CFG-BAK-01 只保留最近几份快照；删旧快照后，删除不再被任何保留快照引用的对象副本。快照已记录过期且不需保留的模型不要求补回，不把打印机外部存储纳入对象拉取。
-- 恢复时选一份快照（或手动导出的单个文件），先验证版本兼容、清单完整性和它引用的各对象哈希，再恢复到新部署提供的目标存储后端，不依赖原存储后端或已失效签名链接。新部署的主密钥指纹与清单一致时凭据照常可用；不一致或没有提供原主密钥时照样恢复，清空 E-SET、E-STB 里加密的凭据，管理员页面提示逐项重新填写（Q554）；恢复不向打印机存储上传或删除文件。缺必需对象或材料不能宣称完整恢复。
+- PostgreSQL 快照用单一只读事务的一致性导出（如 `pg_dump`），面板在线备份不停机；部署须提供不低于数据库服务器大版本的导出客户端。
+- 恢复仅经命令行，面板停止时执行。选一份快照（或手动导出的单个文件），先验证版本兼容、清单完整性和它引用的各对象哈希；目标数据库与存储后端须为空（非空即拒绝，不合并）；再原样恢复到新部署提供的目标存储后端，不依赖原存储后端或已失效签名链接。新部署的主密钥指纹与清单一致时凭据照常可用；不一致或没有提供原主密钥时照样恢复，清空 E-SET、E-STB 里加密的凭据，管理员页面提示逐项重新填写（Q554）；恢复不向打印机存储上传或删除文件。缺必需对象或材料不能宣称完整恢复。
 - daemon 程序、私钥、打印机访问码和本机临时文件不备份。数据库中的 daemon 公钥注册身份可随快照恢复；原地址和身份仍有效才自动认证重连，否则更新地址、重新注册或填写访问码。恢复所有未完成命令作废、不重发，打印机先离线再对账，不自动开打（E-MIG-08）。
 
 ## 3. 文件解析与安全校验（IF-PARSE）

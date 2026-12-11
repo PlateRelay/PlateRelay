@@ -15,6 +15,27 @@ export type Uuid = string
  */
 export type Timestamp = string
 /**
+ * 任务来源。PANEL：面板受理的打印请求；EXTERNAL：设备屏幕或其他软件发起、经 daemon 观察到的运行。两者生命周期相同。
+ * 
+ * This interface was referenced by `DaemonProtocol`'s JSON-Schema
+ * via the `definition` "JobSource".
+ */
+export type JobSource = ("PANEL" | "EXTERNAL")
+/**
+ * 设备运行的稳定标识。daemon 首次观察到该运行时生成并持久化，与 jobRef 绑定；固件提供运行标识时以其为依据；不得仅凭文件名判定同一运行。重连后沿用。面板视为不透明字符串，仅做相等比较。与 runSeq 无关。
+ * 
+ * This interface was referenced by `DaemonProtocol`'s JSON-Schema
+ * via the `definition` "RunIdentity".
+ */
+export type RunIdentity = string
+/**
+ * 面板命令的恢复代次。正常重连不变；面板每次从备份恢复后生成新值。daemon 仅受理与当前会话代次一致的命令；代次变化时，先持久化作废旧代次未发送的命令与未开打的传输流水线并清理其自有临时文件。已可能发送的开打不重放，不自动停止运行。
+ * 
+ * This interface was referenced by `DaemonProtocol`'s JSON-Schema
+ * via the `definition` "RecoveryGeneration".
+ */
+export type RecoveryGeneration = string
+/**
  * 适配器上报的标准设备状态，不是面板的打印机状态；换算只在面板做。
  * 
  * This interface was referenced by `DaemonProtocol`'s JSON-Schema
@@ -37,20 +58,20 @@ export type Substage = ("heating_bed" | "heating_nozzle" | "heating_chamber" | "
 export type StandardErrorAction = ("RESUME" | "RESUME_ACCEPT_DEFECTS" | "RESUME_PROBLEM_SOLVED" | "RETRY" | "CONFIRM_DONE" | "IGNORE" | "IGNORE_PERMANENTLY" | "ACKNOWLEDGE" | "STOP" | "ABORT_OPERATION" | "SILENCE_ALARM" | "RECHECK" | "FIRMWARE_RESTART" | "EMERGENCY_STOP")
 export type ErrorSeverity = ("fatal" | "error" | "warning" | "info")
 /**
- * accepted = 打印机收下了，不代表做完，结果看后面的事件；done = 命令本身就是结果；rejected = daemon 没执行；expired = 收到时已过期，没执行，也保证以后不再执行；failed = 执行了但失败。一条命令可能先回 accepted 再回 done 或 failed，以最后一次为准。
+ * accepted：job.start 的传输流水线已受理，未开打。sent：设备动作已调用一次发送且本地发送成功；不保证固件接受或执行，不推进任务阶段。done：只读查询或 daemon 技术工作已完成（如列目录）；不表示设备动作完成。rejected：未发送（不在白名单、状态不允许、目标运行已变、参数无效）。expired：受理时已过期，未发送，且此后不再发送。failed：发送调用或传输流水线失败；不等于打印失败。同一命令可先回 accepted 再回 sent 或 failed，以最后一次为准。任务开始与结束仅依据固件事件。
  */
-export type CommandStatus = ("accepted" | "done" | "rejected" | "expired" | "failed")
+export type CommandStatus = ("accepted" | "sent" | "done" | "rejected" | "expired" | "failed")
 /**
- * 机器可读的原因。rejected：unsupported_command 不认识或不在白名单；not_allowed_in_state 打印机当前状态或模式不允许（message 写具体哪种，如 printer_busy、printer_used）；run_mismatch 目标运行已变化；invalid_params 参数不对、超设备限值或这台打印机不归这个 daemon。expired：expired。failed：device_rejected 固件拒绝，message 照传原文；send_failed 发送调用失败；transfer_failed 传文件重试耗尽或 daemon 在发起打印前重启；stream_unavailable 拉不到实况；internal daemon 自身出错。done：not_running 停止的目标没在打印机上跑，只记下不再开打，什么都没发给打印机。其余情况为 null。
+ * 机器可读的原因。rejected：unsupported_command 不认识或不在白名单；not_allowed_in_state 打印机当前状态或模式不允许（message 写具体哪种，如 printer_busy、printer_used）；run_mismatch 目标运行已变化；invalid_params 参数不对、超设备限值或这台打印机不归这个 daemon；stale_generation 命令的 recoveryGeneration 不是 daemon 当前记录的恢复代次。expired：expired。failed：device_rejected 固件拒绝，message 照传原文；send_failed 发送调用失败；transfer_failed 传文件重试耗尽或 daemon 在发起打印前重启；stream_unavailable 拉不到实况；internal daemon 自身出错。done：not_running 停止的目标没在打印机上跑，只记下不再开打，什么都没发给打印机。其余情况为 null。
  */
-export type CommandResultCode = ("unsupported_command" | "not_allowed_in_state" | "run_mismatch" | "invalid_params" | "expired" | "device_rejected" | "send_failed" | "transfer_failed" | "stream_unavailable" | "internal" | "not_running" | null)
+export type CommandResultCode = ("unsupported_command" | "not_allowed_in_state" | "run_mismatch" | "invalid_params" | "expired" | "device_rejected" | "send_failed" | "transfer_failed" | "stream_unavailable" | "internal" | "not_running" | "stale_generation" | null)
 /**
- * 面板发给 daemon 的命令。daemon 只执行这里列出的类型，别的一律 rejected。同一个 commandId 最多执行一次：执行前先把它写进硬盘，daemon 重启也一样。
+ * 面板发给 daemon 的命令。仅执行此处列出的类型，其他回 rejected（unsupported_command）。同一 commandId 至多向设备发送一次：发送前持久化受理记录；重启后无法确认是否已发送时不重发。recoveryGeneration 与当前会话不一致时回 rejected（stale_generation）。camera.open 含短期推流令牌，不进入持久发件箱或日志，断线后重新签发，不补投；其他命令不含秘密。
  * 
  * This interface was referenced by `DaemonProtocol`'s JSON-Schema
  * via the `definition` "Command".
  */
-export type Command = (JobStartCommand | JobStopCommand | JobSkipPartsCommand | ErrorResolveCommand | ControlCommand | RefreshCommand | StorageListCommand | CameraOpenCommand | CameraCloseCommand | SnapshotModeCommand | SnapshotNowCommand | TimelapseCollectCommand)
+export type Command = (JobStartCommand | JobStopCommand | JobSkipPartsCommand | ErrorResolveCommand | ControlCommand | TraySetCommand | RefreshCommand | StorageListCommand | CameraOpenCommand | CameraCloseCommand | SnapshotModeCommand | SnapshotNowCommand | TimelapseCollectCommand)
 export type SnapshotReason = ("FIRST_VIEWER" | "ERROR")
 /**
  * 打印机上的一个离散事件。面板靠事件推进状态，用快照对账。同一台打印机的事件按 seq 顺序处理。
@@ -58,7 +79,7 @@ export type SnapshotReason = ("FIRST_VIEWER" | "ERROR")
  * This interface was referenced by `DaemonProtocol`'s JSON-Schema
  * via the `definition` "PrinterEvent".
  */
-export type PrinterEvent = (ConnectionUpEvent | ConnectionDownEvent | JobStagedEvent | JobStartedEvent | JobPausedEvent | JobResumedEvent | JobFinishedEvent | JobFailedEvent | JobCancelledEvent | JobPartsSkippedEvent | ExternalStartedEvent | ExternalEndedEvent | ErrorRaisedEvent | ErrorClearedEvent | FilamentRefilledEvent | TimelapseReadyEvent)
+export type PrinterEvent = (ConnectionUpEvent | ConnectionDownEvent | JobStagedEvent | JobStartedEvent | JobPausedEvent | JobResumedEvent | JobFinishedEvent | JobFailedEvent | JobCancelledEvent | JobPartsSkippedEvent | ErrorRaisedEvent | ErrorClearedEvent | FilamentRefilledEvent | TimelapseReadyEvent)
 /**
  * access_code_missing 本机没有能用的访问码，要人重填；auth_failed 打印机拒绝了访问码；unreachable 连不上（端口被拒、建连超时、连上后太久没有报文）；tls_failed 加密连接建立失败；lan_mode_required 打印机没开局域网或开发者模式；disabled 打印机已停用；unknown 其他。具体原因只写 daemon 本机日志。
  */
@@ -72,13 +93,14 @@ export type SnapshotJob = ({
 /**
  * UUIDv7
  */
-jobRef?: string
+jobRef: string
 /**
- * true = 不是系统下发的任务
+ * 设备运行的稳定标识。daemon 首次观察到该运行时生成并持久化，与 jobRef 绑定；固件提供运行标识时以其为依据；不得仅凭文件名判定同一运行。重连后沿用。面板视为不透明字符串，仅做相等比较。与 runSeq 无关。
  */
-external: boolean
+runIdentity?: string
+source: JobSource
 /**
- * 打印机上的任务名或文件名
+ * 打印机上的任务名或文件名；仅用于显示，不作为运行判定依据
  */
 name?: string
 percent?: number
@@ -86,7 +108,7 @@ remainingSeconds?: number
 layer?: number
 totalLayers?: number
 /**
- * 打印机上报的已跳过零件
+ * 固件确认已跳过的零件；未知时省略，不以空列表代替
  */
 skippedParts?: number[]
 } | null)
@@ -152,7 +174,7 @@ actions: ErrorActionOption[]
 raisedAt: Timestamp
 }
 /**
- * 分配给这个 daemon 的一台打印机。是不是系统任务以面板下发的为准。不带访问码：访问码由 printer.access_code 单独交给 daemon 保存。
+ * 分配给这个 daemon 的一台打印机。是不是系统任务以面板下发的为准。不带访问码：访问码由 printer.access_code 单独交给 daemon 保存。维护中的打印机仍在列表中，照常连接与上报。
  * 
  * This interface was referenced by `DaemonProtocol`'s JSON-Schema
  * via the `definition` "AssignedPrinter".
@@ -170,7 +192,7 @@ serial: string
 host: string
 currentJobRef: (string | null)
 /**
- * 已结束、但打印机上可能还留着文件要收尾的任务
+ * 已结束且打印机上可能留有本系统文件待清理的任务。不构成删除授权；删除以 daemon 自有传输清单为依据
  */
 cleanupJobRefs: Uuid[]
 /**
@@ -289,12 +311,13 @@ data?: {
 }
 }
 /**
- * 下载文件、放到打印机上并开打。进了下载队列就算开始执行。下载和上传各自最多试 3 次；开打指令发出之后不再重试任何一步。
+ * 下载文件、上传至打印机并开打，均属同一任务；不要求关联订单。仅接受 .gcode.3mf。进入下载队列即回 accepted。下载与上传各自最多尝试 3 次；开打指令至多发送一次，发送后不再重试任何步骤。
  */
 export interface JobStartCommand {
 commandId: Uuid
 printerId: Uuid
 kind: "job.start"
+recoveryGeneration: RecoveryGeneration
 /**
  * RFC 3339 UTC 时间
  */
@@ -328,31 +351,34 @@ unit: number
 slot: number
 }
 /**
- * 停止任务。传文件、准备中、打印中都用它；只在打印机正在跑这个任务时才发给打印机。external = 停掉打印机上正在跑的外部任务。
+ * 停止任务；适用于传输、准备、打印、暂停。未发送开打：中止传输，持久化不再开打，报 job.cancelled（beforeStart = true）。已在运行：发送前核对 jobRef 与 expectedRunIdentity，不一致或无法确认时回 rejected（job_mismatch），不发送无目标停止。固件仅支持无条件停止时，核对与执行之间不保证原子。
  */
 export interface JobStopCommand {
 commandId: Uuid
 printerId: Uuid
 kind: "job.stop"
+recoveryGeneration: RecoveryGeneration
 /**
  * RFC 3339 UTC 时间
  */
 expiresAt: string
-params: (StopJobParams | StopExternalParams)
+params: JobStopParams
 }
-export interface StopJobParams {
+export interface JobStopParams {
 jobRef: Uuid
-}
-export interface StopExternalParams {
-external: true
+/**
+ * 目标运行。已观察到运行的任务必填（任一 source）；传输中、未开打的任务省略
+ */
+expectedRunIdentity?: string
 }
 /**
- * 打印中跳过零件。
+ * 跳过零件。发送不表示已跳过；以固件确认（job.parts_skipped）为准。
  */
 export interface JobSkipPartsCommand {
 commandId: Uuid
 printerId: Uuid
 kind: "job.skip_parts"
+recoveryGeneration: RecoveryGeneration
 /**
  * RFC 3339 UTC 时间
  */
@@ -361,15 +387,20 @@ params: JobSkipPartsParams
 }
 export interface JobSkipPartsParams {
 jobRef: Uuid
+/**
+ * 目标运行；与当前运行不一致时回 rejected（job_mismatch）
+ */
+expectedRunIdentity: string
 partIds: number[]
 }
 /**
- * 对一条报错选一个动作。动作是停止时按 job.stop 处理。
+ * 对报错执行一个标准动作。终止任务的动作须带目标运行，核对规则同 job.stop。
  */
 export interface ErrorResolveCommand {
 commandId: Uuid
 printerId: Uuid
 kind: "error.resolve"
+recoveryGeneration: RecoveryGeneration
 /**
  * RFC 3339 UTC 时间
  */
@@ -379,6 +410,14 @@ params: ErrorResolveParams
 export interface ErrorResolveParams {
 errorId: string
 action: StandardErrorAction
+/**
+ * UUIDv7
+ */
+jobRef?: string
+/**
+ * 终止任务的动作且已观察到运行时必填；核对规则同 job.stop
+ */
+expectedRunIdentity?: string
 }
 /**
  * 设备控制：灯、温度、风扇、速度、暂停、继续、进退料等。
@@ -387,6 +426,7 @@ export interface ControlCommand {
 commandId: Uuid
 printerId: Uuid
 kind: "control"
+recoveryGeneration: RecoveryGeneration
 /**
  * RFC 3339 UTC 时间
  */
@@ -395,7 +435,7 @@ params: ControlParams
 }
 export interface ControlParams {
 /**
- * 必须在这台打印机机型的静态命令清单里
+ * 须在该机型静态命令清单中。停止不经此命令，使用 job.stop
  */
 action: string
 /**
@@ -406,12 +446,55 @@ args: {
 }
 }
 /**
+ * 设置料位耗材（设定值命令）。RFID 料位或打印中正在使用的料位回 rejected（not_allowed_in_state）。
+ */
+export interface TraySetCommand {
+commandId: Uuid
+printerId: Uuid
+kind: "tray.set"
+recoveryGeneration: RecoveryGeneration
+/**
+ * RFC 3339 UTC 时间
+ */
+expiresAt: string
+params: TraySetParams
+}
+export interface TraySetParams {
+/**
+ * AMS 编号；外挂料 = -1
+ */
+unit: number
+slot: number
+filament: FilamentSpec
+}
+/**
+ * 与品牌无关的耗材描述；驱动换成本品牌的耗材编号，对不上时用该材料的通用预设
+ */
+export interface FilamentSpec {
+/**
+ * 如 Bambu；null = 通用
+ */
+brand: (string | null)
+/**
+ * 如 PLA、PETG
+ */
+material: string
+/**
+ * 如 Basic、HF、Matte
+ */
+subType: (string | null)
+colour: string
+nozzleTempMin: (number | null)
+nozzleTempMax: (number | null)
+}
+/**
  * 让打印机重新上报一次完整状态（只读）。
  */
 export interface RefreshCommand {
 commandId: Uuid
 printerId: Uuid
 kind: "refresh"
+recoveryGeneration: RecoveryGeneration
 /**
  * RFC 3339 UTC 时间
  */
@@ -427,6 +510,7 @@ export interface StorageListCommand {
 commandId: Uuid
 printerId: Uuid
 kind: "storage.list"
+recoveryGeneration: RecoveryGeneration
 /**
  * RFC 3339 UTC 时间
  */
@@ -442,6 +526,7 @@ export interface CameraOpenCommand {
 commandId: Uuid
 printerId: Uuid
 kind: "camera.open"
+recoveryGeneration: RecoveryGeneration
 /**
  * RFC 3339 UTC 时间
  */
@@ -465,6 +550,7 @@ export interface CameraCloseCommand {
 commandId: Uuid
 printerId: Uuid
 kind: "camera.close"
+recoveryGeneration: RecoveryGeneration
 /**
  * RFC 3339 UTC 时间
  */
@@ -480,6 +566,7 @@ export interface SnapshotModeCommand {
 commandId: Uuid
 printerId: Uuid
 kind: "snapshot.mode"
+recoveryGeneration: RecoveryGeneration
 /**
  * RFC 3339 UTC 时间
  */
@@ -499,6 +586,7 @@ export interface SnapshotNowCommand {
 commandId: Uuid
 printerId: Uuid
 kind: "snapshot.now"
+recoveryGeneration: RecoveryGeneration
 /**
  * RFC 3339 UTC 时间
  */
@@ -515,6 +603,7 @@ export interface TimelapseCollectCommand {
 commandId: Uuid
 printerId: Uuid
 kind: "timelapse.collect"
+recoveryGeneration: RecoveryGeneration
 /**
  * RFC 3339 UTC 时间
  */
@@ -637,6 +726,18 @@ adapters: AdapterInfo[]
 export interface AdapterInfo {
 brand: string
 version: string
+/**
+ * 这个适配器支持的机型，静态描述，同一适配器版本不变
+ */
+models: ModelInfo[]
+}
+export interface ModelInfo {
+modelId: string
+modelName: string
+/**
+ * 这个机型能装的板型，取切片里的板型名
+ */
+bedTypes: string[]
 }
 /**
  * daemon 所在主机的状态，每 60 秒一次。磁盘指 daemon 临时目录所在的盘；拿不到的字段省略。面板只留最新一份，不需要确认。
@@ -720,7 +821,7 @@ export interface ConnectionDownData {
 reason: ConnectionDownReason
 }
 /**
- * 文件已经放到打印机上，开打指令已发出。
+ * 文件已放到打印机上，开打指令已调用一次发送。不表示固件已开始打印。
  */
 export interface JobStagedEvent {
 printerId: Uuid
@@ -733,7 +834,7 @@ data?: {
 }
 }
 /**
- * 打印机报告开始打印。
+ * 观察到设备运行开始。适用所有 source；EXTERNAL 的 jobRef 由 daemon 生成。面板按打印机与 runIdentity 幂等处理，重连不重复建立任务。
  */
 export interface JobStartedEvent {
 printerId: Uuid
@@ -741,9 +842,11 @@ bootId: Uuid
 seq: number
 kind: "job.started"
 jobRef: Uuid
-data?: {
-
+data: JobStartedData
 }
+export interface JobStartedData {
+runIdentity: RunIdentity
+source: JobSource
 }
 /**
  * 任务暂停。
@@ -773,7 +876,7 @@ data?: {
 }
 }
 /**
- * 打印机报告打完。
+ * 固件明确报告该运行完成。仅来自固件，daemon 不推断。同一运行的迟到结束事件幂等处理。
  */
 export interface JobFinishedEvent {
 printerId: Uuid
@@ -781,12 +884,13 @@ bootId: Uuid
 seq: number
 kind: "job.finished"
 jobRef: Uuid
-data?: {
-
+data: JobFinishedData
 }
+export interface JobFinishedData {
+runIdentity: RunIdentity
 }
 /**
- * 打印机报告任务失败。
+ * 固件明确报告该运行失败。仅来自固件；文件传输等技术失败经 command.result 报告，不产生本事件。
  */
 export interface JobFailedEvent {
 printerId: Uuid
@@ -797,14 +901,18 @@ jobRef: Uuid
 data: JobFailedData
 }
 export interface JobFailedData {
+runIdentity: RunIdentity
+/**
+ * 固件失败原因原文或代码
+ */
 reason: string
 /**
- * true = 开打前就失败了
+ * true：确认开打前失败；false：已开打；无法确认时省略
  */
-beforeStart: boolean
+beforeStart?: boolean
 }
 /**
- * 任务被停止。
+ * 任务被停止。开打后的取消须有固件取消事实。
  */
 export interface JobCancelledEvent {
 printerId: Uuid
@@ -816,16 +924,20 @@ data: JobCancelledData
 }
 export interface JobCancelledData {
 /**
+ * 设备运行的稳定标识。daemon 首次观察到该运行时生成并持久化，与 jobRef 绑定；固件提供运行标识时以其为依据；不得仅凭文件名判定同一运行。重连后沿用。面板视为不透明字符串，仅做相等比较。与 runSeq 无关。
+ */
+runIdentity?: string
+/**
  * UUIDv7
  */
 commandId?: string
 /**
- * true = 没开打就停下了。订单去向只看这个字段
+ * true：daemon 可证明未发送开打即终止（技术结束，不属打印失败）；false：发送开打后固件报告取消
  */
 beforeStart: boolean
 }
 /**
- * 已跳过的零件变了。
+ * 该运行中固件确认跳过的零件发生变化。仅含固件确认项；已发送未确认的跳过请求不计入。
  */
 export interface JobPartsSkippedEvent {
 printerId: Uuid
@@ -836,39 +948,11 @@ jobRef: Uuid
 data: JobPartsSkippedData
 }
 export interface JobPartsSkippedData {
+runIdentity: RunIdentity
 /**
- * 打印机上报的已跳过零件的完整列表
+ * 固件确认已跳过的零件的完整列表
  */
 partIds: number[]
-}
-/**
- * 打印机开始跑一个不是系统下发的任务。一个已结束任务又跑起来也报成这个。
- */
-export interface ExternalStartedEvent {
-printerId: Uuid
-bootId: Uuid
-seq: number
-kind: "external.started"
-data: ExternalStartedData
-}
-export interface ExternalStartedData {
-name: string
-}
-/**
- * 外部任务结束。
- */
-export interface ExternalEndedEvent {
-printerId: Uuid
-bootId: Uuid
-seq: number
-kind: "external.ended"
-data: ExternalEndedData
-}
-export interface ExternalEndedData {
-/**
- * FINISHED / FAILED / CANCELLED
- */
-result: string
 }
 /**
  * 打印机出现一条新报错。
@@ -957,7 +1041,7 @@ state: NormalizedState
 substage?: (Substage | null)
 job?: SnapshotJob
 /**
- * daemon 手里还没发出开打指令的任务；已经停下、不会再开打的不列。对账靠它认出任务还在进行。
+ * daemon 已受理、尚未发送开打指令的任务（处于本次执行的文件传输中）。已持久化为不再开打的不列。用于对账识别进行中的任务。
  */
 pendingStarts?: PendingStart[]
 /**
@@ -967,6 +1051,10 @@ temps?: {
 [k: string]: Temperature
 }
 nozzles?: SnapshotNozzle[]
+/**
+ * 热端挂架和工具头上的热端；只有带热端挂架的机型上报，其他机型省略
+ */
+hotends?: SnapshotHotend[]
 trays?: SnapshotTray[]
 bedType?: string
 storage?: StorageMedium[]
@@ -979,19 +1067,18 @@ modelId?: string
  * 给人看的机型名
  */
 modelName?: string
+controls?: ControlState
 /**
- * 设定值类控制的当前值，如灯、速度档
+ * 接着的 AMS 单元；外挂料不在其中
  */
-controls?: {
-
-}
+amsUnits?: AmsUnit[]
 camera?: CameraCapabilities
 /**
  * 适配器给的打印机这次开机的标识，拿不到就省略；只用于显示
  */
 deviceBoot?: string
 /**
- * daemon 给这台打印机记的运行序号，落盘、只增不减：每看到打印机开始一次运行加一；有一段时间看不到打印机、证明不了它没跑过东西的也加一。只用于开打前检查和确认任务没开打。
+ * daemon 为该打印机维护的保守运行序号，持久化，单调递增：观察到一次新运行加一；失去观察期间无法证明未运行也加一。仅用于开打前检查（防止在可能未清板时开打）；不作为建立任务、判定旧任务失败或运行身份的依据。
  */
 runSeq: number
 }
@@ -1008,6 +1095,22 @@ extruder: number
 diameterMm: number
 flow?: string
 }
+export interface SnapshotHotend {
+/**
+ * 挂架位号（如 1–6）或工具头（如 L、R）
+ */
+label: string
+place: ("RACK" | "TOOLHEAD")
+/**
+ * 能装到哪个挤出机
+ */
+extruder: number
+/**
+ * 空位省略
+ */
+diameterMm?: number
+flow?: ("STANDARD" | "HIGH")
+}
 export interface SnapshotTray {
 /**
  * AMS 编号；外挂料 = -1
@@ -1015,12 +1118,32 @@ export interface SnapshotTray {
 unit: number
 slot: number
 label?: string
+/**
+ * 耗材品牌，读得到才填（如拓竹 RFID 卷为 Bambu）
+ */
+brand?: string
 material?: string
 subType?: string
 /**
- * #RRGGBB
+ * #RRGGBB，多色料卷为第一个颜色
  */
 colour?: string
+/**
+ * 多色料卷的全部颜色（#RRGGBB，按顺序）；单色省略
+ */
+colours?: string[]
+/**
+ * 单色 / 渐变 / 多拼色；读不到省略
+ */
+pattern?: ("SOLID" | "GRADIENT" | "MULTI")
+/**
+ * 不透明 / 半透明 / 完全透明；读不到省略
+ */
+transparency?: ("NONE" | "TRANSLUCENT" | "TRANSPARENT")
+/**
+ * 厂商色号，原样转发（如拓竹 tray_id_name「A01-K1」）；读不到省略。面板按型号色卡取色名
+ */
+colourCode?: string
 /**
  * RFID 卷的唯一号，非 RFID 卷省略；面板拿它判断是否换过料
  */
@@ -1042,6 +1165,63 @@ medium: string
 present: boolean
 writable?: boolean
 freeBytes?: number
+}
+/**
+ * 设定值类控制的当前值，取打印机最近一次上报；不支持或没报过的项省略
+ */
+export interface ControlState {
+/**
+ * 腔体灯是否开着
+ */
+light?: boolean
+/**
+ * 打印速度档位
+ */
+speed?: ("SILENT" | "STANDARD" | "SPORT" | "LUDICROUS")
+fans?: FanSpeeds
+}
+/**
+ * 风扇转速，百分比
+ */
+export interface FanSpeeds {
+/**
+ * 部件冷却风扇
+ */
+part?: number
+/**
+ * 辅助风扇
+ */
+aux?: number
+/**
+ * 机箱风扇
+ */
+chamber?: number
+}
+export interface AmsUnit {
+/**
+ * AMS 编号，和料位的 unit 一致
+ */
+unit: number
+/**
+ * 单元型号，如 AMS、AMS_2_PRO、AMS_HT、AMS_LITE；原样透传
+ */
+kind: string
+/**
+ * 相对湿度；不支持时省略
+ */
+humidityPercent?: number
+/**
+ * 单元内温度；不支持时省略
+ */
+temperatureC?: number
+drying?: AmsDrying
+}
+/**
+ * 正在烘干时存在
+ */
+export interface AmsDrying {
+targetC: number
+remainingSeconds?: number
 }
 export interface CameraCapabilities {
 stream: boolean
@@ -1088,7 +1268,8 @@ upgradeCommand: string
 export interface Welcome {
 sessionId: Uuid
 protocolVersion: string
-serverTime?: Timestamp
+recoveryGeneration: RecoveryGeneration
+serverTime: Timestamp
 heartbeatSeconds: number
 /**
  * 调 HTTP 接口用的令牌，和这条连接同生共死

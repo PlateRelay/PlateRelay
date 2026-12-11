@@ -12,6 +12,9 @@
       "type": "string",
       "pattern": "^\\d+\\.\\d+$"
     },
+    "recoveryGeneration": {
+      "$ref": "common.schema.json#/$defs/RecoveryGeneration"
+    },
     "serverTime": {
       "$ref": "common.schema.json#/$defs/Timestamp"
     },
@@ -39,6 +42,8 @@
   "required": [
     "sessionId",
     "protocolVersion",
+    "recoveryGeneration",
+    "serverTime",
     "heartbeatSeconds",
     "httpToken",
     "httpTokenExpiresAt",
