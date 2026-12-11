@@ -10291,6 +10291,50 @@ export const openapiDocument: Record<string, unknown> = {
             },
             "description": "热端挂架和工具头；只有带热端挂架的机型有，其他为空数组"
           },
+          "mappingRules": {
+            "type": "object",
+            "description": "当前映射设置，供人工改映射后在前端重新校验；以受理时服务端校验为准",
+            "properties": {
+              "materialMismatch": {
+                "type": "string",
+                "enum": [
+                  "BLOCK",
+                  "WARN"
+                ]
+              },
+              "subTypeMismatch": {
+                "type": "string",
+                "enum": [
+                  "BLOCK",
+                  "WARN",
+                  "IGNORE"
+                ]
+              },
+              "sameColourDeltaE": {
+                "type": "number",
+                "description": "色差不超过它算一致（ΔE2000）"
+              },
+              "similarColourDeltaE": {
+                "type": "number",
+                "description": "色差不超过它算相近（ΔE2000）"
+              },
+              "mismatchReasons": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "有警告时可选的原因"
+              }
+            },
+            "required": [
+              "materialMismatch",
+              "subTypeMismatch",
+              "sameColourDeltaE",
+              "similarColourDeltaE",
+              "mismatchReasons"
+            ],
+            "additionalProperties": false
+          },
           "proposal": {
             "type": "array",
             "items": {
@@ -10358,6 +10402,7 @@ export const openapiDocument: Record<string, unknown> = {
           "bedType",
           "trays",
           "hotends",
+          "mappingRules",
           "proposal",
           "safety",
           "bypasses"

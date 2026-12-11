@@ -2812,6 +2812,19 @@ export interface components {
             trays: components["schemas"]["Tray"][];
             /** @description 热端挂架和工具头；只有带热端挂架的机型有，其他为空数组 */
             hotends: components["schemas"]["HotendSlot"][];
+            /** @description 当前映射设置，供人工改映射后在前端重新校验；以受理时服务端校验为准 */
+            mappingRules: {
+                /** @enum {string} */
+                materialMismatch: "BLOCK" | "WARN";
+                /** @enum {string} */
+                subTypeMismatch: "BLOCK" | "WARN" | "IGNORE";
+                /** @description 色差不超过它算一致（ΔE2000） */
+                sameColourDeltaE: number;
+                /** @description 色差不超过它算相近（ΔE2000） */
+                similarColourDeltaE: number;
+                /** @description 有警告时可选的原因 */
+                mismatchReasons: string[];
+            };
             proposal: {
                 entry: components["schemas"]["MappingEntry"];
                 checks: components["schemas"]["MappingCheck"][];
