@@ -3,6 +3,7 @@ import type { components } from "@platerelay/shared/api";
 import type { ApiClient } from "@platerelay/shared/api";
 import { ANNOUNCEMENT, MY_ORDERS, TODO } from "./overview";
 import { clearBed, link, orderDetail, QUEUED, release, resolveUnknown, setControl, setGrams, SLOTS, stop, storeFor } from "./actions";
+import { CATALOG, FILAMENT_TYPES } from "./filaments";
 import { cardsOf, eventsOf, jobById, jobsOf, PRINTERS } from "./printers";
 
 /*
@@ -116,6 +117,19 @@ const HANDLERS: Record<string, Handler> = {
     return staffOnly() ?? (link(jobId, orderId) ? json(jobById(jobId) ?? { id: jobId }) : problem(409, "state_conflict"));
   },
   "GET /pickup/slots": () => staffOnly() ?? json(SLOTS),
+  "GET /filament-types": () => staffOnly() ?? json(FILAMENT_TYPES),
+  "GET /catalog": () => staffOnly() ?? json(CATALOG),
+  "PUT /printers/:printerId/trays/:unit/:slot/filament": async (req, _url, { printerId, unit, slot }) =>
+    staffOnly() ??
+    withPrinter(printerId, async (p) => {
+      const { typeId, colour } = (await req.json()) as { typeId: string; colour: string };
+      const tray = p.trays.find((x) => x.unit === Number(unit) && x.slot === Number(slot));
+      const type = FILAMENT_TYPES.find((x) => x.id === typeId);
+      if (!tray || !type) return problem(404, "not_found");
+      if (tray.rfid || !tray.material) return problem(409, "state_conflict");
+      Object.assign(tray, { typeId, material: type.material, subType: type.subType, colour });
+      return json({ commandId: crypto.randomUUID(), printerId: p.id }, 202);
+    }),
   "PUT /printers/:printerId/trays/:unit/:slot/grams": async (req, _url, { printerId, unit, slot }) =>
     staffOnly() ??
     withPrinter(printerId, async (p) => {

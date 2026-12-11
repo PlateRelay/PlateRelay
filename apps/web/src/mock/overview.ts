@@ -1,4 +1,5 @@
 import type { components } from "@platerelay/shared/api";
+import { FILAMENT_TYPE_IDS } from "./filaments";
 
 /* The overview as drawn on the design canvas: one printer in each state the card can show. */
 
@@ -38,7 +39,7 @@ function trays(units: [string, (string | null)[]][], extra: Partial<Record<strin
         extruders: [1],
         active: false,
         runout: false,
-        catalogId: null,
+        typeId: colour ? (s % 3 === 2 ? FILAMENT_TYPE_IDS.petg : FILAMENT_TYPE_IDS.pla) : null,
         ...extra[label],
       });
     });
