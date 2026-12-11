@@ -3,8 +3,9 @@ import type { components } from "@platerelay/shared/api";
 import { ChevronRight, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, NavLink, useNavigate, useSearchParams } from "react-router";
+import { Link, useMatch, useNavigate, useSearchParams } from "react-router";
 import { ConsolePage } from "@/components/ConsolePage";
+import { AddPrinterDialog } from "@/components/printer/AddPrinterDialog";
 import { PageHeader } from "@/components/PageHeader";
 import { idleText, nozzleText, shortAlert, StatusPill } from "@/components/printer/status";
 import { Button } from "@/components/ui/button";
@@ -45,6 +46,8 @@ export function PrintersPage() {
   const { data, failed, reload } = useLoad(() => ok(api.GET("/printers")), [], REFRESH_MS);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const selectable = can(me, MANAGE) || can(me, MAINTAIN);
+  const adding = !!useMatch("/console/printers/add");
+  const navigate = useNavigate();
 
   const counts = useMemo(() => Object.fromEntries(STATES.map((s) => [s, data?.filter((p) => p.state === s).length ?? 0])), [data]);
   const rows = data?.filter((p) => !filter || p.state === filter);
@@ -86,6 +89,7 @@ export function PrintersPage() {
         ) : (
           <PhoneList rows={rows} />
         ))}
+      <AddPrinterDialog open={adding && can(me, MANAGE)} onClose={() => void navigate("/console/printers")} onAdded={(id) => void navigate(`/console/printers/${id}`)} />
     </ConsolePage>
   );
 }
@@ -95,6 +99,7 @@ export function PrintersHeader() {
   const { t } = useTranslation();
   const desktop = useMedia(DESKTOP);
   const me = useSession();
+  const models = !!useMatch("/console/printers/models");
   return (
     <>
       <PageHeader
@@ -110,22 +115,23 @@ export function PrintersHeader() {
         }
       />
       <nav aria-label={t("printers.views")} className="flex gap-6 shadow-[inset_0_-1px_0_var(--border)]">
-        <ViewTab to="/console/printers" end label={t("printers.tabPrinters")} />
-        <ViewTab to="/console/printers/models" label={t("printers.tabModels")} />
+        <ViewTab to="/console/printers" active={!models} label={t("printers.tabPrinters")} />
+        <ViewTab to="/console/printers/models" active={models} label={t("printers.tabModels")} />
       </nav>
     </>
   );
 }
 
-function ViewTab({ to, end, label }: { to: string; end?: boolean; label: string }) {
+/* The printers tab stays current while the add dialog is open over it. */
+function ViewTab({ to, active, label }: { to: string; active: boolean; label: string }) {
   return (
-    <NavLink
+    <Link
       to={to}
-      end={end}
-      className={({ isActive }) => cn("inline-flex h-10 items-center px-0.5 text-sm font-semibold", isActive ? "text-foreground shadow-[inset_0_-2px_0_var(--primary)]" : "text-muted-foreground")}
+      aria-current={active ? "page" : undefined}
+      className={cn("inline-flex h-10 items-center px-0.5 text-sm font-semibold", active ? "text-foreground shadow-[inset_0_-2px_0_var(--primary)]" : "text-muted-foreground")}
     >
       {label}
-    </NavLink>
+    </Link>
   );
 }
 

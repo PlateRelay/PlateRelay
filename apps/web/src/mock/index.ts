@@ -3,6 +3,7 @@ import type { components } from "@platerelay/shared/api";
 import type { ApiClient } from "@platerelay/shared/api";
 import { ANNOUNCEMENT, MY_ORDERS, TODO } from "./overview";
 import { clearBed, link, orderDetail, QUEUED, release, resolveUnknown, setControl, setGrams, SLOTS, stop, storeFor } from "./actions";
+import { addPrinter, DAEMONS, discovered } from "./daemons";
 import { CATALOG, FILAMENT_TYPES } from "./filaments";
 import { models, updateModel } from "./models";
 import { cardsOf, eventsOf, jobById, jobsOf, PRINTERS } from "./printers";
@@ -118,6 +119,17 @@ const HANDLERS: Record<string, Handler> = {
     return staffOnly() ?? (link(jobId, orderId) ? json(jobById(jobId) ?? { id: jobId }) : problem(409, "state_conflict"));
   },
   "GET /pickup/slots": () => staffOnly() ?? json(SLOTS),
+  "GET /daemons": () => adminOnly() ?? json(DAEMONS),
+  "GET /daemons/:daemonId/discovered": (_req, _url, { daemonId }) => {
+    const found = discovered(daemonId);
+    return adminOnly() ?? (found ? json(found) : problem(404, "not_found"));
+  },
+  "POST /printers": async (req) => {
+    const denied = adminOnly();
+    if (denied) return denied;
+    const added = addPrinter(await req.json());
+    return added === "taken" ? problem(409, "state_conflict") : json(added, 201);
+  },
   "GET /printer-models": () => staffOnly() ?? json(models()),
   "PATCH /printer-models/:modelId": async (req, _url, { modelId }) => {
     const denied = staffOnly();
@@ -186,6 +198,12 @@ function staffOnly(): Response | null {
   const role = who();
   if (!role) return problem(401, "unauthenticated");
   return role === "APPLICANT" ? problem(403, "forbidden") : null;
+}
+
+function adminOnly(): Response | null {
+  const role = who();
+  if (!role) return problem(401, "unauthenticated");
+  return role === "ADMIN" ? null : problem(403, "forbidden");
 }
 
 function withPrinter(id: string, f: (p: (typeof PRINTERS)[number]) => Response | Promise<Response>) {

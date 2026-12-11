@@ -31,6 +31,8 @@ export function Dialog({
         <D.Overlay className="fixed inset-0 z-50 bg-black/45 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
         <D.Content
           role={role}
+          /* Without a description, say so rather than repeat the title (which may hold buttons). */
+          {...(description ? {} : { "aria-describedby": undefined })}
           style={{ width }}
           className={cn(
             "fixed top-[min(220px,20vh)] left-1/2 z-50 flex max-w-[calc(100vw-32px)] -translate-x-1/2 flex-col gap-6 rounded-2xl bg-card p-7 shadow-[0_20px_50px_rgba(0,0,0,.25)] outline-none",
@@ -39,11 +41,7 @@ export function Dialog({
         >
           <div className="flex flex-col gap-2">
             <D.Title className="m-0 text-xl/[26px] font-bold">{title}</D.Title>
-            {description ? (
-              <D.Description className="text-sm/5 [overflow-wrap:anywhere] text-muted-foreground">{description}</D.Description>
-            ) : (
-              <D.Description className="sr-only">{title}</D.Description>
-            )}
+            {description && <D.Description className="text-sm/5 [overflow-wrap:anywhere] text-muted-foreground">{description}</D.Description>}
           </div>
           {children}
           <div className="flex justify-end gap-2">{actions}</div>
