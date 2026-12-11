@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog } from "@/components/ui/dialog";
 import { api, idempotencyKey } from "@/lib/api";
+import { printerPath } from "@/lib/paths";
 import { can, useSession } from "@/lib/session";
 import { formatClock, useNow } from "@/lib/time";
 import { ok, useLoad } from "@/lib/useLoad";
@@ -89,7 +90,7 @@ export function PrintersPage() {
         ) : (
           <PhoneList rows={rows} />
         ))}
-      <AddPrinterDialog open={adding && can(me, MANAGE)} onClose={() => void navigate("/console/printers")} onAdded={(id) => void navigate(`/console/printers/${id}`)} />
+      <AddPrinterDialog open={adding && can(me, MANAGE)} onClose={() => void navigate("/console/printers")} onAdded={(id) => void navigate(printerPath(id))} />
     </ConsolePage>
   );
 }
@@ -209,12 +210,12 @@ function Table({ rows, selectable, selected, onSelect }: { rows: Printer[]; sele
           return (
             <li
               key={p.id}
-              onClick={() => void navigate(`/console/printers/${p.id}`)}
+              onClick={() => void navigate(printerPath(p.id))}
               className={cn("grid min-h-16 cursor-pointer items-center gap-x-4 px-5 shadow-[0_-1px_0_var(--border)] hover:bg-muted/40", COLUMNS, on && "bg-muted hover:bg-muted")}
             >
               {selectable ? <Checkbox checked={on} onChange={(v) => toggle(p.id, v)} label={t("printers.select", { name: p.name })} /> : <span />}
               <span className="flex min-w-0 flex-col gap-0.5">
-                <Link to={`/console/printers/${p.id}`} onClick={(e) => e.stopPropagation()} className="font-mono text-sm/5 font-semibold">
+                <Link to={printerPath(p.id)} onClick={(e) => e.stopPropagation()} className="font-mono text-sm/5 font-semibold">
                   {p.name}
                 </Link>
                 <span className="truncate text-xs/4 text-muted-foreground">{p.modelName}</span>
@@ -254,7 +255,7 @@ function PhoneList({ rows }: { rows: Printer[] }) {
         const sub = [alert && shortAlert(alert, t), job?.who].filter(Boolean).join(" · ");
         return (
           <li key={p.id}>
-            <Link to={`/console/printers/${p.id}`} className={cn("flex flex-col gap-1 rounded-2xl bg-card px-4 py-3.5 shadow-[inset_0_0_0_1px_var(--border)]", status === "OFFLINE" && "opacity-55")}>
+            <Link to={printerPath(p.id)} className={cn("flex flex-col gap-1 rounded-2xl bg-card px-4 py-3.5 shadow-[inset_0_0_0_1px_var(--border)]", status === "OFFLINE" && "opacity-55")}>
               <span className="flex items-center gap-2">
                 <span className="font-mono text-base/[22px] font-semibold">{p.name}</span>
                 <span className="ml-auto">

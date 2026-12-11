@@ -12,6 +12,7 @@ import { StatusPill } from "@/components/printer/status";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { api, idempotencyKey } from "@/lib/api";
+import { printerIdFrom } from "@/lib/paths";
 import { can, useSession } from "@/lib/session";
 import { formatClock } from "@/lib/time";
 import { useLoad } from "@/lib/useLoad";
@@ -34,7 +35,8 @@ type Dialogs = "maintenance" | "note" | "stop" | "store" | "cleared" | "judge" |
 
 export function PrinterDetailPage() {
   const { t } = useTranslation();
-  const { printerId = "" } = useParams();
+  /* Empty when the address holds no printer ID; the page then shows not found. */
+  const printerId = printerIdFrom(useParams().printerId ?? "") ?? "";
   const desktop = useMedia(DESKTOP);
   const me = useSession();
   const [dialog, setDialog] = useState<Dialogs>(null);
@@ -44,6 +46,7 @@ export function PrinterDetailPage() {
   const [failed, setFailed] = useState(false);
   const printer = useLoad(
     async () => {
+      if (!printerId) return null;
       const { data, response } = await api.GET("/printers/{printerId}", { params: { path: { printerId } } });
       if (response.status === 404) return null;
       if (!data) throw new Error(`HTTP ${response.status}`);

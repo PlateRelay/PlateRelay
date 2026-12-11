@@ -7,6 +7,7 @@ import { Link } from "react-router";
 import { Avatar } from "@/components/Avatar";
 import { EnclosedPrinter, OpenPrinter } from "@/components/icons/PrinterPlaceholder";
 import { BedIcon, ChamberIcon, NozzleIcon } from "@/components/icons/TempIcons";
+import { printerPath } from "@/lib/paths";
 import { formatClock, formatDuration, minutesSince, useNow } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { idleText, StatusPill, TONE } from "./status";
@@ -35,7 +36,7 @@ export function PrinterCard({ printer, onWatchLive }: { printer: PrinterCardData
       <div className="flex flex-col gap-3.5 p-4">
         <div className="flex items-center gap-2">
           {printer.openable ? (
-            <Link to={`/console/printers/${printer.id}`} className="font-mono text-sm font-semibold after:absolute after:inset-0 after:content-['']">
+            <Link to={printerPath(printer.id)} className="font-mono text-sm font-semibold after:absolute after:inset-0 after:content-['']">
               {printer.name}
             </Link>
           ) : (
