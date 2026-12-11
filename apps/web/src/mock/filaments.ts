@@ -49,19 +49,67 @@ const row = (n: number, typeId: string, colour: string, colourName: string): Cat
   version: 1,
 });
 
-const PLA = FILAMENT_TYPE_IDS.pla;
-const PETG = FILAMENT_TYPE_IDS.petg;
-export const CATALOG: CatalogRow[] = [
-  row(1, PLA, "#FFFFFF", "白色"),
-  row(2, PLA, "#000000", "黑色"),
-  row(3, PLA, "#F75403", "橙色"),
-  row(4, PLA, "#1F79E5", "湖蓝"),
-  row(5, PLA, "#00AE42", "绿色"),
-  row(6, PLA, "#BC0900", "红色"),
-  row(7, PLA, "#FEC600", "黄色"),
-  row(8, PLA, "#ADB1B2", "灰色"),
-  row(9, PETG, "#1F79E5", "湖蓝"),
-  row(10, PETG, "#002E96", "深蓝"),
-  row(11, PETG, "#FFFFFF", "白色"),
-  row(12, PETG, "#515151", "深灰"),
+/*
+ * Bambu's colours carry Bambu's own names, as Bambu Studio lists them for each line; generic filament
+ * just says the colour.
+ */
+const BAMBU: [string, [string, string][]][] = [
+  [
+    FILAMENT_TYPE_IDS.pla,
+    [
+      ["#FFFFFF", "玉石白"],
+      ["#000000", "黑色"],
+      ["#FF6A13", "橙色"],
+      ["#0086D6", "青色"],
+      ["#0A2989", "蓝色"],
+      ["#00AE42", "拓竹绿"],
+      ["#C12E1F", "红色"],
+      ["#F4EE2A", "黄色"],
+      ["#8E9089", "灰色"],
+      ["#A6A9AA", "银色"],
+      ["#5E43B7", "紫色"],
+      ["#EC008C", "品红"],
+    ],
+  ],
+  [
+    FILAMENT_TYPE_IDS.petg,
+    [
+      ["#F75403", "橙色"],
+      ["#002E96", "蓝色"],
+      ["#1F79E5", "湖蓝"],
+      ["#ADB1B2", "灰色"],
+      ["#515151", "深灰"],
+      ["#00AE42", "绿色"],
+      ["#6EE53C", "柠檬绿"],
+      ["#39541A", "丛林绿"],
+      ["#000000", "黑色"],
+      ["#875718", "花生棕"],
+      ["#BC0900", "红色"],
+      ["#FFFFFF", "白色"],
+      ["#FFD00B", "黄色"],
+      ["#F9DFB9", "奶油白"],
+    ],
+  ],
 ];
+const GENERIC: [string, [string, string][]][] = [
+  [
+    id(20),
+    [
+      ["#FFFFFF", "白色"],
+      ["#000000", "黑色"],
+      ["#808080", "灰色"],
+      ["#FF0000", "红色"],
+      ["#0000FF", "蓝色"],
+    ],
+  ],
+  [
+    id(21),
+    [
+      ["#FFFFFF", "白色"],
+      ["#000000", "黑色"],
+    ],
+  ],
+];
+
+let n = 0;
+export const CATALOG: CatalogRow[] = [...BAMBU, ...GENERIC].flatMap(([typeId, colours]) => colours.map(([hex, name]) => row(++n, typeId, hex, name)));
