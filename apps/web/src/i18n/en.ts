@@ -462,6 +462,8 @@ export const en: Messages = {
     title: "Tray {{label}}",
     editTitle: "Edit tray {{label}}",
     generic: "Generic",
+    support: "Support",
+    supportFor: "Support for {{list}}",
     chooseType: "Choose a filament",
     nozzleTemp: "Nozzle temperature",
     tempMax: "Max",

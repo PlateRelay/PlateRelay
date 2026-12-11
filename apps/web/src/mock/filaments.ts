@@ -23,6 +23,8 @@ const generic = (n: number, material: string, min: number, max: number): Filamen
   subType: null,
   nozzleTempMin: min,
   nozzleTempMax: max,
+  support: false,
+  pairsWith: [],
   colours: BASIC,
   origin: "MANUAL",
   version: 1,

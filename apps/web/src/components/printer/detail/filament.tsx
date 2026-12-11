@@ -29,9 +29,10 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-/** "Bambu PETG HF", "通用 PLA". */
-export function typeName(type: FilamentType, generic: string): string {
-  return [type.brand ?? generic, type.material, type.subType].filter(Boolean).join(" ");
+/** "Bambu PETG HF", "通用 PLA", "Bambu PLA 支撑（配 PLA/PETG）". */
+export function typeName(type: FilamentType, t: ReturnType<typeof useTranslation>["t"]): string {
+  const support = type.support ? (type.pairsWith.length ? t("trayDialog.supportFor", { list: type.pairsWith.join("/") }) : t("trayDialog.support")) : null;
+  return [type.brand ?? t("trayDialog.generic"), type.material, type.subType, support].filter(Boolean).join(" ");
 }
 
 const HEX = /^#[0-9A-F]{6}$/;
@@ -166,7 +167,7 @@ export function TrayDialog({ printer, tray, open, onClose, onDone }: { printer: 
                 <option value="">{t("trayDialog.chooseType")}</option>
                 {choices.map((x) => (
                   <option key={x.id} value={x.id}>
-                    {typeName(x, t("trayDialog.generic"))}
+                    {typeName(x, t)}
                   </option>
                 ))}
               </select>
@@ -174,7 +175,7 @@ export function TrayDialog({ printer, tray, open, onClose, onDone }: { printer: 
             </span>
           </div>
         ) : (
-          <span className="text-sm">{current ? typeName(current, t("trayDialog.generic")) : [tray.material, tray.subType].filter(Boolean).join(" ") || "—"}</span>
+          <span className="text-sm">{current ? typeName(current, t) : [tray.material, tray.subType].filter(Boolean).join(" ") || "—"}</span>
         )}
       </Section>
       {current && (

@@ -461,6 +461,8 @@ export const zhCN = {
     title: "料位 {{label}}",
     editTitle: "编辑料位 {{label}}",
     generic: "通用",
+    support: "支撑",
+    supportFor: "支撑（配 {{list}}）",
     chooseType: "选择耗材型号",
     nozzleTemp: "喷嘴温度",
     tempMax: "最高",
