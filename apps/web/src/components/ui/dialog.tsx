@@ -35,7 +35,8 @@ export function Dialog({
           {...(description ? {} : { "aria-describedby": undefined })}
           style={{ width }}
           className={cn(
-            "fixed top-[min(220px,20vh)] left-1/2 z-50 flex max-w-[calc(100vw-32px)] -translate-x-1/2 flex-col gap-6 rounded-2xl bg-card p-7 shadow-[0_20px_50px_rgba(0,0,0,.25)] outline-none",
+            /* Tall dialogs (a colour picker opened) scroll rather than run off the bottom. */
+            "fixed top-[min(220px,20vh)] left-1/2 z-50 flex max-h-[calc(100dvh-min(220px,20vh)-16px)] max-w-[calc(100vw-32px)] -translate-x-1/2 flex-col gap-6 overflow-y-auto rounded-2xl bg-card p-7 shadow-[0_20px_50px_rgba(0,0,0,.25)] outline-none",
             "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
           )}
         >

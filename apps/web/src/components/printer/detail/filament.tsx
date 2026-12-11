@@ -3,6 +3,7 @@ import type { components } from "@platerelay/shared/api";
 import { ChevronDown, Minus, Plus, Sun } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { ColourPicker } from "@/components/ColourPicker";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog } from "@/components/ui/dialog";
@@ -34,6 +35,11 @@ export function typeName(type: FilamentType, generic: string): string {
 }
 
 const HEX = /^#[0-9A-F]{6}$/;
+const SWATCH = "shadow-[inset_0_0_0_1px_rgba(0,0,0,.12)]";
+const RING = "shadow-[0_0_0_2px_var(--card),0_0_0_4px_var(--foreground)]";
+const CUSTOM_EMPTY = "border-[1.5px] border-dashed border-faint text-muted-foreground";
+/* Where the picker starts when the tray has no colour yet. */
+const DEFAULT_CUSTOM = "#7C3AED";
 
 function Section({ label, aside, children }: { label: string; aside?: ReactNode; children: ReactNode }) {
   return (
@@ -62,7 +68,7 @@ export function TrayDialog({ printer, tray, open, onClose, onDone }: { printer: 
   const [brand, setBrand] = useState<string | null>(null);
   const [typeId, setTypeId] = useState<string>("");
   const [colour, setColour] = useState("");
-  const [custom, setCustom] = useState("");
+  const [picking, setPicking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -70,7 +76,7 @@ export function TrayDialog({ printer, tray, open, onClose, onDone }: { printer: 
       setGrams(String(tray.remainingGrams));
       setTypeId(tray.typeId ?? "");
       setColour(tray.colour ? tray.colour.slice(0, 7).toUpperCase() : "");
-      setCustom("");
+      setPicking(false);
       setFailed(false);
     }
     /* Refill only when it opens, not on every refresh. */
@@ -88,6 +94,8 @@ export function TrayDialog({ printer, tray, open, onClose, onDone }: { printer: 
   const choices = all.filter((x) => x.brand === brand);
   const palette = [...new Map((catalog.data ?? []).filter((row) => row.type.id === typeId).map((row) => [row.colour.toUpperCase(), row.colourName])).entries()];
   const colourName = palette.find(([hex]) => hex === colour)?.[1] ?? null;
+  /* A colour none of the swatches hold is a custom one; the custom swatch then shows it and opens the picker. */
+  const isCustom = picking || (HEX.test(colour) && !palette.some(([hex]) => hex === colour));
   const shownColour = HEX.test(colour) ? colour : null;
   const filamentChanged = editable && !!typeId && HEX.test(colour) && (typeId !== tray.typeId || colour !== tray.colour?.slice(0, 7).toUpperCase());
   const gramsChanged = grams !== "" && Number(grams) !== tray.remainingGrams;
@@ -188,42 +196,43 @@ export function TrayDialog({ printer, tray, open, onClose, onDone }: { printer: 
           </div>
         </Section>
       )}
-      <Section label={t("trayDialog.colour")} aside={colourName ?? (shownColour && editable ? <span className="font-mono text-[13px]">{shownColour}</span> : null)}>
+      <Section label={t("trayDialog.colour")} aside={editable && isCustom ? t("trayDialog.custom") : colourName}>
         {editable ? (
           <div className="flex flex-col gap-3.5">
-            {palette.length > 0 && (
-              <div role="radiogroup" className="grid grid-cols-[repeat(8,32px)] justify-between gap-y-3.5">
-                {palette.map(([hex, name]) => (
-                  <button
-                    key={hex}
-                    type="button"
-                    role="radio"
-                    aria-checked={colour === hex}
-                    aria-label={name ?? hex}
-                    title={name ?? hex}
-                    onClick={() => setColour(hex)}
-                    className={cn("size-8 rounded-full", colour === hex ? "shadow-[0_0_0_2px_var(--card),0_0_0_4px_var(--foreground)]" : "shadow-[inset_0_0_0_1px_rgba(0,0,0,.12)]")}
-                    style={{ background: hex }}
-                  />
-                ))}
-              </div>
-            )}
-            <label className="flex items-center gap-2.5">
-              <span className="text-[13px] text-muted-foreground">{t("trayDialog.custom")}</span>
-              <span className="flex h-10 flex-1 items-center gap-2 rounded-[10px] px-3 shadow-[inset_0_0_0_1px_var(--input)] focus-within:shadow-[inset_0_0_0_2px_var(--foreground)]">
-                <i className="size-5 flex-none rounded-full shadow-[inset_0_0_0_1px_var(--border-strong)]" style={{ background: HEX.test(custom) ? custom : "transparent" }} />
-                <input
-                  value={custom}
-                  placeholder={t("trayDialog.customColour")}
-                  onChange={(e) => {
-                    const v = e.target.value.toUpperCase().replace(/[^#0-9A-F]/g, "").slice(0, 7);
-                    setCustom(v);
-                    if (HEX.test(v)) setColour(v);
+            <div role="radiogroup" className="grid grid-cols-[repeat(8,32px)] justify-between gap-y-3.5">
+              {palette.map(([hex, name]) => (
+                <button
+                  key={hex}
+                  type="button"
+                  role="radio"
+                  aria-checked={!isCustom && colour === hex}
+                  aria-label={name ?? hex}
+                  title={name ?? hex}
+                  onClick={() => {
+                    setPicking(false);
+                    setColour(hex);
                   }}
-                  className="w-full bg-transparent font-mono text-sm outline-none placeholder:font-sans placeholder:text-faint"
+                  className={cn("size-8 rounded-full", !isCustom && colour === hex ? RING : SWATCH)}
+                  style={{ background: hex }}
                 />
-              </span>
-            </label>
+              ))}
+              <button
+                type="button"
+                role="radio"
+                aria-checked={isCustom}
+                aria-label={t("trayDialog.customColour")}
+                title={t("trayDialog.customColour")}
+                onClick={() => {
+                  setPicking(true);
+                  if (!HEX.test(colour)) setColour(DEFAULT_CUSTOM);
+                }}
+                className={cn("grid size-8 place-items-center rounded-full", isCustom ? RING : CUSTOM_EMPTY)}
+                style={isCustom ? { background: colour } : undefined}
+              >
+                {!isCustom && <Plus className="size-4" />}
+              </button>
+            </div>
+            {isCustom && <ColourPicker value={colour} onChange={setColour} />}
           </div>
         ) : shownColour ? (
           <span className="inline-flex items-center gap-2">
@@ -240,13 +249,13 @@ export function TrayDialog({ printer, tray, open, onClose, onDone }: { printer: 
         </Section>
       )}
       {inUse && <p className="m-0 -mt-2 text-[13px] text-status-wait">{t("trayDialog.activeHint")}</p>}
-      <label className="flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2 text-sm font-semibold">
+      <label className="flex flex-col gap-3.5">
+        <span className="flex min-h-[22px] items-center justify-between text-[13px]/[18px] font-semibold text-muted-foreground">
           {t("trayDialog.grams")}
           {tray.gramsUnconfirmed && <span className="rounded-full bg-status-wait-surface px-2 py-0.5 text-xs font-semibold text-status-wait">{t("trayDialog.unconfirmed")}</span>}
         </span>
-        <span className="inline-flex h-10 w-32 items-center gap-1 rounded-[10px] px-3 shadow-[inset_0_0_0_1px_var(--input)] focus-within:shadow-[inset_0_0_0_2px_var(--foreground)]">
-          <input inputMode="numeric" value={grams} onChange={(e) => setGrams(e.target.value.replace(/\D/g, "").slice(0, 5))} className="w-full bg-transparent text-base font-medium outline-none" />
+        <span className="flex h-10 w-40 items-center justify-between gap-1 rounded-[10px] px-3 shadow-[inset_0_0_0_1px_var(--input)] focus-within:shadow-[inset_0_0_0_2px_var(--foreground)]">
+          <input inputMode="numeric" value={grams} onChange={(e) => setGrams(e.target.value.replace(/\D/g, "").slice(0, 5))} className="w-full bg-transparent text-sm outline-none" />
           <span className="text-[13px] text-muted-foreground">{GRAMS}</span>
         </span>
       </label>

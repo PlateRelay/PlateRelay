@@ -1,10 +1,11 @@
 import { cardAlert, runningJob } from "@platerelay/shared";
 import { API_PREFIX, type components } from "@platerelay/shared/api";
-import { Box, Check, ChevronRight, Copy, Droplets, Maximize2, Nfc, Pencil, Sun, TriangleAlert, X } from "lucide-react";
+import { Box, Check, ChevronRight, Copy, Eye, Maximize2, Pencil, TriangleAlert, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { Avatar } from "@/components/Avatar";
+import { DryIcon, HumidityIcon } from "@/components/icons/AmsIcons";
 import { BedIcon, ChamberIcon, NozzleIcon } from "@/components/icons/TempIcons";
 import { nozzleText, TONE } from "@/components/printer/status";
 import { api } from "@/lib/api";
@@ -622,15 +623,15 @@ function TrayTile({ tray, onClick }: { tray: Tray; onClick?: () => void }) {
       title={label}
       onClick={onClick}
       disabled={!onClick}
-      className="relative flex h-[100px] flex-col items-start justify-between overflow-hidden rounded-[12px] bg-muted pt-2 pr-1.5 pb-2 pl-2 text-left tracking-[.5px] disabled:cursor-default"
+      className="relative flex h-[100px] flex-col items-start justify-between overflow-hidden rounded-[12px] bg-muted px-[7px] py-2 text-left tracking-[.5px] disabled:cursor-default"
     >
       {fill > 0 && <i className="absolute inset-x-0 bottom-0" style={{ height: fill, background: colour! }} />}
       <i className={cn("pointer-events-none absolute inset-0 z-[2] rounded-[12px]", tray.active ? "shadow-[inset_0_0_0_2px_var(--foreground)]" : "shadow-[inset_0_0_0_1.5px_var(--input)]")} />
       <span className={cn("relative z-[1] flex items-center justify-between self-stretch text-xs/4 font-medium", tray.runout ? "text-status-alert" : "text-foreground-2")}>
         {tray.label}
-        <span className="flex text-muted-foreground">{tray.rfid ? <Nfc className="size-3" /> : onClick ? <Pencil className="size-3" /> : null}</span>
+        <span className="flex text-muted-foreground">{tray.rfid ? <Eye className="size-3" /> : onClick ? <Pencil className="size-3" /> : null}</span>
       </span>
-      <span className={cn("relative z-[1] flex flex-col text-xs/4 font-medium", tray.runout && "font-semibold text-status-alert", onFill)}>
+      <span className={cn("relative z-[1] flex flex-col items-center self-stretch text-center text-xs/4 font-medium", tray.runout && "font-semibold text-status-alert", onFill)}>
         <b className="text-xs/5 font-[inherit]">{tray.material ?? "—"}</b>
         <em className="tracking-normal whitespace-nowrap not-italic">{tray.runout ? t("printerDetail.runout") : colour ? `${tray.remainingGrams} g` : ""}</em>
       </span>
@@ -654,8 +655,10 @@ export function TrayPanel({ printer, onTray, onDry }: { printer: Printer; onTray
         info && (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-muted px-2 py-1.5 text-xs/4 font-medium tracking-[.5px] text-foreground-2">
             {info.humidityPercent != null && (
-              <span className="inline-flex items-center gap-1" title={t("printerDetail.humidity", { value: info.humidityPercent })}>
-                <Droplets className="size-3.5 text-cool" aria-hidden />
+              <span className="inline-flex items-center gap-1.5" title={t("printerDetail.humidity", { value: info.humidityPercent })}>
+                <span className="inline-flex text-cool">
+                  <HumidityIcon />
+                </span>
                 {`${info.humidityPercent}%`}
               </span>
             )}
@@ -663,7 +666,7 @@ export function TrayPanel({ printer, onTray, onDry }: { printer: Printer; onTray
               <>
                 <i className="h-3 w-px bg-border-strong" />
                 <button type="button" aria-label={info.drying ? t("printerDetail.drying") : t("printerDetail.dry")} onClick={() => onDry(current)} className={cn("inline-flex", info.drying && "text-heat")}>
-                  <Sun className="size-3.5" />
+                  <DryIcon />
                 </button>
               </>
             )}
