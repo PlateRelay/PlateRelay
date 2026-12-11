@@ -1622,6 +1622,26 @@ export const operations = {
       "origin_rejected"
     ]
   },
+  "importFilamentColours": {
+    "method": "POST",
+    "path": "/filament-types/import",
+    "tag": "catalog",
+    "permissions": [
+      "filament:catalog"
+    ],
+    "hasJsonBody": false,
+    "errorCodes": [
+      "validation_failed",
+      "unsupported_file",
+      "payload_too_large",
+      "idempotency_key_required",
+      "idempotency_key_reused",
+      "idempotency_in_progress",
+      "unauthenticated",
+      "forbidden",
+      "origin_rejected"
+    ]
+  },
   "updateFilamentType": {
     "method": "PATCH",
     "path": "/filament-types/{typeId}",

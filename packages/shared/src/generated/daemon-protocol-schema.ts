@@ -2261,6 +2261,10 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               "label": {
                 "type": "string"
               },
+              "brand": {
+                "type": "string",
+                "description": "耗材品牌，读得到才填（如拓竹 RFID 卷为 Bambu）"
+              },
               "material": {
                 "type": "string"
               },
@@ -2270,6 +2274,10 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               "colour": {
                 "type": "string",
                 "description": "#RRGGBB"
+              },
+              "colourCode": {
+                "type": "string",
+                "description": "厂商色号，原样转发（如拓竹 tray_id_name「A01-K1」）；读不到省略。面板按型号色卡取色名"
               },
               "rfidUid": {
                 "type": "string",

@@ -5803,7 +5803,7 @@ export const openapiDocument: Record<string, unknown> = {
                       "string",
                       "null"
                     ],
-                    "description": "色名，只用于显示"
+                    "description": "色名，只用于显示；不填按型号色卡取"
                   },
                   "note": {
                     "type": [
@@ -5857,7 +5857,7 @@ export const openapiDocument: Record<string, unknown> = {
           "filament:catalog",
           "printer:control"
         ],
-        "description": "品牌、材料、子类型和喷嘴温度范围；颜色不在型号里。设置料位耗材时从这里选型号。",
+        "description": "品牌、材料、子类型、喷嘴温度范围和色卡。设置料位耗材时从这里选型号，颜色从色卡选或自定义。",
         "responses": {
           "200": {
             "description": "成功",
@@ -5946,6 +5946,14 @@ export const openapiDocument: Record<string, unknown> = {
                     "minimum": 150,
                     "maximum": 350,
                     "description": "喷嘴温度上限，℃；不小于下限"
+                  },
+                  "colours": {
+                    "type": "array",
+                    "maxItems": 500,
+                    "items": {
+                      "$ref": "#/components/schemas/FilamentColour"
+                    },
+                    "description": "整张色卡，颜色值不重复"
                   }
                 },
                 "required": [
@@ -5965,6 +5973,94 @@ export const openapiDocument: Record<string, unknown> = {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/FilamentType"
+                }
+              }
+            }
+          },
+          "default": {
+            "$ref": "#/components/responses/Problem"
+          }
+        }
+      }
+    },
+    "/filament-types/import": {
+      "post": {
+        "operationId": "importFilamentColours",
+        "x-error-codes": [
+          "validation_failed",
+          "unsupported_file",
+          "payload_too_large",
+          "idempotency_key_required",
+          "idempotency_key_reused",
+          "idempotency_in_progress",
+          "unauthenticated",
+          "forbidden",
+          "origin_rejected"
+        ],
+        "tags": [
+          "catalog"
+        ],
+        "summary": "导入色卡",
+        "x-permission": "filament:catalog",
+        "description": "从文件导入型号和色卡。支持 Bambu Studio 的 filaments_color_codes.json，和 CSV（列：brand、material、subType、colour、code，以及每种语言一列 name.<语言>，如 name.zh-CN）。\n按品牌、材料、子类型找型号，没有就新建；同一型号内按颜色值合并，新的覆盖旧的色名和色号。内置型号跳过。\n",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/IdempotencyKey"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "type": "string",
+                    "contentMediaType": "application/octet-stream"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "typesCreated": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "coloursAdded": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "coloursUpdated": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "skippedBuiltin": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "属于内置型号而跳过的颜色数"
+                    }
+                  },
+                  "required": [
+                    "typesCreated",
+                    "coloursAdded",
+                    "coloursUpdated",
+                    "skippedBuiltin"
+                  ],
+                  "additionalProperties": false
                 }
               }
             }
@@ -5995,7 +6091,7 @@ export const openapiDocument: Record<string, unknown> = {
         ],
         "summary": "改一个耗材型号",
         "x-permission": "filament:catalog",
-        "description": "引用它的目录行一起改变；之后设置料位按新的温度范围下发，已写入打印机的料位不变。",
+        "description": "引用它的目录行一起改变；之后设置料位按新的温度范围下发，已写入打印机的料位不变。内置型号改色卡返回 409 state_conflict。",
         "parameters": [
           {
             "name": "typeId",
@@ -6059,6 +6155,14 @@ export const openapiDocument: Record<string, unknown> = {
                     "minimum": 150,
                     "maximum": 350,
                     "description": "喷嘴温度上限，℃；不小于下限"
+                  },
+                  "colours": {
+                    "type": "array",
+                    "maxItems": 500,
+                    "items": {
+                      "$ref": "#/components/schemas/FilamentColour"
+                    },
+                    "description": "整张色卡，颜色值不重复"
                   }
                 },
                 "required": [
@@ -9909,6 +10013,13 @@ export const openapiDocument: Record<string, unknown> = {
             "format": "uuid",
             "description": "按品牌、材料、子类型匹配到的耗材型号；对不上为 null"
           },
+          "colourName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "按型号色卡取的色名（当前语言）：先比打印机报的厂商色号，再比颜色值；对不上为 null，显示为自定义色"
+          },
           "runout": {
             "type": "boolean",
             "description": "打印机报告这个料位断料或为空"
@@ -9925,7 +10036,8 @@ export const openapiDocument: Record<string, unknown> = {
           "extruders",
           "active",
           "runout",
-          "typeId"
+          "typeId",
+          "colourName"
         ],
         "additionalProperties": false
       },
@@ -11618,7 +11730,7 @@ export const openapiDocument: Record<string, unknown> = {
       },
       "FilamentType": {
         "type": "object",
-        "description": "耗材型号：品牌、材料、子类型和喷嘴温度范围。颜色是目录行和料位各自的属性，不属于型号",
+        "description": "耗材型号：品牌、材料、子类型、喷嘴温度范围和色卡。颜色是目录行和料位各自的属性，色卡只给颜色起名",
         "properties": {
           "id": {
             "type": "string",
@@ -11654,13 +11766,21 @@ export const openapiDocument: Record<string, unknown> = {
             ],
             "description": "喷嘴温度上限，℃；未知为 null"
           },
+          "colours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FilamentColour"
+            },
+            "description": "色卡：这个系列出的颜色；通用型号一般为空"
+          },
           "origin": {
             "type": "string",
             "enum": [
               "MANUAL",
-              "PRINTER"
+              "PRINTER",
+              "BUILTIN"
             ],
-            "description": "手动添加 / 打印机换料时自动加入"
+            "description": "手动添加 / 打印机换料时自动加入 / 随版本内置。内置型号的色卡随版本更新，不能手动改"
           },
           "version": {
             "type": "integer"
@@ -11673,8 +11793,42 @@ export const openapiDocument: Record<string, unknown> = {
           "subType",
           "nozzleTempMin",
           "nozzleTempMax",
+          "colours",
           "origin",
           "version"
+        ],
+        "additionalProperties": false
+      },
+      "FilamentColour": {
+        "type": "object",
+        "properties": {
+          "colour": {
+            "type": "string",
+            "pattern": "^#[0-9A-F]{6}$"
+          },
+          "names": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 40
+            },
+            "minProperties": 1,
+            "description": "按语言的色名，如 {\"zh-CN\": \"湖蓝\", \"en\": \"Lake Blue\"}；当前语言没有时取任一"
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 40,
+            "description": "厂商色号，与打印机上报的料位色号同格式（如拓竹「A01-K1」）"
+          }
+        },
+        "required": [
+          "colour",
+          "names",
+          "code"
         ],
         "additionalProperties": false
       },
@@ -11711,7 +11865,7 @@ export const openapiDocument: Record<string, unknown> = {
               "string",
               "null"
             ],
-            "description": "色名，只用于显示"
+            "description": "色名，只用于显示；没填时按型号色卡取（当前语言）"
           },
           "loaded": {
             "type": "boolean",

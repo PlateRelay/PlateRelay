@@ -1098,12 +1098,20 @@ export interface SnapshotTray {
 unit: number
 slot: number
 label?: string
+/**
+ * 耗材品牌，读得到才填（如拓竹 RFID 卷为 Bambu）
+ */
+brand?: string
 material?: string
 subType?: string
 /**
  * #RRGGBB
  */
 colour?: string
+/**
+ * 厂商色号，原样转发（如拓竹 tray_id_name「A01-K1」）；读不到省略。面板按型号色卡取色名
+ */
+colourCode?: string
 /**
  * RFID 卷的唯一号，非 RFID 卷省略；面板拿它判断是否换过料
  */

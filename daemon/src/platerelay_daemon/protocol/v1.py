@@ -1,5 +1,6 @@
 # 自动生成，不要手改。来源在 packages/shared/schema/daemon/v1/，用 daemon/scripts/generate_protocol.sh 重新生成。
 
+
 from __future__ import annotations
 
 from typing import Annotated, Any, Literal
@@ -1246,9 +1247,18 @@ class SnapshotTray(BaseModel):
     unit: Annotated[int, Field(description="AMS 编号；外挂料 = -1")]
     slot: int
     label: str | None = None
+    brand: Annotated[
+        str | None, Field(description="耗材品牌，读得到才填（如拓竹 RFID 卷为 Bambu）")
+    ] = None
     material: str | None = None
     subType: str | None = None
     colour: Annotated[str | None, Field(description="#RRGGBB")] = None
+    colourCode: Annotated[
+        str | None,
+        Field(
+            description="厂商色号，原样转发（如拓竹 tray_id_name「A01-K1」）；读不到省略。面板按型号色卡取色名"
+        ),
+    ] = None
     rfidUid: Annotated[
         str | None,
         Field(description="RFID 卷的唯一号，非 RFID 卷省略；面板拿它判断是否换过料"),

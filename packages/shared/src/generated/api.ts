@@ -1568,7 +1568,7 @@ export interface paths {
         };
         /**
          * 耗材型号
-         * @description 品牌、材料、子类型和喷嘴温度范围；颜色不在型号里。设置料位耗材时从这里选型号。
+         * @description 品牌、材料、子类型、喷嘴温度范围和色卡。设置料位耗材时从这里选型号，颜色从色卡选或自定义。
          */
         get: operations["listFilamentTypes"];
         put?: never;
@@ -1577,6 +1577,27 @@ export interface paths {
          * @description 品牌、材料、子类型和已有型号重复时返回 409 state_conflict。
          */
         post: operations["createFilamentType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/filament-types/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 导入色卡
+         * @description 从文件导入型号和色卡。支持 Bambu Studio 的 filaments_color_codes.json，和 CSV（列：brand、material、subType、colour、code，以及每种语言一列 name.<语言>，如 name.zh-CN）。
+         *     按品牌、材料、子类型找型号，没有就新建；同一型号内按颜色值合并，新的覆盖旧的色名和色号。内置型号跳过。
+         */
+        post: operations["importFilamentColours"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1602,7 +1623,7 @@ export interface paths {
         head?: never;
         /**
          * 改一个耗材型号
-         * @description 引用它的目录行一起改变；之后设置料位按新的温度范围下发，已写入打印机的料位不变。
+         * @description 引用它的目录行一起改变；之后设置料位按新的温度范围下发，已写入打印机的料位不变。内置型号改色卡返回 409 state_conflict。
          */
         patch: operations["updateFilamentType"];
         trace?: never;
@@ -2720,6 +2741,8 @@ export interface components {
              * @description 按品牌、材料、子类型匹配到的耗材型号；对不上为 null
              */
             typeId: string | null;
+            /** @description 按型号色卡取的色名（当前语言）：先比打印机报的厂商色号，再比颜色值；对不上为 null，显示为自定义色 */
+            colourName: string | null;
             /** @description 打印机报告这个料位断料或为空 */
             runout: boolean;
         };
@@ -3178,7 +3201,7 @@ export interface components {
                 restoredTo?: string | null;
             };
         };
-        /** @description 耗材型号：品牌、材料、子类型和喷嘴温度范围。颜色是目录行和料位各自的属性，不属于型号 */
+        /** @description 耗材型号：品牌、材料、子类型、喷嘴温度范围和色卡。颜色是目录行和料位各自的属性，色卡只给颜色起名 */
         FilamentType: {
             /** Format: uuid */
             id: string;
@@ -3190,12 +3213,23 @@ export interface components {
             nozzleTempMin: number | null;
             /** @description 喷嘴温度上限，℃；未知为 null */
             nozzleTempMax: number | null;
+            /** @description 色卡：这个系列出的颜色；通用型号一般为空 */
+            colours: components["schemas"]["FilamentColour"][];
             /**
-             * @description 手动添加 / 打印机换料时自动加入
+             * @description 手动添加 / 打印机换料时自动加入 / 随版本内置。内置型号的色卡随版本更新，不能手动改
              * @enum {string}
              */
-            origin: "MANUAL" | "PRINTER";
+            origin: "MANUAL" | "PRINTER" | "BUILTIN";
             version: number;
+        };
+        FilamentColour: {
+            colour: string;
+            /** @description 按语言的色名，如 {"zh-CN": "湖蓝", "en": "Lake Blue"}；当前语言没有时取任一 */
+            names: {
+                [key: string]: string;
+            };
+            /** @description 厂商色号，与打印机上报的料位色号同格式（如拓竹「A01-K1」） */
+            code: string | null;
         };
         CatalogRow: {
             /** Format: uuid */
@@ -3209,7 +3243,7 @@ export interface components {
             type: components["schemas"]["FilamentType"];
             /** @description #RRGGBB */
             colour: string;
-            /** @description 色名，只用于显示 */
+            /** @description 色名，只用于显示；没填时按型号色卡取（当前语言） */
             colourName: string | null;
             /** @description 已装上 / 需要换料。按开放给选手的打印机当前料位现算，只用于显示 */
             loaded: boolean;
@@ -6310,7 +6344,7 @@ export interface operations {
                      */
                     typeId: string;
                     colour: string;
-                    /** @description 色名，只用于显示 */
+                    /** @description 色名，只用于显示；不填按型号色卡取 */
                     colourName?: string | null;
                     note?: string | null;
                     sort?: number;
@@ -6374,6 +6408,8 @@ export interface operations {
                     nozzleTempMin?: number | null;
                     /** @description 喷嘴温度上限，℃；不小于下限 */
                     nozzleTempMax?: number | null;
+                    /** @description 整张色卡，颜色值不重复 */
+                    colours?: components["schemas"]["FilamentColour"][];
                 };
             };
         };
@@ -6385,6 +6421,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FilamentType"];
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    importFilamentColours: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description 幂等键，客户端生成，一次用户意图一个；网络重试和连点都用同一个 */
+                "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        typesCreated: number;
+                        coloursAdded: number;
+                        coloursUpdated: number;
+                        /** @description 属于内置型号而跳过的颜色数 */
+                        skippedBuiltin: number;
+                    };
                 };
             };
             default: components["responses"]["Problem"];
@@ -6440,6 +6512,8 @@ export interface operations {
                     nozzleTempMin?: number | null;
                     /** @description 喷嘴温度上限，℃；不小于下限 */
                     nozzleTempMax?: number | null;
+                    /** @description 整张色卡，颜色值不重复 */
+                    colours?: components["schemas"]["FilamentColour"][];
                 };
             };
         };
