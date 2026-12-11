@@ -9974,6 +9974,24 @@ export const openapiDocument: Record<string, unknown> = {
         ],
         "additionalProperties": false
       },
+      "ColourPattern": {
+        "type": "string",
+        "enum": [
+          "SOLID",
+          "GRADIENT",
+          "MULTI"
+        ],
+        "description": "单色 / 渐变 / 多拼色"
+      },
+      "Transparency": {
+        "type": "string",
+        "enum": [
+          "NONE",
+          "TRANSLUCENT",
+          "TRANSPARENT"
+        ],
+        "description": "不透明 / 半透明 / 完全透明"
+      },
       "Tray": {
         "type": "object",
         "properties": {
@@ -10002,6 +10020,34 @@ export const openapiDocument: Record<string, unknown> = {
             "type": [
               "string",
               "null"
+            ],
+            "description": "#RRGGBB；多色料卷为第一个颜色"
+          },
+          "colours": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "全部颜色（#RRGGBB，按顺序）；空料位为空数组"
+          },
+          "pattern": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ColourPattern"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "transparency": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Transparency"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "remainingGrams": {
@@ -10057,6 +10103,9 @@ export const openapiDocument: Record<string, unknown> = {
           "unit",
           "slot",
           "label",
+          "colours",
+          "pattern",
+          "transparency",
           "remainingGrams",
           "gramsUnconfirmed",
           "rfid",
@@ -10121,6 +10170,13 @@ export const openapiDocument: Record<string, unknown> = {
           },
           "tray": {
             "$ref": "#/components/schemas/TrayRef"
+          },
+          "hotend": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "热端（HotendSlot.label）；只在带热端挂架的机型上填"
           },
           "mismatchReason": {
             "type": [
@@ -10228,6 +10284,13 @@ export const openapiDocument: Record<string, unknown> = {
               "$ref": "#/components/schemas/Tray"
             }
           },
+          "hotends": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HotendSlot"
+            },
+            "description": "热端挂架和工具头；只有带热端挂架的机型有，其他为空数组"
+          },
           "proposal": {
             "type": "array",
             "items": {
@@ -10294,9 +10357,61 @@ export const openapiDocument: Record<string, unknown> = {
           "blockers",
           "bedType",
           "trays",
+          "hotends",
           "proposal",
           "safety",
           "bypasses"
+        ]
+      },
+      "HotendSlot": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "挂架位号（如 1–6）或工具头（如 L、R）"
+          },
+          "place": {
+            "type": "string",
+            "enum": [
+              "RACK",
+              "TOOLHEAD"
+            ]
+          },
+          "extruder": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "能装到哪个挤出机"
+          },
+          "hotend": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "空位为 null",
+            "properties": {
+              "diameterMm": {
+                "type": "number"
+              },
+              "flow": {
+                "type": "string",
+                "enum": [
+                  "STANDARD",
+                  "HIGH"
+                ]
+              }
+            },
+            "required": [
+              "diameterMm",
+              "flow"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "label",
+          "place",
+          "extruder",
+          "hotend"
         ],
         "additionalProperties": false
       },
@@ -11845,7 +11960,23 @@ export const openapiDocument: Record<string, unknown> = {
         "properties": {
           "colour": {
             "type": "string",
-            "pattern": "^#[0-9A-F]{6}$"
+            "pattern": "^#[0-9A-F]{6}$",
+            "description": "主色，多色为第一个颜色；按它匹配颜色值"
+          },
+          "colours": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^#[0-9A-F]{6}$"
+            },
+            "description": "全部颜色，单色就一个；渐变、多拼色按顺序"
+          },
+          "pattern": {
+            "$ref": "#/components/schemas/ColourPattern"
+          },
+          "transparency": {
+            "$ref": "#/components/schemas/Transparency"
           },
           "names": {
             "type": "object",
@@ -11868,6 +11999,9 @@ export const openapiDocument: Record<string, unknown> = {
         },
         "required": [
           "colour",
+          "colours",
+          "pattern",
+          "transparency",
           "names",
           "code"
         ],

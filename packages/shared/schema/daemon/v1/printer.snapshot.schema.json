@@ -155,6 +155,42 @@
         ]
       }
     },
+    "hotends": {
+      "type": "array",
+      "description": "热端挂架和工具头上的热端；只有带热端挂架的机型上报，其他机型省略",
+      "items": {
+        "title": "SnapshotHotend",
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "挂架位号（如 1–6）或工具头（如 L、R）"
+          },
+          "place": {
+            "type": "string",
+            "enum": ["RACK", "TOOLHEAD"]
+          },
+          "extruder": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "能装到哪个挤出机"
+          },
+          "diameterMm": {
+            "type": "number",
+            "description": "空位省略"
+          },
+          "flow": {
+            "type": "string",
+            "enum": ["STANDARD", "HIGH"]
+          }
+        },
+        "required": [
+          "label",
+          "place",
+          "extruder"
+        ]
+      }
+    },
     "trays": {
       "type": "array",
       "items": {
@@ -183,7 +219,24 @@
           },
           "colour": {
             "type": "string",
-            "description": "#RRGGBB"
+            "description": "#RRGGBB，多色料卷为第一个颜色"
+          },
+          "colours": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "多色料卷的全部颜色（#RRGGBB，按顺序）；单色省略"
+          },
+          "pattern": {
+            "type": "string",
+            "enum": ["SOLID", "GRADIENT", "MULTI"],
+            "description": "单色 / 渐变 / 多拼色；读不到省略"
+          },
+          "transparency": {
+            "type": "string",
+            "enum": ["NONE", "TRANSLUCENT", "TRANSPARENT"],
+            "description": "不透明 / 半透明 / 完全透明；读不到省略"
           },
           "colourCode": {
             "type": "string",

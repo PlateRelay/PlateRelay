@@ -541,7 +541,7 @@
 | `brand?`、`material`、`sub_type?` | 品牌为空表示通用耗材；打印机录入时取打印机报的品牌 |
 | `nozzle_temp_min?`、`nozzle_temp_max?` | 喷嘴温度范围（℃） |
 | `support`、`pairs_with` | 支撑专用耗材，以及它适配的主体材料（text[]，如 `{PLA,PETG}`；非支撑为空）。"支撑"不是子类型。派单映射不检查这两项，用哪卷料由切片决定；留作以后切片使用 |
-| `colours` | jsonb，色卡：这个系列出的颜色 `{ colour, names: { 语言: 色名 }, code? }[]`。`code` 是厂商色号，格式与打印机上报的料位色号一致；通用型号一般为空 |
+| `colours` | jsonb，色卡：这个系列出的颜色 `{ colour, colours[], pattern, transparency, names: { 语言: 色名 }, code? }[]`。`colour` 是主色（多色取第一个），`colours` 是全部颜色；`pattern` 为单色 / 渐变 / 多拼色，`transparency` 为不透明 / 半透明 / 完全透明，只分这三档。`code` 是厂商色号，格式与打印机上报的料位色号一致；通用型号一般为空 |
 | `origin` | `MANUAL` / `PRINTER` / `BUILTIN`（随版本内置的官方型号，首批为拓竹） |
 | `version` | E-GEN-04 |
 

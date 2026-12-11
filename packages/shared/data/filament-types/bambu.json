@@ -10,6 +10,11 @@
     "colours": [
       {
         "colour": "#FF6A13",
+        "colours": [
+          "#FF6A13"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "橙色",
           "en": "Orange"
@@ -18,6 +23,11 @@
       },
       {
         "colour": "#0A2CA5",
+        "colours": [
+          "#0A2CA5"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "蓝色",
           "en": "Blue"
@@ -26,6 +36,11 @@
       },
       {
         "colour": "#489FDF",
+        "colours": [
+          "#489FDF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "天蓝色",
           "en": "Azure"
@@ -34,6 +49,11 @@
       },
       {
         "colour": "#0C2340",
+        "colours": [
+          "#0C2340"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "藏青色",
           "en": "Navy Blue"
@@ -42,6 +62,11 @@
       },
       {
         "colour": "#7AE1BF",
+        "colours": [
+          "#7AE1BF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "青色",
           "en": "Mint"
@@ -50,6 +75,11 @@
       },
       {
         "colour": "#87909A",
+        "colours": [
+          "#87909A"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "银色",
           "en": "Silver"
@@ -58,6 +88,11 @@
       },
       {
         "colour": "#00AE42",
+        "colours": [
+          "#00AE42"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "拓竹绿",
           "en": "Bambu Green"
@@ -66,6 +101,11 @@
       },
       {
         "colour": "#789D4A",
+        "colours": [
+          "#789D4A"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "橄榄绿",
           "en": "Olive"
@@ -74,6 +114,11 @@
       },
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -82,6 +127,11 @@
       },
       {
         "colour": "#7248BD",
+        "colours": [
+          "#7248BD"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "薰衣草紫",
           "en": "Lavender"
@@ -90,6 +140,11 @@
       },
       {
         "colour": "#AF1685",
+        "colours": [
+          "#AF1685"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "紫色",
           "en": "Purple"
@@ -98,6 +153,11 @@
       },
       {
         "colour": "#D32941",
+        "colours": [
+          "#D32941"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "红色",
           "en": "Red"
@@ -106,6 +166,11 @@
       },
       {
         "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "白色",
           "en": "White"
@@ -114,6 +179,11 @@
       },
       {
         "colour": "#FCE900",
+        "colours": [
+          "#FCE900"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黄色",
           "en": "Yellow"
@@ -122,6 +192,11 @@
       },
       {
         "colour": "#FFC72C",
+        "colours": [
+          "#FFC72C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "橘黄",
           "en": "Tangerine Yellow"
@@ -130,6 +205,11 @@
       },
       {
         "colour": "#DFD1A7",
+        "colours": [
+          "#DFD1A7"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "卡其色",
           "en": "Beige"
@@ -151,6 +231,11 @@
     "colours": [
       {
         "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "白色",
           "en": "White"
@@ -170,6 +255,11 @@
     "colours": [
       {
         "colour": "#F48438",
+        "colours": [
+          "#F48438"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "橙色",
           "en": "Orange"
@@ -178,6 +268,11 @@
       },
       {
         "colour": "#0C3B95",
+        "colours": [
+          "#0C3B95"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "蓝色",
           "en": "Blue"
@@ -186,6 +281,11 @@
       },
       {
         "colour": "#C6C6C6",
+        "colours": [
+          "#C6C6C6"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "灰色",
           "en": "Gray"
@@ -194,6 +294,11 @@
       },
       {
         "colour": "#61BF36",
+        "colours": [
+          "#61BF36"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "绿色",
           "en": "Green"
@@ -202,6 +307,11 @@
       },
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -210,6 +320,11 @@
       },
       {
         "colour": "#E83100",
+        "colours": [
+          "#E83100"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "红色",
           "en": "Red"
@@ -218,6 +333,11 @@
       },
       {
         "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "白色",
           "en": "White"
@@ -226,6 +346,11 @@
       },
       {
         "colour": "#FFE133",
+        "colours": [
+          "#FFE133"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黄色",
           "en": "Yellow"
@@ -245,6 +370,11 @@
     "colours": [
       {
         "colour": "#2140B4",
+        "colours": [
+          "#2140B4"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "蓝色",
           "en": "Blue"
@@ -253,6 +383,11 @@
       },
       {
         "colour": "#8A949E",
+        "colours": [
+          "#8A949E"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "灰色",
           "en": "Gray"
@@ -261,6 +396,11 @@
       },
       {
         "colour": "#00A6A0",
+        "colours": [
+          "#00A6A0"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "绿色",
           "en": "Green"
@@ -269,6 +409,11 @@
       },
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -277,6 +422,11 @@
       },
       {
         "colour": "#E02928",
+        "colours": [
+          "#E02928"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "红色",
           "en": "Red"
@@ -285,6 +435,11 @@
       },
       {
         "colour": "#FFFAF2",
+        "colours": [
+          "#FFFAF2"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "白色",
           "en": "White"
@@ -304,6 +459,11 @@
     "colours": [
       {
         "colour": "#F5F1DD",
+        "colours": [
+          "#F5F1DD"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "白色",
           "en": "White"
@@ -323,6 +483,11 @@
     "colours": [
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -345,6 +510,11 @@
     "colours": [
       {
         "colour": "#C0DF16",
+        "colours": [
+          "#C0DF16"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "绿色",
           "en": "Green"
@@ -364,6 +534,11 @@
     "colours": [
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -383,6 +558,11 @@
     "colours": [
       {
         "colour": "#75AED8",
+        "colours": [
+          "#75AED8"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "蓝色",
           "en": "Blue"
@@ -391,6 +571,11 @@
       },
       {
         "colour": "#EAEAE4",
+        "colours": [
+          "#EAEAE4"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "白色",
           "en": "White"
@@ -399,6 +584,11 @@
       },
       {
         "colour": "#353533",
+        "colours": [
+          "#353533"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "灰色",
           "en": "Gray"
@@ -407,6 +597,11 @@
       },
       {
         "colour": "#C5ED48",
+        "colours": [
+          "#C5ED48"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "柠檬绿",
           "en": "Lime"
@@ -415,6 +610,11 @@
       },
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -423,6 +623,11 @@
       },
       {
         "colour": "#5B492F",
+        "colours": [
+          "#5B492F"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "棕色",
           "en": "Brown"
@@ -431,6 +636,11 @@
       },
       {
         "colour": "#FF4800",
+        "colours": [
+          "#FF4800"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "橙色",
           "en": "Orange"
@@ -439,6 +649,11 @@
       },
       {
         "colour": "#FFCE00",
+        "colours": [
+          "#FFCE00"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黄色",
           "en": "Yellow"
@@ -458,6 +673,11 @@
     "colours": [
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -477,6 +697,11 @@
     "colours": [
       {
         "colour": "#686865",
+        "colours": [
+          "#686865"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
         "names": {
           "zh-CN": "透明黑",
           "en": "Clear Black"
@@ -485,6 +710,11 @@
       },
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSPARENT",
         "names": {
           "zh-CN": "透明",
           "en": "Transparent"
@@ -493,6 +723,11 @@
       },
       {
         "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "白色",
           "en": "White"
@@ -512,6 +747,11 @@
     "colours": [
       {
         "colour": "#A8A8AA",
+        "colours": [
+          "#A8A8AA"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "灰色",
           "en": "Gray"
@@ -520,6 +760,11 @@
       },
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -528,6 +773,11 @@
       },
       {
         "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "白色",
           "en": "White"
@@ -547,6 +797,11 @@
     "colours": [
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -566,6 +821,11 @@
     "colours": [
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -574,6 +834,11 @@
       },
       {
         "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "白色",
           "en": "White"
@@ -582,6 +847,11 @@
       },
       {
         "colour": "#7F7E83",
+        "colours": [
+          "#7F7E83"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "灰色",
           "en": "Gray"
@@ -590,6 +860,11 @@
       },
       {
         "colour": "#FCE300",
+        "colours": [
+          "#FCE300"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黄色",
           "en": "Yellow"
@@ -598,6 +873,11 @@
       },
       {
         "colour": "#D6001C",
+        "colours": [
+          "#D6001C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "红色",
           "en": "Red"
@@ -606,6 +886,11 @@
       },
       {
         "colour": "#001489",
+        "colours": [
+          "#001489"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "深蓝色",
           "en": "Reflex Blue"
@@ -614,6 +899,11 @@
       },
       {
         "colour": "#4F2C1D",
+        "colours": [
+          "#4F2C1D"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "深棕色",
           "en": "Dark Brown"
@@ -622,6 +912,11 @@
       },
       {
         "colour": "#009639",
+        "colours": [
+          "#009639"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "绿色",
           "en": "Green"
@@ -630,6 +925,11 @@
       },
       {
         "colour": "#FF671F",
+        "colours": [
+          "#FF671F"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "橙色",
           "en": "Orange"
@@ -638,6 +938,11 @@
       },
       {
         "colour": "#034638",
+        "colours": [
+          "#034638"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "墨绿色",
           "en": "Pine Green"
@@ -646,6 +951,11 @@
       },
       {
         "colour": "#0086D6",
+        "colours": [
+          "#0086D6"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "湖蓝色",
           "en": "Navy Blue"
@@ -654,6 +964,11 @@
       },
       {
         "colour": "#688197",
+        "colours": [
+          "#688197"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "蓝灰色",
           "en": "Misty Blue"
@@ -662,6 +977,11 @@
       },
       {
         "colour": "#DBC8B6",
+        "colours": [
+          "#DBC8B6"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "深米色",
           "en": "Dark Beige"
@@ -670,6 +990,11 @@
       },
       {
         "colour": "#8A75D1",
+        "colours": [
+          "#8A75D1"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "紫色",
           "en": "Purple"
@@ -678,6 +1003,11 @@
       },
       {
         "colour": "#FFB81C",
+        "colours": [
+          "#FFB81C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "芒果橙",
           "en": "Sunflower Yellow"
@@ -686,6 +1016,11 @@
       },
       {
         "colour": "#97D700",
+        "colours": [
+          "#97D700"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "苹果绿",
           "en": "Bright Green"
@@ -694,6 +1029,11 @@
       },
       {
         "colour": "#F277C6",
+        "colours": [
+          "#F277C6"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "粉紫色",
           "en": "Hot Pink"
@@ -713,6 +1053,11 @@
     "colours": [
       {
         "colour": "#F75403",
+        "colours": [
+          "#F75403"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "橙色",
           "en": "Orange"
@@ -721,6 +1066,11 @@
       },
       {
         "colour": "#002E96",
+        "colours": [
+          "#002E96"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "蓝色",
           "en": "Blue"
@@ -729,6 +1079,11 @@
       },
       {
         "colour": "#1F79E5",
+        "colours": [
+          "#1F79E5"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "湖蓝",
           "en": "Lake Blue"
@@ -737,6 +1092,11 @@
       },
       {
         "colour": "#ADB1B2",
+        "colours": [
+          "#ADB1B2"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "灰色",
           "en": "Gray"
@@ -745,6 +1105,11 @@
       },
       {
         "colour": "#515151",
+        "colours": [
+          "#515151"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "深灰",
           "en": "Dark Gray"
@@ -753,6 +1118,11 @@
       },
       {
         "colour": "#00AE42",
+        "colours": [
+          "#00AE42"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "绿色",
           "en": "Green"
@@ -761,6 +1131,11 @@
       },
       {
         "colour": "#6EE53C",
+        "colours": [
+          "#6EE53C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "柠檬绿",
           "en": "Lime Green"
@@ -769,6 +1144,11 @@
       },
       {
         "colour": "#39541A",
+        "colours": [
+          "#39541A"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "丛林绿",
           "en": "Forest Green"
@@ -777,6 +1157,11 @@
       },
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -785,6 +1170,11 @@
       },
       {
         "colour": "#875718",
+        "colours": [
+          "#875718"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "花生棕",
           "en": "Peanut Brown"
@@ -793,6 +1183,11 @@
       },
       {
         "colour": "#BC0900",
+        "colours": [
+          "#BC0900"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "红色",
           "en": "Red"
@@ -801,6 +1196,11 @@
       },
       {
         "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "白色",
           "en": "White"
@@ -809,6 +1209,11 @@
       },
       {
         "colour": "#FFD00B",
+        "colours": [
+          "#FFD00B"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黄色",
           "en": "Yellow"
@@ -817,6 +1222,11 @@
       },
       {
         "colour": "#F9DFB9",
+        "colours": [
+          "#F9DFB9"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "奶油白",
           "en": "Cream"
@@ -836,6 +1246,11 @@
     "colours": [
       {
         "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "白色",
           "en": "White"
@@ -844,6 +1259,11 @@
       },
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -852,6 +1272,11 @@
       },
       {
         "colour": "#C0DF16",
+        "colours": [
+          "#C0DF16"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黄绿色",
           "en": "Lime"
@@ -860,6 +1285,11 @@
       },
       {
         "colour": "#7F7E83",
+        "colours": [
+          "#7F7E83"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "灰色",
           "en": "Gray"
@@ -868,6 +1298,11 @@
       },
       {
         "colour": "#FABBCB",
+        "colours": [
+          "#FABBCB"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "粉色",
           "en": "Pink"
@@ -876,6 +1311,11 @@
       },
       {
         "colour": "#B9D9EB",
+        "colours": [
+          "#B9D9EB"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "浅蓝色",
           "en": "Baby Blue"
@@ -884,6 +1324,11 @@
       },
       {
         "colour": "#F0BDA5",
+        "colours": [
+          "#F0BDA5"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "米玫瑰",
           "en": "Rose Beige"
@@ -892,6 +1337,11 @@
       },
       {
         "colour": "#A7A4E0",
+        "colours": [
+          "#A7A4E0"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "紫罗兰",
           "en": "Violet"
@@ -900,6 +1350,11 @@
       },
       {
         "colour": "#BCE194",
+        "colours": [
+          "#BCE194"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "牛油果绿",
           "en": "Avocado Green"
@@ -908,6 +1363,11 @@
       },
       {
         "colour": "#FFD100",
+        "colours": [
+          "#FFD100"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黄色",
           "en": "Yellow"
@@ -916,6 +1376,11 @@
       },
       {
         "colour": "#003087",
+        "colours": [
+          "#003087"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "深蓝色",
           "en": "Dark Blue"
@@ -924,6 +1389,11 @@
       },
       {
         "colour": "#00A9E0",
+        "colours": [
+          "#00A9E0"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "蓝色",
           "en": "Cyan"
@@ -932,6 +1402,11 @@
       },
       {
         "colour": "#D6001C",
+        "colours": [
+          "#D6001C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "红色",
           "en": "Red"
@@ -940,6 +1415,11 @@
       },
       {
         "colour": "#FF671F",
+        "colours": [
+          "#FF671F"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "橙色",
           "en": "Orange"
@@ -948,6 +1428,11 @@
       },
       {
         "colour": "#00C7B1",
+        "colours": [
+          "#00C7B1"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "翠绿",
           "en": "Turquoise"
@@ -956,6 +1441,11 @@
       },
       {
         "colour": "#EF4A81",
+        "colours": [
+          "#EF4A81"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "玫粉色",
           "en": "Hot Pink"
@@ -964,6 +1454,11 @@
       },
       {
         "colour": "#BF9474",
+        "colours": [
+          "#BF9474"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "奶茶色",
           "en": "Caramel"
@@ -983,6 +1478,11 @@
     "colours": [
       {
         "colour": "#FF911A",
+        "colours": [
+          "#FF911A"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
         "names": {
           "zh-CN": "透明橘",
           "en": "Translucent Orange"
@@ -991,6 +1491,11 @@
       },
       {
         "colour": "#61B0FF",
+        "colours": [
+          "#61B0FF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
         "names": {
           "zh-CN": "透明浅蓝",
           "en": "Translucent Light Blue"
@@ -999,6 +1504,11 @@
       },
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSPARENT",
         "names": {
           "zh-CN": "透明",
           "en": "Clear"
@@ -1007,6 +1517,11 @@
       },
       {
         "colour": "#8E8E8E",
+        "colours": [
+          "#8E8E8E"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
         "names": {
           "zh-CN": "透明灰",
           "en": "Translucent Gray"
@@ -1015,6 +1530,11 @@
       },
       {
         "colour": "#748C45",
+        "colours": [
+          "#748C45"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
         "names": {
           "zh-CN": "透明橄榄绿",
           "en": "Translucent Olive"
@@ -1023,6 +1543,11 @@
       },
       {
         "colour": "#77EDD7",
+        "colours": [
+          "#77EDD7"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
         "names": {
           "zh-CN": "透明浅绿",
           "en": "Translucent Teal"
@@ -1031,6 +1556,11 @@
       },
       {
         "colour": "#C9A381",
+        "colours": [
+          "#C9A381"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
         "names": {
           "zh-CN": "透明茶色",
           "en": "Translucent Brown"
@@ -1039,6 +1569,11 @@
       },
       {
         "colour": "#D6ABFF",
+        "colours": [
+          "#D6ABFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
         "names": {
           "zh-CN": "透明紫",
           "en": "Translucent Purple"
@@ -1047,6 +1582,11 @@
       },
       {
         "colour": "#F9C1BD",
+        "colours": [
+          "#F9C1BD"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
         "names": {
           "zh-CN": "透明粉",
           "en": "Translucent Pink"
@@ -1066,6 +1606,11 @@
     "colours": [
       {
         "colour": "#324585",
+        "colours": [
+          "#324585"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "靛蓝色",
           "en": "Indigo Blue"
@@ -1074,6 +1619,11 @@
       },
       {
         "colour": "#565656",
+        "colours": [
+          "#565656"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "钛灰色",
           "en": "Titan Gray"
@@ -1082,6 +1632,11 @@
       },
       {
         "colour": "#16B08E",
+        "colours": [
+          "#16B08E"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "孔雀绿",
           "en": "Malachite Green"
@@ -1090,6 +1645,11 @@
       },
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -1098,6 +1658,11 @@
       },
       {
         "colour": "#583061",
+        "colours": [
+          "#583061"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "紫罗兰色",
           "en": "Violet Purple"
@@ -1106,6 +1671,11 @@
       },
       {
         "colour": "#9F332A",
+        "colours": [
+          "#9F332A"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "砖红色",
           "en": "Brick Red"
@@ -1128,6 +1698,11 @@
     "colours": [
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSPARENT",
         "names": {
           "zh-CN": "半透明",
           "en": "Nature"
@@ -1149,6 +1724,11 @@
     "colours": [
       {
         "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "白色",
           "en": "White"
@@ -1168,6 +1748,11 @@
     "colours": [
       {
         "colour": "#CDCECA",
+        "colours": [
+          "#CDCECA"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "灰色",
           "en": "Gray"
@@ -1176,6 +1761,11 @@
       },
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -1184,6 +1774,11 @@
       },
       {
         "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "白色",
           "en": "White"
@@ -1203,6 +1798,11 @@
     "colours": [
       {
         "colour": "#FF6A13",
+        "colours": [
+          "#FF6A13"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "橙色",
           "en": "Orange"
@@ -1211,6 +1811,11 @@
       },
       {
         "colour": "#FF9016",
+        "colours": [
+          "#FF9016"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "南瓜橙",
           "en": "Pumpkin Orange"
@@ -1219,6 +1824,11 @@
       },
       {
         "colour": "#5B6579",
+        "colours": [
+          "#5B6579"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "蓝灰",
           "en": "Blue Gray"
@@ -1227,6 +1837,11 @@
       },
       {
         "colour": "#0056B8",
+        "colours": [
+          "#0056B8"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "钴蓝色",
           "en": "Cobalt Blue"
@@ -1235,6 +1850,11 @@
       },
       {
         "colour": "#00B1B7",
+        "colours": [
+          "#00B1B7"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "松石绿",
           "en": "Turquoise"
@@ -1243,6 +1863,11 @@
       },
       {
         "colour": "#0086D6",
+        "colours": [
+          "#0086D6"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "青色",
           "en": "Cyan"
@@ -1251,6 +1876,11 @@
       },
       {
         "colour": "#0A2989",
+        "colours": [
+          "#0A2989"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "蓝色",
           "en": "Blue"
@@ -1259,6 +1889,11 @@
       },
       {
         "colour": "#8E9089",
+        "colours": [
+          "#8E9089"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "灰色",
           "en": "Gray"
@@ -1267,6 +1902,11 @@
       },
       {
         "colour": "#A6A9AA",
+        "colours": [
+          "#A6A9AA"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "银色",
           "en": "Silver"
@@ -1275,6 +1915,11 @@
       },
       {
         "colour": "#D1D3D5",
+        "colours": [
+          "#D1D3D5"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "浅灰",
           "en": "Light Gray"
@@ -1283,6 +1928,11 @@
       },
       {
         "colour": "#545454",
+        "colours": [
+          "#545454"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "深灰",
           "en": "Dark Gray"
@@ -1291,6 +1941,11 @@
       },
       {
         "colour": "#3F8E43",
+        "colours": [
+          "#3F8E43"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "圣诞绿",
           "en": "Mistletoe Green"
@@ -1299,6 +1954,11 @@
       },
       {
         "colour": "#BECF00",
+        "colours": [
+          "#BECF00"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "苹果绿",
           "en": "Bright Green"
@@ -1307,6 +1967,11 @@
       },
       {
         "colour": "#00AE42",
+        "colours": [
+          "#00AE42"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "拓竹绿",
           "en": "Bambu Green"
@@ -1315,6 +1980,11 @@
       },
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -1322,7 +1992,124 @@
         "code": "A00-K0"
       },
       {
+        "colour": "#9CDBD9",
+        "colours": [
+          "#9CDBD9",
+          "#FFFFFF"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "蓝白渐变",
+          "en": "Arctic Whisper"
+        },
+        "code": "A00-M0"
+      },
+      {
+        "colour": "#E94B3C",
+        "colours": [
+          "#E94B3C",
+          "#FFFFFF"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "红白渐变",
+          "en": "Solar Breeze"
+        },
+        "code": "A00-M1"
+      },
+      {
+        "colour": "#307FE2",
+        "colours": [
+          "#307FE2",
+          "#54FF9B"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "蓝绿渐变",
+          "en": "Ocean to Meadow"
+        },
+        "code": "A00-M2"
+      },
+      {
+        "colour": "#F78F77",
+        "colours": [
+          "#F78F77",
+          "#E4505A"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "霞光粉",
+          "en": "Pink Citrus"
+        },
+        "code": "A00-M3"
+      },
+      {
+        "colour": "#B6FF43",
+        "colours": [
+          "#B6FF43",
+          "#4EC939"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "青柠绿",
+          "en": "Mint Lime"
+        },
+        "code": "A00-M4"
+      },
+      {
+        "colour": "#6FCAEF",
+        "colours": [
+          "#6FCAEF",
+          "#8573DD"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "泡泡紫",
+          "en": "Blueberry Bubblegum"
+        },
+        "code": "A00-M5"
+      },
+      {
+        "colour": "#CE4406",
+        "colours": [
+          "#CE4406",
+          "#ED9558"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "日落橙",
+          "en": "Dusk Glare"
+        },
+        "code": "A00-M6"
+      },
+      {
+        "colour": "#E7C1D5",
+        "colours": [
+          "#E7C1D5",
+          "#8EC9E9"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "多巴胺（粉蓝渐变）",
+          "en": "Cotton Candy Cloud"
+        },
+        "code": "A00-M7"
+      },
+      {
         "colour": "#9D432C",
+        "colours": [
+          "#9D432C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "棕色",
           "en": "Brown"
@@ -1331,6 +2118,11 @@
       },
       {
         "colour": "#6F5034",
+        "colours": [
+          "#6F5034"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "可可棕",
           "en": "Cocoa Brown"
@@ -1339,6 +2131,11 @@
       },
       {
         "colour": "#F7E6DE",
+        "colours": [
+          "#F7E6DE"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "杏色",
           "en": "Beige"
@@ -1347,6 +2144,11 @@
       },
       {
         "colour": "#F55A74",
+        "colours": [
+          "#F55A74"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "粉色",
           "en": "Pink"
@@ -1355,6 +2157,11 @@
       },
       {
         "colour": "#482960",
+        "colours": [
+          "#482960"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "绀紫色",
           "en": "Indigo Purple"
@@ -1363,6 +2170,11 @@
       },
       {
         "colour": "#5E43B7",
+        "colours": [
+          "#5E43B7"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "紫色",
           "en": "Purple"
@@ -1371,6 +2183,11 @@
       },
       {
         "colour": "#EC008C",
+        "colours": [
+          "#EC008C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "品红",
           "en": "Magenta"
@@ -1379,6 +2196,11 @@
       },
       {
         "colour": "#C12E1F",
+        "colours": [
+          "#C12E1F"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "红色",
           "en": "Red"
@@ -1387,6 +2209,11 @@
       },
       {
         "colour": "#9D2235",
+        "colours": [
+          "#9D2235"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "胭脂红",
           "en": "Maroon Red"
@@ -1395,6 +2222,11 @@
       },
       {
         "colour": "#F5547C",
+        "colours": [
+          "#F5547C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "桃红色",
           "en": "Hot Pink"
@@ -1403,6 +2235,11 @@
       },
       {
         "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "玉石白",
           "en": "Jade White"
@@ -1411,6 +2248,11 @@
       },
       {
         "colour": "#F4EE2A",
+        "colours": [
+          "#F4EE2A"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黄色",
           "en": "Yellow"
@@ -1419,6 +2261,11 @@
       },
       {
         "colour": "#FEC600",
+        "colours": [
+          "#FEC600"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "暖黄色",
           "en": "Sunflower Yellow"
@@ -1427,6 +2274,11 @@
       },
       {
         "colour": "#847D48",
+        "colours": [
+          "#847D48"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "青铜",
           "en": "Bronze"
@@ -1435,6 +2287,11 @@
       },
       {
         "colour": "#E4BD68",
+        "colours": [
+          "#E4BD68"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "金色",
           "en": "Gold"
@@ -1454,6 +2311,11 @@
     "colours": [
       {
         "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "光变-白变粉",
           "en": "UV Color Changing - White to Coral"
@@ -1473,6 +2335,11 @@
     "colours": [
       {
         "colour": "#594177",
+        "colours": [
+          "#594177"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "星河紫",
           "en": "Purple"
@@ -1481,6 +2348,11 @@
       },
       {
         "colour": "#3B665E",
+        "colours": [
+          "#3B665E"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "星河绿",
           "en": "Green"
@@ -1489,6 +2361,11 @@
       },
       {
         "colour": "#424379",
+        "colours": [
+          "#424379"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "星云色",
           "en": "Nebulae"
@@ -1497,6 +2374,11 @@
       },
       {
         "colour": "#684A43",
+        "colours": [
+          "#684A43"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "星河棕",
           "en": "Brown"
@@ -1516,6 +2398,11 @@
     "colours": [
       {
         "colour": "#FF9D5B",
+        "colours": [
+          "#FF9D5B"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "夜光橙",
           "en": "Glow Orange"
@@ -1524,6 +2411,11 @@
       },
       {
         "colour": "#7AC0E9",
+        "colours": [
+          "#7AC0E9"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "夜光蓝",
           "en": "Glow Blue"
@@ -1532,6 +2424,11 @@
       },
       {
         "colour": "#A1FFAC",
+        "colours": [
+          "#A1FFAC"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "夜光绿",
           "en": "Glow Green"
@@ -1540,6 +2437,11 @@
       },
       {
         "colour": "#F17B8F",
+        "colours": [
+          "#F17B8F"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "夜光粉",
           "en": "Glow Pink"
@@ -1548,6 +2450,11 @@
       },
       {
         "colour": "#F8FF80",
+        "colours": [
+          "#F8FF80"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "夜光黄",
           "en": "Glow Yellow"
@@ -1567,6 +2474,11 @@
     "colours": [
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -1575,6 +2487,11 @@
       },
       {
         "colour": "#EFE255",
+        "colours": [
+          "#EFE255"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黄色",
           "en": "Yellow"
@@ -1583,6 +2500,11 @@
       },
       {
         "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "白色",
           "en": "White"
@@ -1591,6 +2513,11 @@
       },
       {
         "colour": "#4DAFDA",
+        "colours": [
+          "#4DAFDA"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "天蓝色",
           "en": "Cyan"
@@ -1599,6 +2526,11 @@
       },
       {
         "colour": "#C6001A",
+        "colours": [
+          "#C6001A"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "深红色",
           "en": "Red"
@@ -1607,6 +2539,11 @@
       },
       {
         "colour": "#999D9D",
+        "colours": [
+          "#999D9D"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "灰色",
           "en": "Gray"
@@ -1615,6 +2552,11 @@
       },
       {
         "colour": "#004EA8",
+        "colours": [
+          "#004EA8"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "蓝色",
           "en": "Blue"
@@ -1623,6 +2565,11 @@
       },
       {
         "colour": "#FFB549",
+        "colours": [
+          "#FFB549"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "橙黄色",
           "en": "Sunflower Yellow"
@@ -1631,6 +2578,11 @@
       },
       {
         "colour": "#00BB31",
+        "colours": [
+          "#00BB31"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "绿色",
           "en": "Green"
@@ -1639,6 +2591,11 @@
       },
       {
         "colour": "#FF671F",
+        "colours": [
+          "#FF671F"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "橙色",
           "en": "Orange"
@@ -1647,6 +2604,11 @@
       },
       {
         "colour": "#ECC3B2",
+        "colours": [
+          "#ECC3B2"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "浅肤色",
           "en": "Matte Beige"
@@ -1655,6 +2617,11 @@
       },
       {
         "colour": "#745335",
+        "colours": [
+          "#745335"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "棕色",
           "en": "Cocoa Brown"
@@ -1663,6 +2630,11 @@
       },
       {
         "colour": "#8C8B8C",
+        "colours": [
+          "#8C8B8C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "深灰",
           "en": "Dark Gray"
@@ -1682,6 +2654,11 @@
     "colours": [
       {
         "colour": "#F7F3F0",
+        "colours": [
+          "#F7F3F0"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "大理石",
           "en": "White Marble"
@@ -1690,6 +2667,11 @@
       },
       {
         "colour": "#AD4E38",
+        "colours": [
+          "#AD4E38"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "砖红",
           "en": "Red Granite"
@@ -1709,6 +2691,11 @@
     "colours": [
       {
         "colour": "#F99963",
+        "colours": [
+          "#F99963"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "橘橙",
           "en": "Mandarin Orange"
@@ -1717,6 +2704,11 @@
       },
       {
         "colour": "#56B7E6",
+        "colours": [
+          "#56B7E6"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "天蓝色",
           "en": "Sky Blue"
@@ -1725,6 +2717,11 @@
       },
       {
         "colour": "#0078BF",
+        "colours": [
+          "#0078BF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "海蓝",
           "en": "Marine Blue"
@@ -1733,6 +2730,11 @@
       },
       {
         "colour": "#A3D8E1",
+        "colours": [
+          "#A3D8E1"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "冰蓝",
           "en": "Ice Blue"
@@ -1741,6 +2743,11 @@
       },
       {
         "colour": "#042F56",
+        "colours": [
+          "#042F56"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "暗夜蓝",
           "en": "Dark Blue"
@@ -1749,6 +2756,11 @@
       },
       {
         "colour": "#757575",
+        "colours": [
+          "#757575"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "枪灰色",
           "en": "Nardo Gray"
@@ -1757,6 +2769,11 @@
       },
       {
         "colour": "#9B9EA0",
+        "colours": [
+          "#9B9EA0"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "岩石灰",
           "en": "Ash Gray"
@@ -1765,6 +2782,11 @@
       },
       {
         "colour": "#C2E189",
+        "colours": [
+          "#C2E189"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "果绿色",
           "en": "Apple Green"
@@ -1773,6 +2795,11 @@
       },
       {
         "colour": "#61C680",
+        "colours": [
+          "#61C680"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "草绿",
           "en": "Grass Green"
@@ -1781,6 +2808,11 @@
       },
       {
         "colour": "#68724D",
+        "colours": [
+          "#68724D"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "暗夜绿",
           "en": "Dark Green"
@@ -1789,6 +2821,11 @@
       },
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "炭黑",
           "en": "Charcoal"
@@ -1797,6 +2834,11 @@
       },
       {
         "colour": "#4D3324",
+        "colours": [
+          "#4D3324"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "深棕色",
           "en": "Dark Chocolate"
@@ -1805,6 +2847,11 @@
       },
       {
         "colour": "#D3B7A7",
+        "colours": [
+          "#D3B7A7"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "拿铁褐",
           "en": "Latte Brown"
@@ -1813,6 +2860,11 @@
       },
       {
         "colour": "#7D6556",
+        "colours": [
+          "#7D6556"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "暗夜棕",
           "en": "Dark Brown"
@@ -1821,6 +2873,11 @@
       },
       {
         "colour": "#AE835B",
+        "colours": [
+          "#AE835B"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "沙棕色",
           "en": "Caramel"
@@ -1829,6 +2886,11 @@
       },
       {
         "colour": "#E8AFCF",
+        "colours": [
+          "#E8AFCF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "樱花粉",
           "en": "Sakura Pink"
@@ -1837,6 +2899,11 @@
       },
       {
         "colour": "#AE96D4",
+        "colours": [
+          "#AE96D4"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "丁香紫",
           "en": "Lilac Purple"
@@ -1845,6 +2912,11 @@
       },
       {
         "colour": "#DE4343",
+        "colours": [
+          "#DE4343"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "猩红",
           "en": "Scarlet Red"
@@ -1853,6 +2925,11 @@
       },
       {
         "colour": "#B15533",
+        "colours": [
+          "#B15533"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "砖红色",
           "en": "Terracotta"
@@ -1861,6 +2938,11 @@
       },
       {
         "colour": "#950051",
+        "colours": [
+          "#950051"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "莓果紫",
           "en": "Plum"
@@ -1869,6 +2951,11 @@
       },
       {
         "colour": "#BB3D43",
+        "colours": [
+          "#BB3D43"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "暗夜红",
           "en": "Dark Red"
@@ -1877,6 +2964,11 @@
       },
       {
         "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "象牙白",
           "en": "Ivory White"
@@ -1885,6 +2977,11 @@
       },
       {
         "colour": "#CBC6B8",
+        "colours": [
+          "#CBC6B8"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "骨白",
           "en": "Bone White"
@@ -1893,6 +2990,11 @@
       },
       {
         "colour": "#F7D959",
+        "colours": [
+          "#F7D959"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "柠檬黄",
           "en": "Lemon Yellow"
@@ -1901,6 +3003,11 @@
       },
       {
         "colour": "#E8DBB7",
+        "colours": [
+          "#E8DBB7"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "沙漠黄",
           "en": "Desert Tan"
@@ -1920,6 +3027,11 @@
     "colours": [
       {
         "colour": "#43403D",
+        "colours": [
+          "#43403D"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "深空灰",
           "en": "Iron Gray Metallic"
@@ -1928,6 +3040,11 @@
       },
       {
         "colour": "#B39B84",
+        "colours": [
+          "#B39B84"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "香槟金",
           "en": "Iridium Gold Metallic"
@@ -1936,6 +3053,11 @@
       },
       {
         "colour": "#1D7C6A",
+        "colours": [
+          "#1D7C6A"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "极光绿",
           "en": "Oxide Green Metallic"
@@ -1944,6 +3066,11 @@
       },
       {
         "colour": "#39699E",
+        "colours": [
+          "#39699E"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "典雅蓝",
           "en": "Cobalt Blue Metallic"
@@ -1952,6 +3079,11 @@
       },
       {
         "colour": "#AA6443",
+        "colours": [
+          "#AA6443"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "咖啡金",
           "en": "Copper Brown Metallic"
@@ -1971,6 +3103,11 @@
     "colours": [
       {
         "colour": "#0090DA",
+        "colours": [
+          "#0090DA"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "青色",
           "en": "Cyan"
@@ -1979,6 +3116,11 @@
       },
       {
         "colour": "#E24585",
+        "colours": [
+          "#E24585"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "品红",
           "en": "Magenta"
@@ -1987,6 +3129,11 @@
       },
       {
         "colour": "#FCE300",
+        "colours": [
+          "#FCE300"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黄色",
           "en": "Yellow"
@@ -1995,6 +3142,11 @@
       },
       {
         "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "白色",
           "en": "White"
@@ -2003,6 +3155,11 @@
       },
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Key"
@@ -2022,6 +3179,11 @@
     "colours": [
       {
         "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "纯净白",
           "en": "Pure White"
@@ -2030,6 +3192,11 @@
       },
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "纯净黑",
           "en": "Absolute Black"
@@ -2038,6 +3205,11 @@
       },
       {
         "colour": "#F7CED7",
+        "colours": [
+          "#F7CED7"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "水玉粉",
           "en": "Milky Pink"
@@ -2046,6 +3218,11 @@
       },
       {
         "colour": "#A4DBE8",
+        "colours": [
+          "#A4DBE8"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "雪山蓝",
           "en": "Baby Blue"
@@ -2054,6 +3231,11 @@
       },
       {
         "colour": "#FFB673",
+        "colours": [
+          "#FFB673"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "杏子黄",
           "en": "Apricot"
@@ -2073,6 +3255,11 @@
     "colours": [
       {
         "colour": "#147BD1",
+        "colours": [
+          "#147BD1"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "蓝色",
           "en": "Blue"
@@ -2081,6 +3268,11 @@
       },
       {
         "colour": "#EAECEB",
+        "colours": [
+          "#EAECEB"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "银色",
           "en": "Silver"
@@ -2089,6 +3281,11 @@
       },
       {
         "colour": "#4CE4A0",
+        "colours": [
+          "#4CE4A0"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "绿色",
           "en": "Green"
@@ -2097,6 +3294,11 @@
       },
       {
         "colour": "#5E4B3C",
+        "colours": [
+          "#5E4B3C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "铜色",
           "en": "Copper"
@@ -2105,6 +3307,11 @@
       },
       {
         "colour": "#EEB1C1",
+        "colours": [
+          "#EEB1C1"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "粉色",
           "en": "Pink"
@@ -2113,6 +3320,11 @@
       },
       {
         "colour": "#854CE4",
+        "colours": [
+          "#854CE4"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "紫色",
           "en": "Purple"
@@ -2120,7 +3332,82 @@
         "code": "A05-P5"
       },
       {
+        "colour": "#FF9425",
+        "colours": [
+          "#FF9425",
+          "#C16784"
+        ],
+        "pattern": "MULTI",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "金粉双色",
+          "en": "Gilded Rose"
+        },
+        "code": "A05-T1"
+      },
+      {
+        "colour": "#0047BB",
+        "colours": [
+          "#0047BB",
+          "#7D1B49"
+        ],
+        "pattern": "MULTI",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "蓝红双色",
+          "en": "Midnight Blaze"
+        },
+        "code": "A05-T2"
+      },
+      {
+        "colour": "#0047BB",
+        "colours": [
+          "#0047BB",
+          "#BB22A3"
+        ],
+        "pattern": "MULTI",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "蓝粉双色",
+          "en": "Neon City"
+        },
+        "code": "A05-T3"
+      },
+      {
+        "colour": "#418FDE",
+        "colours": [
+          "#418FDE",
+          "#70C884"
+        ],
+        "pattern": "MULTI",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "蓝绿双色",
+          "en": "Blue Hawaii"
+        },
+        "code": "A05-T4"
+      },
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000",
+          "#A34342"
+        ],
+        "pattern": "MULTI",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "灰烬红",
+          "en": "Velvet Eclipse (Black-Red)"
+        },
+        "code": "A05-T5"
+      },
+      {
         "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "白色",
           "en": "White"
@@ -2129,11 +3416,88 @@
       },
       {
         "colour": "#E5B03D",
+        "colours": [
+          "#E5B03D"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "金色",
           "en": "Gold"
         },
         "code": "A05-Y4"
+      },
+      {
+        "colour": "#F772A4",
+        "colours": [
+          "#F772A4",
+          "#00918B"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "马卡龙",
+          "en": "South Beach"
+        },
+        "code": "A05-M1"
+      },
+      {
+        "colour": "#7F3696",
+        "colours": [
+          "#7F3696",
+          "#006EC9"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "星云紫",
+          "en": "Aurora Purple"
+        },
+        "code": "A05-M4"
+      },
+      {
+        "colour": "#EC984C",
+        "colours": [
+          "#EC984C",
+          "#6CD4BC",
+          "#A66EB9",
+          "#D87694"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "浅彩虹",
+          "en": "Dawn Radiance"
+        },
+        "code": "A05-M8"
+      },
+      {
+        "colour": "#720062",
+        "colours": [
+          "#720062",
+          "#3A913F"
+        ],
+        "pattern": "MULTI",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "北极光",
+          "en": "Mystic Magenta"
+        },
+        "code": "A05-T7"
+      },
+      {
+        "colour": "#00629B",
+        "colours": [
+          "#00629B",
+          "#000000"
+        ],
+        "pattern": "MULTI",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "幻影蓝",
+          "en": "Phantom Blue"
+        },
+        "code": "A05-T9"
       }
     ]
   },
@@ -2148,6 +3512,11 @@
     "colours": [
       {
         "colour": "#A8C6EE",
+        "colours": [
+          "#A8C6EE"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "天空蓝",
           "en": "Baby Blue"
@@ -2156,6 +3525,11 @@
       },
       {
         "colour": "#008BDA",
+        "colours": [
+          "#008BDA"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "丝绸蓝",
           "en": "Blue"
@@ -2164,6 +3538,11 @@
       },
       {
         "colour": "#5F6367",
+        "colours": [
+          "#5F6367"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "钛灰色",
           "en": "Titan Gray"
@@ -2172,6 +3551,11 @@
       },
       {
         "colour": "#C8C8C8",
+        "colours": [
+          "#C8C8C8"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "丝绸银",
           "en": "Silver"
@@ -2180,6 +3564,11 @@
       },
       {
         "colour": "#018814",
+        "colours": [
+          "#018814"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "糖果绿",
           "en": "Candy Green"
@@ -2188,6 +3577,11 @@
       },
       {
         "colour": "#96DCB9",
+        "colours": [
+          "#96DCB9"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "薄荷绿",
           "en": "Mint"
@@ -2196,6 +3590,11 @@
       },
       {
         "colour": "#8671CB",
+        "colours": [
+          "#8671CB"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "丝绸紫",
           "en": "Purple"
@@ -2204,6 +3603,11 @@
       },
       {
         "colour": "#D02727",
+        "colours": [
+          "#D02727"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "糖果红",
           "en": "Candy Red"
@@ -2212,6 +3616,11 @@
       },
       {
         "colour": "#BA9594",
+        "colours": [
+          "#BA9594"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "烟粉色",
           "en": "Rose Gold"
@@ -2220,6 +3629,11 @@
       },
       {
         "colour": "#F7ADA6",
+        "colours": [
+          "#F7ADA6"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "丝绸粉",
           "en": "Pink"
@@ -2228,6 +3642,11 @@
       },
       {
         "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "丝绸白",
           "en": "White"
@@ -2236,6 +3655,11 @@
       },
       {
         "colour": "#F3CFB2",
+        "colours": [
+          "#F3CFB2"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "香槟色",
           "en": "Champagne"
@@ -2244,6 +3668,11 @@
       },
       {
         "colour": "#F4A925",
+        "colours": [
+          "#F4A925"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "丝绸金",
           "en": "Gold"
@@ -2263,6 +3692,11 @@
     "colours": [
       {
         "colour": "#483D8B",
+        "colours": [
+          "#483D8B"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "深蓝",
           "en": "Royal Purple Sparkle"
@@ -2271,6 +3705,11 @@
       },
       {
         "colour": "#8E9089",
+        "colours": [
+          "#8E9089"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "灰色",
           "en": "Slate Gray Sparkle"
@@ -2279,6 +3718,11 @@
       },
       {
         "colour": "#3F5443",
+        "colours": [
+          "#3F5443"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "绿色",
           "en": "Alpine Green Sparkle"
@@ -2287,6 +3731,11 @@
       },
       {
         "colour": "#2D2B28",
+        "colours": [
+          "#2D2B28"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Onyx Black Sparkle"
@@ -2295,6 +3744,11 @@
       },
       {
         "colour": "#792B36",
+        "colours": [
+          "#792B36"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "红色",
           "en": "Crimson Red Sparkle"
@@ -2303,6 +3757,11 @@
       },
       {
         "colour": "#CEA629",
+        "colours": [
+          "#CEA629"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "金色",
           "en": "Classic Gold Sparkle"
@@ -2322,6 +3781,11 @@
     "colours": [
       {
         "colour": "#FF7F41",
+        "colours": [
+          "#FF7F41"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "橙色",
           "en": "Orange"
@@ -2330,6 +3794,11 @@
       },
       {
         "colour": "#0085AD",
+        "colours": [
+          "#0085AD"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "浅蓝",
           "en": "Light Blue"
@@ -2338,6 +3807,11 @@
       },
       {
         "colour": "#6667AB",
+        "colours": [
+          "#6667AB"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "薰衣草紫",
           "en": "Lavender Blue"
@@ -2346,6 +3820,11 @@
       },
       {
         "colour": "#515A6C",
+        "colours": [
+          "#515A6C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "灰色",
           "en": "Gray"
@@ -2354,6 +3833,11 @@
       },
       {
         "colour": "#898D8D",
+        "colours": [
+          "#898D8D"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "银色",
           "en": "Silver"
@@ -2362,6 +3846,11 @@
       },
       {
         "colour": "#00482B",
+        "colours": [
+          "#00482B"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "松绿",
           "en": "Pine Green"
@@ -2370,6 +3859,11 @@
       },
       {
         "colour": "#25282A",
+        "colours": [
+          "#25282A"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -2378,6 +3872,11 @@
       },
       {
         "colour": "#DD3C22",
+        "colours": [
+          "#DD3C22"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "朱砂红",
           "en": "Vermilion Red"
@@ -2386,6 +3885,11 @@
       },
       {
         "colour": "#F9F7F4",
+        "colours": [
+          "#F9F7F4"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "白色",
           "en": "White"
@@ -2394,6 +3898,11 @@
       },
       {
         "colour": "#FEDB00",
+        "colours": [
+          "#FEDB00"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黄色",
           "en": "Yellow"
@@ -2413,6 +3922,11 @@
     "colours": [
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -2421,6 +3935,11 @@
       },
       {
         "colour": "#AFB1AE",
+        "colours": [
+          "#AFB1AE"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "浅灰色",
           "en": "Gray"
@@ -2429,6 +3948,11 @@
       },
       {
         "colour": "#959698",
+        "colours": [
+          "#959698"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "银色",
           "en": "Silver"
@@ -2437,6 +3961,11 @@
       },
       {
         "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "白色",
           "en": "White"
@@ -2445,6 +3974,11 @@
       },
       {
         "colour": "#DC3A27",
+        "colours": [
+          "#DC3A27"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "橙色",
           "en": "Orange"
@@ -2453,6 +3987,11 @@
       },
       {
         "colour": "#F4D53F",
+        "colours": [
+          "#F4D53F"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "亮黄色",
           "en": "Yellow"
@@ -2461,6 +4000,11 @@
       },
       {
         "colour": "#009BD8",
+        "colours": [
+          "#009BD8"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "天蓝色",
           "en": "Cyan"
@@ -2480,6 +4024,11 @@
     "colours": [
       {
         "colour": "#B50011",
+        "colours": [
+          "#B50011"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
         "names": {
           "zh-CN": "透明红",
           "en": "Red"
@@ -2488,6 +4037,11 @@
       },
       {
         "colour": "#F5B6CD",
+        "colours": [
+          "#F5B6CD"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
         "names": {
           "zh-CN": "果冻粉",
           "en": "Cherry Pink"
@@ -2496,6 +4050,11 @@
       },
       {
         "colour": "#F74E02",
+        "colours": [
+          "#F74E02"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
         "names": {
           "zh-CN": "透明橙",
           "en": "Orange"
@@ -2504,6 +4063,11 @@
       },
       {
         "colour": "#F5DBAB",
+        "colours": [
+          "#F5DBAB"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
         "names": {
           "zh-CN": "黄水晶",
           "en": "Mellow Yellow"
@@ -2512,6 +4076,11 @@
       },
       {
         "colour": "#96D8AF",
+        "colours": [
+          "#96D8AF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
         "names": {
           "zh-CN": "浅青玉",
           "en": "Light Jade"
@@ -2520,6 +4089,11 @@
       },
       {
         "colour": "#B8CDE9",
+        "colours": [
+          "#B8CDE9"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
         "names": {
           "zh-CN": "冰蓝",
           "en": "Ice Blue"
@@ -2528,6 +4102,11 @@
       },
       {
         "colour": "#0047BB",
+        "colours": [
+          "#0047BB"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
         "names": {
           "zh-CN": "透明蓝",
           "en": "Blue"
@@ -2536,6 +4115,11 @@
       },
       {
         "colour": "#009FA1",
+        "colours": [
+          "#009FA1"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
         "names": {
           "zh-CN": "蓝绿色",
           "en": "Teal"
@@ -2544,6 +4128,11 @@
       },
       {
         "colour": "#8344B0",
+        "colours": [
+          "#8344B0"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
         "names": {
           "zh-CN": "透明紫",
           "en": "Purple"
@@ -2552,6 +4141,11 @@
       },
       {
         "colour": "#B8ACD6",
+        "colours": [
+          "#B8ACD6"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
         "names": {
           "zh-CN": "紫罗兰",
           "en": "Lavender"
@@ -2571,6 +4165,11 @@
     "colours": [
       {
         "colour": "#918669",
+        "colours": [
+          "#918669"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "经典桦木",
           "en": "Classic Birch"
@@ -2579,6 +4178,11 @@
       },
       {
         "colour": "#4F3F24",
+        "colours": [
+          "#4F3F24"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑胡桃",
           "en": "Black Walnut"
@@ -2587,6 +4191,11 @@
       },
       {
         "colour": "#995F11",
+        "colours": [
+          "#995F11"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "陶土褐",
           "en": "Clay Brown"
@@ -2595,6 +4204,11 @@
       },
       {
         "colour": "#4C241C",
+        "colours": [
+          "#4C241C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "红木",
           "en": "Rosewood"
@@ -2603,6 +4217,11 @@
       },
       {
         "colour": "#D6CCA3",
+        "colours": [
+          "#D6CCA3"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "白橡木",
           "en": "White Oak"
@@ -2611,6 +4230,11 @@
       },
       {
         "colour": "#C98935",
+        "colours": [
+          "#C98935"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "赭石黄",
           "en": "Ochre Yellow"
@@ -2630,6 +4254,11 @@
     "colours": [
       {
         "colour": "#2842AD",
+        "colours": [
+          "#2842AD"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "皇家蓝",
           "en": "Royal Blue"
@@ -2638,6 +4267,11 @@
       },
       {
         "colour": "#6E88BC",
+        "colours": [
+          "#6E88BC"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "牛仔蓝",
           "en": "Jeans Blue"
@@ -2646,6 +4280,11 @@
       },
       {
         "colour": "#4D5054",
+        "colours": [
+          "#4D5054"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "熔岩灰",
           "en": "Lava Gray"
@@ -2654,6 +4293,11 @@
       },
       {
         "colour": "#5C9748",
+        "colours": [
+          "#5C9748"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "抹茶绿",
           "en": "Matcha Green"
@@ -2662,6 +4306,11 @@
       },
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -2670,6 +4319,11 @@
       },
       {
         "colour": "#69398E",
+        "colours": [
+          "#69398E"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "鸢尾花紫",
           "en": "Iris Purple"
@@ -2678,6 +4332,11 @@
       },
       {
         "colour": "#951E23",
+        "colours": [
+          "#951E23"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "勃艮第红",
           "en": "Burgundy Red"
@@ -2697,6 +4356,11 @@
     "colours": [
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -2716,6 +4380,11 @@
     "colours": [
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -2735,6 +4404,11 @@
     "colours": [
       {
         "colour": "#F0F1A8",
+        "colours": [
+          "#F0F1A8"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
         "names": {
           "zh-CN": "透明浅黄色",
           "en": "Clear"
@@ -2754,6 +4428,11 @@
     "colours": [
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -2762,6 +4441,11 @@
       },
       {
         "colour": "#FBDB65",
+        "colours": [
+          "#FBDB65"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "柠檬黄",
           "en": "Lemon Yellow"
@@ -2770,6 +4454,11 @@
       },
       {
         "colour": "#F1E6B2",
+        "colours": [
+          "#F1E6B2"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "奶油黄",
           "en": "Dark Ivory"
@@ -2778,6 +4467,11 @@
       },
       {
         "colour": "#617354",
+        "colours": [
+          "#617354"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "橄榄绿",
           "en": "Dark Green"
@@ -2786,6 +4480,11 @@
       },
       {
         "colour": "#7CCC6C",
+        "colours": [
+          "#7CCC6C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "草绿色",
           "en": "Grass Green"
@@ -2794,6 +4493,11 @@
       },
       {
         "colour": "#FFA06A",
+        "colours": [
+          "#FFA06A"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "橙色",
           "en": "Mandarin Orange"
@@ -2802,6 +4506,11 @@
       },
       {
         "colour": "#AD96DC",
+        "colours": [
+          "#AD96DC"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "紫色",
           "en": "Purple"
@@ -2810,6 +4519,11 @@
       },
       {
         "colour": "#FABBCB",
+        "colours": [
+          "#FABBCB"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "粉色",
           "en": "Pink"
@@ -2818,6 +4532,11 @@
       },
       {
         "colour": "#E4002B",
+        "colours": [
+          "#E4002B"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "红色",
           "en": "Red"
@@ -2826,6 +4545,11 @@
       },
       {
         "colour": "#00A3E1",
+        "colours": [
+          "#00A3E1"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "晴空蓝",
           "en": "Cyan"
@@ -2845,6 +4569,11 @@
     "colours": [
       {
         "colour": "#F68B1B",
+        "colours": [
+          "#F68B1B"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "暖橙色",
           "en": "Neon Orange"
@@ -2853,6 +4582,11 @@
       },
       {
         "colour": "#C3E2D6",
+        "colours": [
+          "#C3E2D6"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "苍青色",
           "en": "Light Cyan"
@@ -2861,6 +4595,11 @@
       },
       {
         "colour": "#F3CFB2",
+        "colours": [
+          "#F3CFB2"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "肤色",
           "en": "Rose Beige/Flesh"
@@ -2869,6 +4608,11 @@
       },
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -2877,6 +4621,11 @@
       },
       {
         "colour": "#CDEA80",
+        "colours": [
+          "#CDEA80"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "苹果绿",
           "en": "Lime Green"
@@ -2896,6 +4645,11 @@
     "colours": [
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -2904,6 +4658,11 @@
       },
       {
         "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "白色",
           "en": "White"
@@ -2911,7 +4670,40 @@
         "code": "U03-W1"
       },
       {
+        "colour": "#40B6E4",
+        "colours": [
+          "#40B6E4",
+          "#FFFFFF"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "冰封蓝",
+          "en": "Frozen"
+        },
+        "code": "U03-M0"
+      },
+      {
+        "colour": "#D21B3C",
+        "colours": [
+          "#D21B3C",
+          "#F1AAA8"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "西瓜红",
+          "en": "Blaze"
+        },
+        "code": "U03-M1"
+      },
+      {
         "colour": "#7EB4E1",
+        "colours": [
+          "#7EB4E1"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
         "names": {
           "zh-CN": "水晶蓝",
           "en": "Crystal Blue"
@@ -2920,6 +4712,11 @@
       },
       {
         "colour": "#9EA2A2",
+        "colours": [
+          "#9EA2A2"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "水银色",
           "en": "Quicksilver"
@@ -2928,6 +4725,11 @@
       },
       {
         "colour": "#D6ABFF",
+        "colours": [
+          "#D6ABFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
         "names": {
           "zh-CN": "果冻紫",
           "en": "Grape Jelly"
@@ -2936,6 +4738,11 @@
       },
       {
         "colour": "#5C4738",
+        "colours": [
+          "#5C4738"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "皮革棕",
           "en": "Cocoa Brown"
@@ -2955,6 +4762,11 @@
     "colours": [
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -2963,6 +4775,11 @@
       },
       {
         "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "白色",
           "en": "White"
@@ -2982,6 +4799,11 @@
     "colours": [
       {
         "colour": "#0072CE",
+        "colours": [
+          "#0072CE"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "蓝色",
           "en": "Blue"
@@ -2990,6 +4812,11 @@
       },
       {
         "colour": "#898D8D",
+        "colours": [
+          "#898D8D"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "灰色",
           "en": "Gray"
@@ -2998,6 +4825,11 @@
       },
       {
         "colour": "#101820",
+        "colours": [
+          "#101820"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -3006,6 +4838,11 @@
       },
       {
         "colour": "#C8102E",
+        "colours": [
+          "#C8102E"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "红色",
           "en": "Red"
@@ -3014,6 +4851,11 @@
       },
       {
         "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "白色",
           "en": "White"
@@ -3022,6 +4864,11 @@
       },
       {
         "colour": "#F3E600",
+        "colours": [
+          "#F3E600"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黄色",
           "en": "Yellow"
@@ -3041,6 +4888,11 @@
     "colours": [
       {
         "colour": "#5898DD",
+        "colours": [
+          "#5898DD"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "蓝色",
           "en": "Blue"
@@ -3049,6 +4901,11 @@
       },
       {
         "colour": "#939393",
+        "colours": [
+          "#939393"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "灰色",
           "en": "Gray"
@@ -3057,6 +4914,11 @@
       },
       {
         "colour": "#90FF1A",
+        "colours": [
+          "#90FF1A"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "荧光绿",
           "en": "Neon Green"
@@ -3065,6 +4927,11 @@
       },
       {
         "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黑色",
           "en": "Black"
@@ -3073,6 +4940,11 @@
       },
       {
         "colour": "#ED0000",
+        "colours": [
+          "#ED0000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "红色",
           "en": "Red"
@@ -3081,6 +4953,11 @@
       },
       {
         "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "白色",
           "en": "White"
@@ -3089,6 +4966,11 @@
       },
       {
         "colour": "#F9EF41",
+        "colours": [
+          "#F9EF41"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
         "names": {
           "zh-CN": "黄色",
           "en": "Yellow"

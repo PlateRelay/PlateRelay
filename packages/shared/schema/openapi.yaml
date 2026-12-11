@@ -4104,6 +4104,8 @@ components:
         slot: {type: integer}
       required: [unit, slot]
       additionalProperties: false
+    ColourPattern: {type: string, enum: [SOLID, GRADIENT, MULTI], description: 单色 / 渐变 / 多拼色}
+    Transparency: {type: string, enum: [NONE, TRANSLUCENT, TRANSPARENT], description: 不透明 / 半透明 / 完全透明}
     Tray:
       type: object
       properties:
@@ -4112,7 +4114,19 @@ components:
         label: {type: string}
         material: {type: [string, 'null']}
         subType: {type: [string, 'null']}
-        colour: {type: [string, 'null']}
+        colour: {type: [string, 'null'], description: '#RRGGBB；多色料卷为第一个颜色'}
+        colours:
+          type: array
+          items: {type: string}
+          description: 全部颜色（#RRGGBB，按顺序）；空料位为空数组
+        pattern:
+          oneOf:
+          - {$ref: '#/components/schemas/ColourPattern'}
+          - {type: 'null'}
+        transparency:
+          oneOf:
+          - {$ref: '#/components/schemas/Transparency'}
+          - {type: 'null'}
         remainingGrams: {type: integer, description: 面板记的料位克数，不是打印机估的余量}
         gramsUnconfirmed: {type: boolean, description: 换料后重置为默认净重、还没人确认}
         rfid: {type: boolean, description: 料位信息是否来自 RFID 识别；RFID 料位只能查看，不能改}
@@ -4124,7 +4138,7 @@ components:
         typeId: {type: [string, 'null'], format: uuid, description: 按品牌、材料、子类型匹配到的耗材型号；对不上为 null}
         colourName: {type: [string, 'null'], description: 按型号色卡取的色名（当前语言）：先比打印机报的厂商色号，再比颜色值；对不上为 null，显示为自定义色}
         runout: {type: boolean, description: 打印机报告这个料位断料或为空}
-      required: [unit, slot, label, remainingGrams, gramsUnconfirmed, rfid, serial, extruders, active, runout, typeId, colourName]
+      required: [unit, slot, label, colours, pattern, transparency, remainingGrams, gramsUnconfirmed, rfid, serial, extruders, active, runout, typeId, colourName]
       additionalProperties: false
     MappingCheck:
       type: object
@@ -4143,6 +4157,7 @@ components:
         sliceSlot: {type: integer}
         extruder: {type: [integer, 'null']}
         tray: {$ref: '#/components/schemas/TrayRef'}
+        hotend: {type: [string, 'null'], description: 热端（HotendSlot.label）；只在带热端挂架的机型上填}
         mismatchReason: {type: [string, 'null'], description: 设置里「映射不符的原因列表」中的一项；有 WARN 时必选}
         reasonVisibleToApplicant: {type: boolean, default: true}
       required: [sliceSlot, tray]
@@ -4178,6 +4193,10 @@ components:
         trays:
           type: array
           items: {$ref: '#/components/schemas/Tray'}
+        hotends:
+          type: array
+          items: {$ref: '#/components/schemas/HotendSlot'}
+          description: 热端挂架和工具头；只有带热端挂架的机型有，其他为空数组
         proposal:
           type: array
           items:
@@ -4203,7 +4222,22 @@ components:
           type: array
           items: {type: string, format: uuid}
           description: 派这一单会越过的排队中订单
-      required: [printerId, orderId, fileId, plate, maintenance, feasible, blockers, bedType, trays, proposal, safety, bypasses]
+      required: [printerId, orderId, fileId, plate, maintenance, feasible, blockers, bedType, trays, hotends, proposal, safety, bypasses]
+    HotendSlot:
+      type: object
+      properties:
+        label: {type: string, description: 挂架位号（如 1–6）或工具头（如 L、R）}
+        place: {type: string, enum: [RACK, TOOLHEAD]}
+        extruder: {type: integer, minimum: 1, description: 能装到哪个挤出机}
+        hotend:
+          type: [object, 'null']
+          description: 空位为 null
+          properties:
+            diameterMm: {type: number}
+            flow: {type: string, enum: [STANDARD, HIGH]}
+          required: [diameterMm, flow]
+          additionalProperties: false
+      required: [label, place, extruder, hotend]
       additionalProperties: false
     ActiveError:
       type: object
@@ -4650,14 +4684,21 @@ components:
     FilamentColour:
       type: object
       properties:
-        colour: {type: string, pattern: '^#[0-9A-F]{6}$'}
+        colour: {type: string, pattern: '^#[0-9A-F]{6}$', description: 主色，多色为第一个颜色；按它匹配颜色值}
+        colours:
+          type: array
+          minItems: 1
+          items: {type: string, pattern: '^#[0-9A-F]{6}$'}
+          description: 全部颜色，单色就一个；渐变、多拼色按顺序
+        pattern: {$ref: '#/components/schemas/ColourPattern'}
+        transparency: {$ref: '#/components/schemas/Transparency'}
         names:
           type: object
           additionalProperties: {type: string, minLength: 1, maxLength: 40}
           minProperties: 1
           description: '按语言的色名，如 {"zh-CN": "湖蓝", "en": "Lake Blue"}；当前语言没有时取任一'
         code: {type: [string, 'null'], maxLength: 40, description: 厂商色号，与打印机上报的料位色号同格式（如拓竹「A01-K1」）}
-      required: [colour, names, code]
+      required: [colour, colours, pattern, transparency, names, code]
       additionalProperties: false
     CatalogRow:
       type: object

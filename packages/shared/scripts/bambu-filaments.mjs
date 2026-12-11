@@ -1,7 +1,7 @@
 // Builds the built-in Bambu filament types and their colour cards from an installed Bambu Studio.
 // Usage: node scripts/bambu-filaments.mjs <Bambu Studio filament profile dir>
 //   Windows: %APPDATA%\BambuStudio\system\BBL\filament
-// Writes data/filament-types/bambu.json. Colours with more than one value (gradients, dual colour) are left out.
+// Writes data/filament-types/bambu.json.
 import fs from "node:fs";
 import path from "node:path";
 
@@ -31,10 +31,10 @@ for (const [name, file] of profiles) {
 }
 
 const LANGS = { zh: "zh-CN", en: "en" };
+const PATTERNS = { 单色: "SOLID", 渐变色: "GRADIENT", 多拼色: "MULTI" };
 const codes = read("filaments_color_codes.json").data;
 const types = new Map();
 for (const c of codes) {
-  if (c.fila_color.length !== 1) continue;
   let type = types.get(c.fila_id);
   if (!type) {
     const base = bases.get(c.fila_id);
@@ -59,11 +59,20 @@ for (const c of codes) {
     };
     types.set(c.fila_id, type);
   }
-  const colour = c.fila_color[0].slice(0, 7).toUpperCase();
-  if (type.colours.some((x) => x.colour === colour)) continue;
+  const colours = c.fila_color.map((x) => x.slice(0, 7).toUpperCase());
+  if (type.colours.some((x) => x.colours.join() === colours.join())) continue;
   const names = Object.fromEntries(Object.entries(LANGS).flatMap(([from, to]) => (c.fila_color_name[from] ? [[to, c.fila_color_name[from]]] : [])));
-  /* The code an RFID spool reports in tray_id_name: the filament id without "GF", then the colour code. */
-  type.colours.push({ colour, names, code: `${c.fila_id.slice(2)}-${c.color_code}` });
+  /* The colour's alpha says how see-through it is: 80 translucent, 00 fully transparent. */
+  const alpha = c.fila_color[0].slice(7, 9).toUpperCase();
+  type.colours.push({
+    colour: colours[0],
+    colours,
+    pattern: PATTERNS[c.fila_color_type] ?? (colours.length > 1 ? "MULTI" : "SOLID"),
+    transparency: alpha === "00" ? "TRANSPARENT" : alpha === "80" ? "TRANSLUCENT" : "NONE",
+    names,
+    /* The code an RFID spool reports in tray_id_name: the filament id without "GF", then the colour code. */
+    code: `${c.fila_id.slice(2)}-${c.color_code}`,
+  });
 }
 
 fs.mkdirSync(path.dirname(out), { recursive: true });

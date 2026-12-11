@@ -1,6 +1,5 @@
 # 自动生成，不要手改。来源在 packages/shared/schema/daemon/v1/，用 daemon/scripts/generate_protocol.sh 重新生成。
 
-
 from __future__ import annotations
 
 from typing import Annotated, Any, Literal
@@ -1243,6 +1242,44 @@ class SnapshotNozzle(BaseModel):
     flow: str | None = None
 
 
+class Place(StrEnum):
+    RACK = "RACK"
+    TOOLHEAD = "TOOLHEAD"
+
+
+class Flow(StrEnum):
+    STANDARD = "STANDARD"
+    HIGH = "HIGH"
+
+
+class SnapshotHotend(BaseModel):
+    label: Annotated[str, Field(description="挂架位号（如 1–6）或工具头（如 L、R）")]
+    place: Place
+    extruder: Annotated[int, Field(description="能装到哪个挤出机", ge=1)]
+    diameterMm: Annotated[float | None, Field(description="空位省略")] = None
+    flow: Flow | None = None
+
+
+class Pattern(StrEnum):
+    """
+    单色 / 渐变 / 多拼色；读不到省略
+    """
+
+    SOLID = "SOLID"
+    GRADIENT = "GRADIENT"
+    MULTI = "MULTI"
+
+
+class Transparency(StrEnum):
+    """
+    不透明 / 半透明 / 完全透明；读不到省略
+    """
+
+    NONE = "NONE"
+    TRANSLUCENT = "TRANSLUCENT"
+    TRANSPARENT = "TRANSPARENT"
+
+
 class SnapshotTray(BaseModel):
     unit: Annotated[int, Field(description="AMS 编号；外挂料 = -1")]
     slot: int
@@ -1252,7 +1289,19 @@ class SnapshotTray(BaseModel):
     ] = None
     material: str | None = None
     subType: str | None = None
-    colour: Annotated[str | None, Field(description="#RRGGBB")] = None
+    colour: Annotated[
+        str | None, Field(description="#RRGGBB，多色料卷为第一个颜色")
+    ] = None
+    colours: Annotated[
+        list[str] | None,
+        Field(description="多色料卷的全部颜色（#RRGGBB，按顺序）；单色省略"),
+    ] = None
+    pattern: Annotated[
+        Pattern | None, Field(description="单色 / 渐变 / 多拼色；读不到省略")
+    ] = None
+    transparency: Annotated[
+        Transparency | None, Field(description="不透明 / 半透明 / 完全透明；读不到省略")
+    ] = None
     colourCode: Annotated[
         str | None,
         Field(
@@ -1376,6 +1425,12 @@ class PrinterSnapshot(BaseModel):
         dict[str, Temperature] | None, Field(description="键如 nozzle1、bed、chamber")
     ] = None
     nozzles: list[SnapshotNozzle] | None = None
+    hotends: Annotated[
+        list[SnapshotHotend] | None,
+        Field(
+            description="热端挂架和工具头上的热端；只有带热端挂架的机型上报，其他机型省略"
+        ),
+    ] = None
     trays: list[SnapshotTray] | None = None
     bedType: str | None = None
     storage: list[StorageMedium] | None = None

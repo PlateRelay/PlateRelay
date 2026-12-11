@@ -1051,6 +1051,10 @@ temps?: {
 [k: string]: Temperature
 }
 nozzles?: SnapshotNozzle[]
+/**
+ * 热端挂架和工具头上的热端；只有带热端挂架的机型上报，其他机型省略
+ */
+hotends?: SnapshotHotend[]
 trays?: SnapshotTray[]
 bedType?: string
 storage?: StorageMedium[]
@@ -1091,6 +1095,22 @@ extruder: number
 diameterMm: number
 flow?: string
 }
+export interface SnapshotHotend {
+/**
+ * 挂架位号（如 1–6）或工具头（如 L、R）
+ */
+label: string
+place: ("RACK" | "TOOLHEAD")
+/**
+ * 能装到哪个挤出机
+ */
+extruder: number
+/**
+ * 空位省略
+ */
+diameterMm?: number
+flow?: ("STANDARD" | "HIGH")
+}
 export interface SnapshotTray {
 /**
  * AMS 编号；外挂料 = -1
@@ -1105,9 +1125,21 @@ brand?: string
 material?: string
 subType?: string
 /**
- * #RRGGBB
+ * #RRGGBB，多色料卷为第一个颜色
  */
 colour?: string
+/**
+ * 多色料卷的全部颜色（#RRGGBB，按顺序）；单色省略
+ */
+colours?: string[]
+/**
+ * 单色 / 渐变 / 多拼色；读不到省略
+ */
+pattern?: ("SOLID" | "GRADIENT" | "MULTI")
+/**
+ * 不透明 / 半透明 / 完全透明；读不到省略
+ */
+transparency?: ("NONE" | "TRANSLUCENT" | "TRANSPARENT")
 /**
  * 厂商色号，原样转发（如拓竹 tray_id_name「A01-K1」）；读不到省略。面板按型号色卡取色名
  */

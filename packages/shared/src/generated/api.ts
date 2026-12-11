@@ -2718,13 +2718,28 @@ export interface components {
             unit: number;
             slot: number;
         };
+        /**
+         * @description 单色 / 渐变 / 多拼色
+         * @enum {string}
+         */
+        ColourPattern: "SOLID" | "GRADIENT" | "MULTI";
+        /**
+         * @description 不透明 / 半透明 / 完全透明
+         * @enum {string}
+         */
+        Transparency: "NONE" | "TRANSLUCENT" | "TRANSPARENT";
         Tray: {
             unit: number;
             slot: number;
             label: string;
             material?: string | null;
             subType?: string | null;
+            /** @description #RRGGBB；多色料卷为第一个颜色 */
             colour?: string | null;
+            /** @description 全部颜色（#RRGGBB，按顺序）；空料位为空数组 */
+            colours: string[];
+            pattern: components["schemas"]["ColourPattern"] | null;
+            transparency: components["schemas"]["Transparency"] | null;
             /** @description 面板记的料位克数，不是打印机估的余量 */
             remainingGrams: number;
             /** @description 换料后重置为默认净重、还没人确认 */
@@ -2758,6 +2773,8 @@ export interface components {
             sliceSlot: number;
             extruder?: number | null;
             tray: components["schemas"]["TrayRef"];
+            /** @description 热端（HotendSlot.label）；只在带热端挂架的机型上填 */
+            hotend?: string | null;
             /** @description 设置里「映射不符的原因列表」中的一项；有 WARN 时必选 */
             mismatchReason?: string | null;
             /** @default true */
@@ -2793,6 +2810,8 @@ export interface components {
                 needsConfirmation: boolean;
             };
             trays: components["schemas"]["Tray"][];
+            /** @description 热端挂架和工具头；只有带热端挂架的机型有，其他为空数组 */
+            hotends: components["schemas"]["HotendSlot"][];
             proposal: {
                 entry: components["schemas"]["MappingEntry"];
                 checks: components["schemas"]["MappingCheck"][];
@@ -2805,6 +2824,20 @@ export interface components {
             };
             /** @description 派这一单会越过的排队中订单 */
             bypasses: string[];
+        };
+        HotendSlot: {
+            /** @description 挂架位号（如 1–6）或工具头（如 L、R） */
+            label: string;
+            /** @enum {string} */
+            place: "RACK" | "TOOLHEAD";
+            /** @description 能装到哪个挤出机 */
+            extruder: number;
+            /** @description 空位为 null */
+            hotend: {
+                diameterMm: number;
+                /** @enum {string} */
+                flow: "STANDARD" | "HIGH";
+            } | null;
         };
         ActiveError: {
             errorId: string;
@@ -3227,7 +3260,12 @@ export interface components {
             version: number;
         };
         FilamentColour: {
+            /** @description 主色，多色为第一个颜色；按它匹配颜色值 */
             colour: string;
+            /** @description 全部颜色，单色就一个；渐变、多拼色按顺序 */
+            colours: string[];
+            pattern: components["schemas"]["ColourPattern"];
+            transparency: components["schemas"]["Transparency"];
             /** @description 按语言的色名，如 {"zh-CN": "湖蓝", "en": "Lake Blue"}；当前语言没有时取任一 */
             names: {
                 [key: string]: string;
