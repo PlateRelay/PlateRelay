@@ -110,6 +110,7 @@
 | API-PAGE-02 | 每个列表接口的排序是固定的（在 openapi.yaml 里写明），不开放任意排序。游标是不透明字符串。 |
 | API-PAGE-03 | 筛选用查询参数，多选用逗号分隔：`?status=QUEUED,DISPATCHED`。 |
 | API-PAGE-04 | 队列（`GET /queue`）和概况（`GET /overview`）不分页，一次返回全部，因为它们的大小受打印机和订单数量自然限制。 |
+| API-PAGE-05 | 例外：订单管理列表（`GET /orders`）按页码分页：`?page=1&limit=50`，响应 `{ items, total, counts }`，`total` 为符合筛选的条数，`counts` 为各进行中状态的订单数且不受筛选影响。控制台按页码翻页、状态页签带计数。 |
 
 ## 8. 打印机命令是异步的
 

@@ -351,7 +351,7 @@ export interface paths {
         };
         /**
          * 全部订单（订单管理）
-         * @description 按提交时间倒序。
+         * @description 按提交时间倒序，按页码分页。counts 是各进行中状态的订单数，不受筛选影响。
          */
         get: operations["listOrders"];
         put?: never;
@@ -2563,6 +2563,8 @@ export interface components {
                     minSeconds: number;
                     maxSeconds: number;
                 } | null;
+                /** @description 自上次派单以来被后面的单越过的次数；无 order:dispatch 时为 null */
+                bypassCount: number | null;
             } | null;
             printer?: {
                 /** Format: uuid */
@@ -4184,12 +4186,13 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: components["parameters"]["Limit"];
-                cursor?: components["parameters"]["Cursor"];
+                page?: number;
+                /** @description 逗号分隔的状态 */
                 status?: string;
                 ownerId?: string;
                 printerId?: string;
                 number?: number;
-                /** @description 搜文件名、申请者 */
+                /** @description 搜文件名、订单号、申请者 */
                 q?: string;
                 submittedFrom?: string;
                 submittedTo?: string;
@@ -4208,7 +4211,17 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["OrderSummary"][];
-                        nextCursor: string | null;
+                        /** @description 符合筛选的订单数 */
+                        total: number;
+                        counts: {
+                            PENDING_REVIEW: number;
+                            QUEUED: number;
+                            DISPATCHED: number;
+                            PRINTING: number;
+                            FAILED: number;
+                            PRINTED: number;
+                            READY: number;
+                        };
                     };
                 };
             };

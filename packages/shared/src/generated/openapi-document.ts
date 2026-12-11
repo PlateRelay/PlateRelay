@@ -1296,20 +1296,27 @@ export const openapiDocument: Record<string, unknown> = {
         ],
         "summary": "全部订单（订单管理）",
         "x-permission": "order:view:any",
-        "description": "按提交时间倒序。",
+        "description": "按提交时间倒序，按页码分页。counts 是各进行中状态的订单数，不受筛选影响。",
         "parameters": [
           {
             "$ref": "#/components/parameters/Limit"
           },
           {
-            "$ref": "#/components/parameters/Cursor"
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
           },
           {
             "name": "status",
             "in": "query",
             "schema": {
               "type": "string"
-            }
+            },
+            "description": "逗号分隔的状态"
           },
           {
             "name": "ownerId",
@@ -1340,7 +1347,7 @@ export const openapiDocument: Record<string, unknown> = {
             "schema": {
               "type": "string"
             },
-            "description": "搜文件名、申请者"
+            "description": "搜文件名、订单号、申请者"
           },
           {
             "name": "submittedFrom",
@@ -1373,16 +1380,59 @@ export const openapiDocument: Record<string, unknown> = {
                         "$ref": "#/components/schemas/OrderSummary"
                       }
                     },
-                    "nextCursor": {
-                      "type": [
-                        "string",
-                        "null"
-                      ]
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "description": "符合筛选的订单数"
+                    },
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "PENDING_REVIEW": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "QUEUED": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "DISPATCHED": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "PRINTING": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "FAILED": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "PRINTED": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "READY": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      },
+                      "required": [
+                        "PENDING_REVIEW",
+                        "QUEUED",
+                        "DISPATCHED",
+                        "PRINTING",
+                        "FAILED",
+                        "PRINTED",
+                        "READY"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "items",
-                    "nextCursor"
+                    "total",
+                    "counts"
                   ],
                   "additionalProperties": false
                 }
@@ -9247,12 +9297,21 @@ export const openapiDocument: Record<string, unknown> = {
                   "maxSeconds"
                 ],
                 "additionalProperties": false
+              },
+              "bypassCount": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0,
+                "description": "自上次派单以来被后面的单越过的次数；无 order:dispatch 时为 null"
               }
             },
             "required": [
               "position",
               "ahead",
-              "wait"
+              "wait",
+              "bypassCount"
             ],
             "additionalProperties": false,
             "description": "申请者只看到自己的排位和前面几单；wait 受 queue:wait:view"

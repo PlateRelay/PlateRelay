@@ -343,6 +343,7 @@
 | `printer_id` | uuid? | 当前所在的打印机（已派单到待入库期间） |
 | `current_job_id` | uuid? | 当前的打印任务 |
 | `bypassed_since` | timestamptz? | 第一次被后面的单越过的时间；派单时清空 |
+| `bypass_count` | int | 被后面的单越过的次数（R-DSP-02）；派单时清零 |
 | `storage_slot` | text? | 入库暂存位编号，如 `A-2-3`（R-PCK-01、R-PCK-08）。部分唯一索引：`status = READY`（待取件）的订单里不重复，并发入库同一格时后到的失败。布局改了不回改旧值 |
 | `store_photo_blob_id` | uuid? | 入库照片 |
 | `submitted_at` | timestamptz | |
