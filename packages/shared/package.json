@@ -24,7 +24,8 @@
     "./contract/daemon": {
       "types": "./src/contract/daemon.ts",
       "default": "./dist/contract/daemon.js"
-    }
+    },
+    "./data/filament-types/bambu.json": "./data/filament-types/bambu.json"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

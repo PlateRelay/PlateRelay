@@ -55,15 +55,14 @@ function Section({ label, aside, children }: { label: string; aside?: ReactNode;
 
 /**
  * One tray. An ordinary tray can be set to a filament type and a colour: pick the brand (or generic),
- * the type, and a colour from the ones the catalog holds for that type or any custom one. RFID trays
+ * the type, and a colour from that type's colour card or any custom one. RFID trays
  * and the tray feeding a running print only show what is loaded. The amount left is the panel's own
  * count and can always be corrected; for a new RFID spool that confirms it.
  */
 export function TrayDialog({ printer, tray, open, onClose, onDone }: { printer: Printer; tray: Tray | null; open: boolean; onClose: () => void; onDone: () => void }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const types = useLoad(() => (open ? ok(api.GET("/filament-types")) : Promise.resolve(undefined)), [open]);
-  /* The catalog may be closed to operators without catalog rights; then only custom colours are offered. */
-  const catalog = useLoad(() => (open ? api.GET("/catalog").then((r) => r.data ?? []) : Promise.resolve(undefined)), [open]);
+
   const [grams, setGrams] = useState("");
   const [brand, setBrand] = useState<string | null>(null);
   const [typeId, setTypeId] = useState<string>("");
@@ -92,7 +91,7 @@ export function TrayDialog({ printer, tray, open, onClose, onDone }: { printer: 
   const editable = !tray.rfid && !inUse && !!tray.material;
   const brands = [...new Set(all.map((x) => x.brand))].sort((a, b) => (a === null ? 1 : b === null ? -1 : a.localeCompare(b)));
   const choices = all.filter((x) => x.brand === brand);
-  const palette = [...new Map((catalog.data ?? []).filter((row) => row.type.id === typeId).map((row) => [row.colour.toUpperCase(), row.colourName])).entries()];
+  const palette = (current?.colours ?? []).map((c) => [c.colour, c.names[i18n.language] ?? Object.values(c.names)[0] ?? null] as const);
   const colourName = palette.find(([hex]) => hex === colour)?.[1] ?? null;
   /* A colour none of the swatches hold is a custom one; the custom swatch then shows it and opens the picker. */
   const isCustom = picking || (HEX.test(colour) && !palette.some(([hex]) => hex === colour));

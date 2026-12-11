@@ -4,7 +4,7 @@ import type { ApiClient } from "@platerelay/shared/api";
 import { ANNOUNCEMENT, MY_ORDERS, TODO } from "./overview";
 import { clearBed, link, orderDetail, release, resolveUnknown, setControl, setGrams, SLOTS, stop, storeFor } from "./actions";
 import { addPrinter, DAEMONS, discovered } from "./daemons";
-import { CATALOG, FILAMENT_TYPES } from "./filaments";
+import { CATALOG, colourName, FILAMENT_TYPES } from "./filaments";
 import { models, updateModel } from "./models";
 import { listOrders } from "./orders";
 import { cardsOf, eventsOf, jobById, jobsOf, PRINTERS } from "./printers";
@@ -147,7 +147,7 @@ const HANDLERS: Record<string, Handler> = {
       const type = FILAMENT_TYPES.find((x) => x.id === typeId);
       if (!tray || !type) return problem(404, "not_found");
       if (tray.rfid || !tray.material) return problem(409, "state_conflict");
-      Object.assign(tray, { typeId, material: type.material, subType: type.subType, colour });
+      Object.assign(tray, { typeId, material: type.material, subType: type.subType, colour, colourName: colourName(typeId, colour) });
       return json({ commandId: crypto.randomUUID(), printerId: p.id }, 202);
     }),
   "PUT /printers/:printerId/trays/:unit/:slot/grams": async (req, _url, { printerId, unit, slot }) =>

@@ -1,5 +1,5 @@
 import type { components } from "@platerelay/shared/api";
-import { FILAMENT_TYPE_IDS } from "./filaments";
+import { colourName, FILAMENT_TYPE_IDS } from "./filaments";
 
 /* The overview as drawn on the design canvas: one printer in each state the card can show. */
 
@@ -30,7 +30,7 @@ function trays(units: [string, (string | null)[]][], extra: Partial<Record<strin
         slot: name === "Ext" ? u : s,
         label,
         material: colour ? (s % 3 === 2 ? "PETG" : "PLA") : null,
-        subType: null,
+        subType: colour ? (s % 3 === 2 ? "HF" : "Basic") : null,
         colour,
         remainingGrams: colour ? 600 : 0,
         gramsUnconfirmed: false,
@@ -40,6 +40,7 @@ function trays(units: [string, (string | null)[]][], extra: Partial<Record<strin
         active: false,
         runout: false,
         typeId: colour ? (s % 3 === 2 ? FILAMENT_TYPE_IDS.petg : FILAMENT_TYPE_IDS.pla) : null,
+        colourName: colour ? colourName(s % 3 === 2 ? FILAMENT_TYPE_IDS.petg : FILAMENT_TYPE_IDS.pla, colour) : null,
         ...extra[label],
       });
     });
