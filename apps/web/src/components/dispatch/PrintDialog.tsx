@@ -590,8 +590,11 @@ function PrinterList({ printers, printer, suggestion, onPick }: { printers: Prin
   );
 }
 
-const CARD_STATE: Record<Check["result"], CardState> = { BLOCK: "block", WARN: "warn", OK: "default" };
-const ISSUE = { MATERIAL: "material", SUB_TYPE: "subType", COLOUR: "colour", REMAINING: "remaining", REACH: "reach", NOZZLE: "nozzle", DUPLICATE: "duplicate", EMPTY: "empty" } as const satisfies Record<Check["rule"], string>;
+const CARD_STATE: Record<Check["result"], CardState> = { BLOCK: "block", WARN: "warn", NOTICE: "default", OK: "default" };
+const ISSUE = { REACH: "reach", EMPTY: "empty", TYPE: "type", NOZZLE: "nozzle", HARDNESS: "hardness", BLACKLIST: "blacklist", SUB_TYPE: "subType", COLOUR: "colour", REMAINING: "remaining" } as const satisfies Record<Check["rule"], string>;
+/* Chip colours per result; a notice is only shown, so it stays neutral. */
+const CHIP_TONE = { BLOCK: "bg-status-alert-surface text-status-alert", WARN: "bg-status-wait-surface text-status-wait", NOTICE: "bg-muted text-foreground-2", OK: "" } as const;
+const DOT_TONE = { BLOCK: "bg-status-alert-dot", WARN: "bg-status-wait-dot", NOTICE: "bg-muted-foreground", OK: "" } as const;
 
 function MappingSection({
   plate,
@@ -662,7 +665,7 @@ function MappingSection({
         if (list.length === 0) return null;
         const e = mapping.find((m) => m.sliceSlot === f.slot);
         const tray = trayOf(e);
-        const warnOnly = list.every((c) => c.result === "WARN");
+        const warnOnly = worstResult(list) === "WARN";
         const trayText = tray ? `${tray.label} · ${[tray.material, tray.subType].filter(Boolean).join(" ")} ${tray.colourName ?? (tray.colour ? word(tray.colour) : "")}`.trim() : t("dispatch.noTraySelected");
         return (
           <div key={f.slot} className="flex flex-col gap-3 rounded-[12px] px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--border)]">
@@ -671,8 +674,8 @@ function MappingSection({
               <span className="font-semibold">{`${f.material} ${word(f.colour)}`}</span>
               <span className="text-[13px] text-muted-foreground">{`→ ${trayText}`}</span>
               {list.map((c) => (
-                <span key={c.rule} className={cn("inline-flex h-[22px] items-center gap-1.5 rounded-full px-2 text-xs font-semibold", c.result === "BLOCK" ? "bg-status-alert-surface text-status-alert" : "bg-status-wait-surface text-status-wait")}>
-                  <i className={cn("size-1.5 rounded-full", c.result === "BLOCK" ? "bg-status-alert-dot" : "bg-status-wait-dot")} />
+                <span key={c.rule} className={cn("inline-flex h-[22px] items-center gap-1.5 rounded-full px-2 text-xs font-semibold", CHIP_TONE[c.result])}>
+                  <i className={cn("size-1.5 rounded-full", DOT_TONE[c.result])} />
                   {!tray
                     ? t("dispatch.issue.none")
                     : c.rule === "REMAINING"

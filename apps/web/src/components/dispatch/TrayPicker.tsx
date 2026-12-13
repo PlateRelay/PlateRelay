@@ -173,7 +173,7 @@ export function TrayPicker({
                     const block = checks.find((c) => c.result === "BLOCK");
                     const chosen = entry?.tray.unit === tr.unit && entry.tray.slot === tr.slot;
                     const look = trayLook(tr);
-                    const short = !!look && checks.some((c) => c.rule === "REMAINING" && c.result === "WARN");
+                    const short = !!look && checks.some((c) => c.rule === "REMAINING" && c.result === "NOTICE");
                     const empty = !look;
                     const why = block && !empty ? t(`dispatch.blocked.${block.rule}`) : null;
                     return (
@@ -250,7 +250,7 @@ function HotendTile({ slot, chosen, blocked, onPick }: { slot: HotendSlot; chose
       {slot.hotend ? (
         <>
           <span className="text-[13px] font-bold">{t("dispatch.diameter", { mm: slot.hotend.diameterMm })}</span>
-          <span className="text-xs text-muted-foreground">{t(`dispatch.flow.${slot.hotend.flow}`)}</span>
+          {slot.hotend.flow && <span className="text-xs text-muted-foreground">{t(`dispatch.flow.${slot.hotend.flow}`)}</span>}
         </>
       ) : (
         <span className="text-[13px] font-bold">{t("dispatch.empty")}</span>

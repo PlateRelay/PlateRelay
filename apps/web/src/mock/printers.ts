@@ -64,7 +64,7 @@ export const PRINTERS: Detail[] = OVERVIEW_PRINTERS.map((card, i) => {
     attention: (card.reasons ?? []).map((reason) => ({ reason, since: card.stateSince, jobId: card.job?.jobId ?? null, note: null })),
     controls: controlsFor(card),
     controlState: card.reasons?.includes("OFFLINE") ? { light: null, speed: null, fans: { part: null, aux: null, chamber: null } } : { light: true, speed: "STANDARD", fans: { part: 80, aux: 40, chamber: 30 } },
-    amsUnits: [...new Set(card.trays.map((t) => t.unit))].filter((u) => u >= 0).map((u) => ({ unit: u, kind: card.trays.some((t) => t.unit === u && t.label.startsWith("HT")) ? "AMS_HT" : "AMS_2_PRO", humidityPercent: 42 - u * 7, temperatureC: 27, drying: null })),
+    amsUnits: [...new Set(card.trays.map((t) => t.unit))].filter((u) => u >= 0).map((u) => ({ unit: u, extruders: card.trays.find((t) => t.unit === u)?.extruders ?? [], kind: card.trays.some((t) => t.unit === u && t.label.startsWith("HT")) ? "AMS_HT" : "AMS_2_PRO", humidityPercent: 42 - u * 7, temperatureC: 27, drying: null })),
     accessCodeSetAt: "2026-11-08T08:00:00Z",
     version: 1,
   };

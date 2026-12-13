@@ -13,10 +13,10 @@ const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOSt
 const id = (n: number) => `0193a000-0000-7000-8000-${String(n).padStart(12, "0")}`;
 const person = (n: number, name: string) => ({ id: id(900 + n), name, avatarUrl: null });
 
-const single: Nozzle[] = [{ extruder: 1, side: null, diameterMm: 0.4, flow: "STANDARD" }];
+const single: Nozzle[] = [{ extruder: 1, side: null, diameterMm: 0.4, flow: "STANDARD", material: "HARDENED" }];
 const dual: Nozzle[] = [
-  { extruder: 1, side: "LEFT", diameterMm: 0.4, flow: "STANDARD" },
-  { extruder: 2, side: "RIGHT", diameterMm: 0.4, flow: "STANDARD" },
+  { extruder: 1, side: "LEFT", diameterMm: 0.4, flow: "STANDARD", material: "HARDENED" },
+  { extruder: 2, side: "RIGHT", diameterMm: 0.4, flow: "STANDARD", material: "HARDENED" },
 ];
 
 function trays(units: [string, (string | null)[]][], extra: Partial<Record<string, Partial<Tray>>> = {}): Tray[] {
@@ -44,6 +44,8 @@ function trays(units: [string, (string | null)[]][], extra: Partial<Record<strin
         runout: false,
         typeId: colour ? (s % 3 === 2 ? FILAMENT_TYPE_IDS.petg : FILAMENT_TYPE_IDS.pla) : null,
         colourName: colour ? colourName(s % 3 === 2 ? FILAMENT_TYPE_IDS.petg : FILAMENT_TYPE_IDS.pla, colour) : null,
+        presetId: colour ? (s % 3 === 2 ? "GFG02" : "GFA00") : null,
+        settingId: null,
         ...extra[label],
       });
     });

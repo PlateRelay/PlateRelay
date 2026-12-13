@@ -24,7 +24,7 @@ function at(hhmm: string, daysAgo = 0): string {
 
 /* Two-nozzle models slice for left (1) and right (2); a single filament goes on the right one. */
 const DUAL = ["H2C", "H2D", "X2D"];
-const NOZZLE = { diameterMm: 0.4, flow: "STANDARD" as const };
+const NOZZLE = { diameterMm: 0.4, flow: "STANDARD" as const, material: null };
 
 function plate(model: string, minutes: number, grams: number, colour: string): components["schemas"]["Plate"] {
   const dual = DUAL.includes(model);
@@ -40,7 +40,7 @@ function plate(model: string, minutes: number, grams: number, colour: string): c
           { extruder: 2, side: "RIGHT", ...NOZZLE },
         ]
       : [{ extruder: 1, side: null, ...NOZZLE }],
-    filaments: [{ slot: 1, extruder: dual ? 2 : 1, material, subType: model === "H2C" ? "HF" : null, colour, usedGrams: grams }],
+    filaments: [{ slot: 1, extruder: dual ? 2 : 1, material, subType: model === "H2C" ? "HF" : null, colour, usedGrams: grams, presetId: model === "H2C" ? "GFG02" : "GFA00", nozzleGroups: [dual ? 1 : 0], requiredHrc: null }],
     printSeconds: minutes * 60,
     weightGrams: grams,
     thumbnailUrl: null,
@@ -84,8 +84,8 @@ const DRAWN: Order[] = [
     plate: {
       ...plate("H2C", 110, 42, "#F59E0B"),
       filaments: [
-        { slot: 1, extruder: 1, material: "PETG", subType: "HF", colour: "#F59E0B", usedGrams: 12 },
-        { slot: 2, extruder: 2, material: "PETG", subType: "HF", colour: "#2B2B2B", usedGrams: 30 },
+        { slot: 1, extruder: 1, material: "PETG", subType: "HF", colour: "#F59E0B", usedGrams: 12, presetId: "GFG02", nozzleGroups: [0], requiredHrc: null },
+        { slot: 2, extruder: 2, material: "PETG", subType: "HF", colour: "#2B2B2B", usedGrams: 30, presetId: "GFG02", nozzleGroups: [1], requiredHrc: null },
       ],
     },
   }),
