@@ -62,7 +62,7 @@ describe("console list status", () => {
 });
 
 describe("printer card alert", () => {
-  const tray = (label: string, runout = false) => ({ unit: 0, slot: 0, label, colours: [], pattern: null, transparency: null, typeId: null, colourName: null, remainingGrams: 0, gramsUnconfirmed: false, rfid: false, serial: null, extruders: [1], active: false, runout });
+  const tray = (label: string, runout = false) => ({ unit: 0, slot: 0, label, colours: [], pattern: null, transparency: null, typeId: null, colourName: null, presetId: null, settingId: null, remainingGrams: 0, gramsUnconfirmed: false, rfid: false, serial: null, extruders: [1], active: false, runout });
   const error = { errorId: "e1", vendorCode: "0700 2000", channel: "hms", severity: "error" as const, message: "喷嘴堵塞", actions: [], raisedAt: "2026-12-10T06:00:00Z" };
 
   it("names the empty trays when paused for a runout", () => {

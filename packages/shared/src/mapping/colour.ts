@@ -64,3 +64,28 @@ export function deltaE2000([l1, a1, b1]: Lab, [l2, a2, b2]: Lab): number {
 export function colourDifference(a: string, b: string): number {
   return deltaE2000(toLab(a), toLab(b));
 }
+
+/*
+ * Bambu Studio's colour distance for mapping, kept to its own constants so suggestions come out the same:
+ * sRGB to CIELAB (D65 white 95.047 / 100 / 108.883), Euclidean distance (DeltaE76), and the alpha gap
+ * scaled to the lightness range.
+ */
+function studioLab(hex: string): Lab {
+  const pivotRgb = (n: number) => (n > 0.04045 ? ((n + 0.055) / 1.055) ** 2.4 : n / 12.92) * 100;
+  const [r, g, b] = [1, 3, 5].map((i) => pivotRgb(parseInt(hex.slice(i, i + 2), 16) / 255));
+  const x = 0.412453 * r + 0.35758 * g + 0.180423 * b;
+  const y = 0.212671 * r + 0.71516 * g + 0.072169 * b;
+  const z = 0.019334 * r + 0.119193 * g + 0.950227 * b;
+  const pivotXyz = (n: number) => (n > 0.008856 ? Math.cbrt(n) : 7.787 * n + 16 / 116);
+  const [px, py, pz] = [x / 95.047, y / 100, z / 108.883].map(pivotXyz);
+  return [116 * py - 16, 500 * (px - py), 200 * (py - pz)];
+}
+
+/** Bambu Studio's mapping distance between two colours with their opacity (0 to 1). */
+export function studioColourDistance(a: string, alphaA: number, b: string, alphaB: number): number {
+  const [l1, a1, b1] = studioLab(a);
+  const [l2, a2, b2] = studioLab(b);
+  const de = Math.hypot(l1 - l2, a1 - a2, b1 - b2);
+  const da = (alphaA - alphaB) * 100;
+  return Math.sqrt(de * de + da * da);
+}

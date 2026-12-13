@@ -53,6 +53,8 @@ export interface NozzleInfo {
   diameter: number;
   /** "Standard" or "High Flow". */
   volumeType: string;
+  /** Logical nozzle group the slicer gave this nozzle (its `id`); filaments name it in `groups`. Null in older exports. */
+  group: number | null;
 }
 
 export interface FilamentInfo {
@@ -70,6 +72,10 @@ export interface FilamentInfo {
   extruder: number | null;
   forObject: boolean;
   forSupport: boolean;
+  /** Logical nozzle groups this filament prints with; filaments of one group share a hotend. */
+  groups: number[];
+  /** Minimum nozzle hardness (HRC) the filament's preset asks for; null when it asks for none. */
+  requiredHrc: number | null;
 }
 
 /** One printable object on a plate, as the printer knows it. */
@@ -106,6 +112,8 @@ export interface PlateInfo {
   thumbnailPath: string | null;
   /** PNG bytes of the plate preview, null when absent or when thumbnails were not requested. */
   thumbnail: Uint8Array | null;
+  /** Filament slots in the order the print changes to them (Metadata/filament_sequence.json); empty when absent. */
+  filamentSequence: number[];
 }
 
 export interface Gcode3mfInfo {
@@ -116,6 +124,11 @@ export interface Gcode3mfInfo {
   bedType: string | null;
   layerHeight: number | null;
   plates: PlateInfo[];
+  /**
+   * Flush volume (mm³, already multiplied by the flush multiplier) from one filament slot to another, per
+   * extruder: flushVolumes[extruder - 1][from slot - 1][to slot - 1]. Empty when the project does not say.
+   */
+  flushVolumes: number[][][];
 }
 
 export interface ParseOptions {
@@ -138,6 +151,7 @@ const formatMiB = (bytes: number) => `${Math.round((bytes / 1024 / 1024) * 10) /
 const SLICE_INFO = "Metadata/slice_info.config";
 const MODEL_SETTINGS = "Metadata/model_settings.config";
 const PROJECT_SETTINGS = "Metadata/project_settings.config";
+const FILAMENT_SEQUENCE = "Metadata/filament_sequence.json";
 
 const num = (s: string | undefined): number => {
   const n = Number(s);
@@ -157,7 +171,7 @@ export function parseGcode3mf(data: Uint8Array, opts: ParseOptions = {}): Gcode3
   const take = (f: UnzipFileInfo) => f.originalSize <= budget && ((budget -= f.originalSize), true);
   const wanted = (f: UnzipFileInfo) => {
     names.add(f.name);
-    if (f.name === SLICE_INFO || f.name === MODEL_SETTINGS || f.name === PROJECT_SETTINGS) return f.originalSize <= MAX_CONFIG_BYTES && take(f);
+    if (f.name === SLICE_INFO || f.name === MODEL_SETTINGS || f.name === PROJECT_SETTINGS || f.name === FILAMENT_SEQUENCE) return f.originalSize <= MAX_CONFIG_BYTES && take(f);
     return wantThumbs && /^Metadata\/(plate|top|pick)_\d{1,3}\.png$/.test(f.name) && f.originalSize <= MAX_PNG_BYTES && take(f);
   };
 
@@ -199,6 +213,25 @@ export function parseGcode3mf(data: Uint8Array, opts: ParseOptions = {}): Gcode3
     }
   }
   const str = (k: string) => (typeof project[k] === "string" && project[k] !== "" ? (project[k] as string) : null);
+  const strings = (k: string): string[] => (Array.isArray(project[k]) ? (project[k] as unknown[]).map(String) : []);
+  const hrcBySlot = strings("required_nozzle_HRC").map(num);
+
+  /* The sequence file keys plates "plate_N"; dynamic nozzle maps write "filament_sequence", others "sequence". */
+  let sequences: Record<string, { filament_sequence?: unknown; sequence?: unknown }> = {};
+  const sequenceText = text(FILAMENT_SEQUENCE);
+  if (sequenceText) {
+    try {
+      const v: unknown = JSON.parse(sequenceText);
+      if (v && typeof v === "object" && !Array.isArray(v)) sequences = v as typeof sequences;
+    } catch {
+      /* Optional: without it there is no flush estimate. */
+    }
+  }
+  const sequenceOf = (index: number): number[] => {
+    const s = sequences[`plate_${index}`];
+    const raw = s?.filament_sequence ?? s?.sequence;
+    return Array.isArray(raw) ? raw.map(Number).filter((n) => Number.isInteger(n) && n > 0) : [];
+  };
 
   const header = metadata(blocks(sliceInfo, "header")[0] ?? "", "header_item");
   const version = header["X-BBL-Client-Version"];
@@ -221,11 +254,11 @@ export function parseGcode3mf(data: Uint8Array, opts: ParseOptions = {}): Gcode3
 
     const nozzles: NozzleInfo[] = nozzleTags.map(({ attrs: a }) => {
       const extruder = num(a.extruder_id);
-      return { extruder, side: sideOf(extruder), diameter: num(a.nozzle_diameter), volumeType: a.volume_type ?? "" };
+      return { extruder, side: sideOf(extruder), diameter: num(a.nozzle_diameter), volumeType: a.volume_type ?? "", group: finiteOrNull(num(a.id)) };
     });
     if (nozzles.length === 0) {
       /* Older exports: fall back to the plate's diameter list. */
-      list(m.nozzle_diameters).forEach((d, i) => nozzles.push({ extruder: i + 1, side: sideOf(i + 1), diameter: num(d), volumeType: "" }));
+      list(m.nozzle_diameters).forEach((d, i) => nozzles.push({ extruder: i + 1, side: sideOf(i + 1), diameter: num(d), volumeType: "", group: null }));
     }
 
     /* filament_maps: the n-th entry is the extruder (1-based) of filament slot n. */
@@ -245,6 +278,8 @@ export function parseGcode3mf(data: Uint8Array, opts: ParseOptions = {}): Gcode3
         extruder,
         forObject: bool(a.used_for_object),
         forSupport: bool(a.used_for_support),
+        groups: list(a.group_id).map(num).filter(Number.isInteger),
+        requiredHrc: hrcBySlot[slot - 1] > 0 ? hrcBySlot[slot - 1] : null,
       };
     });
 
@@ -277,6 +312,7 @@ export function parseGcode3mf(data: Uint8Array, opts: ParseOptions = {}): Gcode3
       gcodePath,
       thumbnailPath: names.has(thumbnailPath) ? thumbnailPath : null,
       thumbnail: png && isPng(png) ? png : null,
+      filamentSequence: sequenceOf(index),
     };
   });
 
@@ -289,7 +325,22 @@ export function parseGcode3mf(data: Uint8Array, opts: ParseOptions = {}): Gcode3
     bedType: str("curr_bed_type"),
     layerHeight: finiteOrNull(num(str("layer_height") ?? undefined)),
     plates,
+    flushVolumes: flushVolumes(strings("flush_volumes_matrix").map(num), strings("flush_multiplier").map(num), strings("nozzle_diameter").length, strings("filament_type").length),
   };
+}
+
+/*
+ * The project's flush matrix as Bambu Studio splits it: the flat list holds one equal block per extruder,
+ * each block filaments × filaments (from, to), and each extruder's block is scaled by its multiplier.
+ */
+function flushVolumes(flat: number[], multipliers: number[], extruders: number, filaments: number): number[][][] {
+  if (extruders < 1 || filaments < 1 || flat.length === 0 || flat.some((v) => !Number.isFinite(v))) return [];
+  const block = Math.floor(flat.length / extruders);
+  return Array.from({ length: extruders }, (_, e) => {
+    const part = flat.slice(block * e, block * (e + 1));
+    const scale = Number.isFinite(multipliers[e]) ? multipliers[e] : 1;
+    return Array.from({ length: filaments }, (_, from) => part.slice(from * filaments, (from + 1) * filaments).map((v) => v * scale)).filter((row) => row.length === filaments);
+  });
 }
 
 const stripSlash = (p: string | undefined) => (p ? p.replace(/^\/+/, "") : undefined);

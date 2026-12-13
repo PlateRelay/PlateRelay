@@ -47,9 +47,9 @@ describe("parseGcode3mf", () => {
 
     const [p] = info.plates;
     expect(p).toMatchObject({ index: 1, printerModelId: "N7", printSeconds: 8250, weightGrams: 29.37, supportUsed: false, outside: false });
-    expect(p.nozzles).toEqual([{ extruder: 1, side: null, diameter: 0.4, volumeType: "Standard" }]);
+    expect(p.nozzles).toEqual([{ extruder: 1, side: null, diameter: 0.4, volumeType: "Standard", group: 0 }]);
     expect(p.filaments).toEqual([
-      { slot: 1, type: "PLA", color: "#FFFFFF", usedGrams: 29.37, usedMeters: 9.69, presetId: "GFA00", extruder: 1, forObject: true, forSupport: false },
+      { slot: 1, type: "PLA", color: "#FFFFFF", usedGrams: 29.37, usedMeters: 9.69, presetId: "GFA00", extruder: 1, forObject: true, forSupport: false, groups: [0], requiredHrc: null },
     ]);
     expect(p.objects).toHaveLength(20);
     expect(p.gcodePath).toBe("Metadata/plate_1.gcode");
@@ -77,9 +77,44 @@ describe("parseGcode3mf", () => {
     expect(p1.supportUsed).toBe(true);
 
     /* Plate 2 only uses the left nozzle, but the printer still has two. */
-    expect(p2.nozzles).toEqual([{ extruder: 1, side: "left", diameter: 0.4, volumeType: "Standard" }]);
+    expect(p2.nozzles).toEqual([{ extruder: 1, side: "left", diameter: 0.4, volumeType: "Standard", group: 0 }]);
     expect(p2.filaments.map((f) => [f.slot, f.type, f.extruder])).toEqual([[1, "PLA", 1]]);
     expect(p2.thumbnailPath).toBe("Metadata/plate_2.png");
+  });
+
+  it("reads nozzle groups, required hardness, the change sequence and the flush matrix", () => {
+    const project = JSON.parse(readFileSync(join(FIX, "x2d-two-plates", "project_settings.config"), "utf8")) as Record<string, unknown>;
+    project.required_nozzle_HRC = ["0", "40"];
+    /* Two extruders, two filaments: one 2×2 block each, the second scaled by 1.5. */
+    project.flush_volumes_matrix = ["0", "100", "200", "0", "0", "10", "20", "0"];
+    project.flush_multiplier = ["1", "1.5"];
+    const info = parseGcode3mf(
+      build("x2d-two-plates", [1, 2], {
+        "Metadata/project_settings.config": strToU8(JSON.stringify(project)),
+        "Metadata/filament_sequence.json": strToU8(JSON.stringify({ plate_1: { sequence: [1, 2, 1] }, plate_2: { filament_sequence: [1] } })),
+      }),
+    );
+    const [p1, p2] = info.plates;
+    expect(p1.nozzles.map((n) => [n.extruder, n.group])).toEqual([
+      [1, 0],
+      [2, 1],
+    ]);
+    expect(p1.filaments.map((f) => [f.slot, f.groups, f.requiredHrc])).toEqual([
+      [1, [0], null],
+      [2, [1], 40],
+    ]);
+    expect(p1.filamentSequence).toEqual([1, 2, 1]);
+    expect(p2.filamentSequence).toEqual([1]);
+    expect(info.flushVolumes).toEqual([
+      [
+        [0, 100],
+        [200, 0],
+      ],
+      [
+        [0, 15],
+        [30, 0],
+      ],
+    ]);
   });
 
   it("reads the parts that can be skipped, with their top view and pick map", () => {

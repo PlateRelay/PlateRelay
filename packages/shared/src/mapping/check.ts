@@ -3,10 +3,11 @@ import { colourDifference } from "./colour.js";
 
 /*
  * Checking a filament mapping after someone changed it, the same way the panel checks it when the print
- * is sent. Physical limits block and cannot be waived: the tray must reach the filament's extruder, hold
- * filament, sit on the right nozzle (or hotend, on machines with a hotend rack) and serve one filament
- * only. Material and sub-type follow the settings (block, warn, or for sub-types ignore). Colour warns
- * past the order's colour preference; too little filament left warns.
+ * is sent. Blocks cannot be waived: the tray must hold the sliced material, have filament in it, be
+ * reachable from the filament's extruder (a unit whose binding is unknown is out of reach), and the nozzle
+ * (or, on machines with a hotend rack, the chosen hotend) must have the sliced diameter and flow. Several
+ * filaments may share a tray. Sub-type follows the settings and colour the order's colour wish; those
+ * warnings need a reason. Too little filament left is only a notice, as in Bambu Studio.
  */
 
 type SliceFilament = components["schemas"]["SliceFilament"];
@@ -34,7 +35,8 @@ export interface MappingInput {
 
 const same = (a: string | null | undefined, b: string | null | undefined) => (a ?? "").trim().toUpperCase() === (b ?? "").trim().toUpperCase();
 
-function nozzleFits(want: Nozzle | undefined, diameterMm: number, flow: Nozzle["flow"]): boolean {
+/** Whether a nozzle or hotend of this size and flow serves what the slice asks for (nothing asked fits anything). */
+export function nozzleFits(want: Pick<Nozzle, "diameterMm" | "flow"> | undefined, diameterMm: number, flow: Nozzle["flow"]): boolean {
   if (!want) return true;
   return Math.abs(want.diameterMm - diameterMm) < 0.001 && (!want.flow || !flow || want.flow === flow);
 }
@@ -45,7 +47,8 @@ export function checkFilament(input: MappingInput, filament: SliceFilament): Map
   const tray = entry && input.trays.find((t) => t.unit === entry.tray.unit && t.slot === entry.tray.slot);
   if (!entry || !tray) return [{ rule: "EMPTY", result: "BLOCK" }];
   const extruder = filament.extruder ?? entry.extruder ?? 1;
-  const ok = (rule: MappingCheck["rule"], pass: boolean, fail: CheckResult = "BLOCK"): MappingCheck => ({ rule, result: pass ? "OK" : fail });
+  const check = (rule: MappingCheck["rule"], pass: boolean, fail: CheckResult = "BLOCK", params?: Record<string, unknown>): MappingCheck =>
+    pass ? { rule, result: "OK" } : { rule, result: fail, ...(params ? { params } : {}) };
 
   const wanted = input.plateNozzles.find((n) => n.extruder === extruder);
   let nozzle = true;
@@ -57,27 +60,27 @@ export function checkFilament(input: MappingInput, filament: SliceFilament): Map
     nozzle = !fitted || nozzleFits(wanted, fitted.diameterMm, fitted.flow);
   }
 
-  const shared = input.mapping.some((e) => e.sliceSlot !== filament.slot && e.tray.unit === tray.unit && e.tray.slot === tray.slot);
   const subType =
     input.rules.subTypeMismatch === "IGNORE" || !filament.subType || !tray.subType || same(filament.subType, tray.subType) ? "OK" : input.rules.subTypeMismatch;
   const deltaE = tray.colour ? Math.round(colourDifference(filament.colour, tray.colour) * 10) / 10 : null;
   const limit = input.colourPref === "EXACT" ? input.rules.sameColourDeltaE : input.colourPref === "SIMILAR" ? input.rules.similarColourDeltaE : Infinity;
 
   return [
-    ok("REACH", tray.extruders.length === 0 || tray.extruders.includes(extruder)),
-    ok("EMPTY", !!tray.material && !tray.runout),
-    ok("NOZZLE", nozzle),
-    ok("DUPLICATE", !shared),
-    ok("MATERIAL", same(filament.material, tray.material), input.rules.materialMismatch),
+    check("REACH", tray.extruders.includes(extruder)),
+    check("EMPTY", !!tray.material && !tray.runout),
+    check("TYPE", same(filament.material, tray.material)),
+    check("NOZZLE", nozzle),
     { rule: "SUB_TYPE", result: subType },
     { rule: "COLOUR", result: deltaE === null || deltaE <= limit ? "OK" : "WARN", deltaE },
-    ok("REMAINING", tray.remainingGrams >= filament.usedGrams, "WARN"),
+    check("REMAINING", tray.remainingGrams >= filament.usedGrams, "NOTICE", { leftGrams: tray.remainingGrams, needGrams: Math.ceil(filament.usedGrams) }),
   ];
 }
 
-/** The worst result among checks: BLOCK, then WARN, then OK. */
+const SEVERITY: Record<CheckResult, number> = { OK: 0, NOTICE: 1, WARN: 2, BLOCK: 3 };
+
+/** The worst result among checks: BLOCK, then WARN (needs a reason), then NOTICE, then OK. */
 export function worstResult(checks: MappingCheck[]): CheckResult {
-  return checks.some((c) => c.result === "BLOCK") ? "BLOCK" : checks.some((c) => c.result === "WARN") ? "WARN" : "OK";
+  return checks.reduce<CheckResult>((worst, c) => (SEVERITY[c.result] > SEVERITY[worst] ? c.result : worst), "OK");
 }
 
 /** Checks for every sliced filament, keyed by its slot. */
