@@ -1,10 +1,12 @@
 import { ROLE_PERMISSIONS, type Role } from "@platerelay/shared";
 import type { components } from "@platerelay/shared/api";
 import type { ApiClient } from "@platerelay/shared/api";
+import { setUploader } from "@/lib/upload";
 import { ANNOUNCEMENT, MY_ORDERS, TODO } from "./overview";
 import { clearBed, link, orderDetail, release, resolveUnknown, setControl, setGrams, SLOTS, stop, storeFor } from "./actions";
 import { addPrinter, DAEMONS, discovered } from "./daemons";
-import { dispatch, dispatchOptions, suggestions } from "./dispatch";
+import { dispatch, dispatchOptions, printUpload, suggestions } from "./dispatch";
+import { fileCheck, mockUpload } from "./files";
 import { CATALOG, colourName, FILAMENT_TYPES } from "./filaments";
 import { models, updateModel } from "./models";
 import { listOrders } from "./orders";
@@ -114,8 +116,21 @@ const HANDLERS: Record<string, Handler> = {
   "GET /orders/:orderId": (_req, _url, { orderId }) => staffOnly() ?? (orderDetail(orderId) ? json(orderDetail(orderId)) : problem(404, "not_found")),
   "GET /orders": (_req, url) => staffOnly() ?? json(listOrders(url)),
   "GET /queue/suggestions": () => staffOnly() ?? json(suggestions()),
+  "GET /settings/public": () => json({ uploadLimits: { modelFileBytes: 200 * 1024 * 1024, imageBytes: 10 * 1024 * 1024 } }),
+  "GET /files/:fileId/check": (_req, _url, { fileId }) => {
+    const check = fileCheck(fileId);
+    return check ? json(check) : problem(404, "not_found");
+  },
+  "POST /printers/:printerId/print-file": async (req, _url, { printerId }) => {
+    const denied = staffOnly();
+    if (denied) return denied;
+    const { fileId, plate } = (await req.json()) as { fileId: string; plate: number };
+    const sent = printUpload(printerId, fileId, plate);
+    return sent === "conflict" ? problem(409, "state_conflict") : json(sent, 202);
+  },
   "GET /printers/:printerId/dispatch-options": (_req, url, { printerId }) => {
-    const options = dispatchOptions(printerId, url.searchParams.get("orderId") ?? "");
+    const fileId = url.searchParams.get("fileId");
+    const options = dispatchOptions(printerId, fileId ? { fileId, plate: Number(url.searchParams.get("plate") ?? 1) } : { orderId: url.searchParams.get("orderId") ?? "" });
     if (options === "not_found") return problem(404, "not_found");
     if (options === "not_available") return problem(409, "printer_not_available");
     return staffOnly() ?? json(options);
@@ -243,6 +258,7 @@ function route(method: string, path: string): [Handler, Record<string, string>] 
 let dismissed = false;
 
 export function installMock(api: ApiClient, prefix: string) {
+  setUploader(mockUpload);
   api.use({
     onRequest({ request }) {
       const url = new URL(request.url);

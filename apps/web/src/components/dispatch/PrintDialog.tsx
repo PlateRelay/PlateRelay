@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 import { type CardState, MappingCard } from "./MappingCard";
 import { trayLook } from "./Spool";
 import { nozzleName, TrayPicker } from "./TrayPicker";
+import { UploadSection, useUpload } from "./UploadSection";
 
 /*
  * Sending a queued order to a printer. Pick the order (first in line by default) and a printer of its
@@ -32,7 +33,12 @@ type Printer = components["schemas"]["PrinterDetail"];
 type Options = components["schemas"]["DispatchOptions"];
 type Entry = components["schemas"]["MappingEntry"];
 type Check = components["schemas"]["MappingCheck"];
+type Plate = components["schemas"]["Plate"];
 type TFn = ReturnType<typeof useTranslation>["t"];
+type Source = "order" | "file";
+type Job = { plate: Plate; colourPref: Order["colourPref"]; key: string; query: { orderId: string } | { fileId: string; plate: number }; name: string };
+
+const SOURCES: Source[] = ["order", "file"];
 
 const LABEL = "m-0 text-[13px]/[18px] font-semibold text-muted-foreground";
 const CHIP = "inline-flex h-[22px] items-center rounded-full bg-muted px-2 text-xs/[22px] font-semibold whitespace-nowrap";
@@ -43,7 +49,7 @@ const MENU = "z-[60] w-[var(--radix-popover-trigger-width)] overflow-hidden roun
 const orderNo = (n: number) => `#${String(n).padStart(4, "0")}`;
 
 /** "H2C · 1h 50m · 42 g". */
-const plateLine = (o: Order) => [o.plate.modelId, formatDuration(o.plate.printSeconds), `${Math.round(o.plate.weightGrams)} g`].join(" · ");
+const plateLine = (p: Plate) => [p.modelId, formatDuration(p.printSeconds), `${Math.round(p.weightGrams)} g`].join(" · ");
 
 /* Busy printers say when they free up; idle ones how long they have waited. */
 function printerLine(p: Printer, now: number, t: TFn): string {
@@ -65,19 +71,31 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
   const suggested = useLoad(() => (open ? ok(api.GET("/queue/suggestions")) : Promise.resolve(undefined)), [open]);
   const orders = useMemo(() => [...(queued.data?.items ?? [])].sort((a, b) => (a.queue?.position ?? 0) - (b.queue?.position ?? 0)), [queued.data]);
 
+  const [source, setSource] = useState<Source>("order");
+  const upload = useUpload(open);
   const [orderId, setOrderId] = useState<string | null>(null);
   const [printerId, setPrinterId] = useState<string | null>(null);
   const order = orders.find((o) => o.id === orderId) ?? orders[0];
+
+  /* What gets printed: the order's plate, or the chosen plate of an upload (held to "similar" colours). */
+  const job: Job | null =
+    source === "file"
+      ? upload.plate && upload.state.kind === "ready"
+        ? { plate: upload.plate, colourPref: "SIMILAR", key: `${upload.state.check.fileId}:${upload.plate.index}`, query: { fileId: upload.state.check.fileId, plate: upload.plate.index }, name: upload.state.check.fileName }
+        : null
+      : order
+        ? { plate: order.plate, colourPref: order.colourPref, key: order.id, query: { orderId: order.id }, name: order.fileName ?? "" }
+        : null;
+  const suggestion = (p: Printer) => source === "order" && !!suggested.data?.some((s) => s.printerId === p.id && s.orderId === order?.id);
   const fits = useMemo(() => {
-    const rank = (p: Printer) => (suggested.data?.some((s) => s.printerId === p.id && s.orderId === order?.id) ? 0 : selectable(p) && !p.maintenance ? 1 : selectable(p) ? 2 : 3);
-    return (printers.data ?? []).filter((p) => p.modelId === order?.plate.modelId).sort((a, b) => rank(a) - rank(b) || a.stateSince.localeCompare(b.stateSince));
-  }, [printers.data, suggested.data, order?.id]);
+    const rank = (p: Printer) => (suggestion(p) ? 0 : selectable(p) && !p.maintenance ? 1 : selectable(p) ? 2 : 3);
+    return (printers.data ?? []).filter((p) => p.modelId === job?.plate.modelId).sort((a, b) => rank(a) - rank(b) || a.stateSince.localeCompare(b.stateSince));
+  }, [printers.data, suggested.data, job?.key]);
   const printer = fits.find((p) => p.id === printerId) ?? fits.find(selectable);
-  const suggestion = (p: Printer) => !!suggested.data?.some((s) => s.printerId === p.id && s.orderId === order?.id);
 
   const options = useLoad(
-    () => (open && order && printer ? ok(api.GET("/printers/{printerId}/dispatch-options", { params: { path: { printerId: printer.id }, query: { orderId: order.id } } })) : Promise.resolve(undefined)),
-    [open, order?.id, printer?.id],
+    () => (open && job && printer ? ok(api.GET("/printers/{printerId}/dispatch-options", { params: { path: { printerId: printer.id }, query: job.query } })) : Promise.resolve(undefined)),
+    [open, job?.key, printer?.id],
   );
   const [mapping, setMapping] = useState<Entry[]>([]);
   const [bedOk, setBedOk] = useState(false);
@@ -93,9 +111,10 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
     setBedOk(false);
     setMaintenanceOk(false);
     setError(null);
-  }, [order?.id, printer?.id]);
+  }, [job?.key, printer?.id]);
   useEffect(() => {
     if (open) return;
+    setSource("order");
     setOrderId(null);
     setPrinterId(null);
     setStep(1);
@@ -103,40 +122,39 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
 
   const o = options.data;
   const input: MappingInput | null =
-    o && order && printer
-      ? { filaments: order.plate.filaments, plateNozzles: order.plate.nozzles, trays: o.trays, nozzles: printer.nozzles, hotends: o.hotends, mapping, colourPref: order.colourPref, rules: o.mappingRules }
+    o && job && printer
+      ? { filaments: job.plate.filaments, plateNozzles: job.plate.nozzles, trays: o.trays, nozzles: printer.nozzles, hotends: o.hotends, mapping, colourPref: job.colourPref, rules: o.mappingRules }
       : null;
   const checks = input ? checkMapping(input) : new Map<number, Check[]>();
   const worst = (slot: number) => worstResult(checks.get(slot) ?? []);
   const entryOf = (slot: number) => mapping.find((e) => e.sliceSlot === slot);
-  const blocked = !input || order!.plate.filaments.some((f) => worst(f.slot) === "BLOCK");
-  const reasonMissing = !!input && order!.plate.filaments.some((f) => worst(f.slot) === "WARN" && !entryOf(f.slot)?.mismatchReason);
+  const blocked = !input || !job || job.plate.filaments.some((f) => worst(f.slot) === "BLOCK");
+  const reasonMissing = !!input && !!job && job.plate.filaments.some((f) => worst(f.slot) === "WARN" && !entryOf(f.slot)?.mismatchReason);
   const ready = !!o && !blocked && !reasonMissing && (!o.bedType.needsConfirmation || bedOk) && (!o.maintenance || maintenanceOk) && !busy;
 
   const update = (slot: number, change: Partial<Entry>) =>
     setMapping((m) => {
-      const extruder = order?.plate.filaments.find((f) => f.slot === slot)?.extruder ?? null;
+      const extruder = job?.plate.filaments.find((f) => f.slot === slot)?.extruder ?? null;
       const current = m.find((e) => e.sliceSlot === slot) ?? { sliceSlot: slot, extruder, tray: { unit: 0, slot: 0 }, hotend: null, mismatchReason: null, reasonVisibleToApplicant: true };
       return [...m.filter((e) => e.sliceSlot !== slot), { ...current, ...change }].sort((a, b) => a.sliceSlot - b.sliceSlot);
     });
 
   const send = async () => {
-    if (!o || !order || !printer) return;
+    if (!o || !job || !printer) return;
     setBusy(true);
     setError(null);
-    const { error: problem } = await api
-      .POST("/printers/{printerId}/dispatch", {
-        params: { path: { printerId: printer.id }, header: { "Idempotency-Key": idempotencyKey() } },
-        body: {
-          orderId: order.id,
-          expectedStatus: "QUEUED",
-          expectedState: "AVAILABLE",
-          bedType: o.bedType.required,
-          maintenanceConfirmed: o.maintenance && maintenanceOk,
-          mapping: mapping.map((e) => (worst(e.sliceSlot) === "WARN" ? e : { ...e, mismatchReason: null })),
-        },
-      })
-      .catch((e: unknown) => ({ error: e }));
+    const params = { path: { printerId: printer.id }, header: { "Idempotency-Key": idempotencyKey() } };
+    const common = {
+      expectedState: "AVAILABLE" as const,
+      bedType: o.bedType.required,
+      maintenanceConfirmed: o.maintenance && maintenanceOk,
+      mapping: mapping.map((e) => (worst(e.sliceSlot) === "WARN" ? e : { ...e, mismatchReason: null })),
+    };
+    const q = job.query;
+    const { error: problem } = await ("orderId" in q
+      ? api.POST("/printers/{printerId}/dispatch", { params, body: { ...common, orderId: q.orderId, expectedStatus: "QUEUED" } })
+      : api.POST("/printers/{printerId}/print-file", { params, body: { ...common, fileId: q.fileId, plate: q.plate } })
+    ).catch((e: unknown) => ({ error: e }));
     setBusy(false);
     if (problem) {
       const code = (problem as { code?: string }).code;
@@ -148,17 +166,33 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
     onSent();
   };
 
-  const filament = picking === null ? undefined : order?.plate.filaments.find((f) => f.slot === picking);
+  const filament = picking === null ? undefined : job?.plate.filaments.find((f) => f.slot === picking);
   const loading = !queued.data || !printers.data;
   const empty = !!queued.data && orders.length === 0;
 
+  const tabs = (
+    <div role="tablist" aria-label={t("dispatch.source")} className={cn("flex gap-0.5 rounded-full bg-muted p-[3px]", phone && "w-full")}>
+      {SOURCES.map((s) => (
+        <button
+          key={s}
+          type="button"
+          role="tab"
+          aria-selected={source === s}
+          onClick={() => setSource(s)}
+          className={cn("h-[30px] rounded-full px-3.5 text-sm font-semibold", phone && "h-9 flex-1", source === s ? "bg-card text-foreground shadow-[0_1px_2px_rgba(0,0,0,.12)]" : "text-foreground-2")}
+        >
+          {t(`dispatch.from.${s}`)}
+        </button>
+      ))}
+    </div>
+  );
   const orderSection = order && <OrderSelect orders={orders} order={order} onPick={setOrderId} />;
-  const printerSection = order && (
+  const printerSection = job && (
     <PrinterSelect printers={fits} printer={printer} suggestion={suggestion} now={now} onPick={setPrinterId} onRefresh={() => printers.reload()} />
   );
-  const mappingSection = order && printer && (
+  const mappingSection = job && printer && (
     <MappingSection
-      order={order}
+      plate={job.plate}
       printer={printer}
       options={o}
       failed={options.failed}
@@ -208,7 +242,7 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
       onHotend={(hotend) => update(filament.slot, { hotend })}
     />
   );
-  const nothing = (loading || empty) && <p className="m-0 py-6 text-center text-sm text-muted-foreground">{loading ? "" : t("dispatch.noQueued")}</p>;
+  const nothing = source === "order" && (loading || empty) && <p className="m-0 py-6 text-center text-sm text-muted-foreground">{loading ? "" : t("dispatch.noQueued")}</p>;
 
   if (phone) {
     const titles = [t("dispatch.stepOrder"), t("dispatch.stepPrinter"), t("dispatch.stepMapping")];
@@ -226,10 +260,11 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
                 <D.Title className="m-0 text-xl font-bold">{titles[step - 1]}</D.Title>
                 <span className="text-[13px] text-muted-foreground">{`${step} / 3`}</span>
               </div>
+              {step === 1 && tabs}
               {nothing}
-              {order && step === 1 && <OrderList orders={orders} order={order} onPick={setOrderId} />}
-              {order && step > 1 && <Summary order={order} printer={step === 3 ? printer : undefined} />}
-              {order && step === 2 && <PrinterList printers={fits} printer={printer} suggestion={suggestion} onPick={setPrinterId} />}
+              {step === 1 && (source === "order" ? order && <OrderList orders={orders} order={order} onPick={setOrderId} /> : <UploadSection upload={upload} />)}
+              {job && step > 1 && <Summary name={job.name} plate={job.plate} printer={step === 3 ? printer : undefined} />}
+              {job && step === 2 && <PrinterList printers={fits} printer={printer} suggestion={suggestion} onPick={setPrinterId} />}
               {step === 3 && (
                 <>
                   {mappingSection}
@@ -242,7 +277,7 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
                 {step === 1 ? t("dispatch.cancel") : t("dispatch.back")}
               </Button>
               {step < 3 ? (
-                <Button size="lg" variant="ink" className="w-full" disabled={!order || (step === 2 && !printer)} onClick={() => setStep(step + 1)}>
+                <Button size="lg" variant="ink" className="w-full" disabled={!job || (step === 2 && !printer)} onClick={() => setStep(step + 1)}>
                   {t("dispatch.next")}
                 </Button>
               ) : (
@@ -270,11 +305,12 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
           <div className="flex min-h-0 flex-col gap-[22px] overflow-y-auto px-8 pt-7 pb-6">
             <div className="flex items-center justify-between">
               <D.Title className="m-0 text-xl/[26px] font-bold">{t("dispatch.title")}</D.Title>
+              {tabs}
             </div>
             {nothing}
-            {order && (
+            {source === "order" ? order && <Section label={t("dispatch.order")}>{orderSection}</Section> : <Section label={t("dispatch.file.label")}>{<UploadSection upload={upload} />}</Section>}
+            {job && (
               <>
-                <Section label={t("dispatch.order")}>{orderSection}</Section>
                 <Section
                   label={t("dispatch.printer")}
                   aside={
@@ -355,7 +391,7 @@ function OrderBody({ order, size }: { order: Order; size: number }) {
       <SliceThumb url={order.plate.thumbnailUrl} colour={order.plate.filaments[0]?.colour ?? null} label={t("orders.preview")} className={size === 56 ? "size-14" : "size-12"} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-sm/[22px] font-semibold">{order.fileName}</span>
-        <span className="text-[13px]/[18px] text-foreground-2">{plateLine(order)}</span>
+        <span className="text-[13px]/[18px] text-foreground-2">{plateLine(order.plate)}</span>
         <span className="text-xs/4 text-muted-foreground">
           <span className="font-mono">{orderNo(order.number)}</span>
           {` · ${order.owner.name}`}
@@ -508,13 +544,13 @@ function Radio({ on }: { on: boolean }) {
 }
 
 /* Phone steps 2 and 3: what has been chosen so far. */
-function Summary({ order, printer }: { order: Order; printer?: Printer }) {
+function Summary({ name, plate, printer }: { name: string; plate: Plate; printer?: Printer }) {
   const sep = <i className="h-3 w-px bg-border-strong" />;
   return (
     <div className="flex min-w-0 items-center gap-2 rounded-[12px] bg-muted px-3 py-2.5 text-xs">
-      <span className="truncate font-semibold">{order.fileName}</span>
+      <span className="truncate font-semibold">{name}</span>
       {sep}
-      <span className="flex-none text-foreground-2">{plateLine(order).split(" · ").slice(1).join(" · ")}</span>
+      <span className="flex-none text-foreground-2">{plateLine(plate).split(" · ").slice(1).join(" · ")}</span>
       {printer && (
         <>
           {sep}
@@ -558,7 +594,7 @@ const CARD_STATE: Record<Check["result"], CardState> = { BLOCK: "block", WARN: "
 const ISSUE = { MATERIAL: "material", SUB_TYPE: "subType", COLOUR: "colour", REMAINING: "remaining", REACH: "reach", NOZZLE: "nozzle", DUPLICATE: "duplicate", EMPTY: "empty" } as const satisfies Record<Check["rule"], string>;
 
 function MappingSection({
-  order,
+  plate,
   printer,
   options,
   failed,
@@ -568,7 +604,7 @@ function MappingSection({
   onReason,
   onVisible,
 }: {
-  order: Order;
+  plate: Plate;
   printer: Printer;
   options: Options | undefined;
   failed: boolean;
@@ -581,7 +617,7 @@ function MappingSection({
   const { t } = useTranslation();
   if (!options) return <p className="m-0 text-sm text-muted-foreground">{failed ? t("dispatch.optionsFailed") : t("dispatch.loading")}</p>;
   const rack = options.hotends.length > 0;
-  const filaments = order.plate.filaments;
+  const filaments = plate.filaments;
   const extruders = printer.nozzles.length > 1 ? printer.nozzles : [{ extruder: filaments[0]?.extruder ?? 1, side: null } as const];
   const trayOf = (e: Entry | undefined) => e && options.trays.find((tr) => tr.unit === e.tray.unit && tr.slot === e.tray.slot);
   const word = (hex: string) => t(`colourWord.${colourWord(hex)}`);

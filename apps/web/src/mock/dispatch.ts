@@ -1,6 +1,7 @@
 import { checkFilament, colourDifference, type MappingInput, worstResult } from "@platerelay/shared";
 import type { components } from "@platerelay/shared/api";
 import { colourName, FILAMENT_TYPE_IDS } from "./filaments";
+import { uploadedPlate } from "./files";
 import { ORDERS } from "./orders";
 import { PRINTERS } from "./printers";
 
@@ -138,21 +139,22 @@ const RULES: Options["mappingRules"] = {
   mismatchReasons: ["该颜色已用完", "相近色可接受", "申请者同意"],
 };
 
-/** GET /printers/:id/dispatch-options?orderId=: the trays and hotends, and a proposed mapping with its checks. */
-export function dispatchOptions(printerId: string, orderId: string): Options | "not_found" | "not_available" {
+/** GET /printers/:id/dispatch-options?orderId= or ?fileId=&plate=: the trays and hotends, and a proposed mapping with its checks. */
+export function dispatchOptions(printerId: string, source: { orderId: string } | { fileId: string; plate: number }): Options | "not_found" | "not_available" {
   const printer = PRINTERS.find((p) => p.id === printerId);
-  const order = ORDERS.find((o) => o.id === orderId);
-  if (!printer || !order) return "not_found";
+  const order = "orderId" in source ? ORDERS.find((o) => o.id === source.orderId) : undefined;
+  const plate = order?.plate ?? ("fileId" in source ? uploadedPlate(source.fileId, source.plate) : null);
+  if (!printer || !plate) return "not_found";
   if (printer.state !== "AVAILABLE") return "not_available";
   const hotends = printer.modelId === "H2C" ? HOTENDS : [];
-  const plate = order.plate;
   const base: Omit<MappingInput, "mapping"> = {
     filaments: plate.filaments,
     plateNozzles: plate.nozzles,
     trays: printer.trays,
     nozzles: printer.nozzles,
     hotends,
-    colourPref: order.colourPref,
+    /* An upload without an order has no colour preference of its own; it is held to "similar". */
+    colourPref: order?.colourPref ?? "SIMILAR",
     rules: RULES,
   };
 
@@ -171,16 +173,16 @@ export function dispatchOptions(printerId: string, orderId: string): Options | "
     entry: { ...entry, mismatchReason: null, reasonVisibleToApplicant: true },
     checks: checkFilament({ ...base, mapping }, plate.filaments.find((f) => f.slot === entry.sliceSlot)!),
   }));
-  const ahead = ORDERS.filter((o) => o.status === "QUEUED" && (o.queue?.position ?? 0) < (order.queue?.position ?? 0)).map((o) => o.id);
+  const ahead = order ? ORDERS.filter((o) => o.status === "QUEUED" && (o.queue?.position ?? 0) < (order.queue?.position ?? 0)).map((o) => o.id) : [];
   return {
     printerId,
-    orderId,
-    fileId: null,
+    orderId: order?.id ?? null,
+    fileId: "fileId" in source ? source.fileId : null,
     plate: plate.index,
     maintenance: !!printer.maintenance,
     feasible: proposal.length === plate.filaments.length,
     blockers: [],
-    bedType: { reported: null, required: order.bedType ?? "Textured PEI Plate", needsConfirmation: true },
+    bedType: { reported: null, required: order?.bedType ?? "Textured PEI Plate", needsConfirmation: true },
     trays: printer.trays,
     hotends,
     mappingRules: RULES,
@@ -201,6 +203,18 @@ export function dispatch(printerId: string, orderId: string): { commandId: strin
   printer.state = "WORKING";
   printer.stateSince = new Date().toISOString();
   printer.job = { jobId: crypto.randomUUID(), source: "PANEL", orderId: order.id, orderNumber: order.number, owner: order.owner, fileName: order.fileName, phase: "TRANSFERRING", percent: null, remainingSeconds: null, outcome: null };
+  printer.version += 1;
+  return { commandId: crypto.randomUUID(), printerId };
+}
+
+/** POST /printers/:id/print-file: an upload's plate goes to the printer without an order. */
+export function printUpload(printerId: string, fileId: string, plate: number): { commandId: string; printerId: string } | "conflict" {
+  const printer = PRINTERS.find((p) => p.id === printerId);
+  const found = uploadedPlate(fileId, plate);
+  if (!printer || !found || printer.state !== "AVAILABLE") return "conflict";
+  printer.state = "WORKING";
+  printer.stateSince = new Date().toISOString();
+  printer.job = { jobId: crypto.randomUUID(), source: "PANEL", orderId: null, orderNumber: null, owner: null, fileName: found.name || undefined, phase: "TRANSFERRING", percent: null, remainingSeconds: null, outcome: null };
   printer.version += 1;
   return { commandId: crypto.randomUUID(), printerId };
 }
