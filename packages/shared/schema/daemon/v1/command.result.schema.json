@@ -53,7 +53,7 @@
     },
     "data": {
       "type": "object",
-      "description": "按命令类型：job.start 的 step（queued / download / upload）和 attempts，storage.list 的 media 和 files 等"
+      "description": "按命令类型：job.start 的 step（queued / download / upload）和 attempts，storage.list 的 media 和 files，hotend.plan 的 version 和 mapping 等"
     }
   },
   "required": [

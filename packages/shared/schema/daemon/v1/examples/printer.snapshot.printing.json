@@ -45,7 +45,7 @@
       {
         "extruder": 1,
         "diameterMm": 0.4,
-        "flow": "standard"
+        "flow": "STANDARD"
       }
     ],
     "trays": [

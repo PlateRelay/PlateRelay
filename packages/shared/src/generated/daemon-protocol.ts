@@ -71,7 +71,7 @@ export type CommandResultCode = ("unsupported_command" | "not_allowed_in_state" 
  * This interface was referenced by `DaemonProtocol`'s JSON-Schema
  * via the `definition` "Command".
  */
-export type Command = (JobStartCommand | JobStopCommand | JobSkipPartsCommand | ErrorResolveCommand | ControlCommand | TraySetCommand | RefreshCommand | StorageListCommand | CameraOpenCommand | CameraCloseCommand | SnapshotModeCommand | SnapshotNowCommand | TimelapseCollectCommand)
+export type Command = (JobStartCommand | JobStopCommand | JobSkipPartsCommand | ErrorResolveCommand | ControlCommand | TraySetCommand | RefreshCommand | HotendPlanCommand | StorageListCommand | CameraOpenCommand | CameraCloseCommand | SnapshotModeCommand | SnapshotNowCommand | TimelapseCollectCommand)
 export type SnapshotReason = ("FIRST_VIEWER" | "ERROR")
 /**
  * 打印机上的一个离散事件。面板靠事件推进状态，用快照对账。同一台打印机的事件按 seq 顺序处理。
@@ -304,7 +304,7 @@ code?: CommandResultCode
  */
 message?: (string | null)
 /**
- * 按命令类型：job.start 的 step（queued / download / upload）和 attempts，storage.list 的 media 和 files 等
+ * 按命令类型：job.start 的 step（queued / download / upload）和 attempts，storage.list 的 media 和 files，hotend.plan 的 version 和 mapping 等
  */
 data?: {
 
@@ -349,6 +349,10 @@ sliceSlot: number
 extruder: number
 unit: number
 slot: number
+/**
+ * 带 AB 热端挂架的机型：这个耗材用的热端（挂架位号 1–6 或工具头 L、R）；其他机型省略。daemon 照 Bambu Studio 的打印指令格式下发
+ */
+hotend?: string
 }
 /**
  * 停止任务；适用于传输、准备、打印、暂停。未发送开打：中止传输，持久化不再开打，报 job.cancelled（beforeStart = true）。已在运行：发送前核对 jobRef 与 expectedRunIdentity，不一致或无法确认时回 rejected（job_mismatch），不发送无目标停止。固件仅支持无条件停止时，核对与执行之间不保证原子。
@@ -502,6 +506,51 @@ expiresAt: string
 params: {
 
 }
+}
+/**
+ * 向打印机查自动热端方案（拓竹 get_auto_nozzle_mapping，只读）。带 AB 热端挂架的机型才用。结果在 CommandResult.data：status 为 done 时 data.mapping 为「分组（version 1）或耗材槽（version 0）→ 热端」，失败时 code 为 device_rejected，message 为打印机给的原因。
+ */
+export interface HotendPlanCommand {
+commandId: Uuid
+printerId: Uuid
+kind: "hotend.plan"
+recoveryGeneration: RecoveryGeneration
+/**
+ * RFC 3339 UTC 时间
+ */
+expiresAt: string
+params: HotendPlanParams
+}
+export interface HotendPlanParams {
+/**
+ * 切片的逻辑喷嘴分组
+ */
+groups: NozzleGroup[]
+/**
+ * 各耗材所在分组和映射到的料位，供打印机不支持分组时按耗材回答
+ */
+filaments: PlanFilament[]
+/**
+ * 切片的换料顺序（耗材槽）
+ */
+sequence: number[]
+}
+export interface NozzleGroup {
+group: number
+extruder: number
+diameterMm: number
+flow: ("STANDARD" | "HIGH" | "TPU_HIGH" | "E3D_HIGH")
+}
+export interface PlanFilament {
+sliceSlot: number
+groups: number[]
+unit: number
+slot: number
+presetId?: string
+/**
+ * #RRGGBB
+ */
+colour?: string
 }
 /**
  * 列出打印机存储里的文件（只读，不删不下载）。
@@ -1050,11 +1099,12 @@ pendingStarts?: PendingStart[]
 temps?: {
 [k: string]: Temperature
 }
-nozzles?: SnapshotNozzle[]
 /**
- * 热端挂架和工具头上的热端；只有带热端挂架的机型上报，其他机型省略
+ * 装在各挤出机上的喷嘴
  */
-hotends?: SnapshotHotend[]
+nozzles?: SnapshotNozzle[]
+hotendRack?: SnapshotHotendRack
+filamentSwitch?: SnapshotFilamentSwitch
 trays?: SnapshotTray[]
 bedType?: string
 storage?: StorageMedium[]
@@ -1093,11 +1143,47 @@ target?: number
 export interface SnapshotNozzle {
 extruder: number
 diameterMm: number
-flow?: string
+/**
+ * 照 Bambu Studio 解析类型码第 2 位；读不到省略
+ */
+flow?: ("STANDARD" | "HIGH" | "TPU_HIGH" | "E3D_HIGH")
+/**
+ * 照类型码第 3–4 位；读不到省略
+ */
+material?: ("STAINLESS" | "HARDENED" | "TUNGSTEN_CARBIDE")
+/**
+ * 磨损程度，原样转发；读不到省略
+ */
+wear?: number
+/**
+ * 打印机报这个喷嘴的信息可靠
+ */
+reliable?: boolean
+/**
+ * 残留耗材的预设 ID（fila_id）；没有或读不到省略
+ */
+residuePresetId?: string
+/**
+ * 残留耗材的颜色 #RRGGBB（color_m）；没有或读不到省略
+ */
+residueColour?: string
+}
+/**
+ * AB 热端挂架（如 H2C）；没有的机型省略。直连挂架 v1 不报
+ */
+export interface SnapshotHotendRack {
+/**
+ * 挂架在读取热端信息或换热端时不能派单
+ */
+status: ("IDLE" | "READING" | "MOVING" | "ERROR")
+/**
+ * 挂架各位和工具头上的热端，空位也报
+ */
+hotends: SnapshotHotend[]
 }
 export interface SnapshotHotend {
 /**
- * 挂架位号（如 1–6）或工具头（如 L、R）
+ * 挂架位号（1–6）或工具头（L、R）
  */
 label: string
 place: ("RACK" | "TOOLHEAD")
@@ -1106,25 +1192,44 @@ place: ("RACK" | "TOOLHEAD")
  */
 extruder: number
 /**
- * 空位省略
+ * 空位
  */
+empty: boolean
 diameterMm?: number
-flow?: ("STANDARD" | "HIGH")
 /**
- * 热端里留着的耗材材料；读不到省略
+ * 照 Bambu Studio 解析类型码第 2 位；读不到省略
  */
-loadedMaterial?: string
+flow?: ("STANDARD" | "HIGH" | "TPU_HIGH" | "E3D_HIGH")
 /**
- * 热端里留着的耗材颜色 #RRGGBB；读不到省略
+ * 照类型码第 3–4 位；读不到省略
  */
-loadedColour?: string
+material?: ("STAINLESS" | "HARDENED" | "TUNGSTEN_CARBIDE")
 /**
- * 热端里的耗材来自哪个料位；读不到省略
+ * 磨损程度，原样转发；读不到省略
  */
-loadedTray?: {
-unit: number
-slot: number
+wear?: number
+/**
+ * 打印机报这个喷嘴的信息可靠
+ */
+reliable?: boolean
+/**
+ * 残留耗材的预设 ID（fila_id）；没有或读不到省略
+ */
+residuePresetId?: string
+/**
+ * 残留耗材的颜色 #RRGGBB（color_m）；没有或读不到省略
+ */
+residueColour?: string
 }
+/**
+ * 耗材变轨器；照 Bambu Studio，装没装看 aux 第 29 位
+ */
+export interface SnapshotFilamentSwitch {
+installed: boolean
+/**
+ * 装了且每个 AMS 单元都读到了接法
+ */
+ready: boolean
 }
 export interface SnapshotTray {
 /**
@@ -1168,9 +1273,17 @@ rfidUid?: string
  */
 remainingPercent?: number
 /**
- * 这个料位能供给的挤出机
+ * 这个料位能送到的挤出机，按所在单元的挤出机绑定和耗材变轨器算；读不到绑定省略，映射当作够不着
  */
 extruders?: number[]
+/**
+ * 耗材预设 ID（拓竹 tray_info_idx）；读不到省略
+ */
+presetId?: string
+/**
+ * 具体耗材设置 ID（拓竹 setting_id）；读不到省略
+ */
+settingId?: string
 }
 export interface StorageMedium {
 /**
@@ -1221,6 +1334,10 @@ unit: number
  * 单元型号，如 AMS、AMS_2_PRO、AMS_HT、AMS_LITE；原样透传
  */
 kind: string
+/**
+ * 照 Bambu Studio 解析 info（第 8–11 位所接挤出机；0xE 且装了变轨器时两侧都能送）得到的挤出机；读不到省略
+ */
+extruders?: number[]
 /**
  * 相对湿度；不支持时省略
  */

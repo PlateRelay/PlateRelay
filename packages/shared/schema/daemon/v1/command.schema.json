@@ -79,6 +79,10 @@
                   },
                   "slot": {
                     "type": "integer"
+                  },
+                  "hotend": {
+                    "type": "string",
+                    "description": "带 AB 热端挂架的机型：这个耗材用的热端（挂架位号 1–6 或工具头 L、R）；其他机型省略。daemon 照 Bambu Studio 的打印指令格式下发"
                   }
                 },
                 "required": [
@@ -445,6 +449,128 @@
         }
       },
       "description": "让打印机重新上报一次完整状态（只读）。",
+      "required": [
+        "commandId",
+        "printerId",
+        "recoveryGeneration",
+        "kind",
+        "expiresAt",
+        "params"
+      ]
+    },
+    {
+      "title": "HotendPlanCommand",
+      "type": "object",
+      "properties": {
+        "commandId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "printerId": {
+          "$ref": "common.schema.json#/$defs/Uuid"
+        },
+        "kind": {
+          "const": "hotend.plan"
+        },
+        "recoveryGeneration": {
+          "$ref": "common.schema.json#/$defs/RecoveryGeneration"
+        },
+        "expiresAt": {
+          "$ref": "common.schema.json#/$defs/Timestamp",
+          "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
+        },
+        "params": {
+          "title": "HotendPlanParams",
+          "type": "object",
+          "properties": {
+            "groups": {
+              "type": "array",
+              "description": "切片的逻辑喷嘴分组",
+              "items": {
+                "title": "NozzleGroup",
+                "type": "object",
+                "properties": {
+                  "group": {
+                    "type": "integer"
+                  },
+                  "extruder": {
+                    "type": "integer",
+                    "minimum": 1
+                  },
+                  "diameterMm": {
+                    "type": "number"
+                  },
+                  "flow": {
+                    "type": "string",
+                    "enum": [
+                      "STANDARD",
+                      "HIGH",
+                      "TPU_HIGH",
+                      "E3D_HIGH"
+                    ]
+                  }
+                },
+                "required": [
+                  "group",
+                  "extruder",
+                  "diameterMm",
+                  "flow"
+                ]
+              }
+            },
+            "filaments": {
+              "type": "array",
+              "description": "各耗材所在分组和映射到的料位，供打印机不支持分组时按耗材回答",
+              "items": {
+                "title": "PlanFilament",
+                "type": "object",
+                "properties": {
+                  "sliceSlot": {
+                    "type": "integer"
+                  },
+                  "groups": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  },
+                  "unit": {
+                    "type": "integer"
+                  },
+                  "slot": {
+                    "type": "integer"
+                  },
+                  "presetId": {
+                    "type": "string"
+                  },
+                  "colour": {
+                    "type": "string",
+                    "description": "#RRGGBB"
+                  }
+                },
+                "required": [
+                  "sliceSlot",
+                  "groups",
+                  "unit",
+                  "slot"
+                ]
+              }
+            },
+            "sequence": {
+              "type": "array",
+              "items": {
+                "type": "integer"
+              },
+              "description": "切片的换料顺序（耗材槽）"
+            }
+          },
+          "required": [
+            "groups",
+            "filaments",
+            "sequence"
+          ]
+        }
+      },
+      "description": "向打印机查自动热端方案（拓竹 get_auto_nozzle_mapping，只读）。带 AB 热端挂架的机型才用。结果在 CommandResult.data：status 为 done 时 data.mapping 为「分组（version 1）或耗材槽（version 0）→ 热端」，失败时 code 为 device_rejected，message 为打印机给的原因。",
       "required": [
         "commandId",
         "printerId",

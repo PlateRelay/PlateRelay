@@ -415,7 +415,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
         },
         "data": {
           "type": "object",
-          "description": "按命令类型：job.start 的 step（queued / download / upload）和 attempts，storage.list 的 media 和 files 等"
+          "description": "按命令类型：job.start 的 step（queued / download / upload）和 attempts，storage.list 的 media 和 files，hotend.plan 的 version 和 mapping 等"
         }
       },
       "required": [
@@ -502,6 +502,10 @@ export const daemonProtocolSchema: Record<string, unknown> = {
                       },
                       "slot": {
                         "type": "integer"
+                      },
+                      "hotend": {
+                        "type": "string",
+                        "description": "带 AB 热端挂架的机型：这个耗材用的热端（挂架位号 1–6 或工具头 L、R）；其他机型省略。daemon 照 Bambu Studio 的打印指令格式下发"
                       }
                     },
                     "required": [
@@ -868,6 +872,128 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             }
           },
           "description": "让打印机重新上报一次完整状态（只读）。",
+          "required": [
+            "commandId",
+            "printerId",
+            "recoveryGeneration",
+            "kind",
+            "expiresAt",
+            "params"
+          ]
+        },
+        {
+          "title": "HotendPlanCommand",
+          "type": "object",
+          "properties": {
+            "commandId": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "printerId": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "hotend.plan"
+            },
+            "recoveryGeneration": {
+              "$ref": "#/$defs/RecoveryGeneration"
+            },
+            "expiresAt": {
+              "$ref": "#/$defs/Timestamp",
+              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
+            },
+            "params": {
+              "title": "HotendPlanParams",
+              "type": "object",
+              "properties": {
+                "groups": {
+                  "type": "array",
+                  "description": "切片的逻辑喷嘴分组",
+                  "items": {
+                    "title": "NozzleGroup",
+                    "type": "object",
+                    "properties": {
+                      "group": {
+                        "type": "integer"
+                      },
+                      "extruder": {
+                        "type": "integer",
+                        "minimum": 1
+                      },
+                      "diameterMm": {
+                        "type": "number"
+                      },
+                      "flow": {
+                        "type": "string",
+                        "enum": [
+                          "STANDARD",
+                          "HIGH",
+                          "TPU_HIGH",
+                          "E3D_HIGH"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "group",
+                      "extruder",
+                      "diameterMm",
+                      "flow"
+                    ]
+                  }
+                },
+                "filaments": {
+                  "type": "array",
+                  "description": "各耗材所在分组和映射到的料位，供打印机不支持分组时按耗材回答",
+                  "items": {
+                    "title": "PlanFilament",
+                    "type": "object",
+                    "properties": {
+                      "sliceSlot": {
+                        "type": "integer"
+                      },
+                      "groups": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer"
+                        }
+                      },
+                      "unit": {
+                        "type": "integer"
+                      },
+                      "slot": {
+                        "type": "integer"
+                      },
+                      "presetId": {
+                        "type": "string"
+                      },
+                      "colour": {
+                        "type": "string",
+                        "description": "#RRGGBB"
+                      }
+                    },
+                    "required": [
+                      "sliceSlot",
+                      "groups",
+                      "unit",
+                      "slot"
+                    ]
+                  }
+                },
+                "sequence": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "description": "切片的换料顺序（耗材槽）"
+                }
+              },
+              "required": [
+                "groups",
+                "filaments",
+                "sequence"
+              ]
+            }
+          },
+          "description": "向打印机查自动热端方案（拓竹 get_auto_nozzle_mapping，只读）。带 AB 热端挂架的机型才用。结果在 CommandResult.data：status 为 done 时 data.mapping 为「分组（version 1）或耗材槽（version 0）→ 热端」，失败时 code 为 device_rejected，message 为打印机给的原因。",
           "required": [
             "commandId",
             "printerId",
@@ -2224,6 +2350,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
         },
         "nozzles": {
           "type": "array",
+          "description": "装在各挤出机上的喷嘴",
           "items": {
             "title": "SnapshotNozzle",
             "type": "object",
@@ -2236,7 +2363,39 @@ export const daemonProtocolSchema: Record<string, unknown> = {
                 "type": "number"
               },
               "flow": {
-                "type": "string"
+                "type": "string",
+                "enum": [
+                  "STANDARD",
+                  "HIGH",
+                  "TPU_HIGH",
+                  "E3D_HIGH"
+                ],
+                "description": "照 Bambu Studio 解析类型码第 2 位；读不到省略"
+              },
+              "material": {
+                "type": "string",
+                "enum": [
+                  "STAINLESS",
+                  "HARDENED",
+                  "TUNGSTEN_CARBIDE"
+                ],
+                "description": "照类型码第 3–4 位；读不到省略"
+              },
+              "wear": {
+                "type": "number",
+                "description": "磨损程度，原样转发；读不到省略"
+              },
+              "reliable": {
+                "type": "boolean",
+                "description": "打印机报这个喷嘴的信息可靠"
+              },
+              "residuePresetId": {
+                "type": "string",
+                "description": "残留耗材的预设 ID（fila_id）；没有或读不到省略"
+              },
+              "residueColour": {
+                "type": "string",
+                "description": "残留耗材的颜色 #RRGGBB（color_m）；没有或读不到省略"
               }
             },
             "required": [
@@ -2245,71 +2404,118 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             ]
           }
         },
-        "hotends": {
-          "type": "array",
-          "description": "热端挂架和工具头上的热端；只有带热端挂架的机型上报，其他机型省略",
-          "items": {
-            "title": "SnapshotHotend",
-            "type": "object",
-            "properties": {
-              "label": {
-                "type": "string",
-                "description": "挂架位号（如 1–6）或工具头（如 L、R）"
-              },
-              "place": {
-                "type": "string",
-                "enum": [
-                  "RACK",
-                  "TOOLHEAD"
-                ]
-              },
-              "extruder": {
-                "type": "integer",
-                "minimum": 1,
-                "description": "能装到哪个挤出机"
-              },
-              "diameterMm": {
-                "type": "number",
-                "description": "空位省略"
-              },
-              "flow": {
-                "type": "string",
-                "enum": [
-                  "STANDARD",
-                  "HIGH"
-                ]
-              },
-              "loadedMaterial": {
-                "type": "string",
-                "description": "热端里留着的耗材材料；读不到省略"
-              },
-              "loadedColour": {
-                "type": "string",
-                "description": "热端里留着的耗材颜色 #RRGGBB；读不到省略"
-              },
-              "loadedTray": {
+        "hotendRack": {
+          "title": "SnapshotHotendRack",
+          "type": "object",
+          "description": "AB 热端挂架（如 H2C）；没有的机型省略。直连挂架 v1 不报",
+          "properties": {
+            "status": {
+              "type": "string",
+              "enum": [
+                "IDLE",
+                "READING",
+                "MOVING",
+                "ERROR"
+              ],
+              "description": "挂架在读取热端信息或换热端时不能派单"
+            },
+            "hotends": {
+              "type": "array",
+              "description": "挂架各位和工具头上的热端，空位也报",
+              "items": {
+                "title": "SnapshotHotend",
                 "type": "object",
-                "description": "热端里的耗材来自哪个料位；读不到省略",
                 "properties": {
-                  "unit": {
-                    "type": "integer"
+                  "label": {
+                    "type": "string",
+                    "description": "挂架位号（1–6）或工具头（L、R）"
                   },
-                  "slot": {
-                    "type": "integer"
+                  "place": {
+                    "type": "string",
+                    "enum": [
+                      "RACK",
+                      "TOOLHEAD"
+                    ]
+                  },
+                  "extruder": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "能装到哪个挤出机"
+                  },
+                  "empty": {
+                    "type": "boolean",
+                    "description": "空位"
+                  },
+                  "diameterMm": {
+                    "type": "number"
+                  },
+                  "flow": {
+                    "type": "string",
+                    "enum": [
+                      "STANDARD",
+                      "HIGH",
+                      "TPU_HIGH",
+                      "E3D_HIGH"
+                    ],
+                    "description": "照 Bambu Studio 解析类型码第 2 位；读不到省略"
+                  },
+                  "material": {
+                    "type": "string",
+                    "enum": [
+                      "STAINLESS",
+                      "HARDENED",
+                      "TUNGSTEN_CARBIDE"
+                    ],
+                    "description": "照类型码第 3–4 位；读不到省略"
+                  },
+                  "wear": {
+                    "type": "number",
+                    "description": "磨损程度，原样转发；读不到省略"
+                  },
+                  "reliable": {
+                    "type": "boolean",
+                    "description": "打印机报这个喷嘴的信息可靠"
+                  },
+                  "residuePresetId": {
+                    "type": "string",
+                    "description": "残留耗材的预设 ID（fila_id）；没有或读不到省略"
+                  },
+                  "residueColour": {
+                    "type": "string",
+                    "description": "残留耗材的颜色 #RRGGBB（color_m）；没有或读不到省略"
                   }
                 },
                 "required": [
-                  "unit",
-                  "slot"
+                  "label",
+                  "place",
+                  "extruder",
+                  "empty"
                 ]
               }
+            }
+          },
+          "required": [
+            "status",
+            "hotends"
+          ]
+        },
+        "filamentSwitch": {
+          "title": "SnapshotFilamentSwitch",
+          "type": "object",
+          "description": "耗材变轨器；照 Bambu Studio，装没装看 aux 第 29 位",
+          "properties": {
+            "installed": {
+              "type": "boolean"
             },
-            "required": [
-              "label",
-              "place",
-              "extruder"
-            ]
-          }
+            "ready": {
+              "type": "boolean",
+              "description": "装了且每个 AMS 单元都读到了接法"
+            }
+          },
+          "required": [
+            "installed",
+            "ready"
+          ]
         },
         "trays": {
           "type": "array",
@@ -2385,7 +2591,15 @@ export const daemonProtocolSchema: Record<string, unknown> = {
                 "items": {
                   "type": "integer"
                 },
-                "description": "这个料位能供给的挤出机"
+                "description": "这个料位能送到的挤出机，按所在单元的挤出机绑定和耗材变轨器算；读不到绑定省略，映射当作够不着"
+              },
+              "presetId": {
+                "type": "string",
+                "description": "耗材预设 ID（拓竹 tray_info_idx）；读不到省略"
+              },
+              "settingId": {
+                "type": "string",
+                "description": "具体耗材设置 ID（拓竹 setting_id）；读不到省略"
               }
             },
             "required": [
@@ -2498,6 +2712,14 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               "kind": {
                 "type": "string",
                 "description": "单元型号，如 AMS、AMS_2_PRO、AMS_HT、AMS_LITE；原样透传"
+              },
+              "extruders": {
+                "type": "array",
+                "items": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "description": "照 Bambu Studio 解析 info（第 8–11 位所接挤出机；0xE 且装了变轨器时两侧都能送）得到的挤出机；读不到省略"
               },
               "humidityPercent": {
                 "type": "integer",

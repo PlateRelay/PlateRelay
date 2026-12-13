@@ -8963,23 +8963,44 @@ export const openapiDocument: Record<string, unknown> = {
             "type": "number"
           },
           "flow": {
+            "$ref": "#/components/schemas/NozzleFlow"
+          },
+          "material": {
             "type": [
               "string",
               "null"
             ],
             "enum": [
-              "STANDARD",
-              "HIGH"
-            ]
+              "STAINLESS",
+              "HARDENED",
+              "TUNGSTEN_CARBIDE",
+              null
+            ],
+            "description": "喷嘴材质；读不到或切片不指定为 null"
           }
         },
         "required": [
           "extruder",
           "side",
           "diameterMm",
-          "flow"
+          "flow",
+          "material"
         ],
         "additionalProperties": false
+      },
+      "NozzleFlow": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "STANDARD",
+          "HIGH",
+          "TPU_HIGH",
+          "E3D_HIGH",
+          null
+        ],
+        "description": "标准 / 高流量 / TPU 高流量 / E3D 高流量；不指定为 null"
       },
       "SliceFilament": {
         "type": "object",
@@ -9009,6 +9030,27 @@ export const openapiDocument: Record<string, unknown> = {
           },
           "usedGrams": {
             "type": "number"
+          },
+          "presetId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "切片用的耗材预设 ID（拓竹 tray_info_idx，如 GFG02）"
+          },
+          "nozzleGroups": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "切片给这个耗材分的逻辑喷嘴分组；同组耗材共用一个热端。没分组为空数组"
+          },
+          "requiredHrc": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "耗材要求的喷嘴最低硬度（HRC）；不要求为 null"
           }
         },
         "required": [
@@ -9017,7 +9059,10 @@ export const openapiDocument: Record<string, unknown> = {
           "material",
           "subType",
           "colour",
-          "usedGrams"
+          "usedGrams",
+          "presetId",
+          "nozzleGroups",
+          "requiredHrc"
         ],
         "additionalProperties": false
       },
@@ -10073,7 +10118,8 @@ export const openapiDocument: Record<string, unknown> = {
             "type": "array",
             "items": {
               "type": "integer"
-            }
+            },
+            "description": "这个料位能送到的挤出机，按所在单元的挤出机绑定和耗材变轨器算；读不到绑定为空数组，映射当作够不着"
           },
           "active": {
             "type": "boolean",
@@ -10093,6 +10139,20 @@ export const openapiDocument: Record<string, unknown> = {
               "null"
             ],
             "description": "按型号色卡取的色名（当前语言）：先比打印机报的厂商色号，再比颜色值；对不上为 null，显示为自定义色"
+          },
+          "presetId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "打印机报的耗材预设 ID（拓竹 tray_info_idx）"
+          },
+          "settingId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "打印机报的具体耗材设置 ID（拓竹 setting_id）"
           },
           "runout": {
             "type": "boolean",
@@ -10114,7 +10174,9 @@ export const openapiDocument: Record<string, unknown> = {
           "active",
           "runout",
           "typeId",
-          "colourName"
+          "colourName",
+          "presetId",
+          "settingId"
         ],
         "additionalProperties": false
       },
@@ -10126,9 +10188,10 @@ export const openapiDocument: Record<string, unknown> = {
             "enum": [
               "REACH",
               "EMPTY",
+              "TYPE",
               "NOZZLE",
-              "DUPLICATE",
-              "MATERIAL",
+              "HARDNESS",
+              "BLACKLIST",
               "SUB_TYPE",
               "COLOUR",
               "REMAINING"
@@ -10138,6 +10201,7 @@ export const openapiDocument: Record<string, unknown> = {
             "type": "string",
             "enum": [
               "OK",
+              "NOTICE",
               "WARN",
               "BLOCK"
             ]
@@ -10146,7 +10210,13 @@ export const openapiDocument: Record<string, unknown> = {
             "type": [
               "number",
               "null"
-            ]
+            ],
+            "description": "COLOUR 的色差（ΔE2000）"
+          },
+          "params": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "提示需要的数，如 REMAINING 的 leftGrams、needGrams，BLACKLIST 的 code"
           }
         },
         "required": [
@@ -10154,7 +10224,7 @@ export const openapiDocument: Record<string, unknown> = {
           "result"
         ],
         "additionalProperties": false,
-        "description": "BLOCK = 物理约束或配置为拦下；物理约束没有放行"
+        "description": "BLOCK 不能派，没有放行；WARN 要填原因，默认申请者可见；NOTICE 只提示，不用填原因"
       },
       "MappingEntry": {
         "type": "object",
@@ -10176,7 +10246,7 @@ export const openapiDocument: Record<string, unknown> = {
               "string",
               "null"
             ],
-            "description": "热端（HotendSlot.label）；只在带热端挂架的机型上填。同一挤出机的几种耗材可以共用一个热端，换料时冲刷"
+            "description": "热端（HotendSlot.label）；只在带 AB 热端挂架的机型上填，默认取打印机的热端方案，可逐个耗材改"
           },
           "mismatchReason": {
             "type": [
@@ -10289,19 +10359,165 @@ export const openapiDocument: Record<string, unknown> = {
             "items": {
               "$ref": "#/components/schemas/HotendSlot"
             },
-            "description": "热端挂架和工具头；只有带热端挂架的机型有，其他为空数组"
+            "description": "热端挂架和工具头；只有带 AB 热端挂架的机型有，其他为空数组"
+          },
+          "filamentSwitch": {
+            "type": "object",
+            "properties": {
+              "installed": {
+                "type": "boolean"
+              },
+              "ready": {
+                "type": "boolean",
+                "description": "装了且每个单元都读到了接法"
+              }
+            },
+            "required": [
+              "installed",
+              "ready"
+            ],
+            "additionalProperties": false,
+            "description": "耗材变轨器"
+          },
+          "hotendPlan": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "打印机给的热端方案（经 daemon 查 get_auto_nozzle_mapping）；没有 AB 热端挂架的机型为 null。PENDING 时稍后再取",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "PENDING",
+                  "READY",
+                  "FAILED"
+                ]
+              },
+              "error": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "FAILED 时打印机返回的原因，原样"
+              },
+              "groups": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "group": {
+                      "type": "integer",
+                      "description": "切片的逻辑喷嘴分组"
+                    },
+                    "extruder": {
+                      "type": "integer"
+                    },
+                    "diameterMm": {
+                      "type": "number"
+                    },
+                    "flow": {
+                      "$ref": "#/components/schemas/NozzleFlow"
+                    },
+                    "sliceSlots": {
+                      "type": "array",
+                      "items": {
+                        "type": "integer"
+                      }
+                    },
+                    "hotend": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "打印机给的热端（HotendSlot.label）"
+                    }
+                  },
+                  "required": [
+                    "group",
+                    "extruder",
+                    "diameterMm",
+                    "flow",
+                    "sliceSlots",
+                    "hotend"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "flush": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "估算废料用：切片的换料顺序（耗材槽）和各挤出机的冲刷量矩阵（mm³，已乘冲刷倍率，volumes[挤出机][从槽][到槽]）",
+                "properties": {
+                  "sequence": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer"
+                    }
+                  },
+                  "volumes": {
+                    "type": "array",
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "number"
+                        }
+                      }
+                    }
+                  }
+                },
+                "required": [
+                  "sequence",
+                  "volumes"
+                ],
+                "additionalProperties": false
+              },
+              "baseGrams": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "打印机方案的估算废料克数"
+              }
+            },
+            "required": [
+              "status",
+              "error",
+              "groups",
+              "flush",
+              "baseGrams"
+            ],
+            "additionalProperties": false
+          },
+          "notices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "params": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              },
+              "required": [
+                "code",
+                "params"
+              ],
+              "additionalProperties": false
+            },
+            "description": "不针对某个耗材的提醒，只提示，如热端方案多出的废料"
           },
           "mappingRules": {
             "type": "object",
             "description": "当前映射设置，供人工改映射后在前端重新校验；以受理时服务端校验为准",
             "properties": {
-              "materialMismatch": {
-                "type": "string",
-                "enum": [
-                  "BLOCK",
-                  "WARN"
-                ]
-              },
               "subTypeMismatch": {
                 "type": "string",
                 "enum": [
@@ -10327,7 +10543,6 @@ export const openapiDocument: Record<string, unknown> = {
               }
             },
             "required": [
-              "materialMismatch",
               "subTypeMismatch",
               "sameColourDeltaE",
               "similarColourDeltaE",
@@ -10402,6 +10617,9 @@ export const openapiDocument: Record<string, unknown> = {
           "bedType",
           "trays",
           "hotends",
+          "filamentSwitch",
+          "hotendPlan",
+          "notices",
           "mappingRules",
           "proposal",
           "safety",
@@ -10438,24 +10656,44 @@ export const openapiDocument: Record<string, unknown> = {
                 "type": "number"
               },
               "flow": {
-                "type": "string",
+                "$ref": "#/components/schemas/NozzleFlow"
+              },
+              "material": {
+                "type": [
+                  "string",
+                  "null"
+                ],
                 "enum": [
-                  "STANDARD",
-                  "HIGH"
+                  "STAINLESS",
+                  "HARDENED",
+                  "TUNGSTEN_CARBIDE",
+                  null
                 ]
               },
-              "loaded": {
+              "wear": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "磨损程度，打印机原样上报"
+              },
+              "reliable": {
+                "type": "boolean",
+                "description": "打印机报这个热端的信息可靠"
+              },
+              "residue": {
                 "type": [
                   "object",
                   "null"
                 ],
-                "description": "热端里现在留着的耗材；读不到或没有为 null",
+                "description": "热端里残留的耗材（工具头上没退料的也按残留算）；没有或读不到为 null。不关联料位",
                 "properties": {
-                  "material": {
+                  "presetId": {
                     "type": [
                       "string",
                       "null"
-                    ]
+                    ],
+                    "description": "耗材预设 ID"
                   },
                   "colour": {
                     "type": [
@@ -10463,22 +10701,11 @@ export const openapiDocument: Record<string, unknown> = {
                       "null"
                     ],
                     "description": "#RRGGBB"
-                  },
-                  "tray": {
-                    "oneOf": [
-                      {
-                        "$ref": "#/components/schemas/TrayRef"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
                   }
                 },
                 "required": [
-                  "material",
-                  "colour",
-                  "tray"
+                  "presetId",
+                  "colour"
                 ],
                 "additionalProperties": false
               }
@@ -10486,7 +10713,10 @@ export const openapiDocument: Record<string, unknown> = {
             "required": [
               "diameterMm",
               "flow",
-              "loaded"
+              "material",
+              "wear",
+              "reliable",
+              "residue"
             ],
             "additionalProperties": false
           }
@@ -10664,6 +10894,13 @@ export const openapiDocument: Record<string, unknown> = {
             "type": "string",
             "description": "单元型号，如 AMS、AMS_2_PRO、AMS_HT、AMS_LITE；原样透传"
           },
+          "extruders": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "description": "这个单元能送到的挤出机（按 info 和耗材变轨器）；读不到为空数组"
+          },
           "humidityPercent": {
             "type": [
               "integer",
@@ -10706,6 +10943,7 @@ export const openapiDocument: Record<string, unknown> = {
         "required": [
           "unit",
           "kind",
+          "extruders",
           "humidityPercent",
           "temperatureC",
           "drying"

@@ -2471,9 +2471,18 @@ export interface components {
             /** @enum {string|null} */
             side: "LEFT" | "RIGHT" | null;
             diameterMm: number;
-            /** @enum {string|null} */
-            flow: "STANDARD" | "HIGH" | null;
+            flow: components["schemas"]["NozzleFlow"];
+            /**
+             * @description 喷嘴材质；读不到或切片不指定为 null
+             * @enum {string|null}
+             */
+            material: "STAINLESS" | "HARDENED" | "TUNGSTEN_CARBIDE" | null;
         };
+        /**
+         * @description 标准 / 高流量 / TPU 高流量 / E3D 高流量；不指定为 null
+         * @enum {string|null}
+         */
+        NozzleFlow: "STANDARD" | "HIGH" | "TPU_HIGH" | "E3D_HIGH" | null;
         SliceFilament: {
             slot: number;
             extruder: number | null;
@@ -2481,6 +2490,12 @@ export interface components {
             subType: string | null;
             colour: string;
             usedGrams: number;
+            /** @description 切片用的耗材预设 ID（拓竹 tray_info_idx，如 GFG02） */
+            presetId: string | null;
+            /** @description 切片给这个耗材分的逻辑喷嘴分组；同组耗材共用一个热端。没分组为空数组 */
+            nozzleGroups: number[];
+            /** @description 耗材要求的喷嘴最低硬度（HRC）；不要求为 null */
+            requiredHrc: number | null;
         };
         Part: {
             id: number;
@@ -2748,6 +2763,7 @@ export interface components {
             rfid: boolean;
             /** @description RFID 耗材卷的序列号（拓竹 `tray_uuid`），只读显示；非 RFID 料位为 null */
             serial: string | null;
+            /** @description 这个料位能送到的挤出机，按所在单元的挤出机绑定和耗材变轨器算；读不到绑定为空数组，映射当作够不着 */
             extruders: number[];
             /** @description 打印机报告正在从这个料位送料 */
             active: boolean;
@@ -2758,22 +2774,31 @@ export interface components {
             typeId: string | null;
             /** @description 按型号色卡取的色名（当前语言）：先比打印机报的厂商色号，再比颜色值；对不上为 null，显示为自定义色 */
             colourName: string | null;
+            /** @description 打印机报的耗材预设 ID（拓竹 tray_info_idx） */
+            presetId: string | null;
+            /** @description 打印机报的具体耗材设置 ID（拓竹 setting_id） */
+            settingId: string | null;
             /** @description 打印机报告这个料位断料或为空 */
             runout: boolean;
         };
-        /** @description BLOCK = 物理约束或配置为拦下；物理约束没有放行 */
+        /** @description BLOCK 不能派，没有放行；WARN 要填原因，默认申请者可见；NOTICE 只提示，不用填原因 */
         MappingCheck: {
             /** @enum {string} */
-            rule: "REACH" | "EMPTY" | "NOZZLE" | "DUPLICATE" | "MATERIAL" | "SUB_TYPE" | "COLOUR" | "REMAINING";
+            rule: "REACH" | "EMPTY" | "TYPE" | "NOZZLE" | "HARDNESS" | "BLACKLIST" | "SUB_TYPE" | "COLOUR" | "REMAINING";
             /** @enum {string} */
-            result: "OK" | "WARN" | "BLOCK";
+            result: "OK" | "NOTICE" | "WARN" | "BLOCK";
+            /** @description COLOUR 的色差（ΔE2000） */
             deltaE?: number | null;
+            /** @description 提示需要的数，如 REMAINING 的 leftGrams、needGrams，BLACKLIST 的 code */
+            params?: {
+                [key: string]: unknown;
+            };
         };
         MappingEntry: {
             sliceSlot: number;
             extruder?: number | null;
             tray: components["schemas"]["TrayRef"];
-            /** @description 热端（HotendSlot.label）；只在带热端挂架的机型上填。同一挤出机的几种耗材可以共用一个热端，换料时冲刷 */
+            /** @description 热端（HotendSlot.label）；只在带 AB 热端挂架的机型上填，默认取打印机的热端方案，可逐个耗材改 */
             hotend?: string | null;
             /** @description 设置里「映射不符的原因列表」中的一项；有 WARN 时必选 */
             mismatchReason?: string | null;
@@ -2810,12 +2835,47 @@ export interface components {
                 needsConfirmation: boolean;
             };
             trays: components["schemas"]["Tray"][];
-            /** @description 热端挂架和工具头；只有带热端挂架的机型有，其他为空数组 */
+            /** @description 热端挂架和工具头；只有带 AB 热端挂架的机型有，其他为空数组 */
             hotends: components["schemas"]["HotendSlot"][];
+            /** @description 耗材变轨器 */
+            filamentSwitch: {
+                installed: boolean;
+                /** @description 装了且每个单元都读到了接法 */
+                ready: boolean;
+            };
+            /** @description 打印机给的热端方案（经 daemon 查 get_auto_nozzle_mapping）；没有 AB 热端挂架的机型为 null。PENDING 时稍后再取 */
+            hotendPlan: {
+                /** @enum {string} */
+                status: "PENDING" | "READY" | "FAILED";
+                /** @description FAILED 时打印机返回的原因，原样 */
+                error: string | null;
+                groups: {
+                    /** @description 切片的逻辑喷嘴分组 */
+                    group: number;
+                    extruder: number;
+                    diameterMm: number;
+                    flow: components["schemas"]["NozzleFlow"];
+                    sliceSlots: number[];
+                    /** @description 打印机给的热端（HotendSlot.label） */
+                    hotend: string | null;
+                }[];
+                /** @description 估算废料用：切片的换料顺序（耗材槽）和各挤出机的冲刷量矩阵（mm³，已乘冲刷倍率，volumes[挤出机][从槽][到槽]） */
+                flush: {
+                    sequence: number[];
+                    volumes: number[][][];
+                } | null;
+                /** @description 打印机方案的估算废料克数 */
+                baseGrams: number | null;
+            } | null;
+            /** @description 不针对某个耗材的提醒，只提示，如热端方案多出的废料 */
+            notices: {
+                code: string;
+                params: {
+                    [key: string]: unknown;
+                };
+            }[];
             /** @description 当前映射设置，供人工改映射后在前端重新校验；以受理时服务端校验为准 */
             mappingRules: {
-                /** @enum {string} */
-                materialMismatch: "BLOCK" | "WARN";
                 /** @enum {string} */
                 subTypeMismatch: "BLOCK" | "WARN" | "IGNORE";
                 /** @description 色差不超过它算一致（ΔE2000） */
@@ -2848,14 +2908,19 @@ export interface components {
             /** @description 空位为 null */
             hotend: {
                 diameterMm: number;
-                /** @enum {string} */
-                flow: "STANDARD" | "HIGH";
-                /** @description 热端里现在留着的耗材；读不到或没有为 null */
-                loaded: {
-                    material: string | null;
+                flow: components["schemas"]["NozzleFlow"];
+                /** @enum {string|null} */
+                material: "STAINLESS" | "HARDENED" | "TUNGSTEN_CARBIDE" | null;
+                /** @description 磨损程度，打印机原样上报 */
+                wear: number | null;
+                /** @description 打印机报这个热端的信息可靠 */
+                reliable: boolean;
+                /** @description 热端里残留的耗材（工具头上没退料的也按残留算）；没有或读不到为 null。不关联料位 */
+                residue: {
+                    /** @description 耗材预设 ID */
+                    presetId: string | null;
                     /** @description #RRGGBB */
                     colour: string | null;
-                    tray: components["schemas"]["TrayRef"] | null;
                 } | null;
             } | null;
         };
@@ -2901,6 +2966,8 @@ export interface components {
             unit: number;
             /** @description 单元型号，如 AMS、AMS_2_PRO、AMS_HT、AMS_LITE；原样透传 */
             kind: string;
+            /** @description 这个单元能送到的挤出机（按 info 和耗材变轨器）；读不到为空数组 */
+            extruders: number[];
             humidityPercent: number | null;
             temperatureC: number | null;
             /** @description 正在烘干时存在 */

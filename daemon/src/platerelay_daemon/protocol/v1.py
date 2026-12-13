@@ -322,7 +322,7 @@ class CommandResult(BaseModel):
     data: Annotated[
         dict[str, Any] | None,
         Field(
-            description="按命令类型：job.start 的 step（queued / download / upload）和 attempts，storage.list 的 media 和 files 等"
+            description="按命令类型：job.start 的 step（queued / download / upload）和 attempts，storage.list 的 media 和 files，hotend.plan 的 version 和 mapping 等"
         ),
     ] = None
 
@@ -338,6 +338,12 @@ class FilamentMapping(BaseModel):
     extruder: int
     unit: int
     slot: int
+    hotend: Annotated[
+        str | None,
+        Field(
+            description="带 AB 热端挂架的机型：这个耗材用的热端（挂架位号 1–6 或工具头 L、R）；其他机型省略。daemon 照 Bambu Studio 的打印指令格式下发"
+        ),
+    ] = None
 
 
 class JobStartParams(BaseModel):
@@ -547,6 +553,58 @@ class RefreshCommand(BaseModel):
     params: dict[str, Any]
 
 
+class Flow(StrEnum):
+    STANDARD = "STANDARD"
+    HIGH = "HIGH"
+    TPU_HIGH = "TPU_HIGH"
+    E3D_HIGH = "E3D_HIGH"
+
+
+class NozzleGroup(BaseModel):
+    group: int
+    extruder: Annotated[int, Field(ge=1)]
+    diameterMm: float
+    flow: Flow
+
+
+class PlanFilament(BaseModel):
+    sliceSlot: int
+    groups: list[int]
+    unit: int
+    slot: int
+    presetId: str | None = None
+    colour: Annotated[str | None, Field(description="#RRGGBB")] = None
+
+
+class HotendPlanParams(BaseModel):
+    groups: Annotated[list[NozzleGroup], Field(description="切片的逻辑喷嘴分组")]
+    filaments: Annotated[
+        list[PlanFilament],
+        Field(
+            description="各耗材所在分组和映射到的料位，供打印机不支持分组时按耗材回答"
+        ),
+    ]
+    sequence: Annotated[list[int], Field(description="切片的换料顺序（耗材槽）")]
+
+
+class HotendPlanCommand(BaseModel):
+    """
+    向打印机查自动热端方案（拓竹 get_auto_nozzle_mapping，只读）。带 AB 热端挂架的机型才用。结果在 CommandResult.data：status 为 done 时 data.mapping 为「分组（version 1）或耗材槽（version 0）→ 热端」，失败时 code 为 device_rejected，message 为打印机给的原因。
+    """
+
+    commandId: Uuid
+    printerId: Uuid
+    kind: Literal["hotend.plan"]
+    recoveryGeneration: RecoveryGeneration
+    expiresAt: Annotated[
+        Timestamp,
+        Field(
+            description="送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
+        ),
+    ]
+    params: Annotated[HotendPlanParams, Field(title="HotendPlanParams")]
+
+
 class StorageListCommand(BaseModel):
     """
     列出打印机存储里的文件（只读，不删不下载）。
@@ -693,6 +751,7 @@ class Command(
         | ControlCommand
         | TraySetCommand
         | RefreshCommand
+        | HotendPlanCommand
         | StorageListCommand
         | CameraOpenCommand
         | CameraCloseCommand
@@ -709,6 +768,7 @@ class Command(
         | ControlCommand
         | TraySetCommand
         | RefreshCommand
+        | HotendPlanCommand
         | StorageListCommand
         | CameraOpenCommand
         | CameraCloseCommand
@@ -1236,10 +1296,60 @@ class Temperature(BaseModel):
     target: float | None = None
 
 
+class Flow1(StrEnum):
+    """
+    照 Bambu Studio 解析类型码第 2 位；读不到省略
+    """
+
+    STANDARD = "STANDARD"
+    HIGH = "HIGH"
+    TPU_HIGH = "TPU_HIGH"
+    E3D_HIGH = "E3D_HIGH"
+
+
+class Material(StrEnum):
+    """
+    照类型码第 3–4 位；读不到省略
+    """
+
+    STAINLESS = "STAINLESS"
+    HARDENED = "HARDENED"
+    TUNGSTEN_CARBIDE = "TUNGSTEN_CARBIDE"
+
+
 class SnapshotNozzle(BaseModel):
     extruder: Annotated[int, Field(ge=1)]
     diameterMm: float
-    flow: str | None = None
+    flow: Annotated[
+        Flow1 | None, Field(description="照 Bambu Studio 解析类型码第 2 位；读不到省略")
+    ] = None
+    material: Annotated[
+        Material | None, Field(description="照类型码第 3–4 位；读不到省略")
+    ] = None
+    wear: Annotated[
+        float | None, Field(description="磨损程度，原样转发；读不到省略")
+    ] = None
+    reliable: Annotated[
+        bool | None, Field(description="打印机报这个喷嘴的信息可靠")
+    ] = None
+    residuePresetId: Annotated[
+        str | None, Field(description="残留耗材的预设 ID（fila_id）；没有或读不到省略")
+    ] = None
+    residueColour: Annotated[
+        str | None,
+        Field(description="残留耗材的颜色 #RRGGBB（color_m）；没有或读不到省略"),
+    ] = None
+
+
+class Status(StrEnum):
+    """
+    挂架在读取热端信息或换热端时不能派单
+    """
+
+    IDLE = "IDLE"
+    READING = "READING"
+    MOVING = "MOVING"
+    ERROR = "ERROR"
 
 
 class Place(StrEnum):
@@ -1247,35 +1357,51 @@ class Place(StrEnum):
     TOOLHEAD = "TOOLHEAD"
 
 
-class Flow(StrEnum):
-    STANDARD = "STANDARD"
-    HIGH = "HIGH"
-
-
-class LoadedTray(BaseModel):
-    """
-    热端里的耗材来自哪个料位；读不到省略
-    """
-
-    unit: int
-    slot: int
-
-
 class SnapshotHotend(BaseModel):
-    label: Annotated[str, Field(description="挂架位号（如 1–6）或工具头（如 L、R）")]
+    label: Annotated[str, Field(description="挂架位号（1–6）或工具头（L、R）")]
     place: Place
     extruder: Annotated[int, Field(description="能装到哪个挤出机", ge=1)]
-    diameterMm: Annotated[float | None, Field(description="空位省略")] = None
-    flow: Flow | None = None
-    loadedMaterial: Annotated[
-        str | None, Field(description="热端里留着的耗材材料；读不到省略")
+    empty: Annotated[bool, Field(description="空位")]
+    diameterMm: float | None = None
+    flow: Annotated[
+        Flow1 | None, Field(description="照 Bambu Studio 解析类型码第 2 位；读不到省略")
     ] = None
-    loadedColour: Annotated[
-        str | None, Field(description="热端里留着的耗材颜色 #RRGGBB；读不到省略")
+    material: Annotated[
+        Material | None, Field(description="照类型码第 3–4 位；读不到省略")
     ] = None
-    loadedTray: Annotated[
-        LoadedTray | None, Field(description="热端里的耗材来自哪个料位；读不到省略")
+    wear: Annotated[
+        float | None, Field(description="磨损程度，原样转发；读不到省略")
     ] = None
+    reliable: Annotated[
+        bool | None, Field(description="打印机报这个喷嘴的信息可靠")
+    ] = None
+    residuePresetId: Annotated[
+        str | None, Field(description="残留耗材的预设 ID（fila_id）；没有或读不到省略")
+    ] = None
+    residueColour: Annotated[
+        str | None,
+        Field(description="残留耗材的颜色 #RRGGBB（color_m）；没有或读不到省略"),
+    ] = None
+
+
+class SnapshotHotendRack(BaseModel):
+    """
+    AB 热端挂架（如 H2C）；没有的机型省略。直连挂架 v1 不报
+    """
+
+    status: Annotated[Status, Field(description="挂架在读取热端信息或换热端时不能派单")]
+    hotends: Annotated[
+        list[SnapshotHotend], Field(description="挂架各位和工具头上的热端，空位也报")
+    ]
+
+
+class SnapshotFilamentSwitch(BaseModel):
+    """
+    耗材变轨器；照 Bambu Studio，装没装看 aux 第 29 位
+    """
+
+    installed: bool
+    ready: Annotated[bool, Field(description="装了且每个 AMS 单元都读到了接法")]
 
 
 class Pattern(StrEnum):
@@ -1335,7 +1461,16 @@ class SnapshotTray(BaseModel):
         Field(description="打印机自己估的余量，照传但面板不用来算", ge=0, le=100),
     ] = None
     extruders: Annotated[
-        list[int] | None, Field(description="这个料位能供给的挤出机")
+        list[int] | None,
+        Field(
+            description="这个料位能送到的挤出机，按所在单元的挤出机绑定和耗材变轨器算；读不到绑定省略，映射当作够不着"
+        ),
+    ] = None
+    presetId: Annotated[
+        str | None, Field(description="耗材预设 ID（拓竹 tray_info_idx）；读不到省略")
+    ] = None
+    settingId: Annotated[
+        str | None, Field(description="具体耗材设置 ID（拓竹 setting_id）；读不到省略")
     ] = None
 
 
@@ -1379,6 +1514,10 @@ class ControlState(BaseModel):
     ] = None
 
 
+class Extruder(RootModel[int]):
+    root: Annotated[int, Field(ge=1)]
+
+
 class AmsDrying(BaseModel):
     """
     正在烘干时存在
@@ -1394,6 +1533,12 @@ class AmsUnit(BaseModel):
         str,
         Field(description="单元型号，如 AMS、AMS_2_PRO、AMS_HT、AMS_LITE；原样透传"),
     ]
+    extruders: Annotated[
+        list[Extruder] | None,
+        Field(
+            description="照 Bambu Studio 解析 info（第 8–11 位所接挤出机；0xE 且装了变轨器时两侧都能送）得到的挤出机；读不到省略"
+        ),
+    ] = None
     humidityPercent: Annotated[
         int | None, Field(description="相对湿度；不支持时省略", ge=0, le=100)
     ] = None
@@ -1442,11 +1587,21 @@ class PrinterSnapshot(BaseModel):
     temps: Annotated[
         dict[str, Temperature] | None, Field(description="键如 nozzle1、bed、chamber")
     ] = None
-    nozzles: list[SnapshotNozzle] | None = None
-    hotends: Annotated[
-        list[SnapshotHotend] | None,
+    nozzles: Annotated[
+        list[SnapshotNozzle] | None, Field(description="装在各挤出机上的喷嘴")
+    ] = None
+    hotendRack: Annotated[
+        SnapshotHotendRack | None,
         Field(
-            description="热端挂架和工具头上的热端；只有带热端挂架的机型上报，其他机型省略"
+            description="AB 热端挂架（如 H2C）；没有的机型省略。直连挂架 v1 不报",
+            title="SnapshotHotendRack",
+        ),
+    ] = None
+    filamentSwitch: Annotated[
+        SnapshotFilamentSwitch | None,
+        Field(
+            description="耗材变轨器；照 Bambu Studio，装没装看 aux 第 29 位",
+            title="SnapshotFilamentSwitch",
         ),
     ] = None
     trays: list[SnapshotTray] | None = None

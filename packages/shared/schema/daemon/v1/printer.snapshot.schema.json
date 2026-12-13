@@ -134,6 +134,7 @@
     },
     "nozzles": {
       "type": "array",
+      "description": "装在各挤出机上的喷嘴",
       "items": {
         "title": "SnapshotNozzle",
         "type": "object",
@@ -146,7 +147,39 @@
             "type": "number"
           },
           "flow": {
-            "type": "string"
+            "type": "string",
+            "enum": [
+              "STANDARD",
+              "HIGH",
+              "TPU_HIGH",
+              "E3D_HIGH"
+            ],
+            "description": "照 Bambu Studio 解析类型码第 2 位；读不到省略"
+          },
+          "material": {
+            "type": "string",
+            "enum": [
+              "STAINLESS",
+              "HARDENED",
+              "TUNGSTEN_CARBIDE"
+            ],
+            "description": "照类型码第 3–4 位；读不到省略"
+          },
+          "wear": {
+            "type": "number",
+            "description": "磨损程度，原样转发；读不到省略"
+          },
+          "reliable": {
+            "type": "boolean",
+            "description": "打印机报这个喷嘴的信息可靠"
+          },
+          "residuePresetId": {
+            "type": "string",
+            "description": "残留耗材的预设 ID（fila_id）；没有或读不到省略"
+          },
+          "residueColour": {
+            "type": "string",
+            "description": "残留耗材的颜色 #RRGGBB（color_m）；没有或读不到省略"
           }
         },
         "required": [
@@ -155,65 +188,118 @@
         ]
       }
     },
-    "hotends": {
-      "type": "array",
-      "description": "热端挂架和工具头上的热端；只有带热端挂架的机型上报，其他机型省略",
-      "items": {
-        "title": "SnapshotHotend",
-        "type": "object",
-        "properties": {
-          "label": {
-            "type": "string",
-            "description": "挂架位号（如 1–6）或工具头（如 L、R）"
-          },
-          "place": {
-            "type": "string",
-            "enum": ["RACK", "TOOLHEAD"]
-          },
-          "extruder": {
-            "type": "integer",
-            "minimum": 1,
-            "description": "能装到哪个挤出机"
-          },
-          "diameterMm": {
-            "type": "number",
-            "description": "空位省略"
-          },
-          "flow": {
-            "type": "string",
-            "enum": ["STANDARD", "HIGH"]
-          },
-          "loadedMaterial": {
-            "type": "string",
-            "description": "热端里留着的耗材材料；读不到省略"
-          },
-          "loadedColour": {
-            "type": "string",
-            "description": "热端里留着的耗材颜色 #RRGGBB；读不到省略"
-          },
-          "loadedTray": {
+    "hotendRack": {
+      "title": "SnapshotHotendRack",
+      "type": "object",
+      "description": "AB 热端挂架（如 H2C）；没有的机型省略。直连挂架 v1 不报",
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": [
+            "IDLE",
+            "READING",
+            "MOVING",
+            "ERROR"
+          ],
+          "description": "挂架在读取热端信息或换热端时不能派单"
+        },
+        "hotends": {
+          "type": "array",
+          "description": "挂架各位和工具头上的热端，空位也报",
+          "items": {
+            "title": "SnapshotHotend",
             "type": "object",
-            "description": "热端里的耗材来自哪个料位；读不到省略",
             "properties": {
-              "unit": {
-                "type": "integer"
+              "label": {
+                "type": "string",
+                "description": "挂架位号（1–6）或工具头（L、R）"
               },
-              "slot": {
-                "type": "integer"
+              "place": {
+                "type": "string",
+                "enum": [
+                  "RACK",
+                  "TOOLHEAD"
+                ]
+              },
+              "extruder": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "能装到哪个挤出机"
+              },
+              "empty": {
+                "type": "boolean",
+                "description": "空位"
+              },
+              "diameterMm": {
+                "type": "number"
+              },
+              "flow": {
+                "type": "string",
+                "enum": [
+                  "STANDARD",
+                  "HIGH",
+                  "TPU_HIGH",
+                  "E3D_HIGH"
+                ],
+                "description": "照 Bambu Studio 解析类型码第 2 位；读不到省略"
+              },
+              "material": {
+                "type": "string",
+                "enum": [
+                  "STAINLESS",
+                  "HARDENED",
+                  "TUNGSTEN_CARBIDE"
+                ],
+                "description": "照类型码第 3–4 位；读不到省略"
+              },
+              "wear": {
+                "type": "number",
+                "description": "磨损程度，原样转发；读不到省略"
+              },
+              "reliable": {
+                "type": "boolean",
+                "description": "打印机报这个喷嘴的信息可靠"
+              },
+              "residuePresetId": {
+                "type": "string",
+                "description": "残留耗材的预设 ID（fila_id）；没有或读不到省略"
+              },
+              "residueColour": {
+                "type": "string",
+                "description": "残留耗材的颜色 #RRGGBB（color_m）；没有或读不到省略"
               }
             },
             "required": [
-              "unit",
-              "slot"
+              "label",
+              "place",
+              "extruder",
+              "empty"
             ]
           }
+        }
+      },
+      "required": [
+        "status",
+        "hotends"
+      ]
+    },
+    "filamentSwitch": {
+      "title": "SnapshotFilamentSwitch",
+      "type": "object",
+      "description": "耗材变轨器；照 Bambu Studio，装没装看 aux 第 29 位",
+      "properties": {
+        "installed": {
+          "type": "boolean"
         },
-        "required": [
-          "label",
-          "place",
-          "extruder"
-        ]
-      }
+        "ready": {
+          "type": "boolean",
+          "description": "装了且每个 AMS 单元都读到了接法"
+        }
+      },
+      "required": [
+        "installed",
+        "ready"
+      ]
     },
     "trays": {
       "type": "array",
@@ -254,12 +340,20 @@
           },
           "pattern": {
             "type": "string",
-            "enum": ["SOLID", "GRADIENT", "MULTI"],
+            "enum": [
+              "SOLID",
+              "GRADIENT",
+              "MULTI"
+            ],
             "description": "单色 / 渐变 / 多拼色；读不到省略"
           },
           "transparency": {
             "type": "string",
-            "enum": ["NONE", "TRANSLUCENT", "TRANSPARENT"],
+            "enum": [
+              "NONE",
+              "TRANSLUCENT",
+              "TRANSPARENT"
+            ],
             "description": "不透明 / 半透明 / 完全透明；读不到省略"
           },
           "colourCode": {
@@ -281,7 +375,15 @@
             "items": {
               "type": "integer"
             },
-            "description": "这个料位能供给的挤出机"
+            "description": "这个料位能送到的挤出机，按所在单元的挤出机绑定和耗材变轨器算；读不到绑定省略，映射当作够不着"
+          },
+          "presetId": {
+            "type": "string",
+            "description": "耗材预设 ID（拓竹 tray_info_idx）；读不到省略"
+          },
+          "settingId": {
+            "type": "string",
+            "description": "具体耗材设置 ID（拓竹 setting_id）；读不到省略"
           }
         },
         "required": [
@@ -344,7 +446,12 @@
         },
         "speed": {
           "type": "string",
-          "enum": ["SILENT", "STANDARD", "SPORT", "LUDICROUS"],
+          "enum": [
+            "SILENT",
+            "STANDARD",
+            "SPORT",
+            "LUDICROUS"
+          ],
           "description": "打印速度档位"
         },
         "fans": {
@@ -352,9 +459,24 @@
           "type": "object",
           "description": "风扇转速，百分比",
           "properties": {
-            "part": { "type": "integer", "minimum": 0, "maximum": 100, "description": "部件冷却风扇" },
-            "aux": { "type": "integer", "minimum": 0, "maximum": 100, "description": "辅助风扇" },
-            "chamber": { "type": "integer", "minimum": 0, "maximum": 100, "description": "机箱风扇" }
+            "part": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "部件冷却风扇"
+            },
+            "aux": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "辅助风扇"
+            },
+            "chamber": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 100,
+              "description": "机箱风扇"
+            }
           }
         }
       }
@@ -366,22 +488,55 @@
         "title": "AmsUnit",
         "type": "object",
         "properties": {
-          "unit": { "type": "integer", "minimum": 0, "description": "AMS 编号，和料位的 unit 一致" },
-          "kind": { "type": "string", "description": "单元型号，如 AMS、AMS_2_PRO、AMS_HT、AMS_LITE；原样透传" },
-          "humidityPercent": { "type": "integer", "minimum": 0, "maximum": 100, "description": "相对湿度；不支持时省略" },
-          "temperatureC": { "type": "number", "description": "单元内温度；不支持时省略" },
+          "unit": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "AMS 编号，和料位的 unit 一致"
+          },
+          "kind": {
+            "type": "string",
+            "description": "单元型号，如 AMS、AMS_2_PRO、AMS_HT、AMS_LITE；原样透传"
+          },
+          "extruders": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "description": "照 Bambu Studio 解析 info（第 8–11 位所接挤出机；0xE 且装了变轨器时两侧都能送）得到的挤出机；读不到省略"
+          },
+          "humidityPercent": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "相对湿度；不支持时省略"
+          },
+          "temperatureC": {
+            "type": "number",
+            "description": "单元内温度；不支持时省略"
+          },
           "drying": {
             "title": "AmsDrying",
             "type": "object",
             "description": "正在烘干时存在",
             "properties": {
-              "targetC": { "type": "number" },
-              "remainingSeconds": { "type": "integer", "minimum": 0 }
+              "targetC": {
+                "type": "number"
+              },
+              "remainingSeconds": {
+                "type": "integer",
+                "minimum": 0
+              }
             },
-            "required": ["targetC"]
+            "required": [
+              "targetC"
+            ]
           }
         },
-        "required": ["unit", "kind"]
+        "required": [
+          "unit",
+          "kind"
+        ]
       }
     },
     "camera": {

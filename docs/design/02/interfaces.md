@@ -163,8 +163,9 @@ class Discovery(Protocol):
 - 颜色是 `#RRGGBB`，驱动按本品牌要求转换格式（如带透明度）后写入，不维护颜色对照表；温度范围照描述写入；驱动不改面板记的克数。
 - 不能写的料位（RFID、空料位、在跑任务正在用的料位）按 IF-ADP-05 拒绝。
 - 上报料位时，多色料卷带全部颜色和花色（单色 / 渐变 / 多拼色），透明耗材按半透明或完全透明上报（如拓竹颜色值的透明位 80 / 00），只做格式转换。
-- 带热端挂架的机型上报挂架各位和工具头上的热端（直径、标准或高流量，空位也报；读得到时带上热端里留着的耗材和它来自的料位）；派单映射为每个耗材选料位，在这类机型上还选热端（MappingEntry.hotend）。其他机型不报，映射也不选热端。具体字段待真机抓包确认。
-- 热端可以共用：同一挤出机的几种耗材可以选同一个热端，换料时冲刷。映射建议按 Bambu Studio 的做法：只在切片定好的挤出机内选，先让耗材用已经留着同一料位耗材的热端，其次用留着同材料、颜色一致的热端，再用其他口径和流量对得上的空闲热端；热端不够分时才让耗材共用。
+- 料位够得着哪个挤出机照 Bambu Studio 的解析：每个 AMS 单元的 `info`（第 0–3 位单元类型，第 8–11 位所接挤出机；为 `0xE` 时，装了耗材变轨器则看第 24–27 位接在变轨器哪个入口，两个挤出机都能送，否则读不到绑定），变轨器装没装看 `aux` 第 29 位，入口和出口看 `device.fila_switch`。驱动上报每个单元能送到的挤出机和变轨器状态，料位的 `extruders` 据此给出；读不到绑定的单元留空，映射当作够不着（R-DSP-06）。PTFE 四合一等被动配件固件不报，不建模。
+- 喷嘴和热端照 Bambu Studio 的解析上报：类型码（如 `HS01`）第 2 位是流量（S、A、X 标准，H、E 高流量，U TPU 高流量，B E3D 高流量），第 3–4 位是材质（00 不锈钢、01 硬化钢、05 碳化钨），另报口径、磨损、状态是否可靠，以及残留耗材（`fila_id` 预设 ID 和 `color_m` 颜色，不关联料位）。带 AB 热端挂架的机型（H2C）还报挂架各位（空位也报）、工具头上的热端和挂架状态（读取中、移动中）。直连挂架（H3C、P3C）v1 不接。
+- 热端方案（R-DSP-20）：面板经 `hotend.plan` 命令让 daemon 向打印机发 `get_auto_nozzle_mapping`（只读查询），带切片的逻辑喷嘴分组（编号、挤出机、口径、流量）、各耗材所在分组和映射到的料位；daemon 把打印机返回的"分组或耗材 → 热端"原样回给面板。开打时 `job.start` 带上最终的热端方案，daemon 照 Bambu Studio 的打印指令格式下发。
 - 上报料位时带上能读到的品牌和厂商色号（如拓竹 RFID 卷的 `tray_id_name`），原样转发、只做格式转换；色名由面板按型号色卡取（E-FTYPE），驱动不带色名，也不带任何耗材品牌的色表。
 
 ### IF-ADP-06 对照 Moonraker（F-PRT-02）
@@ -364,12 +365,15 @@ interface DispatchSuggester {
 }
 
 interface MappingSuggester {
-  /** R-DSP-05、R-DSP-06、R-DSP-07、R-DSP-10–R-DSP-12。 */
-  suggest(input: { filaments: SliceFilament[]; trays: Tray[]; nozzles: Nozzle[];
-                   colourPref: ColourPref; cfg: MappingSettings }): MappingProposal;
-  /** 人工改过之后重新校验，返回每一项的检查结果。 */
+  /** R-DSP-10、R-DSP-11：照 Bambu Studio 给料位建议；热端方案来自打印机（R-DSP-20），不在这里算。 */
+  suggest(input: { filaments: SliceFilament[]; trays: Tray[]; amsUnits: AmsUnit[];
+                   filamentSwitch: FilamentSwitch; cfg: MappingSettings }): MappingEntry[];
+  /** R-DSP-06、R-DSP-07、R-DSP-12、R-DSP-19：人工改过之后重新校验，返回每一项的检查结果。 */
   validate(input: { mapping: MappingEntry[]; filaments: SliceFilament[]; trays: Tray[];
-                    nozzles: Nozzle[]; colourPref: ColourPref; cfg: MappingSettings }): MappingCheck[];
+                    nozzles: Nozzle[]; hotends: HotendSlot[]; colourPref: ColourPref; cfg: MappingSettings }): MappingCheck[];
+  /** R-DSP-20：按切片的换料顺序和冲刷量矩阵估算一个热端方案的废料克数。 */
+  flushGrams(input: { sequence: number[]; flush: number[][][]; hotendOf: (sliceSlot: number) => string | null;
+                      hotends: HotendSlot[] }): number;
 }
 
 interface WaitEstimator {
@@ -378,7 +382,7 @@ interface WaitEstimator {
 }
 ```
 
-- 颜色比较用 CIEDE2000（CFG-MAP-03、CFG-MAP-04）。
+- 订单颜色要求的检查用 CIEDE2000（CFG-MAP-03、CFG-MAP-04）；料位建议的排序照 Bambu Studio 用 ΔE76 加透明度差（R-DSP-10）。
 - CFG-QUE-10 决定初次排序值按提交或首次通过分配，默认提交顺序；读取队列按持久 `sort_key`，不在纯函数里用时间重算覆盖人工调序。审核列表始终最早提交在前，政策切换由事务层确保无待审核或排队订单（Q521）。
 - 参考顺位按政策分别说明前方待审和已通过数量，不能承诺严格开打次序。等待估算仅让已通过订单成为确定执行负载，按兼容设备及耗材资源模拟队列，并计可估的当前运行剩余时间；不把不兼容设备拿来均摊，不预测审核、清板、换料或插队时间。数据不足返回 null，而非伪精确时刻（Q535）。
 - 策略测试以规则内容描述场景，比如“变短不前进”；设计编号只用于本文之间引用，不进入实现或测试。
