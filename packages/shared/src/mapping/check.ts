@@ -1,5 +1,6 @@
 import type { components } from "../generated/api.js";
 import { colourDifference } from "./colour.js";
+import { type BambuCompat, compatChecks } from "./compat.js";
 
 /*
  * Checking a filament mapping after someone changed it, the same way the panel checks it when the print
@@ -7,7 +8,9 @@ import { colourDifference } from "./colour.js";
  * reachable from the filament's extruder (a unit whose binding is unknown is out of reach), and the nozzle
  * (or, on machines with a hotend rack, the chosen hotend) must have the sliced diameter and flow. Several
  * filaments may share a tray. Sub-type follows the settings and colour the order's colour wish; those
- * warnings need a reason. Too little filament left is only a notice, as in Bambu Studio.
+ * warnings need a reason. Too little filament left is only a notice, as in Bambu Studio. Given the printer
+ * and data from Bambu Studio, the filament blacklist, the preset's extruder compatibility and nozzle
+ * hardness are checked as Studio does (see compat.ts).
  */
 
 type SliceFilament = components["schemas"]["SliceFilament"];
@@ -17,6 +20,7 @@ type HotendSlot = components["schemas"]["HotendSlot"];
 type MappingEntry = components["schemas"]["MappingEntry"];
 type MappingCheck = components["schemas"]["MappingCheck"];
 type ColourPref = components["schemas"]["ColourPref"];
+type AmsUnit = components["schemas"]["AmsUnit"];
 export type MappingRules = components["schemas"]["DispatchOptions"]["mappingRules"];
 export type CheckResult = MappingCheck["result"];
 
@@ -31,6 +35,8 @@ export interface MappingInput {
   mapping: Pick<MappingEntry, "sliceSlot" | "tray" | "extruder" | "hotend">[];
   colourPref: ColourPref;
   rules: MappingRules;
+  /** The printer and Bambu Studio's data; without it the blacklist and hardness are not checked. */
+  printer?: { compat: BambuCompat; modelId: string; amsUnits: Pick<AmsUnit, "unit" | "kind">[]; filamentSwitch: boolean; calibMode?: string };
 }
 
 const same = (a: string | null | undefined, b: string | null | undefined) => (a ?? "").trim().toUpperCase() === (b ?? "").trim().toUpperCase();
@@ -52,13 +58,31 @@ export function checkFilament(input: MappingInput, filament: SliceFilament): Map
 
   const wanted = input.plateNozzles.find((n) => n.extruder === extruder);
   let nozzle = true;
+  let used: Pick<Nozzle, "diameterMm" | "flow" | "material"> | null = null;
   if (input.hotends.length > 0) {
     const slot = input.hotends.find((h) => h.label === entry.hotend);
     nozzle = !!slot?.hotend && slot.extruder === extruder && nozzleFits(wanted, slot.hotend.diameterMm, slot.hotend.flow);
+    used = slot?.hotend ?? null;
   } else {
     const fitted = input.nozzles.find((n) => n.extruder === extruder);
     nozzle = !fitted || nozzleFits(wanted, fitted.diameterMm, fitted.flow);
+    used = fitted ?? null;
   }
+  const p = input.printer;
+  const compat =
+    p && tray.material
+      ? compatChecks({
+          compat: p.compat,
+          modelId: p.modelId,
+          extruder,
+          nozzle: used,
+          hotend: input.hotends.length > 0 ? (entry.hotend ?? null) : null,
+          tray,
+          amsKind: tray.unit < 0 ? null : (p.amsUnits.find((u) => u.unit === tray.unit)?.kind ?? null),
+          filamentSwitch: p.filamentSwitch,
+          calibMode: p.calibMode,
+        })
+      : [];
 
   const subType =
     input.rules.subTypeMismatch === "IGNORE" || !filament.subType || !tray.subType || same(filament.subType, tray.subType) ? "OK" : input.rules.subTypeMismatch;
@@ -70,6 +94,7 @@ export function checkFilament(input: MappingInput, filament: SliceFilament): Map
     check("EMPTY", !!tray.material && !tray.runout),
     check("TYPE", same(filament.material, tray.material)),
     check("NOZZLE", nozzle),
+    ...compat,
     { rule: "SUB_TYPE", result: subType },
     { rule: "COLOUR", result: deltaE === null || deltaE <= limit ? "OK" : "WARN", deltaE },
     check("REMAINING", tray.remainingGrams >= filament.usedGrams, "NOTICE", { leftGrams: tray.remainingGrams, needGrams: Math.ceil(filament.usedGrams) }),

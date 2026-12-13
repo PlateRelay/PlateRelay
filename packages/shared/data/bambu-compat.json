@@ -1,0 +1,2811 @@
+{
+ "studioProfiles": "02.09.00.89",
+ "nozzleHrc": {
+  "STAINLESS": 20,
+  "HARDENED": 55,
+  "TUNGSTEN_CARBIDE": 85
+ },
+ "filaments": {
+  "GFB00": {
+   "name": "Bambu ABS",
+   "vendor": "Bambu Lab",
+   "type": "ABS",
+   "requiredHrc": 3
+  },
+  "GFB50": {
+   "name": "Bambu ABS-GF",
+   "vendor": "Bambu Lab",
+   "type": "ABS-GF",
+   "requiredHrc": 3
+  },
+  "GFB01": {
+   "name": "Bambu ASA",
+   "vendor": "Bambu Lab",
+   "type": "ASA",
+   "requiredHrc": 3
+  },
+  "GFB02": {
+   "name": "Bambu ASA-Aero",
+   "vendor": "Bambu Lab",
+   "type": "ASA-AERO",
+   "requiredHrc": 3
+  },
+  "GFB51": {
+   "name": "Bambu ASA-CF",
+   "vendor": "Bambu Lab",
+   "type": "ASA-CF",
+   "requiredHrc": 3
+  },
+  "GFN03": {
+   "name": "Bambu PA-CF",
+   "vendor": "Bambu Lab",
+   "type": "PA-CF",
+   "requiredHrc": 40
+  },
+  "GFN05": {
+   "name": "Bambu PA6-CF",
+   "vendor": "Bambu Lab",
+   "type": "PA6-CF",
+   "requiredHrc": 40
+  },
+  "GFN08": {
+   "name": "Bambu PA6-GF",
+   "vendor": "Bambu Lab",
+   "type": "PA-GF",
+   "requiredHrc": 40
+  },
+  "GFN04": {
+   "name": "Bambu PAHT-CF",
+   "vendor": "Bambu Lab",
+   "type": "PA-CF",
+   "requiredHrc": 40
+  },
+  "GFC00": {
+   "name": "Bambu PC",
+   "vendor": "Bambu Lab",
+   "type": "PC",
+   "requiredHrc": 3
+  },
+  "GFC01": {
+   "name": "Bambu PC FR",
+   "vendor": "Bambu Lab",
+   "type": "PC",
+   "requiredHrc": 3
+  },
+  "GFT01": {
+   "name": "Bambu PET-CF",
+   "vendor": "Bambu Lab",
+   "type": "PET-CF",
+   "requiredHrc": 40
+  },
+  "GFG00": {
+   "name": "Bambu PETG Basic",
+   "vendor": "Bambu Lab",
+   "type": "PETG",
+   "requiredHrc": 3
+  },
+  "GFG02": {
+   "name": "Bambu PETG HF",
+   "vendor": "Bambu Lab",
+   "type": "PETG",
+   "requiredHrc": 3
+  },
+  "GFG03": {
+   "name": "Bambu PETG Matte",
+   "vendor": "Bambu Lab",
+   "type": "PETG",
+   "requiredHrc": 3
+  },
+  "GFG01": {
+   "name": "Bambu PETG Translucent",
+   "vendor": "Bambu Lab",
+   "type": "PETG",
+   "requiredHrc": 3
+  },
+  "GFG50": {
+   "name": "Bambu PETG-CF",
+   "vendor": "Bambu Lab",
+   "type": "PETG-CF",
+   "requiredHrc": 40
+  },
+  "GFA11": {
+   "name": "Bambu PLA Aero",
+   "vendor": "Bambu Lab",
+   "type": "PLA-AERO",
+   "requiredHrc": 3
+  },
+  "GFA00": {
+   "name": "Bambu PLA Basic",
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFA13": {
+   "name": "Bambu PLA Dynamic",
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFA15": {
+   "name": "Bambu PLA Galaxy",
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFA12": {
+   "name": "Bambu PLA Glow",
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "requiredHrc": 40
+  },
+  "GFA18": {
+   "name": "Bambu PLA Lite",
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFA07": {
+   "name": "Bambu PLA Marble",
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFA01": {
+   "name": "Bambu PLA Matte",
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFA02": {
+   "name": "Bambu PLA Metal",
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFA20": {
+   "name": "Bambu PLA Palette",
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFA19": {
+   "name": "Bambu PLA Pure",
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFA05": {
+   "name": "Bambu PLA Silk",
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFA06": {
+   "name": "Bambu PLA Silk+",
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFA08": {
+   "name": "Bambu PLA Sparkle",
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFA09": {
+   "name": "Bambu PLA Tough",
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFA10": {
+   "name": "Bambu PLA Tough+",
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFA17": {
+   "name": "Bambu PLA Translucent",
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFA16": {
+   "name": "Bambu PLA Wood",
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFA50": {
+   "name": "Bambu PLA-CF",
+   "vendor": "Bambu Lab",
+   "type": "PLA-CF",
+   "requiredHrc": 40
+  },
+  "GFN06": {
+   "name": "Bambu PPA-CF",
+   "vendor": "Bambu Lab",
+   "type": "PPA-CF",
+   "requiredHrc": 40
+  },
+  "GFT02": {
+   "name": "Bambu PPS-CF",
+   "vendor": "Bambu Lab",
+   "type": "PPS-CF",
+   "requiredHrc": 40
+  },
+  "GFS04": {
+   "name": "Bambu PVA",
+   "vendor": "Bambu Lab",
+   "type": "PVA",
+   "requiredHrc": 3
+  },
+  "GFS03": {
+   "name": "Bambu Support For PA/PET",
+   "vendor": "Bambu Lab",
+   "type": "PA",
+   "requiredHrc": 3
+  },
+  "GFS02": {
+   "name": "Bambu Support For PLA",
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFS05": {
+   "name": "Bambu Support For PLA/PETG",
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFS01": {
+   "name": "Bambu Support G",
+   "vendor": "Bambu Lab",
+   "type": "PA",
+   "requiredHrc": 3
+  },
+  "GFS00": {
+   "name": "Bambu Support W",
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFS06": {
+   "name": "Bambu Support for ABS",
+   "vendor": "Bambu Lab",
+   "type": "ABS",
+   "requiredHrc": 3
+  },
+  "GFU06": {
+   "name": "Bambu TPU 75A(2.85mm)",
+   "vendor": "Bambu Lab",
+   "type": "TPU",
+   "requiredHrc": 3
+  },
+  "GFU04": {
+   "name": "Bambu TPU 85A",
+   "vendor": "Bambu Lab",
+   "type": "TPU",
+   "requiredHrc": 3
+  },
+  "GFU03": {
+   "name": "Bambu TPU 90A",
+   "vendor": "Bambu Lab",
+   "type": "TPU",
+   "requiredHrc": 3
+  },
+  "GFU01": {
+   "name": "Bambu TPU 95A",
+   "vendor": "Bambu Lab",
+   "type": "TPU",
+   "requiredHrc": 3
+  },
+  "GFU00": {
+   "name": "Bambu TPU 95A HF",
+   "vendor": "Bambu Lab",
+   "type": "TPU",
+   "requiredHrc": 3
+  },
+  "GFU02": {
+   "name": "Bambu TPU for AMS",
+   "vendor": "Bambu Lab",
+   "type": "TPU-AMS",
+   "requiredHrc": 3
+  },
+  "GFB99": {
+   "name": "Generic ABS",
+   "vendor": "Generic",
+   "type": "ABS",
+   "requiredHrc": 3
+  },
+  "GFB98": {
+   "name": "Generic ASA",
+   "vendor": "Generic",
+   "type": "ASA",
+   "requiredHrc": 3
+  },
+  "GFS97": {
+   "name": "Generic BVOH",
+   "vendor": "Generic",
+   "type": "BVOH",
+   "requiredHrc": 3
+  },
+  "GFR99": {
+   "name": "Generic EVA",
+   "vendor": "Generic",
+   "type": "EVA",
+   "requiredHrc": 3
+  },
+  "GFS98": {
+   "name": "Generic HIPS",
+   "vendor": "Generic",
+   "type": "HIPS",
+   "requiredHrc": 3
+  },
+  "GFN99": {
+   "name": "Generic PA",
+   "vendor": "Generic",
+   "type": "PA",
+   "requiredHrc": 3
+  },
+  "GFN98": {
+   "name": "Generic PA-CF",
+   "vendor": "Generic",
+   "type": "PA-CF",
+   "requiredHrc": 40
+  },
+  "GFC99": {
+   "name": "Generic PC",
+   "vendor": "Generic",
+   "type": "PC",
+   "requiredHrc": 3
+  },
+  "GFG97": {
+   "name": "Generic PCTG",
+   "vendor": "Generic",
+   "type": "PCTG",
+   "requiredHrc": 3
+  },
+  "GFP99": {
+   "name": "Generic PE",
+   "vendor": "Generic",
+   "type": "PE",
+   "requiredHrc": 3
+  },
+  "GFP98": {
+   "name": "Generic PE-CF",
+   "vendor": "Generic",
+   "type": "PE-CF",
+   "requiredHrc": 3
+  },
+  "GFG99": {
+   "name": "Generic PETG",
+   "vendor": "Generic",
+   "type": "PETG",
+   "requiredHrc": 3
+  },
+  "GFG96": {
+   "name": "Generic PETG HF",
+   "vendor": "Generic",
+   "type": "PETG",
+   "requiredHrc": 3
+  },
+  "GFG98": {
+   "name": "Generic PETG-CF",
+   "vendor": "Generic",
+   "type": "PETG-CF",
+   "requiredHrc": 40
+  },
+  "GFR98": {
+   "name": "Generic PHA",
+   "vendor": "Generic",
+   "type": "PHA",
+   "requiredHrc": 3
+  },
+  "GFL99": {
+   "name": "Generic PLA",
+   "vendor": "Generic",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFL95": {
+   "name": "Generic PLA High Speed",
+   "vendor": "Generic",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFL96": {
+   "name": "Generic PLA Silk",
+   "vendor": "Generic",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFL98": {
+   "name": "Generic PLA-CF",
+   "vendor": "Generic",
+   "type": "PLA-CF",
+   "requiredHrc": 40
+  },
+  "GFP97": {
+   "name": "Generic PP",
+   "vendor": "Generic",
+   "type": "PP",
+   "requiredHrc": 3
+  },
+  "GFP96": {
+   "name": "Generic PP-CF",
+   "vendor": "Generic",
+   "type": "PP-CF",
+   "requiredHrc": 3
+  },
+  "GFP95": {
+   "name": "Generic PP-GF",
+   "vendor": "Generic",
+   "type": "PP-GF",
+   "requiredHrc": 3
+  },
+  "GFN97": {
+   "name": "Generic PPA-CF",
+   "vendor": "Generic",
+   "type": "PPA-CF",
+   "requiredHrc": 40
+  },
+  "GFN96": {
+   "name": "Generic PPA-GF",
+   "vendor": "Generic",
+   "type": "PPA-GF",
+   "requiredHrc": 40
+  },
+  "GFT97": {
+   "name": "Generic PPS",
+   "vendor": "Generic",
+   "type": "PPS",
+   "requiredHrc": 3
+  },
+  "GFT98": {
+   "name": "Generic PPS-CF",
+   "vendor": "Generic",
+   "type": "PPS-CF",
+   "requiredHrc": 40
+  },
+  "GFS99": {
+   "name": "Generic PVA",
+   "vendor": "Generic",
+   "type": "PVA",
+   "requiredHrc": 3
+  },
+  "GFU99": {
+   "name": "Generic TPU",
+   "vendor": "Generic",
+   "type": "TPU",
+   "requiredHrc": 3
+  },
+  "GFU98": {
+   "name": "Generic TPU for AMS",
+   "vendor": "Generic",
+   "type": "TPU-AMS",
+   "requiredHrc": 3
+  },
+  "GFU97": {
+   "name": "Generic TPU(2.85mm)",
+   "vendor": "Generic",
+   "type": "TPU",
+   "requiredHrc": 3
+  },
+  "GFL05": {
+   "name": "Overture Matte PLA",
+   "vendor": "Overture",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFL04": {
+   "name": "Overture PLA",
+   "vendor": "Overture",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFB60": {
+   "name": "PolyLite ABS",
+   "vendor": "Polymaker",
+   "type": "ABS",
+   "requiredHrc": 3
+  },
+  "GFB61": {
+   "name": "PolyLite ASA",
+   "vendor": "Polymaker",
+   "type": "ASA",
+   "requiredHrc": 3
+  },
+  "GFG60": {
+   "name": "PolyLite PETG",
+   "vendor": "Polymaker",
+   "type": "PETG",
+   "requiredHrc": 3
+  },
+  "GFL00": {
+   "name": "PolyLite PLA",
+   "vendor": "Polymaker",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFL01": {
+   "name": "PolyTerra PLA",
+   "vendor": "Polymaker",
+   "type": "PLA",
+   "requiredHrc": 3
+  },
+  "GFL03": {
+   "name": "eSUN PLA+",
+   "vendor": "eSUN",
+   "type": "PLA",
+   "requiredHrc": 3
+  }
+ },
+ "printers": {
+  "N2S": {
+   "extruderIds": [
+    0
+   ],
+   "bowden": [
+    false
+   ],
+   "filaments": {}
+  },
+  "N1": {
+   "extruderIds": [
+    0
+   ],
+   "bowden": [
+    false
+   ],
+   "filaments": {}
+  },
+  "N9": {
+   "extruderIds": [
+    0
+   ],
+   "bowden": [
+    false
+   ],
+   "filaments": {}
+  },
+  "O1C2": {
+   "extruderIds": [
+    1,
+    0
+   ],
+   "bowden": [
+    false,
+    false
+   ],
+   "filaments": {
+    "GFN06": {
+     "printable": [
+      true,
+      false
+     ],
+     "levels": [
+      0,
+      0
+     ]
+    },
+    "GFT02": {
+     "printable": [
+      true,
+      false
+     ],
+     "levels": [
+      0,
+      0
+     ]
+    },
+    "GFU99": {
+     "printable": [
+      false,
+      true
+     ],
+     "levels": [
+      0,
+      0
+     ]
+    },
+    "GFT01": {
+     "printable": [
+      true,
+      false
+     ],
+     "levels": [
+      0,
+      0
+     ]
+    },
+    "GFU04": {
+     "printable": [
+      false,
+      true
+     ],
+     "levels": [
+      0,
+      0
+     ]
+    },
+    "GFN97": {
+     "printable": [
+      true,
+      false
+     ],
+     "levels": [
+      0,
+      0
+     ]
+    },
+    "GFT98": {
+     "printable": [
+      true,
+      false
+     ],
+     "levels": [
+      0,
+      0
+     ]
+    }
+   }
+  },
+  "O1D": {
+   "extruderIds": [
+    1,
+    0
+   ],
+   "bowden": [
+    false,
+    false
+   ],
+   "filaments": {
+    "GFT01": {
+     "printable": [
+      true,
+      false
+     ],
+     "levels": [
+      0,
+      0
+     ]
+    },
+    "GFN06": {
+     "printable": [
+      true,
+      false
+     ],
+     "levels": [
+      0,
+      0
+     ]
+    },
+    "GFT02": {
+     "printable": [
+      true,
+      false
+     ],
+     "levels": [
+      0,
+      0
+     ]
+    },
+    "GFU04": {
+     "printable": [
+      false,
+      true
+     ],
+     "levels": [
+      0,
+      0
+     ]
+    },
+    "GFN97": {
+     "printable": [
+      true,
+      false
+     ],
+     "levels": [
+      0,
+      0
+     ]
+    },
+    "GFU99": {
+     "printable": [
+      false,
+      true
+     ],
+     "levels": [
+      0,
+      0
+     ]
+    }
+   }
+  },
+  "O1E": {
+   "extruderIds": [
+    1,
+    0
+   ],
+   "bowden": [
+    false,
+    false
+   ],
+   "filaments": {
+    "GFT01": {
+     "printable": [
+      true,
+      false
+     ],
+     "levels": [
+      0,
+      0
+     ]
+    },
+    "GFN06": {
+     "printable": [
+      true,
+      false
+     ],
+     "levels": [
+      0,
+      0
+     ]
+    },
+    "GFT02": {
+     "printable": [
+      true,
+      false
+     ],
+     "levels": [
+      0,
+      0
+     ]
+    },
+    "GFU04": {
+     "printable": [
+      false,
+      true
+     ],
+     "levels": [
+      0,
+      0
+     ]
+    },
+    "GFN97": {
+     "printable": [
+      true,
+      false
+     ],
+     "levels": [
+      0,
+      0
+     ]
+    },
+    "GFU99": {
+     "printable": [
+      false,
+      true
+     ],
+     "levels": [
+      0,
+      0
+     ]
+    }
+   }
+  },
+  "O1S": {
+   "extruderIds": [
+    0
+   ],
+   "bowden": [
+    false
+   ],
+   "filaments": {}
+  },
+  "N10": {
+   "extruderIds": [
+    0
+   ],
+   "bowden": [
+    false
+   ],
+   "filaments": {}
+  },
+  "C11": {
+   "extruderIds": [
+    0
+   ],
+   "bowden": [
+    false
+   ],
+   "filaments": {}
+  },
+  "C12": {
+   "extruderIds": [
+    0
+   ],
+   "bowden": [
+    false
+   ],
+   "filaments": {}
+  },
+  "N7": {
+   "extruderIds": [
+    0
+   ],
+   "bowden": [
+    false
+   ],
+   "filaments": {}
+  },
+  "N11": {
+   "extruderIds": [
+    0
+   ],
+   "bowden": [
+    false
+   ],
+   "filaments": {}
+  },
+  "BL-P002": {
+   "extruderIds": [
+    0
+   ],
+   "bowden": [
+    false
+   ],
+   "filaments": {}
+  },
+  "BL-P001": {
+   "extruderIds": [
+    0
+   ],
+   "bowden": [
+    false
+   ],
+   "filaments": {}
+  },
+  "C13": {
+   "extruderIds": [
+    0
+   ],
+   "bowden": [
+    false
+   ],
+   "filaments": {}
+  },
+  "N6": {
+   "extruderIds": [
+    1,
+    0
+   ],
+   "bowden": [
+    false,
+    true
+   ],
+   "filaments": {
+    "GFB00": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      3
+     ]
+    },
+    "GFB01": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      3
+     ]
+    },
+    "GFG00": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      3
+     ]
+    },
+    "GFG02": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      3
+     ]
+    },
+    "GFG03": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      3
+     ]
+    },
+    "GFG01": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      3
+     ]
+    },
+    "GFA00": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      3
+     ]
+    },
+    "GFA13": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      3
+     ]
+    },
+    "GFA15": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      3
+     ]
+    },
+    "GFA18": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      3
+     ]
+    },
+    "GFA01": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      3
+     ]
+    },
+    "GFA02": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      3
+     ]
+    },
+    "GFA20": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      3
+     ]
+    },
+    "GFA05": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      2
+     ]
+    },
+    "GFA06": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      3
+     ]
+    },
+    "GFA09": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      3
+     ]
+    },
+    "GFA10": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      3
+     ]
+    },
+    "GFA17": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      3
+     ]
+    },
+    "GFS05": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      3
+     ]
+    },
+    "GFB02": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      3
+     ]
+    },
+    "GFB51": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      2
+     ]
+    },
+    "GFN05": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      2
+     ]
+    },
+    "GFT01": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      3
+     ]
+    },
+    "GFG50": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      2
+     ]
+    },
+    "GFA11": {
+     "printable": [
+      true,
+      false
+     ],
+     "levels": [
+      0,
+      1
+     ]
+    },
+    "GFN06": {
+     "printable": [
+      true,
+      false
+     ],
+     "levels": [
+      0,
+      1
+     ]
+    },
+    "GFS03": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      2
+     ]
+    },
+    "GFU03": {
+     "printable": [
+      true,
+      false
+     ],
+     "levels": [
+      0,
+      1
+     ]
+    },
+    "GFU01": {
+     "printable": [
+      true,
+      false
+     ],
+     "levels": [
+      0,
+      1
+     ]
+    },
+    "GFU00": {
+     "printable": [
+      true,
+      false
+     ],
+     "levels": [
+      0,
+      1
+     ]
+    },
+    "GFU02": {
+     "printable": [
+      true,
+      true
+     ],
+     "levels": [
+      0,
+      2
+     ]
+    },
+    "GFN97": {
+     "printable": [
+      true,
+      false
+     ],
+     "levels": [
+      0,
+      0
+     ]
+    },
+    "GFU99": {
+     "printable": [
+      true,
+      false
+     ],
+     "levels": [
+      0,
+      0
+     ]
+    },
+    "GFU04": {
+     "printable": [
+      true,
+      false
+     ],
+     "levels": [
+      0,
+      1
+     ]
+    }
+   }
+  }
+ },
+ "rules": [
+  {
+   "type": "TPU",
+   "action": "prohibition",
+   "slot": "ams",
+   "ams_type_id": [
+    1,
+    2,
+    3,
+    4,
+    6
+   ],
+   "code": "335ce8e98c"
+  },
+  {
+   "vendor": "Bambu Lab",
+   "type": "PET-CF",
+   "action": "prohibition",
+   "slot": "ams",
+   "ams_type_id": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "group": "cf_gf_ams",
+   "priority": 2,
+   "code": "ef6c447ff3"
+  },
+  {
+   "vendor": "Bambu Lab",
+   "type": "PA6-CF",
+   "action": "prohibition",
+   "slot": "ams",
+   "ams_type_id": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "group": "cf_gf_ams",
+   "priority": 2,
+   "code": "ef6c447ff3"
+  },
+  {
+   "vendor": "Bambu Lab",
+   "type": "PPS-CF",
+   "action": "prohibition",
+   "slot": "ams",
+   "ams_type_id": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "group": "cf_gf_ams",
+   "priority": 2,
+   "code": "ef6c447ff3"
+  },
+  {
+   "name_suffix": "PA6-GF",
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "model_id": [
+    "C11",
+    "C12",
+    "BL-P001"
+   ],
+   "action": "prohibition",
+   "code": "c35c5ad2b3"
+  },
+  {
+   "type": "PPS-CF",
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "model_id": [
+    "C11",
+    "C12",
+    "BL-P001"
+   ],
+   "action": "prohibition",
+   "code": "c35c5ad2b3"
+  },
+  {
+   "type": "PLA-Aero",
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "model_id": [
+    "C11",
+    "C12",
+    "BL-P001"
+   ],
+   "action": "prohibition",
+   "code": "c35c5ad2b3"
+  },
+  {
+   "type": "ASA-Aero",
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "model_id": [
+    "C11",
+    "C12",
+    "BL-P001"
+   ],
+   "action": "prohibition",
+   "code": "c35c5ad2b3"
+  },
+  {
+   "name_suffix": "TPU 85A",
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "model_id": [
+    "C11",
+    "C12",
+    "BL-P001"
+   ],
+   "action": "prohibition",
+   "code": "c35c5ad2b3"
+  },
+  {
+   "name_suffix": "TPU 90A",
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "model_id": [
+    "C11",
+    "C12",
+    "BL-P001"
+   ],
+   "action": "prohibition",
+   "code": "c35c5ad2b3"
+  },
+  {
+   "white_fila_ids": [
+    "GFU04",
+    "GFU03",
+    "GFU01",
+    "GFU00",
+    "GFU99"
+   ],
+   "nozzle_flows": [
+    "TPU High Flow"
+   ],
+   "model_id": [
+    "O1D",
+    "O1E"
+   ],
+   "action": "prohibition",
+   "code": "7155e3176a"
+  },
+  {
+   "white_names": [
+    "2.85mm"
+   ],
+   "nozzle_flows": [
+    "TPU285"
+   ],
+   "action": "prohibition",
+   "hide_in": [
+    "pre_check",
+    "double_check"
+   ],
+   "code": "e30244d3ca"
+  },
+  {
+   "filament_id_vec": [
+    "GFU06",
+    "GFU97"
+   ],
+   "nozzle_flows": [
+    "Standard",
+    "High Flow",
+    "TPU High Flow",
+    "E3D High Flow"
+   ],
+   "action": "prohibition",
+   "code": "cd0a252049"
+  },
+  {
+   "type": "TPU",
+   "action": "prohibition",
+   "calib_mode": "auto_pa",
+   "model_id": [
+    "O1D",
+    "O1E",
+    "N9",
+    "N10",
+    "N11"
+   ],
+   "code": "e1ba486ae7"
+  },
+  {
+   "name_suffix": "Bambu TPU 85A",
+   "nozzle_flows": [
+    "Standard",
+    "High Flow"
+   ],
+   "nozzle_diameters": [
+    0.4
+   ],
+   "model_id": [
+    "O1D",
+    "O1E"
+   ],
+   "action": "prohibition",
+   "code": "0323db5e59"
+  },
+  {
+   "types": [
+    "TPU"
+   ],
+   "action": "warning",
+   "model_id": [
+    "N6"
+   ],
+   "hide_in": [
+    "double_check"
+   ],
+   "wiki": "https://e.bambulab.com/t?c=PAxXqQu2zBgvN3ea",
+   "code": "8849c54495"
+  },
+  {
+   "types": [
+    "TPU",
+    "TPU-AMS"
+   ],
+   "action": "warning",
+   "model_id": [
+    "N7"
+   ],
+   "hide_in": [
+    "double_check"
+   ],
+   "wiki": "https://e.bambulab.com/t?c=blx2TDu3uoRdfyIx",
+   "code": "1fb4d53de0"
+  },
+  {
+   "types": [
+    "TPU"
+   ],
+   "action": "warning",
+   "model_id": [
+    "O1D"
+   ],
+   "hide_in": [
+    "double_check"
+   ],
+   "wiki": "https://e.bambulab.com/t?c=fwWqpBg37Liel92N",
+   "code": "1fb4d53de0"
+  },
+  {
+   "types": [
+    "TPU"
+   ],
+   "action": "warning",
+   "model_id": [
+    "O1E"
+   ],
+   "hide_in": [
+    "double_check"
+   ],
+   "wiki": "https://e.bambulab.com/t?c=fwWqpBg37Liel92N",
+   "code": "1fb4d53de0"
+  },
+  {
+   "types": [
+    "TPU"
+   ],
+   "action": "warning",
+   "model_id": [
+    "O1C2"
+   ],
+   "hide_in": [
+    "double_check"
+   ],
+   "wiki": "https://e.bambulab.com/t?c=Db9YyP5qg3MHbSHD",
+   "code": "1fb4d53de0"
+  },
+  {
+   "types": [
+    "TPU"
+   ],
+   "action": "warning",
+   "model_id": [
+    "O1S"
+   ],
+   "hide_in": [
+    "double_check"
+   ],
+   "wiki": "https://e.bambulab.com/t?c=L45sIEpzy1Wz0tsV",
+   "code": "1fb4d53de0"
+  },
+  {
+   "types": [
+    "TPU"
+   ],
+   "action": "warning",
+   "model_id": [
+    "N10"
+   ],
+   "hide_in": [
+    "double_check"
+   ],
+   "wiki": "https://e.bambulab.com/t?c=NslBZddIdsBrLEoG",
+   "code": "1fb4d53de0"
+  },
+  {
+   "types": [
+    "TPU"
+   ],
+   "action": "warning",
+   "model_id": [
+    "N11"
+   ],
+   "hide_in": [
+    "double_check"
+   ],
+   "wiki": "https://e.bambulab.com/t?c=bbA3Iszb0jmcphvz",
+   "code": "1fb4d53de0"
+  },
+  {
+   "types": [
+    "TPU",
+    "TPU-AMS"
+   ],
+   "nozzle_flows": [
+    "Standard",
+    "High Flow",
+    "TPU High Flow",
+    "E3D High Flow"
+   ],
+   "action": "warning",
+   "code": "d0bbecc7a6"
+  },
+  {
+   "type": "PVA",
+   "action": "warning",
+   "slot": "ams",
+   "code": "bacf328401"
+  },
+  {
+   "type": "PVA",
+   "action": "warning",
+   "slot": "ext",
+   "code": "bc3a11ad65"
+  },
+  {
+   "type": "PPS-CF",
+   "model_id": [
+    "O1S"
+   ],
+   "action": "warning",
+   "wiki": "https://e.bambulab.com/t?c=UC64kdlpHxN3Mb15",
+   "code": "c67e31c347"
+  },
+  {
+   "type": "PPA-CF",
+   "model_id": [
+    "O1S"
+   ],
+   "action": "warning",
+   "wiki": "https://e.bambulab.com/t?c=UC64kdlpHxN3Mb15",
+   "code": "880ba1d6be"
+  },
+  {
+   "type": "PPS-CF",
+   "model_id": [
+    "N10",
+    "N11"
+   ],
+   "action": "warning",
+   "slot": "ext",
+   "wiki": "https://e.bambulab.com/t?c=UC64kdlpHxN3Mb15",
+   "code": "c67e31c347"
+  },
+  {
+   "type": "PPA-CF",
+   "model_id": [
+    "N10",
+    "N11"
+   ],
+   "action": "warning",
+   "slot": "ext",
+   "wiki": "https://e.bambulab.com/t?c=UC64kdlpHxN3Mb15",
+   "code": "880ba1d6be"
+  },
+  {
+   "type_suffix": "CF",
+   "action": "warning",
+   "slot": "ams",
+   "ams_type_id": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "group": "cf_gf_ams",
+   "priority": 0,
+   "code": "4add81af2b"
+  },
+  {
+   "type_suffix": "GF",
+   "action": "warning",
+   "slot": "ams",
+   "ams_type_id": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "group": "cf_gf_ams",
+   "priority": 0,
+   "code": "4add81af2b"
+  },
+  {
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "name": "Bambu PLA Glow",
+   "action": "warning",
+   "slot": "ams",
+   "group": "pla_glow_ams_feeder",
+   "priority": 0,
+   "code": "e76c3eedae"
+  },
+  {
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "name": "Bambu PLA Glow",
+   "model_id": [
+    "N10",
+    "N11"
+   ],
+   "action": "warning",
+   "slot": "ams",
+   "ams_type_id": [
+    6
+   ],
+   "group": "pla_glow_ams_feeder",
+   "priority": 1,
+   "wiki_by_model": {
+    "N10": "https://e.bambulab.com/t?c=ArsDpYcoaTkZgnn1"
+   },
+   "code": "7625c24a57"
+  },
+  {
+   "vendor": "Bambu Lab",
+   "type": "PPA-CF",
+   "action": "prohibition",
+   "slot": "ams",
+   "ams_type_id": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ],
+   "group": "cf_gf_ams",
+   "priority": 2,
+   "code": "ef6c447ff3"
+  },
+  {
+   "types": [
+    "PET-CF",
+    "PA6-GF",
+    "PA-GF",
+    "ASA-CF",
+    "PAHT-CF",
+    "PPS-CF",
+    "PPA-CF"
+   ],
+   "model_id": [
+    "N10",
+    "N11"
+   ],
+   "action": "warning",
+   "slot": "ams",
+   "ams_type_id": [
+    6,
+    7
+   ],
+   "group": "ams_6_7_cf_gf_feeding",
+   "priority": 0,
+   "code": "21624c4a6f"
+  },
+  {
+   "vendor": "Bambu Lab",
+   "type": "PPA-CF",
+   "model_id": [
+    "N10",
+    "N11"
+   ],
+   "action": "prohibition",
+   "slot": "ams",
+   "ams_type_id": [
+    6
+   ],
+   "group": "ams_6_7_cf_gf_feeding",
+   "priority": 2,
+   "code": "44164cd8c3"
+  },
+  {
+   "type": "PC",
+   "model_id": [
+    "N10",
+    "N11"
+   ],
+   "action": "warning",
+   "slot": "ams",
+   "ams_type_id": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "code": "ea7f22bb5d"
+  },
+  {
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "name": "Bambu PLA Translucent",
+   "model_id": [
+    "N10",
+    "N11"
+   ],
+   "action": "warning",
+   "slot": "ams",
+   "ams_type_id": [
+    6
+   ],
+   "code": "ea7f22bb5d"
+  },
+  {
+   "type": "PLA",
+   "name_suffix": "PLA Silk",
+   "action": "warning",
+   "slot": "ams",
+   "has_filament_switch": true,
+   "group": "fila_switcher",
+   "priority": 5,
+   "wiki": "https://e.bambulab.com/t?c=s0CgMOrctZiPablB",
+   "code": "ff2c16fe5d"
+  },
+  {
+   "name_suffix": "PC FR",
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "model_id": [
+    "C11",
+    "C12",
+    "BL-P001"
+   ],
+   "action": "warning",
+   "wiki": "https://wiki.bambulab.com/en/accessories/e3d-hotend",
+   "code": "8737ff0181"
+  },
+  {
+   "name_suffix": "PLA Silk",
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "model_id": [
+    "C11",
+    "C12",
+    "BL-P001"
+   ],
+   "action": "warning",
+   "wiki": "https://wiki.bambulab.com/en/accessories/e3d-hotend",
+   "code": "8737ff0181"
+  },
+  {
+   "name_suffix": "Support For PA/PET",
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "model_id": [
+    "C11",
+    "C12",
+    "BL-P001"
+   ],
+   "action": "warning",
+   "wiki": "https://wiki.bambulab.com/en/accessories/e3d-hotend",
+   "code": "8737ff0181"
+  },
+  {
+   "name_suffix": "PVA",
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "model_id": [
+    "C11",
+    "C12",
+    "BL-P001"
+   ],
+   "action": "warning",
+   "wiki": "https://wiki.bambulab.com/en/accessories/e3d-hotend",
+   "code": "8737ff0181"
+  },
+  {
+   "name_suffix": "Support For PLA",
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "model_id": [
+    "C11",
+    "C12",
+    "BL-P001"
+   ],
+   "action": "warning",
+   "wiki": "https://wiki.bambulab.com/en/accessories/e3d-hotend",
+   "code": "8737ff0181"
+  },
+  {
+   "name_suffix": "Support For PLA/PETG",
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "model_id": [
+    "C11",
+    "C12",
+    "BL-P001"
+   ],
+   "action": "warning",
+   "wiki": "https://wiki.bambulab.com/en/accessories/e3d-hotend",
+   "code": "8737ff0181"
+  },
+  {
+   "name_suffix": "Support for ABS",
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "model_id": [
+    "C11",
+    "C12",
+    "BL-P001"
+   ],
+   "action": "warning",
+   "wiki": "https://wiki.bambulab.com/en/accessories/e3d-hotend",
+   "code": "8737ff0181"
+  },
+  {
+   "type_suffix": "CF",
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "nozzle_diameters": [
+    0.4
+   ],
+   "model_id": [
+    "O1D",
+    "O1S",
+    "O1E",
+    "O1C",
+    "O1C2",
+    "N7",
+    "N10",
+    "N11"
+   ],
+   "action": "warning",
+   "slot": "ext",
+   "code": "fe83b35d1c"
+  },
+  {
+   "name_suffix": "PA6-GF",
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "nozzle_diameters": [
+    0.4
+   ],
+   "model_id": [
+    "O1D",
+    "O1S",
+    "O1E",
+    "O1C",
+    "O1C2",
+    "N7",
+    "N6",
+    "N10",
+    "N11"
+   ],
+   "action": "warning",
+   "slot": "ext",
+   "code": "fe83b35d1c"
+  },
+  {
+   "type_suffix": "CF",
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "nozzle_diameters": [
+    0.4
+   ],
+   "model_id": [
+    "O1D",
+    "O1S",
+    "O1E",
+    "O1C",
+    "O1C2",
+    "N7",
+    "N6",
+    "N10",
+    "N11"
+   ],
+   "action": "warning",
+   "slot": "ams",
+   "code": "0756c08413"
+  },
+  {
+   "type_suffix": "GF",
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "nozzle_diameters": [
+    0.4
+   ],
+   "model_id": [
+    "O1D",
+    "O1S",
+    "O1E",
+    "O1C",
+    "O1C2",
+    "N7",
+    "N6",
+    "N10",
+    "N11"
+   ],
+   "action": "warning",
+   "slot": "ams",
+   "group": "cf_gf_ams",
+   "priority": 1,
+   "code": "0756c08413"
+  },
+  {
+   "name_suffix": "PA6-GF",
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "nozzle_diameters": [
+    0.4
+   ],
+   "model_id": [
+    "O1D",
+    "O1S",
+    "O1E",
+    "O1C",
+    "O1C2",
+    "N7",
+    "N6",
+    "N10",
+    "N11"
+   ],
+   "action": "warning",
+   "slot": "ams",
+   "group": "cf_gf_ams",
+   "priority": 1,
+   "code": "0756c08413"
+  },
+  {
+   "name_suffix": "TPU 85A",
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "nozzle_diameters": [
+    0.4,
+    0.6,
+    0.8
+   ],
+   "model_id": [
+    "O1D",
+    "O1S",
+    "O1E",
+    "O1C",
+    "O1C2",
+    "N7",
+    "N6",
+    "N10",
+    "N11"
+   ],
+   "action": "warning",
+   "slot": "ext",
+   "code": "4e264cc51d"
+  },
+  {
+   "name_suffix": "TPU 90A",
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "nozzle_diameters": [
+    0.4,
+    0.6,
+    0.8
+   ],
+   "model_id": [
+    "O1D",
+    "O1S",
+    "O1E",
+    "O1C",
+    "O1C2",
+    "N7",
+    "N6",
+    "N10",
+    "N11"
+   ],
+   "action": "warning",
+   "slot": "ext",
+   "code": "4e264cc51d"
+  },
+  {
+   "vendor": "Bambu Lab",
+   "type": "PLA",
+   "name": "Bambu PLA Galaxy",
+   "nozzle_flows": [
+    "Standard"
+   ],
+   "nozzle_diameters": [
+    0.2
+   ],
+   "model_id": [
+    "N10",
+    "N11"
+   ],
+   "action": "warning",
+   "code": "3eae39f2e7"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "extruder_id": [
+    0
+   ],
+   "filament_id_vec": [
+    "GFB00",
+    "GFB01",
+    "GFB02",
+    "GFT01",
+    "GFG00",
+    "GFG02"
+   ],
+   "action": "warning",
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "b18ce63e27"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "extruder_id": [
+    1
+   ],
+   "filament_id_vec": [
+    "GFB02",
+    "GFA11"
+   ],
+   "nozzle_flows": [
+    "Standard"
+   ],
+   "nozzle_diameters": [
+    0.6,
+    0.8
+   ],
+   "action": "warning",
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "b7fa40347f"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "extruder_id": [
+    1
+   ],
+   "filament_id_vec": [
+    "GFB02",
+    "GFA11"
+   ],
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "nozzle_diameters": [
+    0.6,
+    0.8
+   ],
+   "action": "warning",
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "479cb95dd7"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "extruder_id": [
+    1
+   ],
+   "filament_id_vec": [
+    "GFB51",
+    "GFN05",
+    "GFN08",
+    "GFN04",
+    "GFT01"
+   ],
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "nozzle_diameters": [
+    0.4
+   ],
+   "action": "warning",
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "6b98c41f36"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "extruder_id": [
+    0
+   ],
+   "filament_id_vec": [
+    "GFB51",
+    "GFN05",
+    "GFG50",
+    "GFS03",
+    "GFU02",
+    "GFA05"
+   ],
+   "action": "critical_warning",
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "f92d6dc7ca"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "extruder_id": [
+    1
+   ],
+   "filament_id_vec": [
+    "GFG01"
+   ],
+   "nozzle_flows": [
+    "Standard"
+   ],
+   "nozzle_diameters": [
+    0.2
+   ],
+   "action": "warning",
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "c28fa50737"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "extruder_id": [
+    1
+   ],
+   "filament_id_vec": [
+    "GFA05",
+    "GFA06"
+   ],
+   "nozzle_flows": [
+    "Standard"
+   ],
+   "nozzle_diameters": [
+    0.6,
+    0.8
+   ],
+   "action": "warning",
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "c28fa50737"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "extruder_id": [
+    0
+   ],
+   "filament_id_vec": [
+    "GFG01",
+    "GFA00",
+    "GFA13",
+    "GFA15",
+    "GFA18",
+    "GFA01",
+    "GFA02",
+    "GFA09",
+    "GFA10",
+    "GFA17",
+    "GFS02",
+    "GFS05"
+   ],
+   "nozzle_flows": [
+    "Standard"
+   ],
+   "nozzle_diameters": [
+    0.2
+   ],
+   "action": "warning",
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "9eb0d1f7e3"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "extruder_id": [
+    0
+   ],
+   "filament_id_vec": [
+    "GFA06"
+   ],
+   "nozzle_flows": [
+    "Standard"
+   ],
+   "nozzle_diameters": [
+    0.2,
+    0.6,
+    0.8
+   ],
+   "action": "warning",
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "9eb0d1f7e3"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "extruder_id": [
+    1
+   ],
+   "filament_id_vec": [
+    "GFG50"
+   ],
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "nozzle_diameters": [
+    0.4
+   ],
+   "action": "warning",
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "d1aaa483db"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "extruder_id": [
+    0
+   ],
+   "filament_id_vec": [
+    "GFA11",
+    "GFN06",
+    "GFU04",
+    "GFU03",
+    "GFU01",
+    "GFU00"
+   ],
+   "action": "prohibition",
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "d4e876e9af"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "extruder_id": [
+    1
+   ],
+   "filament_id_vec": [
+    "GFA15",
+    "GFA17"
+   ],
+   "nozzle_flows": [
+    "Standard"
+   ],
+   "nozzle_diameters": [
+    0.2
+   ],
+   "action": "warning",
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "22eb27e0a1"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "extruder_id": [
+    1
+   ],
+   "filament_id_vec": [
+    "GFA05",
+    "GFA06"
+   ],
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "nozzle_diameters": [
+    0.6,
+    0.8
+   ],
+   "action": "warning",
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "5b165b3e92"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "extruder_id": [
+    0
+   ],
+   "filament_id_vec": [
+    "GFA06"
+   ],
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "nozzle_diameters": [
+    0.6,
+    0.8
+   ],
+   "action": "warning",
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "a8ccba0498"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "extruder_id": [
+    1
+   ],
+   "filament_id_vec": [
+    "GFA50",
+    "GFN06"
+   ],
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "nozzle_diameters": [
+    0.4
+   ],
+   "action": "warning",
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "b269bbaa49"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "extruder_id": [
+    1
+   ],
+   "filament_id_vec": [
+    "GFU04"
+   ],
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "nozzle_diameters": [
+    0.6,
+    0.8
+   ],
+   "action": "warning",
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "b269bbaa49"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "extruder_id": [
+    1
+   ],
+   "filament_id_vec": [
+    "GFU03"
+   ],
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "nozzle_diameters": [
+    0.4,
+    0.6,
+    0.8
+   ],
+   "action": "warning",
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "b269bbaa49"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "extruder_id": [
+    0
+   ],
+   "filament_id_vec": [
+    "GFA50"
+   ],
+   "nozzle_flows": [
+    "High Flow"
+   ],
+   "nozzle_diameters": [
+    0.4
+   ],
+   "action": "warning",
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "c7c0095c82"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "has_filament_switch": true,
+   "slot": "ams",
+   "filament_id_vec": [
+    "GFA06",
+    "GFA05"
+   ],
+   "action": "warning",
+   "group": "fila_switcher",
+   "priority": 10,
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "c1fb6218be"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "has_filament_switch": true,
+   "slot": "ams",
+   "filament_id_vec": [
+    "GFA12",
+    "GFA50",
+    "GFS06"
+   ],
+   "nozzle_diameters": [
+    0.4,
+    0.6,
+    0.8
+   ],
+   "action": "warning",
+   "group": "fila_switcher",
+   "priority": 10,
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "c1fb6218be"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "has_filament_switch": true,
+   "slot": "ams",
+   "extruder_id": [
+    1
+   ],
+   "filament_id_vec": [
+    "GFA11"
+   ],
+   "nozzle_diameters": [
+    0.4,
+    0.6,
+    0.8
+   ],
+   "action": "critical_warning",
+   "group": "fila_switcher",
+   "priority": 30,
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "e59a33afa5"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "has_filament_switch": true,
+   "slot": "ams",
+   "filament_id_vec": [
+    "GFB50",
+    "GFB02",
+    "GFB51",
+    "GFC00",
+    "GFU02"
+   ],
+   "nozzle_diameters": [
+    0.4,
+    0.6,
+    0.8
+   ],
+   "action": "critical_warning",
+   "group": "fila_switcher",
+   "priority": 30,
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "e59a33afa5"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "has_filament_switch": true,
+   "slot": "ams",
+   "filament_id_vec": [
+    "GFN05",
+    "GFN06"
+   ],
+   "action": "prohibition",
+   "group": "cf_gf_ams",
+   "priority": 10,
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "ebcebc2ad0"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "has_filament_switch": true,
+   "slot": "ams",
+   "filament_id_vec": [
+    "GFA15"
+   ],
+   "nozzle_flows": [
+    "Standard"
+   ],
+   "nozzle_diameters": [
+    0.2
+   ],
+   "action": "prohibition",
+   "group": "fila_switcher",
+   "priority": 50,
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "ebcebc2ad0"
+  },
+  {
+   "model_id": [
+    "N6"
+   ],
+   "filament_id_vec": [
+    "GFA12"
+   ],
+   "nozzle_flows": [
+    "Standard"
+   ],
+   "nozzle_diameters": [
+    0.2
+   ],
+   "action": "prohibition",
+   "wiki": "https://wiki.bambulab.com/zh/x2d/manual/filament-compatibility",
+   "code": "227f6ac10d"
+  }
+ ],
+ "codes": {
+  "unsupported": "1afa08858f",
+  "critical": "04f5eabc29",
+  "warning": "97f24112cc",
+  "criticalBowden": "4ab1f33bee",
+  "warningBowden": "3ee862b1e1",
+  "hardness": "2023cb80ca"
+ },
+ "messages": {
+  "335ce8e98c": {
+   "en": "TPU is not supported by AMS.",
+   "zh-CN": "AMS不支持TPU。"
+  },
+  "ef6c447ff3": {
+   "en": "{{type}} does not support {{ams}} printing, as filament may break in the bent PTFE tube above the toolhead.",
+   "zh-CN": "{{type}} 不支持使用 AMS {{ams}} 打印，因为容易断在工具头上方的弯折铁氟龙管里。"
+  },
+  "c35c5ad2b3": {
+   "en": "The current filament doesn't support the E3D high-flow nozzle and can't be used.",
+   "zh-CN": "当前耗材不支持 E3D 大流量喷嘴，无法使用。"
+  },
+  "7155e3176a": {
+   "en": "The current filament doesn't support the TPU high-flow nozzle and can't be used.",
+   "zh-CN": "当前耗材不支持 TPU 大流量喷嘴，无法使用。"
+  },
+  "e30244d3ca": {
+   "en": "{{filament}} is not supported by the current 2.85 mm TPU hotend. Please confirm the filament type and try again.",
+   "zh-CN": "{{filament}}耗材不支持使用TPU 2.85 mm热端，请确认耗材类型后重试。"
+  },
+  "cd0a252049": {
+   "en": "{{filament}} is not supported by the current {{diameter}} hotend. Please confirm the filament type and try again.",
+   "zh-CN": "{{filament}}耗材不支持使用{{diameter}}热端，请确认耗材类型后重试。"
+  },
+  "e1ba486ae7": {
+   "en": "Auto dynamic flow calibration is not supported for TPU filament.",
+   "zh-CN": "TPU耗材不支持自动动态流量校准。"
+  },
+  "0323db5e59": {
+   "en": "Bambu TPU 85A is not supported for printing with 0.4 mm Standard or High Flow nozzles.",
+   "zh-CN": "Bambu TPU 85A 不支持使用0.4毫米标准喷嘴或大流量喷嘴打印。"
+  },
+  "8849c54495": {
+   "en": "How to feed TPU filament on X2D.",
+   "zh-CN": "X2D TPU进料方式。"
+  },
+  "1fb4d53de0": {
+   "en": "Special attention should be paid to the feeding method of TPU.",
+   "zh-CN": "请注意TPU的进料方式。"
+  },
+  "d0bbecc7a6": {
+   "en": "Please cold pull before printing TPU to avoid clogging. You may use cold pull maintenance on the printer.",
+   "zh-CN": "为了避免堵塞，打印TPU前请冷拔。您可使用打印机上的冷拔维护功能。"
+  },
+  "bacf328401": {
+   "en": "Damp PVA will become flexible and get stuck inside AMS,please take care to dry it before use.",
+   "zh-CN": "潮湿的PVA会变得柔软并粘在AMS内，请在使用前注意干燥。"
+  },
+  "bc3a11ad65": {
+   "en": "Damp PVA is flexible and may get stuck in extruder. Dry it before use.",
+   "zh-CN": "受潮的PVA会变柔，可能会卡在挤出机中。使用前请先烘干。"
+  },
+  "c67e31c347": {
+   "en": "PPS-CF is brittle and could break in bended PTFE tube above Toolhead.",
+   "zh-CN": "PPS-CF较脆, 容易断在工具头上方的弯折铁氟龙管里。"
+  },
+  "880ba1d6be": {
+   "en": "PPA-CF is brittle and could break in bended PTFE tube above Toolhead.",
+   "zh-CN": "PPA-CF较脆, 容易断在工具头上方的弯折铁氟龙管里。"
+  },
+  "4add81af2b": {
+   "en": "Use {{type}} in {{ams}} with caution, as it may break in the bent PTFE tube above the toolhead.",
+   "zh-CN": "{{type}}在{{ams}}中需谨慎使用，因为容易断在工具头上方的弯折铁氟龙料管里。"
+  },
+  "e76c3eedae": {
+   "en": "PLA Glow may wear the {{ams}} first stage feeder. Use an external spool instead.",
+   "zh-CN": "夜光耗材可能磨损{{ams}}进料口，建议使用外挂料盘打印。"
+  },
+  "7625c24a57": {
+   "en": "{{filament}} filament may wear the {{ams}} feed inlet, has high feeding resistance. We recommend an external spool.",
+   "zh-CN": "{{filament}} 耗材可能磨损 {{ams}} 进料口，且进料阻力较大。建议通过外挂方式进料。"
+  },
+  "21624c4a6f": {
+   "en": "{{type}} filament is brittle and has high feeding resistance. Use caution when loading it through {{ams}}.",
+   "zh-CN": "{{type}}耗材易脆断且进料阻力较大。请谨慎使用{{ams}}进料。"
+  },
+  "44164cd8c3": {
+   "en": "PPA-CF filament does not support {{ams}} feeding. Use an external spool instead.",
+   "zh-CN": "PPA-CF 耗材不支持通过 {{ams}} 进料。请通过外挂方式进料。"
+  },
+  "ea7f22bb5d": {
+   "en": "{{filament}} filament is brittle. Use {{ams}} feeding with caution.",
+   "zh-CN": "{{filament}}耗材易脆断，使用{{ams}}进料时请谨慎。"
+  },
+  "ff2c16fe5d": {
+   "en": "{{name}} may fail to load or unload due to the Filament Track Switch.",
+   "zh-CN": "{{name}} 可能受耗材变轨器影响导致进退料失败。"
+  },
+  "8737ff0181": {
+   "en": "Default settings may affect print quality. Adjust as needed for best results.",
+   "zh-CN": "使用默认参数可能影响打印质量。请根据需求调整以获得最佳效果。"
+  },
+  "fe83b35d1c": {
+   "en": "{{name}} has a risk of nozzle clogging when using 0.4mm high-flow nozzles. Use with caution.",
+   "zh-CN": "{{name}}在使用0.4mm高流量喷嘴时会有堵头风险，请谨慎使用。"
+  },
+  "0756c08413": {
+   "en": "{{type}} filaments are hard and brittle and could break in AMS, and there is also a risk of nozzle clogging when using 0.4mm high-flow nozzles. Use with caution.",
+   "zh-CN": "{{type}}较脆，容易断在AMS里。同时使用 0.4mm高流量喷嘴也会带来堵头风险，请谨慎使用。"
+  },
+  "4e264cc51d": {
+   "en": "{{name}} has a risk of nozzle clogging when using 0.4, 0.6, 0.8mm high-flow nozzles. Use with caution.",
+   "zh-CN": "{{name}}在使用 0.4，0.6，0.8mm 高流量喷嘴时会有堵头风险，请谨慎使用。"
+  },
+  "3eae39f2e7": {
+   "en": "{{name}} filament has a higher risk of clogging when printed with a 0.2mm hotend. Use another compatible hotend before printing.",
+   "zh-CN": "{{name}}耗材使用 0.2mm 热端打印时堵头风险较高。建议更换其他匹配热端后重试。"
+  },
+  "b18ce63e27": {
+   "en": "{{filament}} is used with the auxiliary extruder and may impact print quality.",
+   "zh-CN": "{{filament}}使用辅助挤出机打印时，可能影响模型质量。"
+  },
+  "b7fa40347f": {
+   "en": "{{filament}} used with a standard {{diameter}} nozzle may cause oozing.",
+   "zh-CN": "{{filament}}用于标准{{diameter}}喷嘴打印，可能存在漏料风险。"
+  },
+  "479cb95dd7": {
+   "en": "{{filament}} used with a high-flow {{diameter}} nozzle may cause oozing.",
+   "zh-CN": "{{filament}}用于高流量{{diameter}}喷嘴打印，可能存在漏料风险。"
+  },
+  "6b98c41f36": {
+   "en": "{{filament}} used with a high-flow {{diameter}} nozzle may cause a clog.",
+   "zh-CN": "{{filament}}用于高流量{{diameter}}喷嘴打印，可能导致堵头，影响打印质量。"
+  },
+  "f92d6dc7ca": {
+   "en": "{{filament}} is used with the auxiliary extruder and carries a higher risk, which may result in print failure or equipment malfunction.",
+   "zh-CN": "{{filament}}使用辅助挤出机打印时存在较高风险，可能导致打印失败或设备异常。"
+  },
+  "c28fa50737": {
+   "en": "{{filament}} used with a standard {{diameter}} nozzle may affect print quality.",
+   "zh-CN": "{{filament}}用于标准{{diameter}}喷嘴打印，可能影响打印质量。"
+  },
+  "9eb0d1f7e3": {
+   "en": "When using an auxiliary extruder, printing {{filament}} with a standard {{diameter}} nozzle may affect model quality.",
+   "zh-CN": "{{filament}}通过辅助挤出机供料时，使用标准{{diameter}}喷嘴打印可能影响模型质量。"
+  },
+  "d1aaa483db": {
+   "en": "{{filament}} used with a high-flow {{diameter}} nozzle may result in poor quality in overhang and bridge areas of the model.",
+   "zh-CN": "{{filament}}用于高流量{{diameter}}喷嘴打印，可能导致模型的悬垂及桥接区域质量不佳。"
+  },
+  "d4e876e9af": {
+   "en": "{{filament}} is only supported for printing with the main extruder.",
+   "zh-CN": "{{filament}}仅支持使用主挤出机打印。"
+  },
+  "22eb27e0a1": {
+   "en": "{{filament}} used with a standard {{diameter}} nozzle may lead to difficult extrusion.",
+   "zh-CN": "{{filament}}用于标准{{diameter}}喷嘴打印，可能导致耗材难以挤出，影响打印质量。"
+  },
+  "5b165b3e92": {
+   "en": "{{filament}} used with a high-flow {{diameter}} nozzle may affect print quality.",
+   "zh-CN": "{{filament}}用于高流量{{diameter}}喷嘴打印，可能影响打印质量。"
+  },
+  "a8ccba0498": {
+   "en": "When using an auxiliary extruder, printing {{filament}} with a high-flow {{diameter}} nozzle may affect model quality.",
+   "zh-CN": "{{filament}}通过辅助挤出机供料时，使用高流量{{diameter}}喷嘴打印可能影响模型质量。"
+  },
+  "b269bbaa49": {
+   "en": "{{filament}} used with a high-flow {{diameter}} nozzle may lead to difficult extrusion.",
+   "zh-CN": "{{filament}}用于高流量{{diameter}}喷嘴打印，可能导致耗材难以挤出，影响打印质量。"
+  },
+  "c7c0095c82": {
+   "en": "When using an auxiliary extruder, printing {{filament}} with a high-flow {{diameter}} nozzle may cause a clog.",
+   "zh-CN": "{{filament}}通过辅助挤出机供料时，使用高流量{{diameter}}喷嘴打印可能导致堵头，影响打印质量。"
+  },
+  "c1fb6218be": {
+   "en": "Affected by the Filament Track Switch, {{filament}} may fail to load or unload.",
+   "zh-CN": "受耗材变轨器影响，{{filament}}可能进退料失败。"
+  },
+  "e59a33afa5": {
+   "en": "Affected by the Filament Track Switch, {{filament}} may break inside the filament tube.",
+   "zh-CN": "受耗材变轨器影响，{{filament}}可能断裂在料管中。"
+  },
+  "ebcebc2ad0": {
+   "en": "Affected by the Filament Track Switch, {{filament}} cannot be used. Use an external spool instead.",
+   "zh-CN": "受耗材变轨器影响，{{filament}} 无法使用。请改用外挂槽位\n。"
+  },
+  "227f6ac10d": {
+   "en": "{{filament}} is not supported with a standard {{diameter}} nozzle.",
+   "zh-CN": "{{filament}} 不支持在标准 {{diameter}} 喷嘴下使用。"
+  },
+  "1afa08858f": {
+   "en": "{{filament}} is not supported by {{extruder}} extruder.",
+   "zh-CN": "{{filament}} 不支持在 {{extruder}} 挤出机打印。"
+  },
+  "04f5eabc29": {
+   "en": "There may be critical print quality issues when printing '{{filament}}' with {{extruder}} extruder. Use with caution!",
+   "zh-CN": "{{filament}}’ 耗材在{{extruder}}挤出机打印时，可能会出现严重打印质量问题。使用时请小心！"
+  },
+  "97f24112cc": {
+   "en": "There may be print quality issues when printing '{{filament}}' with {{extruder}} extruder. Use with caution.",
+   "zh-CN": "‘{{filament}}’ 耗材在{{extruder}}挤出机打印时，可能会出现打印质量问题。使用时请小心。"
+  },
+  "4ab1f33bee": {
+   "en": "There may be critical print quality issues when printing '{{filament}}' with {{extruder}} Bowden extruder. Use with caution!",
+   "zh-CN": "{{filament}}’ 耗材在{{extruder}}远程挤出机打印时，可能会出现严重打印质量问题。使用时请小心！"
+  },
+  "3ee862b1e1": {
+   "en": "There may be print quality issues when printing '{{filament}}' with {{extruder}} Bowden extruder. Use with caution.",
+   "zh-CN": "{{filament}}’ 耗材在{{extruder}}远程挤出机打印时，可能会出现打印质量问题。使用时请小心。"
+  },
+  "2023cb80ca": {
+   "en": "The hardness of current material ({{filament}}) exceeds the hardness of {{nozzle}} ({{material}}). It may cause nozzle wear, leading to material leakage and unstable flow. Please exercise caution when using it.",
+   "zh-CN": "当前材料（{{filament}}）的硬度高于 {{nozzle}}（{{material}}）的硬度，可能导致喷嘴磨损，进而造成材料泄漏和流动不稳定。使用时请务必小心。"
+  }
+ }
+}

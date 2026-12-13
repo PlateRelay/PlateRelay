@@ -25,7 +25,8 @@
       "types": "./src/contract/daemon.ts",
       "default": "./dist/contract/daemon.js"
     },
-    "./data/filament-types/bambu.json": "./data/filament-types/bambu.json"
+    "./data/filament-types/bambu.json": "./data/filament-types/bambu.json",
+    "./data/bambu-compat.json": "./data/bambu-compat.json"
   },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
@@ -33,7 +34,8 @@
     "typecheck": "tsc --noEmit",
     "generate": "node scripts/generate-contract.mjs",
     "check:contract": "node scripts/check-contract.mjs",
-    "bambu-filaments": "node scripts/bambu-filaments.mjs"
+    "bambu-filaments": "node scripts/bambu-filaments.mjs",
+    "bambu-compat": "node scripts/bambu-compat.mjs"
   },
   "dependencies": {
     "ajv": "8.20.0",
