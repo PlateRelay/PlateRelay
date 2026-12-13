@@ -22,14 +22,25 @@ function at(hhmm: string, daysAgo = 0): string {
   return d.toISOString();
 }
 
+/* Two-nozzle models slice for left (1) and right (2); a single filament goes on the right one. */
+const DUAL = ["H2C", "H2D", "X2D"];
+const NOZZLE = { diameterMm: 0.4, flow: "STANDARD" as const };
+
 function plate(model: string, minutes: number, grams: number, colour: string): components["schemas"]["Plate"] {
+  const dual = DUAL.includes(model);
+  const material = model === "H2C" ? "PETG" : "PLA";
   return {
     index: 1,
     name: "",
     modelId: model,
     modelName: `Bambu Lab ${model}`,
-    nozzles: [{ extruder: 1, side: null, diameterMm: 0.4, flow: "STANDARD" }],
-    filaments: [{ slot: 1, extruder: 1, material: "PLA", subType: null, colour, usedGrams: grams }],
+    nozzles: dual
+      ? [
+          { extruder: 1, side: "LEFT", ...NOZZLE },
+          { extruder: 2, side: "RIGHT", ...NOZZLE },
+        ]
+      : [{ extruder: 1, side: null, ...NOZZLE }],
+    filaments: [{ slot: 1, extruder: dual ? 2 : 1, material, subType: model === "H2C" ? "HF" : null, colour, usedGrams: grams }],
     printSeconds: minutes * 60,
     weightGrams: grams,
     thumbnailUrl: null,
@@ -68,8 +79,17 @@ const DRAWN: Order[] = [
   order(44, "PENDING_REVIEW", "云台底座.gcode.3mf", FAN, at("14:02"), "H2C", 108, 36, "#3B82F6"),
   order(43, "QUEUED", "名牌.gcode.3mf", XIANG, at("13:55"), "H2C", 36, 12, "#E5484D", { queue: queue(3) }),
   order(31, "QUEUED", "齿轮箱外壳_v2.gcode.3mf", LE, at("13:40"), "H2C", 108, 36, "#F59E0B", { queue: queue(2) }),
-  order(38, "QUEUED", "传感器支架.gcode.3mf", MING, at("13:21"), "H2C", 110, 42, "#F59E0B", { queue: queue(1, 2) }),
-  order(41, "PRINTING", "机械臂轴承座.gcode.3mf", FAN, at("13:08"), "H2C", 135, 38, "#A3A3A3", { printer: printer(1, "H2C-01"), progress: { percent: 62, remainingSeconds: 64 * 60 } }),
+  order(38, "QUEUED", "传感器支架.gcode.3mf", MING, at("13:21"), "H2C", 110, 42, "#F59E0B", {
+    queue: queue(1, 2),
+    plate: {
+      ...plate("H2C", 110, 42, "#F59E0B"),
+      filaments: [
+        { slot: 1, extruder: 1, material: "PETG", subType: "HF", colour: "#F59E0B", usedGrams: 12 },
+        { slot: 2, extruder: 2, material: "PETG", subType: "HF", colour: "#2B2B2B", usedGrams: 30 },
+      ],
+    },
+  }),
+  order(41, "PRINTING", "机械臂轴承座.gcode.3mf", FAN, at("13:08"), "H2C", 135, 38, "#A3A3A3", { printer: printer(51, "H2C-01"), progress: { percent: 62, remainingSeconds: 64 * 60 } }),
   order(40, "PRINTED", "电池仓盖.gcode.3mf", XIANG, at("12:50"), "P1S", 36, 12, "#22C55E", { printer: printer(4, "P1S-05", "CLEARING_REQUIRED") }),
   order(39, "READY", "外壳卡扣.gcode.3mf", LE, at("12:12"), "P1S", 48, 21, "#3B82F6", { storageSlot: "A-2-3" }),
   order(36, "COMPLETED", "风扇罩.gcode.3mf", MING, at("18:30", 1), "X2D", 160, 64, "#A3A3A3"),

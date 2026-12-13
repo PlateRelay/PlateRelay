@@ -4,6 +4,7 @@ import type { ApiClient } from "@platerelay/shared/api";
 import { ANNOUNCEMENT, MY_ORDERS, TODO } from "./overview";
 import { clearBed, link, orderDetail, release, resolveUnknown, setControl, setGrams, SLOTS, stop, storeFor } from "./actions";
 import { addPrinter, DAEMONS, discovered } from "./daemons";
+import { dispatch, dispatchOptions, suggestions } from "./dispatch";
 import { CATALOG, colourName, FILAMENT_TYPES } from "./filaments";
 import { models, updateModel } from "./models";
 import { listOrders } from "./orders";
@@ -112,6 +113,20 @@ const HANDLERS: Record<string, Handler> = {
   "POST /orders/:orderId/resolve-unknown": (_req, _url, { orderId }) => staffOnly() ?? (resolveUnknown(orderId) ? json({ id: orderId }) : problem(409, "state_conflict")),
   "GET /orders/:orderId": (_req, _url, { orderId }) => staffOnly() ?? (orderDetail(orderId) ? json(orderDetail(orderId)) : problem(404, "not_found")),
   "GET /orders": (_req, url) => staffOnly() ?? json(listOrders(url)),
+  "GET /queue/suggestions": () => staffOnly() ?? json(suggestions()),
+  "GET /printers/:printerId/dispatch-options": (_req, url, { printerId }) => {
+    const options = dispatchOptions(printerId, url.searchParams.get("orderId") ?? "");
+    if (options === "not_found") return problem(404, "not_found");
+    if (options === "not_available") return problem(409, "printer_not_available");
+    return staffOnly() ?? json(options);
+  },
+  "POST /printers/:printerId/dispatch": async (req, _url, { printerId }) => {
+    const denied = staffOnly();
+    if (denied) return denied;
+    const { orderId } = (await req.json()) as { orderId: string };
+    const sent = dispatch(printerId, orderId);
+    return sent === "conflict" ? problem(409, "state_conflict") : json(sent, 202);
+  },
   "POST /jobs/:jobId/link": async (req, _url, { jobId }) => {
     const { orderId } = (await req.json()) as { orderId: string };
     return staffOnly() ?? (link(jobId, orderId) ? json(jobById(jobId) ?? { id: jobId }) : problem(409, "state_conflict"));

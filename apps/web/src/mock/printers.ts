@@ -71,8 +71,9 @@ export const PRINTERS: Detail[] = OVERVIEW_PRINTERS.map((card, i) => {
 });
 
 /** What the overview shows of each printer: the card fields only. */
+/* The overview shows the printers drawn for it, not the ones added for other pages. */
 export function cardsOf(staff: boolean): components["schemas"]["PrinterCard"][] {
-  return PRINTERS.map((p) => {
+  return PRINTERS.filter((p) => OVERVIEW_PRINTERS.some((c) => c.id === p.id)).map((p) => {
     const card: components["schemas"]["PrinterCard"] = {
       id: p.id,
       name: p.name,

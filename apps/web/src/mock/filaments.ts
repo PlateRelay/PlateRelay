@@ -14,7 +14,7 @@ const id = (n: number) => `0193c000-0000-7000-8000-${String(n).padStart(12, "0")
 
 const builtin: FilamentType[] = (BAMBU as Omit<FilamentType, "id" | "origin" | "version">[]).map((t, i) => ({ ...t, id: id(i + 1), origin: "BUILTIN", version: 1 }));
 
-const plain = (colour: string, zh: string, en: string): FilamentColour => ({ colour, names: { "zh-CN": zh, en }, code: null });
+const plain = (colour: string, zh: string, en: string): FilamentColour => ({ colour, colours: [colour], pattern: "SOLID", transparency: "NONE", names: { "zh-CN": zh, en }, code: null });
 const BASIC = [plain("#FFFFFF", "白色", "White"), plain("#000000", "黑色", "Black"), plain("#808080", "灰色", "Gray"), plain("#FF0000", "红色", "Red"), plain("#0000FF", "蓝色", "Blue")];
 const generic = (n: number, material: string, min: number, max: number): FilamentType => ({
   id: id(n),
