@@ -370,7 +370,9 @@ interface MappingSuggester {
                    filamentSwitch: FilamentSwitch; cfg: MappingSettings }): MappingEntry[];
   /** R-DSP-06、R-DSP-07、R-DSP-12、R-DSP-19：人工改过之后重新校验，返回每一项的检查结果。 */
   validate(input: { mapping: MappingEntry[]; filaments: SliceFilament[]; trays: Tray[];
-                    nozzles: Nozzle[]; hotends: HotendSlot[]; colourPref: ColourPref; cfg: MappingSettings }): MappingCheck[];
+                    nozzles: Nozzle[]; hotends: HotendSlot[]; colourPref: ColourPref; cfg: MappingSettings;
+                    printer: { modelId: string; amsUnits: AmsUnit[]; filamentSwitch: FilamentSwitch };
+                    studio: BambuCompat }): MappingCheck[];
   /** R-DSP-20：按切片的换料顺序和冲刷量矩阵估算一个热端方案的废料克数。 */
   flushGrams(input: { sequence: number[]; flush: number[][][]; hotendOf: (sliceSlot: number) => string | null;
                       hotends: HotendSlot[] }): number;
@@ -381,6 +383,11 @@ interface WaitEstimator {
   estimate(input: { orderId: string; queue: QueueEntry[]; printers: PrinterAvailability[]; running: RunningEstimate[] }): { minSeconds: number; maxSeconds: number } | null;
 }
 ```
+
+- `BambuCompat` 是从 Bambu Studio 的 `resources` 目录生成、随代码提交的数据文件（`packages/shared/data/bambu-compat.json`，`pnpm bambu-compat <resources 目录>`），跟 Studio 版本走：耗材黑名单（`printers/filaments_blacklist.json`，每条带消息代码和中英文案，文案取自 Studio 的翻译）、多挤出机机型各挤出机的耗材兼容性（预设的 `filament_printable`、`filament_extruder_compatibility`）、各耗材 ID 的名称、厂商和要求的喷嘴硬度、喷嘴材质硬度（`info/nozzle_info.json`）。
+- 黑名单按 Studio 打印前检查的口径匹配：料位实际耗材的 ID、类型、预设名和厂商，喷嘴或所选热端的流量、口径和挤出机，AMS 型号，外挂还是 AMS，耗材变轨器。同组只留优先级最高的一条；标了不在打印前检查显示的条目不显示。禁用 → BLOCK，严重警告和警告 → NOTICE；和预设兼容性的结论取更严的一方，一样严取黑名单。切片里耗材的支撑、模型用途还没传，要求这两项的条目不匹配；派单不带流量动态校准模式，要求校准模式的条目不匹配。
+- 硬度用料位耗材预设要求的硬度对比喷嘴或所选热端的材质，材质未知不判。
+- BLACKLIST、HARDNESS 的 `params` 带 `code` 和填充文案的 `values`；前端按当前语言从数据文件取文案，挤出机、热端、喷嘴材质的名称由前端按语言给出。
 
 - 订单颜色要求的检查用 CIEDE2000（CFG-MAP-03、CFG-MAP-04）；料位建议的排序照 Bambu Studio 用 ΔE76 加透明度差（R-DSP-10）。
 - CFG-QUE-10 决定初次排序值按提交或首次通过分配，默认提交顺序；读取队列按持久 `sort_key`，不在纯函数里用时间重算覆盖人工调序。审核列表始终最早提交在前，政策切换由事务层确保无待审核或排队订单（Q521）。
