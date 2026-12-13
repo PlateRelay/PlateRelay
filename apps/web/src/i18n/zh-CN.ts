@@ -237,6 +237,9 @@ export const zhCN = {
     toolhead: "工具头",
     diameter: "{{mm}} mm",
     flow: { STANDARD: "标准", HIGH: "高流量", TPU_HIGH: "TPU 高流量", E3D_HIGH: "E3D 高流量" },
+    side: { left: "左", right: "右" },
+    hotendName: "热端 {{label}}",
+    nozzleMaterial: { STAINLESS: "不锈钢", HARDENED: "硬化钢", TUNGSTEN_CARBIDE: "碳化钨" },
   },
   colourWord: { black: "黑", white: "白", grey: "灰", red: "红", orange: "橙", yellow: "黄", green: "绿", cyan: "青", blue: "蓝", purple: "紫", pink: "粉", brown: "棕" },
   printers: {

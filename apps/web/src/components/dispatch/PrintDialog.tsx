@@ -10,6 +10,7 @@ import { SliceThumb } from "@/components/SliceThumb";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { api, idempotencyKey } from "@/lib/api";
+import { BAMBU_COMPAT, compatText } from "@/lib/bambuCompat";
 import { colourWord } from "@/lib/colourWord";
 import { formatDuration, minutesSince, useNow } from "@/lib/time";
 import { ok, useLoad } from "@/lib/useLoad";
@@ -49,7 +50,7 @@ const MENU = "z-[60] w-[var(--radix-popover-trigger-width)] overflow-hidden roun
 const orderNo = (n: number) => `#${String(n).padStart(4, "0")}`;
 
 /** "H2C · 1h 50m · 42 g". */
-const plateLine = (p: Plate) => [p.modelId, formatDuration(p.printSeconds), `${Math.round(p.weightGrams)} g`].join(" · ");
+const plateLine = (p: Plate) => [p.modelName ?? p.modelId, formatDuration(p.printSeconds), `${Math.round(p.weightGrams)} g`].join(" · ");
 
 /* Busy printers say when they free up; idle ones how long they have waited. */
 function printerLine(p: Printer, now: number, t: TFn): string {
@@ -123,7 +124,17 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
   const o = options.data;
   const input: MappingInput | null =
     o && job && printer
-      ? { filaments: job.plate.filaments, plateNozzles: job.plate.nozzles, trays: o.trays, nozzles: printer.nozzles, hotends: o.hotends, mapping, colourPref: job.colourPref, rules: o.mappingRules }
+      ? {
+          filaments: job.plate.filaments,
+          plateNozzles: job.plate.nozzles,
+          trays: o.trays,
+          nozzles: printer.nozzles,
+          hotends: o.hotends,
+          mapping,
+          colourPref: job.colourPref,
+          rules: o.mappingRules,
+          printer: printer.modelId ? { compat: BAMBU_COMPAT, modelId: printer.modelId, amsUnits: printer.amsUnits, filamentSwitch: o.filamentSwitch.installed } : undefined,
+        }
       : null;
   const checks = input ? checkMapping(input) : new Map<number, Check[]>();
   const worst = (slot: number) => worstResult(checks.get(slot) ?? []);
@@ -617,7 +628,7 @@ function MappingSection({
   onReason: (slot: number, reason: string) => void;
   onVisible: (slot: number, visible: boolean) => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   if (!options) return <p className="m-0 text-sm text-muted-foreground">{failed ? t("dispatch.optionsFailed") : t("dispatch.loading")}</p>;
   const rack = options.hotends.length > 0;
   const filaments = plate.filaments;
@@ -673,14 +684,14 @@ function MappingSection({
               <i className="size-2.5 flex-none rounded-full shadow-[inset_0_0_0_1px_rgba(0,0,0,.12)]" style={{ background: f.colour }} />
               <span className="font-semibold">{`${f.material} ${word(f.colour)}`}</span>
               <span className="text-[13px] text-muted-foreground">{`→ ${trayText}`}</span>
-              {list.map((c) => (
-                <span key={c.rule} className={cn("inline-flex h-[22px] items-center gap-1.5 rounded-full px-2 text-xs font-semibold", CHIP_TONE[c.result])}>
+              {list.map((c, i) => (
+                <span key={`${c.rule}${i}`} className={cn("inline-flex h-[22px] items-center gap-1.5 rounded-full px-2 text-xs font-semibold", CHIP_TONE[c.result])}>
                   <i className={cn("size-1.5 rounded-full", DOT_TONE[c.result])} />
                   {!tray
                     ? t("dispatch.issue.none")
                     : c.rule === "REMAINING"
                       ? t("dispatch.issue.remaining", { left: tray.remainingGrams, need: Math.round(f.usedGrams) })
-                      : t(`dispatch.issue.${ISSUE[c.rule]}`)}
+                      : (compatText(c, printer.nozzles, t, i18n.language) ?? t(`dispatch.issue.${ISSUE[c.rule]}`))}
                 </span>
               ))}
             </div>

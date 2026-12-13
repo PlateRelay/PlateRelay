@@ -238,6 +238,9 @@ export const en: Messages = {
     toolhead: "Toolhead",
     diameter: "{{mm}} mm",
     flow: { STANDARD: "Standard", HIGH: "High flow", TPU_HIGH: "TPU high flow", E3D_HIGH: "E3D high flow" },
+    side: { left: "left", right: "right" },
+    hotendName: "hotend {{label}}",
+    nozzleMaterial: { STAINLESS: "stainless steel", HARDENED: "hardened steel", TUNGSTEN_CARBIDE: "tungsten carbide" },
   },
   colourWord: { black: "black", white: "white", grey: "grey", red: "red", orange: "orange", yellow: "yellow", green: "green", cyan: "cyan", blue: "blue", purple: "purple", pink: "pink", brown: "brown" },
   printers: {

@@ -13,18 +13,22 @@ const CHOSEN: Record<string, { bedTypes: string[]; note: string | null; version:
   P1S: { bedTypes: BAMBU_PLATES, note: null, version: 1 },
 };
 
+/* Short model name, e.g. "X2D", from the printers of that model id. */
+const nameOf = (id: string) => PRINTERS.find((p) => p.modelId === id)?.modelName?.replace(/^Bambu Lab /, "") ?? id;
+
 export function models(): Model[] {
   const ids = [...new Set(PRINTERS.map((p) => p.modelId).filter((id): id is string => !!id))].sort();
   return ids.map((id) => {
     const printers = PRINTERS.filter((p) => p.modelId === id);
-    const chosen = (CHOSEN[id] ??= { bedTypes: ["Textured PEI Plate"], note: null, version: 1 });
+    const name = nameOf(id);
+    const chosen = (CHOSEN[name] ??= { bedTypes: ["Textured PEI Plate"], note: null, version: 1 });
     return {
       id,
-      name: id,
+      name,
       brand: "bambu",
       printers: printers.length,
       nozzleDiameters: [...new Set(printers.flatMap((p) => p.nozzles.map((n) => n.diameterMm)))].sort(),
-      bedTypeOptions: OPTIONS[id] ?? BAMBU_PLATES,
+      bedTypeOptions: OPTIONS[name] ?? BAMBU_PLATES,
       ...chosen,
     };
   });
@@ -34,7 +38,7 @@ export function models(): Model[] {
 export function updateModel(id: string, body: { version: number; bedTypes?: string[]; note?: string | null }): Model | "conflict" | "invalid" | null {
   const model = models().find((m) => m.id === id);
   if (!model) return null;
-  const chosen = CHOSEN[id];
+  const chosen = CHOSEN[model.name];
   if (body.version !== chosen.version) return "conflict";
   if (body.bedTypes?.some((b) => !model.bedTypeOptions.includes(b))) return "invalid";
   if (body.bedTypes) chosen.bedTypes = model.bedTypeOptions.filter((b) => body.bedTypes!.includes(b));

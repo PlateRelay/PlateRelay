@@ -2,6 +2,7 @@ import { checkFilament, flushGrams, type MappingInput, studioColourDistance, sug
 import type { components } from "@platerelay/shared/api";
 import { colourName, FILAMENT_TYPE_IDS } from "./filaments";
 import { uploadedPlate } from "./files";
+import { BAMBU_COMPAT } from "@/lib/bambuCompat";
 import { ORDERS } from "./orders";
 import { PRINTERS } from "./printers";
 
@@ -101,7 +102,7 @@ function h2c(n: number, over: Partial<Detail>): Detail {
     ...base,
     id: id(150 + n),
     name: `H2C-0${n}`,
-    modelId: "H2C",
+    modelId: "O1C2",
     modelName: "Bambu Lab H2C",
     serial: `0948AB4C15001${String(n).padStart(2, "0")}`,
     host: `192.168.1.${120 + n}`,
@@ -188,7 +189,7 @@ export function dispatchOptions(printerId: string, source: { orderId: string } |
   const plate = order?.plate ?? ("fileId" in source ? uploadedPlate(source.fileId, source.plate) : null);
   if (!printer || !plate) return "not_found";
   if (printer.state !== "AVAILABLE") return "not_available";
-  const hotends = printer.modelId === "H2C" ? HOTENDS : [];
+  const hotends = printer.modelId === "O1C2" ? HOTENDS : [];
   const base: Omit<MappingInput, "mapping"> = {
     filaments: plate.filaments,
     plateNozzles: plate.nozzles,
@@ -198,6 +199,7 @@ export function dispatchOptions(printerId: string, source: { orderId: string } |
     /* An upload without an order has no colour preference of its own; it is held to "similar". */
     colourPref: order?.colourPref ?? "SIMILAR",
     rules: RULES,
+    printer: printer.modelId ? { compat: BAMBU_COMPAT, modelId: printer.modelId, amsUnits: printer.amsUnits, filamentSwitch: false } : undefined,
   };
 
   const trays = suggestMapping({ filaments: plate.filaments, trays: printer.trays, extruders: printer.nozzles.map((n) => n.extruder), filamentSwitch: false });

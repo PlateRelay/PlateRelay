@@ -1,4 +1,5 @@
 import type { components } from "@platerelay/shared/api";
+import { modelIdOf } from "./modelIds";
 
 /*
  * Orders for the console's order list: the rows drawn on the canvas first, then older finished ones so
@@ -32,7 +33,7 @@ function plate(model: string, minutes: number, grams: number, colour: string): c
   return {
     index: 1,
     name: "",
-    modelId: model,
+    modelId: modelIdOf(`Bambu Lab ${model}`)!,
     modelName: `Bambu Lab ${model}`,
     nozzles: dual
       ? [

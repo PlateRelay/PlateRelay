@@ -1,4 +1,5 @@
 import type { components } from "@platerelay/shared/api";
+import { modelIdOf } from "./modelIds";
 import { OVERVIEW_PRINTERS } from "./overview";
 
 /*
@@ -55,7 +56,7 @@ export const PRINTERS: Detail[] = OVERVIEW_PRINTERS.map((card, i) => {
     host: extra.host,
     daemon: DAEMON,
     disabledAt: null,
-    modelId: card.modelName?.split(" ").pop() ?? null,
+    modelId: modelIdOf(card.modelName),
     firmware: extra.firmware,
     note: extra.note,
     createdAt: new Date(Date.UTC(2026, 10, 8 + (i % 3), 8)).toISOString(),
