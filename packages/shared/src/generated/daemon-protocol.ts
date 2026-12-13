@@ -1110,6 +1110,21 @@ extruder: number
  */
 diameterMm?: number
 flow?: ("STANDARD" | "HIGH")
+/**
+ * 热端里留着的耗材材料；读不到省略
+ */
+loadedMaterial?: string
+/**
+ * 热端里留着的耗材颜色 #RRGGBB；读不到省略
+ */
+loadedColour?: string
+/**
+ * 热端里的耗材来自哪个料位；读不到省略
+ */
+loadedTray?: {
+unit: number
+slot: number
+}
 }
 export interface SnapshotTray {
 /**

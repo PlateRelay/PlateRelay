@@ -2773,7 +2773,7 @@ export interface components {
             sliceSlot: number;
             extruder?: number | null;
             tray: components["schemas"]["TrayRef"];
-            /** @description 热端（HotendSlot.label）；只在带热端挂架的机型上填 */
+            /** @description 热端（HotendSlot.label）；只在带热端挂架的机型上填。同一挤出机的几种耗材可以共用一个热端，换料时冲刷 */
             hotend?: string | null;
             /** @description 设置里「映射不符的原因列表」中的一项；有 WARN 时必选 */
             mismatchReason?: string | null;
@@ -2850,6 +2850,13 @@ export interface components {
                 diameterMm: number;
                 /** @enum {string} */
                 flow: "STANDARD" | "HIGH";
+                /** @description 热端里现在留着的耗材；读不到或没有为 null */
+                loaded: {
+                    material: string | null;
+                    /** @description #RRGGBB */
+                    colour: string | null;
+                    tray: components["schemas"]["TrayRef"] | null;
+                } | null;
             } | null;
         };
         ActiveError: {

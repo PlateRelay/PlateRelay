@@ -2278,6 +2278,30 @@ export const daemonProtocolSchema: Record<string, unknown> = {
                   "STANDARD",
                   "HIGH"
                 ]
+              },
+              "loadedMaterial": {
+                "type": "string",
+                "description": "热端里留着的耗材材料；读不到省略"
+              },
+              "loadedColour": {
+                "type": "string",
+                "description": "热端里留着的耗材颜色 #RRGGBB；读不到省略"
+              },
+              "loadedTray": {
+                "type": "object",
+                "description": "热端里的耗材来自哪个料位；读不到省略",
+                "properties": {
+                  "unit": {
+                    "type": "integer"
+                  },
+                  "slot": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "unit",
+                  "slot"
+                ]
               }
             },
             "required": [

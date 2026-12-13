@@ -1252,12 +1252,30 @@ class Flow(StrEnum):
     HIGH = "HIGH"
 
 
+class LoadedTray(BaseModel):
+    """
+    热端里的耗材来自哪个料位；读不到省略
+    """
+
+    unit: int
+    slot: int
+
+
 class SnapshotHotend(BaseModel):
     label: Annotated[str, Field(description="挂架位号（如 1–6）或工具头（如 L、R）")]
     place: Place
     extruder: Annotated[int, Field(description="能装到哪个挤出机", ge=1)]
     diameterMm: Annotated[float | None, Field(description="空位省略")] = None
     flow: Flow | None = None
+    loadedMaterial: Annotated[
+        str | None, Field(description="热端里留着的耗材材料；读不到省略")
+    ] = None
+    loadedColour: Annotated[
+        str | None, Field(description="热端里留着的耗材颜色 #RRGGBB；读不到省略")
+    ] = None
+    loadedTray: Annotated[
+        LoadedTray | None, Field(description="热端里的耗材来自哪个料位；读不到省略")
+    ] = None
 
 
 class Pattern(StrEnum):

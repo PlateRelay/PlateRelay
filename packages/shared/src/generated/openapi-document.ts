@@ -10176,7 +10176,7 @@ export const openapiDocument: Record<string, unknown> = {
               "string",
               "null"
             ],
-            "description": "热端（HotendSlot.label）；只在带热端挂架的机型上填"
+            "description": "热端（HotendSlot.label）；只在带热端挂架的机型上填。同一挤出机的几种耗材可以共用一个热端，换料时冲刷"
           },
           "mismatchReason": {
             "type": [
@@ -10443,11 +10443,50 @@ export const openapiDocument: Record<string, unknown> = {
                   "STANDARD",
                   "HIGH"
                 ]
+              },
+              "loaded": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "热端里现在留着的耗材；读不到或没有为 null",
+                "properties": {
+                  "material": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "colour": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "#RRGGBB"
+                  },
+                  "tray": {
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/TrayRef"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "material",
+                  "colour",
+                  "tray"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
               "diameterMm",
-              "flow"
+              "flow",
+              "loaded"
             ],
             "additionalProperties": false
           }

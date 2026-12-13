@@ -4157,7 +4157,7 @@ components:
         sliceSlot: {type: integer}
         extruder: {type: [integer, 'null']}
         tray: {$ref: '#/components/schemas/TrayRef'}
-        hotend: {type: [string, 'null'], description: 热端（HotendSlot.label）；只在带热端挂架的机型上填}
+        hotend: {type: [string, 'null'], description: 热端（HotendSlot.label）；只在带热端挂架的机型上填。同一挤出机的几种耗材可以共用一个热端，换料时冲刷}
         mismatchReason: {type: [string, 'null'], description: 设置里「映射不符的原因列表」中的一项；有 WARN 时必选}
         reasonVisibleToApplicant: {type: boolean, default: true}
       required: [sliceSlot, tray]
@@ -4249,7 +4249,19 @@ components:
           properties:
             diameterMm: {type: number}
             flow: {type: string, enum: [STANDARD, HIGH]}
-          required: [diameterMm, flow]
+            loaded:
+              type: [object, 'null']
+              description: 热端里现在留着的耗材；读不到或没有为 null
+              properties:
+                material: {type: [string, 'null']}
+                colour: {type: [string, 'null'], description: '#RRGGBB'}
+                tray:
+                  oneOf:
+                  - {$ref: '#/components/schemas/TrayRef'}
+                  - {type: 'null'}
+              required: [material, colour, tray]
+              additionalProperties: false
+          required: [diameterMm, flow, loaded]
           additionalProperties: false
       required: [label, place, extruder, hotend]
       additionalProperties: false
