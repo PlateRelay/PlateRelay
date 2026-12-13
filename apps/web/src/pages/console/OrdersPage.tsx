@@ -1,10 +1,12 @@
 import type { components } from "@platerelay/shared/api";
-import { ChevronLeft, ChevronRight, Printer, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useSearchParams } from "react-router";
+import { Link, useMatch, useNavigate, useSearchParams } from "react-router";
 import { Avatar } from "@/components/Avatar";
 import { ConsolePage } from "@/components/ConsolePage";
+import { PrintDialog } from "@/components/dispatch/PrintDialog";
+import { PrinterGlyph } from "@/components/icons/PrinterGlyph";
 import { PageHeader } from "@/components/PageHeader";
 import { TONE } from "@/components/printer/status";
 import { SliceThumb } from "@/components/SliceThumb";
@@ -78,6 +80,9 @@ export function OrdersPage() {
   /* Phones grow the list instead of paging: n pages' worth from the top. */
   const [shown, setShown] = useState(1);
   const statuses = TABS[tab];
+  const printing = !!useMatch("/console/orders/print");
+  const navigate = useNavigate();
+  const back = () => void navigate({ pathname: "/console/orders", search: params.toString() });
 
   const list = useLoad(
     () =>
@@ -108,8 +113,8 @@ export function OrdersPage() {
         compact={!desktop}
         actions={
           can(me, "order:dispatch") && (
-            <Link to="/console/orders/print" className="inline-flex h-9 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground max-[839px]:px-4">
-              {!desktop && <Printer className="size-4" aria-hidden />}
+            <Link to={{ pathname: "/console/orders/print", search: params.toString() }} className="inline-flex h-9 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground max-[839px]:px-4">
+              {!desktop && <PrinterGlyph className="size-4" aria-hidden />}
               {t("orders.print")}
             </Link>
           )
@@ -130,6 +135,15 @@ export function OrdersPage() {
         ) : (
           <PhoneList orders={data.items} more={data.total > data.items.length} onMore={() => setShown((n) => n + 1)} empty={tab !== "all" ? t("orders.noMatch") : t("orders.none")} />
         ))}
+      <PrintDialog
+        open={printing && can(me, "order:dispatch")}
+        phone={!desktop}
+        onClose={back}
+        onSent={() => {
+          back();
+          list.reload();
+        }}
+      />
     </ConsolePage>
   );
 }

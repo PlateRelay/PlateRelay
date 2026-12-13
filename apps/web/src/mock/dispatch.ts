@@ -119,6 +119,7 @@ export const H2C_PRINTERS: Detail[] = [
   h2c(2, { state: "CLEARING_REQUIRED", stateSince: ago(35) }),
   h2c(3, { stateSince: ago(42) }),
   h2c(4, { stateSince: ago(18) }),
+  h2c(5, { stateSince: ago(125), maintenance: { since: ago(60), by: { id: id(3), name: "王工", avatarUrl: null }, reason: "更换热床" } }),
 ];
 PRINTERS.push(...H2C_PRINTERS);
 

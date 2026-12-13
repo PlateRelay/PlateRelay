@@ -1,0 +1,686 @@
+import { checkMapping, consoleStatus, type MappingInput, worstResult } from "@platerelay/shared";
+import type { components } from "@platerelay/shared/api";
+import { Check, ChevronDown, RefreshCw } from "lucide-react";
+import { Dialog as D, Popover } from "radix-ui";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { PrinterGlyph } from "@/components/icons/PrinterGlyph";
+import { StatusPill } from "@/components/printer/status";
+import { SliceThumb } from "@/components/SliceThumb";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { api, idempotencyKey } from "@/lib/api";
+import { colourWord } from "@/lib/colourWord";
+import { formatDuration, minutesSince, useNow } from "@/lib/time";
+import { ok, useLoad } from "@/lib/useLoad";
+import { cn } from "@/lib/utils";
+import { type CardState, MappingCard } from "./MappingCard";
+import { trayLook } from "./Spool";
+import { nozzleName, TrayPicker } from "./TrayPicker";
+
+/*
+ * Sending a queued order to a printer. Pick the order (first in line by default) and a printer of its
+ * model (the panel's suggestion by default; busy ones are listed but cannot be chosen, ones in
+ * maintenance can after confirming), then check the proposed filament mapping: each sliced filament's
+ * card opens a picker for its tray and, on machines with a hotend rack, its hotend. Problems are listed
+ * under the cards: blocks must be fixed, warnings need a reason. The bed has to be confirmed by hand
+ * because the printer does not report it. On phones the same runs as three steps in a bottom sheet.
+ */
+
+type Order = components["schemas"]["OrderSummary"];
+type Printer = components["schemas"]["PrinterDetail"];
+type Options = components["schemas"]["DispatchOptions"];
+type Entry = components["schemas"]["MappingEntry"];
+type Check = components["schemas"]["MappingCheck"];
+type TFn = ReturnType<typeof useTranslation>["t"];
+
+const LABEL = "m-0 text-[13px]/[18px] font-semibold text-muted-foreground";
+const CHIP = "inline-flex h-[22px] items-center rounded-full bg-muted px-2 text-xs/[22px] font-semibold whitespace-nowrap";
+const FIELD = "flex w-full items-center gap-3.5 rounded-[12px] text-left shadow-[inset_0_0_0_1px_var(--border)] data-[state=open]:shadow-[inset_0_0_0_1.5px_var(--foreground)]";
+const SOFT = "bg-muted shadow-none hover:bg-muted/70";
+const MENU = "z-[60] w-[var(--radix-popover-trigger-width)] overflow-hidden rounded-[16px] bg-card p-1.5 shadow-[0_12px_32px_rgba(0,0,0,.16),0_0_0_1px_var(--border)]";
+
+const orderNo = (n: number) => `#${String(n).padStart(4, "0")}`;
+
+/** "H2C · 1h 50m · 42 g". */
+const plateLine = (o: Order) => [o.plate.modelId, formatDuration(o.plate.printSeconds), `${Math.round(o.plate.weightGrams)} g`].join(" · ");
+
+/* Busy printers say when they free up; idle ones how long they have waited. */
+function printerLine(p: Printer, now: number, t: TFn): string {
+  const nozzle = `${[...new Set(p.nozzles.map((n) => n.diameterMm))].join(" / ") || "—"} mm`;
+  if (p.job?.remainingSeconds && p.state === "WORKING") return `${nozzle} · ${t("dispatch.freeIn", { time: formatDuration(p.job.remainingSeconds) })}`;
+  const minutes = minutesSince(p.stateSince, now);
+  const since = minutes >= 120 ? t("dispatch.hours", { n: Math.floor(minutes / 60) }) : t("dispatch.minutes", { n: minutes });
+  if (p.state === "CLEARING_REQUIRED") return `${nozzle} · ${t("dispatch.finishedAgo", { time: since })}`;
+  return `${nozzle} · ${t("dispatch.idleFor", { time: since })}`;
+}
+
+const selectable = (p: Printer) => p.state === "AVAILABLE";
+
+export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; onClose: () => void; onSent: () => void; phone: boolean }) {
+  const { t } = useTranslation();
+  const now = useNow();
+  const queued = useLoad(() => (open ? ok(api.GET("/orders", { params: { query: { status: "QUEUED", limit: 200 } } })) : Promise.resolve(undefined)), [open]);
+  const printers = useLoad(() => (open ? ok(api.GET("/printers")) : Promise.resolve(undefined)), [open]);
+  const suggested = useLoad(() => (open ? ok(api.GET("/queue/suggestions")) : Promise.resolve(undefined)), [open]);
+  const orders = useMemo(() => [...(queued.data?.items ?? [])].sort((a, b) => (a.queue?.position ?? 0) - (b.queue?.position ?? 0)), [queued.data]);
+
+  const [orderId, setOrderId] = useState<string | null>(null);
+  const [printerId, setPrinterId] = useState<string | null>(null);
+  const order = orders.find((o) => o.id === orderId) ?? orders[0];
+  const fits = useMemo(() => {
+    const rank = (p: Printer) => (suggested.data?.some((s) => s.printerId === p.id && s.orderId === order?.id) ? 0 : selectable(p) && !p.maintenance ? 1 : selectable(p) ? 2 : 3);
+    return (printers.data ?? []).filter((p) => p.modelId === order?.plate.modelId).sort((a, b) => rank(a) - rank(b) || a.stateSince.localeCompare(b.stateSince));
+  }, [printers.data, suggested.data, order?.id]);
+  const printer = fits.find((p) => p.id === printerId) ?? fits.find(selectable);
+  const suggestion = (p: Printer) => !!suggested.data?.some((s) => s.printerId === p.id && s.orderId === order?.id);
+
+  const options = useLoad(
+    () => (open && order && printer ? ok(api.GET("/printers/{printerId}/dispatch-options", { params: { path: { printerId: printer.id }, query: { orderId: order.id } } })) : Promise.resolve(undefined)),
+    [open, order?.id, printer?.id],
+  );
+  const [mapping, setMapping] = useState<Entry[]>([]);
+  const [bedOk, setBedOk] = useState(false);
+  const [maintenanceOk, setMaintenanceOk] = useState(false);
+  const [picking, setPicking] = useState<number | null>(null);
+  const [step, setStep] = useState(1);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  /* A new proposal replaces the mapping; reopening starts over. */
+  useEffect(() => setMapping(options.data?.proposal.map((p) => p.entry) ?? []), [options.data]);
+  useEffect(() => {
+    setBedOk(false);
+    setMaintenanceOk(false);
+    setError(null);
+  }, [order?.id, printer?.id]);
+  useEffect(() => {
+    if (open) return;
+    setOrderId(null);
+    setPrinterId(null);
+    setStep(1);
+  }, [open]);
+
+  const o = options.data;
+  const input: MappingInput | null =
+    o && order && printer
+      ? { filaments: order.plate.filaments, plateNozzles: order.plate.nozzles, trays: o.trays, nozzles: printer.nozzles, hotends: o.hotends, mapping, colourPref: order.colourPref, rules: o.mappingRules }
+      : null;
+  const checks = input ? checkMapping(input) : new Map<number, Check[]>();
+  const worst = (slot: number) => worstResult(checks.get(slot) ?? []);
+  const entryOf = (slot: number) => mapping.find((e) => e.sliceSlot === slot);
+  const blocked = !input || order!.plate.filaments.some((f) => worst(f.slot) === "BLOCK");
+  const reasonMissing = !!input && order!.plate.filaments.some((f) => worst(f.slot) === "WARN" && !entryOf(f.slot)?.mismatchReason);
+  const ready = !!o && !blocked && !reasonMissing && (!o.bedType.needsConfirmation || bedOk) && (!o.maintenance || maintenanceOk) && !busy;
+
+  const update = (slot: number, change: Partial<Entry>) =>
+    setMapping((m) => {
+      const extruder = order?.plate.filaments.find((f) => f.slot === slot)?.extruder ?? null;
+      const current = m.find((e) => e.sliceSlot === slot) ?? { sliceSlot: slot, extruder, tray: { unit: 0, slot: 0 }, hotend: null, mismatchReason: null, reasonVisibleToApplicant: true };
+      return [...m.filter((e) => e.sliceSlot !== slot), { ...current, ...change }].sort((a, b) => a.sliceSlot - b.sliceSlot);
+    });
+
+  const send = async () => {
+    if (!o || !order || !printer) return;
+    setBusy(true);
+    setError(null);
+    const { error: problem } = await api
+      .POST("/printers/{printerId}/dispatch", {
+        params: { path: { printerId: printer.id }, header: { "Idempotency-Key": idempotencyKey() } },
+        body: {
+          orderId: order.id,
+          expectedStatus: "QUEUED",
+          expectedState: "AVAILABLE",
+          bedType: o.bedType.required,
+          maintenanceConfirmed: o.maintenance && maintenanceOk,
+          mapping: mapping.map((e) => (worst(e.sliceSlot) === "WARN" ? e : { ...e, mismatchReason: null })),
+        },
+      })
+      .catch((e: unknown) => ({ error: e }));
+    setBusy(false);
+    if (problem) {
+      const code = (problem as { code?: string }).code;
+      setError(t(code === "state_conflict" || code === "printer_not_available" ? "dispatch.errorChanged" : "dispatch.errorGeneric"));
+      options.reload();
+      printers.reload();
+      return;
+    }
+    onSent();
+  };
+
+  const filament = picking === null ? undefined : order?.plate.filaments.find((f) => f.slot === picking);
+  const loading = !queued.data || !printers.data;
+  const empty = !!queued.data && orders.length === 0;
+
+  const orderSection = order && <OrderSelect orders={orders} order={order} onPick={setOrderId} />;
+  const printerSection = order && (
+    <PrinterSelect printers={fits} printer={printer} suggestion={suggestion} now={now} onPick={setPrinterId} onRefresh={() => printers.reload()} />
+  );
+  const mappingSection = order && printer && (
+    <MappingSection
+      order={order}
+      printer={printer}
+      options={o}
+      failed={options.failed}
+      mapping={mapping}
+      checks={checks}
+      onOpen={setPicking}
+      onReason={(slot, reason) => update(slot, { mismatchReason: reason || null })}
+      onVisible={(slot, visible) => update(slot, { reasonVisibleToApplicant: visible })}
+    />
+  );
+  const confirmations = o && (
+    <>
+      {o.maintenance && (
+        <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+          <Checkbox checked={maintenanceOk} onChange={setMaintenanceOk} label={t("dispatch.maintenanceConfirm")} />
+          <span>{t("dispatch.maintenanceConfirm")}</span>
+        </label>
+      )}
+      {o.bedType.needsConfirmation && (
+        <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+          <Checkbox checked={bedOk} onChange={setBedOk} label={t("dispatch.bedConfirm", { bed: bedName(o.bedType.required, t) })} />
+          <span>
+            {t("dispatch.bedConfirmPrefix")}
+            <b className="font-semibold underline decoration-faint decoration-dashed underline-offset-4">{bedName(o.bedType.required, t)}</b>
+          </span>
+        </label>
+      )}
+      {error && (
+        <p role="alert" className="m-0 text-[13px] text-status-alert">
+          {error}
+        </p>
+      )}
+    </>
+  );
+  const picker = filament && input && (
+    <TrayPicker
+      open
+      onClose={() => setPicking(null)}
+      filament={filament}
+      input={input}
+      entry={entryOf(filament.slot)}
+      nozzles={printer?.nozzles ?? []}
+      onTray={(tray) => {
+        update(filament.slot, { tray: { unit: tray.unit, slot: tray.slot } });
+        if (!input.hotends.length) setPicking(null);
+      }}
+      onHotend={(hotend) => update(filament.slot, { hotend })}
+    />
+  );
+  const nothing = (loading || empty) && <p className="m-0 py-6 text-center text-sm text-muted-foreground">{loading ? "" : t("dispatch.noQueued")}</p>;
+
+  if (phone) {
+    const titles = [t("dispatch.stepOrder"), t("dispatch.stepPrinter"), t("dispatch.stepMapping")];
+    return (
+      <D.Root open={open} onOpenChange={(v) => !v && onClose()}>
+        <D.Portal>
+          <D.Overlay className="fixed inset-0 z-50 bg-black/45" />
+          <D.Content aria-describedby={undefined} onOpenAutoFocus={(e) => e.preventDefault()} className="fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col rounded-t-[24px] bg-card outline-none">
+            <i className="mx-auto mt-2 h-1 w-9 flex-none rounded-full bg-border-strong" />
+            <div className="mx-4 mt-4 h-1 flex-none overflow-hidden rounded-full bg-border">
+              <i className="block h-full rounded-full bg-foreground transition-[width]" style={{ width: `${(step / 3) * 100}%` }} />
+            </div>
+            <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pt-4 pb-4">
+              <div className="flex items-center justify-between">
+                <D.Title className="m-0 text-xl font-bold">{titles[step - 1]}</D.Title>
+                <span className="text-[13px] text-muted-foreground">{`${step} / 3`}</span>
+              </div>
+              {nothing}
+              {order && step === 1 && <OrderList orders={orders} order={order} onPick={setOrderId} />}
+              {order && step > 1 && <Summary order={order} printer={step === 3 ? printer : undefined} />}
+              {order && step === 2 && <PrinterList printers={fits} printer={printer} suggestion={suggestion} onPick={setPrinterId} />}
+              {step === 3 && (
+                <>
+                  {mappingSection}
+                  {confirmations}
+                </>
+              )}
+            </div>
+            <div className="grid flex-none grid-cols-2 gap-2 px-4 pt-2 pb-5">
+              <Button size="lg" className={cn("w-full", SOFT)} onClick={() => (step === 1 ? onClose() : setStep(step - 1))}>
+                {step === 1 ? t("dispatch.cancel") : t("dispatch.back")}
+              </Button>
+              {step < 3 ? (
+                <Button size="lg" variant="ink" className="w-full" disabled={!order || (step === 2 && !printer)} onClick={() => setStep(step + 1)}>
+                  {t("dispatch.next")}
+                </Button>
+              ) : (
+                <Button size="lg" variant="ink" className="w-full" disabled={!ready} onClick={() => void send()}>
+                  {t("dispatch.send")}
+                </Button>
+              )}
+            </div>
+            {picker}
+          </D.Content>
+        </D.Portal>
+      </D.Root>
+    );
+  }
+
+  return (
+    <D.Root open={open} onOpenChange={(v) => !v && onClose()}>
+      <D.Portal>
+        <D.Overlay className="fixed inset-0 z-50 bg-black/45 data-[state=open]:animate-in data-[state=open]:fade-in-0" />
+        <D.Content
+          aria-describedby={undefined}
+          onOpenAutoFocus={(e) => e.preventDefault()}
+          className="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-32px)] w-[720px] max-w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-2xl bg-card shadow-[0_20px_50px_rgba(0,0,0,.25)] outline-none"
+        >
+          <div className="flex min-h-0 flex-col gap-[22px] overflow-y-auto px-8 pt-7 pb-6">
+            <div className="flex items-center justify-between">
+              <D.Title className="m-0 text-xl/[26px] font-bold">{t("dispatch.title")}</D.Title>
+            </div>
+            {nothing}
+            {order && (
+              <>
+                <Section label={t("dispatch.order")}>{orderSection}</Section>
+                <Section
+                  label={t("dispatch.printer")}
+                  aside={
+                    <button type="button" aria-label={t("dispatch.refresh")} onClick={() => printers.reload()} className="grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-muted">
+                      <RefreshCw className="size-4" />
+                    </button>
+                  }
+                >
+                  {printerSection}
+                </Section>
+                {printer && <Section label={t("dispatch.mapping")}>{mappingSection}</Section>}
+                {confirmations}
+              </>
+            )}
+          </div>
+          <footer className="flex flex-none justify-end gap-2 px-6 py-4 shadow-[inset_0_1px_0_var(--border)]">
+            <Button className={SOFT} onClick={onClose}>
+              {t("dispatch.cancel")}
+            </Button>
+            <Button variant="ink" disabled={!ready} onClick={() => void send()}>
+              {t("dispatch.send")}
+            </Button>
+          </footer>
+          {picker}
+        </D.Content>
+      </D.Portal>
+    </D.Root>
+  );
+}
+
+/* The plate's own name where there is one, else as the slicer writes it. */
+const BEDS = {
+  "Cool Plate": "bedType.Cool Plate",
+  "Supertack Plate": "bedType.Supertack Plate",
+  "Engineering Plate": "bedType.Engineering Plate",
+  "High Temp Plate": "bedType.High Temp Plate",
+  "Textured PEI Plate": "bedType.Textured PEI Plate",
+  "Textured Cool Plate": "bedType.Textured Cool Plate",
+} as const;
+function bedName(bed: string | null, t: TFn): string {
+  if (!bed) return t("dispatch.bedAny");
+  return bed in BEDS ? t(BEDS[bed as keyof typeof BEDS]) : bed;
+}
+
+function Section({ label, aside, children }: { label: string; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2.5">
+      <div className="flex min-h-7 items-center justify-between">
+        <h3 className={LABEL}>{label}</h3>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/* Place in line, and how often later orders went first. */
+function QueueChips({ order }: { order: Order }) {
+  const { t } = useTranslation();
+  const q = order.queue;
+  if (!q) return null;
+  return (
+    <span className="ml-auto flex flex-none gap-1.5">
+      {!!q.bypassCount && (
+        <span title={t("dispatch.bypassedTitle", { count: q.bypassCount })} className={cn(CHIP, "text-muted-foreground")}>
+          {t("orders.bypassed", { count: q.bypassCount })}
+        </span>
+      )}
+      <span className={cn(CHIP, "px-[9px] text-foreground-2")}>{t("orders.position", { position: q.position })}</span>
+    </span>
+  );
+}
+
+function OrderBody({ order, size }: { order: Order; size: number }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <SliceThumb url={order.plate.thumbnailUrl} colour={order.plate.filaments[0]?.colour ?? null} label={t("orders.preview")} className={size === 56 ? "size-14" : "size-12"} />
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="truncate text-sm/[22px] font-semibold">{order.fileName}</span>
+        <span className="text-[13px]/[18px] text-foreground-2">{plateLine(order)}</span>
+        <span className="text-xs/4 text-muted-foreground">
+          <span className="font-mono">{orderNo(order.number)}</span>
+          {` · ${order.owner.name}`}
+        </span>
+      </span>
+    </>
+  );
+}
+
+function OrderSelect({ orders, order, onPick }: { orders: Order[]; order: Order; onPick: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger className={cn(FIELD, "py-2 pr-3.5 pl-2")}>
+        <OrderBody order={order} size={56} />
+        <QueueChips order={order} />
+        <ChevronDown className="size-4 flex-none opacity-55" />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content sideOffset={6} align="start" className={MENU}>
+          <div role="listbox" className="flex max-h-[360px] flex-col overflow-y-auto">
+            {orders.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                role="option"
+                aria-selected={o.id === order.id}
+                onClick={() => {
+                  onPick(o.id);
+                  setOpen(false);
+                }}
+                className="flex items-center gap-3.5 rounded-[10px] p-2 pr-3 text-left hover:bg-muted"
+              >
+                <OrderBody order={o} size={48} />
+                <QueueChips order={o} />
+                <span className="w-[18px] flex-none">{o.id === order.id && <Check className="size-4" />}</span>
+              </button>
+            ))}
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
+function PrinterBody({ printer, suggested, now }: { printer: Printer; suggested: boolean; now: number }) {
+  const { t } = useTranslation();
+  return (
+    <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="font-mono text-sm font-semibold">{printer.name}</span>
+        <span className="truncate text-[13px] text-muted-foreground">{printer.modelName}</span>
+        {suggested && <span className={cn(CHIP, "px-[9px] text-foreground-2")}>{t("dispatch.suggested")}</span>}
+      </span>
+      <span className="text-xs/4 text-muted-foreground">{printerLine(printer, now, t)}</span>
+    </span>
+  );
+}
+
+function PrinterSelect({
+  printers,
+  printer,
+  suggestion,
+  now,
+  onPick,
+  onRefresh,
+}: {
+  printers: Printer[];
+  printer: Printer | undefined;
+  suggestion: (p: Printer) => boolean;
+  now: number;
+  onPick: (id: string) => void;
+  onRefresh: () => void;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  if (!printer) return <p className="m-0 rounded-[12px] px-4 py-3 text-sm text-muted-foreground shadow-[inset_0_0_0_1px_var(--border)]">{t("dispatch.noPrinter")}</p>;
+  return (
+    <Popover.Root open={open} onOpenChange={(v) => (setOpen(v), v && onRefresh())}>
+      <Popover.Trigger className={cn(FIELD, "py-2.5 pr-3.5 pl-2.5")}>
+        <span className="grid size-10 flex-none place-items-center rounded-[10px] bg-muted text-foreground-2">
+          <PrinterGlyph className="size-5" />
+        </span>
+        <PrinterBody printer={printer} suggested={suggestion(printer)} now={now} />
+        <StatusPill status={consoleStatus(printer)} variant="list" />
+        <ChevronDown className="size-4 flex-none opacity-55" />
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Content sideOffset={6} align="start" className={MENU}>
+          <div role="listbox" className="flex max-h-[360px] flex-col overflow-y-auto">
+            {printers.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                role="option"
+                aria-selected={p.id === printer.id}
+                aria-disabled={!selectable(p)}
+                disabled={!selectable(p)}
+                onClick={() => {
+                  onPick(p.id);
+                  setOpen(false);
+                }}
+                className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-left enabled:hover:bg-muted disabled:opacity-45"
+              >
+                <PrinterBody printer={p} suggested={suggestion(p)} now={now} />
+                <StatusPill status={consoleStatus(p)} variant="list" />
+                <span className="w-[18px] flex-none">{p.id === printer.id && <Check className="size-4" />}</span>
+              </button>
+            ))}
+          </div>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
+  );
+}
+
+/* Phone step 1: the queue as radio cards. */
+function OrderList({ orders, order, onPick }: { orders: Order[]; order: Order; onPick: (id: string) => void }) {
+  const { t } = useTranslation();
+  return (
+    <div role="radiogroup" className="flex flex-col gap-2">
+      {orders.map((o) => {
+        const on = o.id === order.id;
+        const q = o.queue;
+        return (
+          <button
+            key={o.id}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onPick(o.id)}
+            className={cn("flex items-center gap-3 rounded-[12px] p-2 pl-2.5 text-left", on ? "shadow-[inset_0_0_0_1.5px_var(--foreground)]" : "shadow-[inset_0_0_0_1px_var(--border)]")}
+          >
+            <Radio on={on} />
+            <OrderBody order={o} size={48} />
+            {q && (
+              <span className={cn(CHIP, "flex-none text-foreground-2")}>
+                {[t("orders.position", { position: q.position }), q.bypassCount ? t("orders.bypassed", { count: q.bypassCount }) : null].filter(Boolean).join(" · ")}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Radio({ on }: { on: boolean }) {
+  return <i className={cn("grid size-5 flex-none place-items-center rounded-full", on ? "bg-foreground" : "shadow-[inset_0_0_0_1.5px_var(--faint)]")}>{on && <i className="size-2 rounded-full bg-card" />}</i>;
+}
+
+/* Phone steps 2 and 3: what has been chosen so far. */
+function Summary({ order, printer }: { order: Order; printer?: Printer }) {
+  const sep = <i className="h-3 w-px bg-border-strong" />;
+  return (
+    <div className="flex min-w-0 items-center gap-2 rounded-[12px] bg-muted px-3 py-2.5 text-xs">
+      <span className="truncate font-semibold">{order.fileName}</span>
+      {sep}
+      <span className="flex-none text-foreground-2">{plateLine(order).split(" · ").slice(1).join(" · ")}</span>
+      {printer && (
+        <>
+          {sep}
+          <span className="flex-none font-mono font-semibold">{printer.name}</span>
+        </>
+      )}
+    </div>
+  );
+}
+
+function PrinterList({ printers, printer, suggestion, onPick }: { printers: Printer[]; printer: Printer | undefined; suggestion: (p: Printer) => boolean; onPick: (id: string) => void }) {
+  const { t } = useTranslation();
+  return (
+    <div role="radiogroup" className="flex flex-col gap-2">
+      {printers.map((p) => {
+        const on = p.id === printer?.id;
+        return (
+          <button
+            key={p.id}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            disabled={!selectable(p)}
+            onClick={() => onPick(p.id)}
+            className={cn("flex h-[52px] items-center gap-2.5 rounded-[12px] px-3 text-left disabled:opacity-50", on ? "shadow-[inset_0_0_0_1.5px_var(--foreground)]" : "shadow-[inset_0_0_0_1px_var(--border)]")}
+          >
+            <Radio on={on} />
+            <span className="font-mono text-sm font-semibold">{p.name}</span>
+            {suggestion(p) && <span className={cn(CHIP, "text-foreground-2")}>{t("dispatch.suggested")}</span>}
+            <span className="ml-auto">
+              <StatusPill status={consoleStatus(p)} variant="list" />
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+const CARD_STATE: Record<Check["result"], CardState> = { BLOCK: "block", WARN: "warn", OK: "default" };
+const ISSUE = { MATERIAL: "material", SUB_TYPE: "subType", COLOUR: "colour", REMAINING: "remaining", REACH: "reach", NOZZLE: "nozzle", DUPLICATE: "duplicate", EMPTY: "empty" } as const satisfies Record<Check["rule"], string>;
+
+function MappingSection({
+  order,
+  printer,
+  options,
+  failed,
+  mapping,
+  checks,
+  onOpen,
+  onReason,
+  onVisible,
+}: {
+  order: Order;
+  printer: Printer;
+  options: Options | undefined;
+  failed: boolean;
+  mapping: Entry[];
+  checks: Map<number, Check[]>;
+  onOpen: (slot: number) => void;
+  onReason: (slot: number, reason: string) => void;
+  onVisible: (slot: number, visible: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  if (!options) return <p className="m-0 text-sm text-muted-foreground">{failed ? t("dispatch.optionsFailed") : t("dispatch.loading")}</p>;
+  const rack = options.hotends.length > 0;
+  const filaments = order.plate.filaments;
+  const extruders = printer.nozzles.length > 1 ? printer.nozzles : [{ extruder: filaments[0]?.extruder ?? 1, side: null } as const];
+  const trayOf = (e: Entry | undefined) => e && options.trays.find((tr) => tr.unit === e.tray.unit && tr.slot === e.tray.slot);
+  const word = (hex: string) => t(`colourWord.${colourWord(hex)}`);
+
+  return (
+    <>
+      <div className="flex flex-wrap items-stretch gap-3">
+        {extruders.map((n) => {
+          const own = filaments.filter((f) => (printer.nozzles.length > 1 ? (f.extruder ?? 1) === n.extruder : true));
+          if (own.length === 0 && printer.nozzles.length > 1) return null;
+          return (
+            <div key={n.extruder} className="flex min-w-[200px] flex-1 flex-col gap-2.5 rounded-[12px] bg-muted p-3">
+              {printer.nozzles.length > 1 && <span className="text-[13px]/[18px] font-semibold text-foreground-2">{nozzleName(n, t)}</span>}
+              <div className="flex flex-wrap gap-2.5">
+                {own.map((f) => {
+                  const e = mapping.find((m) => m.sliceSlot === f.slot);
+                  const tray = trayOf(e);
+                  const result = worstResult(checks.get(f.slot) ?? []);
+                  const state = CARD_STATE[result];
+                  return (
+                    <MappingCard
+                      key={f.slot}
+                      material={f.material}
+                      colour={f.colour}
+                      tray={tray?.label ?? null}
+                      look={tray ? trayLook(tray) : null}
+                      hotend={e?.hotend ?? null}
+                      rack={rack}
+                      state={state}
+                      label={t("dispatch.cardLabel", { slot: f.slot, material: f.material, colour: word(f.colour), tray: tray?.label ?? t("dispatch.noTray"), nozzle: nozzleName(n, t), hotend: e?.hotend ?? "—" })}
+                      onClick={() => onOpen(f.slot)}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {filaments.map((f) => {
+        const list = (checks.get(f.slot) ?? []).filter((c) => c.result !== "OK");
+        if (list.length === 0) return null;
+        const e = mapping.find((m) => m.sliceSlot === f.slot);
+        const tray = trayOf(e);
+        const warnOnly = list.every((c) => c.result === "WARN");
+        const trayText = tray ? `${tray.label} · ${[tray.material, tray.subType].filter(Boolean).join(" ")} ${tray.colourName ?? (tray.colour ? word(tray.colour) : "")}`.trim() : t("dispatch.noTraySelected");
+        return (
+          <div key={f.slot} className="flex flex-col gap-3 rounded-[12px] px-3.5 py-3 shadow-[inset_0_0_0_1px_var(--border)]">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-sm">
+              <i className="size-2.5 flex-none rounded-full shadow-[inset_0_0_0_1px_rgba(0,0,0,.12)]" style={{ background: f.colour }} />
+              <span className="font-semibold">{`${f.material} ${word(f.colour)}`}</span>
+              <span className="text-[13px] text-muted-foreground">{`→ ${trayText}`}</span>
+              {list.map((c) => (
+                <span key={c.rule} className={cn("inline-flex h-[22px] items-center gap-1.5 rounded-full px-2 text-xs font-semibold", c.result === "BLOCK" ? "bg-status-alert-surface text-status-alert" : "bg-status-wait-surface text-status-wait")}>
+                  <i className={cn("size-1.5 rounded-full", c.result === "BLOCK" ? "bg-status-alert-dot" : "bg-status-wait-dot")} />
+                  {!tray
+                    ? t("dispatch.issue.none")
+                    : c.rule === "REMAINING"
+                      ? t("dispatch.issue.remaining", { left: tray.remainingGrams, need: Math.round(f.usedGrams) })
+                      : t(`dispatch.issue.${ISSUE[c.rule]}`)}
+                </span>
+              ))}
+            </div>
+            {warnOnly && options && (
+              <div className="flex items-center justify-between gap-3">
+                <span className="relative flex h-9 w-60 min-w-0 shrink items-center rounded-[10px] shadow-[inset_0_0_0_1px_var(--input)]">
+                  <select
+                    aria-label={t("dispatch.reason")}
+                    value={e?.mismatchReason ?? ""}
+                    onChange={(ev) => onReason(f.slot, ev.target.value)}
+                    className={cn("size-full appearance-none rounded-[10px] bg-transparent pr-8 pl-3 text-sm outline-none", !e?.mismatchReason && "text-muted-foreground")}
+                  >
+                    <option value="">{t("dispatch.reasonPlaceholder")}</option>
+                    {options.mappingRules.mismatchReasons.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute right-3 size-4 text-muted-foreground" />
+                </span>
+                <label className="flex flex-none items-center gap-2.5 text-sm whitespace-nowrap">
+                  {t("dispatch.visible")}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={e?.reasonVisibleToApplicant ?? true}
+                    aria-label={t("dispatch.visible")}
+                    onClick={() => onVisible(f.slot, !(e?.reasonVisibleToApplicant ?? true))}
+                    className={cn("inline-flex h-6 w-10 items-center rounded-full p-0.5", (e?.reasonVisibleToApplicant ?? true) ? "justify-end bg-primary" : "justify-start bg-track")}
+                  >
+                    <i className={cn("size-5 rounded-full", (e?.reasonVisibleToApplicant ?? true) ? "bg-primary-foreground" : "bg-card shadow-sm")} />
+                  </button>
+                </label>
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </>
+  );
+}
