@@ -854,6 +854,7 @@ export interface paths {
          * 派单（关联订单的打印请求）
          * @description 以订单当前通过版本及其盘发起打印请求。受理时建立任务（source = PANEL）并关联订单；任务包含本次文件传输。订单 QUEUED → DISPATCHED。
          *     校验：映射、安全限值、当前占用、清板。maintenanceConfirmed 仅豁免维护标记，不豁免异常原因、占用、清板、安全校验。
+         *     printOptions 只对这一次生效；带了打印机不支持的项返回 422 validation_failed。延时摄影不在请求里，按系统设置开打。
          *     错误：422（映射有 BLOCK 项；有 WARN 项未填原因）；409 printer_not_available（params.state、params.reasons）；409 printer_in_maintenance（打印机在维护中且 maintenanceConfirmed ≠ true）。
          *     响应 jobId 为新任务。
          */
@@ -2479,6 +2480,22 @@ export interface components {
             material: "STAINLESS" | "HARDENED" | "TUNGSTEN_CARBIDE" | null;
         };
         /**
+         * @description 自动 / 打开 / 关闭；自动由打印机判断是否需要
+         * @enum {string}
+         */
+        PrintOption: "AUTO" | "ON" | "OFF";
+        /** @description 开打前的校准选项。打印机不支持的项不能带；不带的项取系统设置里的默认值，打印机对该项没有「自动」时默认的自动按打开处理 */
+        PrintOptions: {
+            bedLeveling?: components["schemas"]["PrintOption"];
+            flowCalibration?: components["schemas"]["PrintOption"];
+            nozzleOffsetCalibration?: components["schemas"]["PrintOption"];
+        };
+        /** @description 打印机支持该项时给出可选值和预选值；不支持为 null，界面不显示该项 */
+        PrintOptionChoice: {
+            choices: components["schemas"]["PrintOption"][];
+            default: components["schemas"]["PrintOption"];
+        } | null;
+        /**
          * @description 标准 / 高流量 / TPU 高流量 / E3D 高流量；不指定为 null
          * @enum {string|null}
          */
@@ -2874,6 +2891,12 @@ export interface components {
                     [key: string]: unknown;
                 };
             }[];
+            /** @description 这台打印机支持的校准选项；预选值取系统设置里的默认值 */
+            printOptions: {
+                bedLeveling: components["schemas"]["PrintOptionChoice"];
+                flowCalibration: components["schemas"]["PrintOptionChoice"];
+                nozzleOffsetCalibration: components["schemas"]["PrintOptionChoice"];
+            };
             /** @description 当前映射设置，供人工改映射后在前端重新校验；以受理时服务端校验为准 */
             mappingRules: {
                 /** @enum {string} */
@@ -3196,6 +3219,10 @@ export interface components {
              */
             dispatchedAt: string | null;
             dispatchedBy?: components["schemas"]["Person"] | null;
+            /** @description 面板开打时发给打印机的校准选项（含按默认值补上的项）；外部任务为 null */
+            printOptions?: components["schemas"]["PrintOptions"] | null;
+            /** @description 面板开打时是否开启延时摄影；外部任务为 null */
+            timelapse?: boolean | null;
             /**
              * Format: date-time
              * @description 固件确认的开打时间；未知为 null
@@ -5188,6 +5215,8 @@ export interface operations {
                 fileId?: string;
                 /** @description 盘序号，与 fileId 同用 */
                 plate?: number;
+                /** @description 动态流量校准的当前选择。带 AB 热端挂架的机型按它向打印机请求热端方案，改了要重新取；省略按系统设置里的默认值 */
+                flowCalibration?: components["schemas"]["PrintOption"];
             };
             header?: never;
             path: {
@@ -5239,6 +5268,7 @@ export interface operations {
                      */
                     maintenanceConfirmed?: boolean;
                     mapping: components["schemas"]["MappingEntry"][];
+                    printOptions?: components["schemas"]["PrintOptions"];
                 };
             };
         };
@@ -5276,6 +5306,7 @@ export interface operations {
                      */
                     maintenanceConfirmed?: boolean;
                     mapping: components["schemas"]["MappingEntry"][];
+                    printOptions?: components["schemas"]["PrintOptions"];
                 };
             };
         };

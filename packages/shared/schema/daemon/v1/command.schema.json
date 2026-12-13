@@ -95,6 +95,17 @@
             },
             "timelapse": {
               "type": "boolean"
+            },
+            "printOptions": {
+              "title": "PrintOptions",
+              "type": "object",
+              "description": "开打前的校准选项，面板已按打印机能力和系统设置补齐；只带打印机支持的项。auto 由打印机判断是否需要",
+              "properties": {
+                "bedLeveling": { "title": "PrintOption", "type": "string", "enum": ["auto", "on", "off"] },
+                "flowCalibration": { "title": "PrintOption", "type": "string", "enum": ["auto", "on", "off"] },
+                "nozzleOffsetCalibration": { "title": "PrintOption", "type": "string", "enum": ["auto", "on", "off"] }
+              },
+              "additionalProperties": false
             }
           },
           "required": [
@@ -561,6 +572,11 @@
                 "type": "integer"
               },
               "description": "切片的换料顺序（耗材槽）"
+            },
+            "flowCalibration": {
+              "type": "string",
+              "enum": ["auto", "on", "off"],
+              "description": "这次打印选的动态流量校准；打印机按它分配热端，和开打时发的一致"
             }
           },
           "required": [

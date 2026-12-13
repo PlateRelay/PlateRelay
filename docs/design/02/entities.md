@@ -404,7 +404,7 @@
 | `paused_from?`、`pause_reason?`、`paused_ms` | 暂停前阶段、固件暂停原因与累计时间；不确定数据不补造 |
 | `dispatched_by?`、`dispatched_at?`、`observed_at` | 面板发起人和受理时间可空，首次观察时间必存；外部操作者或真实开始时间未知不推断 |
 | `suggested?`、`bypassed_order_ids?` | 面板订单派单的建议和越过信息；其他来源可空 |
-| `bed_type?`、`mapping?`、`mapping_settings_version?`、`safety_limits?` | 面板执行复核时的输入；外部没有的数据留空，补关联不伪称曾经过复核 |
+| `bed_type?`、`mapping?`、`mapping_settings_version?`、`safety_limits?`、`print_options?`、`timelapse?` | 面板执行复核时的输入；`print_options` 是发给打印机的校准选项（含按默认值补上的项），`timelapse` 是开打时是否录制（R-DSP-21）；外部没有的数据留空，补关联不伪称曾经过复核 |
 | `start_command_id?` | 面板开打命令 E-CMD，外部为空 |
 | `prepared_at?`、`started_at?`、`ended_at?` | 固件可确认的物理时间；未知留空，`job.staged`/观察时间不冒充物理时间 |
 | `outcome?` | `job_outcome`；`FINISHED` 和 `FAILED` 只能来自固件（Q516）。传输等技术结束可记 `SEND_FAILED`，不得当作固件打印失败。停止前未开打等结论也须有对应明确事实。未知保持空，R-PRT-31 的人工订单处置不能填此字段；晚到的同次可靠固件结果可补齐原任务历史 |

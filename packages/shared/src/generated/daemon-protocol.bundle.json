@@ -515,6 +515,41 @@
                 },
                 "timelapse": {
                   "type": "boolean"
+                },
+                "printOptions": {
+                  "title": "PrintOptions",
+                  "type": "object",
+                  "description": "开打前的校准选项，面板已按打印机能力和系统设置补齐；只带打印机支持的项。auto 由打印机判断是否需要",
+                  "properties": {
+                    "bedLeveling": {
+                      "title": "PrintOption",
+                      "type": "string",
+                      "enum": [
+                        "auto",
+                        "on",
+                        "off"
+                      ]
+                    },
+                    "flowCalibration": {
+                      "title": "PrintOption",
+                      "type": "string",
+                      "enum": [
+                        "auto",
+                        "on",
+                        "off"
+                      ]
+                    },
+                    "nozzleOffsetCalibration": {
+                      "title": "PrintOption",
+                      "type": "string",
+                      "enum": [
+                        "auto",
+                        "on",
+                        "off"
+                      ]
+                    }
+                  },
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -981,6 +1016,15 @@
                     "type": "integer"
                   },
                   "description": "切片的换料顺序（耗材槽）"
+                },
+                "flowCalibration": {
+                  "type": "string",
+                  "enum": [
+                    "auto",
+                    "on",
+                    "off"
+                  ],
+                  "description": "这次打印选的动态流量校准；打印机按它分配热端，和开打时发的一致"
                 }
               },
               "required": [
@@ -2767,6 +2811,50 @@
             "stream",
             "snapshot"
           ]
+        },
+        "printOptions": {
+          "title": "PrintOptionCapabilities",
+          "type": "object",
+          "description": "打印机报告支持的开打前校准选项，每项列出可选值；不支持的项省略。随固件上报变化",
+          "properties": {
+            "bedLeveling": {
+              "title": "PrintOptionValues",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "on",
+                  "off"
+                ]
+              }
+            },
+            "flowCalibration": {
+              "title": "PrintOptionValues",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "on",
+                  "off"
+                ]
+              }
+            },
+            "nozzleOffsetCalibration": {
+              "title": "PrintOptionValues",
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "on",
+                  "off"
+                ]
+              }
+            }
+          },
+          "additionalProperties": false
         },
         "deviceBoot": {
           "type": "string",

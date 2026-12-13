@@ -65,7 +65,7 @@ class SafetyLimits:
     forbidden_gcodes: list[str]                          # 危险指令，固定拒收（R-SUB-03）
 ```
 
-能力字段沿用[驱动接口草稿 §2](../../printer-driver-interface-draft.md)，并加上 v1 用到的：`refresh`（能不能主动要一次完整状态）、`discovery`（能不能被动发现）、`skip_parts`、`camera.stream`、`camera.snapshot`、`timelapse`、`bed_type_reported`。
+能力字段沿用[驱动接口草稿 §2](../../printer-driver-interface-draft.md)，并加上 v1 用到的：`refresh`（能不能主动要一次完整状态）、`discovery`（能不能被动发现）、`skip_parts`、`camera.stream`、`camera.snapshot`、`timelapse`、`bed_type_reported`，以及 `print_options`（打印机报告支持的开打前校准项和各自的可选值，随状态上报，R-DSP-21）。
 
 ### IF-ADP-03 运行时接口
 

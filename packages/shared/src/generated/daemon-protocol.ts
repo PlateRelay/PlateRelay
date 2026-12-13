@@ -72,6 +72,9 @@ export type CommandResultCode = ("unsupported_command" | "not_allowed_in_state" 
  * via the `definition` "Command".
  */
 export type Command = (JobStartCommand | JobStopCommand | JobSkipPartsCommand | ErrorResolveCommand | ControlCommand | TraySetCommand | RefreshCommand | HotendPlanCommand | StorageListCommand | CameraOpenCommand | CameraCloseCommand | SnapshotModeCommand | SnapshotNowCommand | TimelapseCollectCommand)
+export type PrintOption = ("auto" | "on" | "off")
+export type PrintOption1 = ("auto" | "on" | "off")
+export type PrintOption2 = ("auto" | "on" | "off")
 export type SnapshotReason = ("FIRST_VIEWER" | "ERROR")
 /**
  * 打印机上的一个离散事件。面板靠事件推进状态，用快照对账。同一台打印机的事件按 seq 顺序处理。
@@ -113,6 +116,9 @@ totalLayers?: number
 skippedParts?: number[]
 } | null)
 export type PendingStartStage = ("QUEUED" | "DOWNLOADING" | "UPLOADING")
+export type PrintOptionValues = ("auto" | "on" | "off")[]
+export type PrintOptionValues1 = ("auto" | "on" | "off")[]
+export type PrintOptionValues2 = ("auto" | "on" | "off")[]
 
 /**
  * daemon 协议的全部消息，由 schema/daemon/v1/ 下的文件合成。
@@ -335,6 +341,7 @@ plateIndex: number
 bedType: string
 mapping: FilamentMapping[]
 timelapse: boolean
+printOptions?: PrintOptions
 }
 export interface JobFile {
 fileId: Uuid
@@ -353,6 +360,14 @@ slot: number
  * 带 AB 热端挂架的机型：这个耗材用的热端（挂架位号 1–6 或工具头 L、R）；其他机型省略。daemon 照 Bambu Studio 的打印指令格式下发
  */
 hotend?: string
+}
+/**
+ * 开打前的校准选项，面板已按打印机能力和系统设置补齐；只带打印机支持的项。auto 由打印机判断是否需要
+ */
+export interface PrintOptions {
+bedLeveling?: PrintOption
+flowCalibration?: PrintOption1
+nozzleOffsetCalibration?: PrintOption2
 }
 /**
  * 停止任务；适用于传输、准备、打印、暂停。未发送开打：中止传输，持久化不再开打，报 job.cancelled（beforeStart = true）。已在运行：发送前核对 jobRef 与 expectedRunIdentity，不一致或无法确认时回 rejected（job_mismatch），不发送无目标停止。固件仅支持无条件停止时，核对与执行之间不保证原子。
@@ -534,6 +549,10 @@ filaments: PlanFilament[]
  * 切片的换料顺序（耗材槽）
  */
 sequence: number[]
+/**
+ * 这次打印选的动态流量校准；打印机按它分配热端，和开打时发的一致
+ */
+flowCalibration?: ("auto" | "on" | "off")
 }
 export interface NozzleGroup {
 group: number
@@ -1123,6 +1142,7 @@ controls?: ControlState
  */
 amsUnits?: AmsUnit[]
 camera?: CameraCapabilities
+printOptions?: PrintOptionCapabilities
 /**
  * 适配器给的打印机这次开机的标识，拿不到就省略；只用于显示
  */
@@ -1358,6 +1378,14 @@ remainingSeconds?: number
 export interface CameraCapabilities {
 stream: boolean
 snapshot: boolean
+}
+/**
+ * 打印机报告支持的开打前校准选项，每项列出可选值；不支持的项省略。随固件上报变化
+ */
+export interface PrintOptionCapabilities {
+bedLeveling?: PrintOptionValues
+flowCalibration?: PrintOptionValues1
+nozzleOffsetCalibration?: PrintOptionValues2
 }
 /**
  * 这个 daemon 负责哪些打印机，每次都是完整列表。列表里没有的打印机，daemon 断开它并删掉它的本地状态。

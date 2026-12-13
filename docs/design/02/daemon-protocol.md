@@ -253,7 +253,7 @@ daemon                                  面板
 
 | `kind` | `params` | 有效期（送达） | 类 | 什么上报算"状态变了" | 对应 |
 | --- | --- | --- | --- | --- | --- |
-| `job.start` | `{ jobRef, expectedRunSeq, file: { fileId, sha256, sizeBytes }, plateIndex, bedType, mapping: [{ sliceSlot, extruder, unit, slot }], timelapse }` | 60 秒 | 控制 | 打印机进入准备中、开始打印或报开打前失败；传文件见 MSG-CMD-START | S-ORD-T08 |
+| `job.start` | `{ jobRef, expectedRunSeq, file: { fileId, sha256, sizeBytes }, plateIndex, bedType, mapping: [{ sliceSlot, extruder, unit, slot }], timelapse, printOptions? }`（`printOptions` 只带打印机支持的校准项，R-DSP-21） | 60 秒 | 控制 | 打印机进入准备中、开始打印或报开打前失败；传文件见 MSG-CMD-START | S-ORD-T08 |
 | `job.stop` | 已观察运行：`{ jobRef, expectedRunIdentity }`；尚未开打：`{ jobRef }` | 60 秒 | 控制 | 面板先核对用户所见任务及运行，daemon 发送前再次核对 `jobRef` 和 `expectedRunIdentity`；外部任务也必须携带预期运行身份，不再允许无目标的 `{ external: true }`。目标已变化或不能确认时拒绝。设备结束只看固件事件；传输中停止见 MSG-CMD-START | R-PRT-04、R-PRT-05 |
 | `job.skip_parts` | `{ jobRef, expectedRunIdentity, partIds }` | 60 秒 | 控制 | daemon 发送前核对目标运行，不一致回 `rejected`（`job_mismatch`）；发送不等于已跳过；仅固件确认后更新任务跳过列表 | F-SUB-07、R-SKP-02、R-JOB-06 |
 | `error.resolve` | `{ errorId, action, jobRef?, expectedRunIdentity? }` | 60 秒 | 控制；动作是“停止”时必须按 `job.stop` 携带和复核目标运行 | 报错消失或状态改变仍看固件，不等其物理完成才回发送结果 | R-PRT-14 |

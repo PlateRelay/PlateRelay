@@ -555,6 +555,17 @@
         "snapshot"
       ]
     },
+    "printOptions": {
+      "title": "PrintOptionCapabilities",
+      "type": "object",
+      "description": "打印机报告支持的开打前校准选项，每项列出可选值；不支持的项省略。随固件上报变化",
+      "properties": {
+        "bedLeveling": { "title": "PrintOptionValues", "type": "array", "items": { "type": "string", "enum": ["auto", "on", "off"] } },
+        "flowCalibration": { "title": "PrintOptionValues", "type": "array", "items": { "type": "string", "enum": ["auto", "on", "off"] } },
+        "nozzleOffsetCalibration": { "title": "PrintOptionValues", "type": "array", "items": { "type": "string", "enum": ["auto", "on", "off"] } }
+      },
+      "additionalProperties": false
+    },
     "deviceBoot": {
       "type": "string",
       "description": "适配器给的打印机这次开机的标识，拿不到就省略；只用于显示"

@@ -3028,6 +3028,14 @@ export const openapiDocument: Record<string, unknown> = {
               "type": "integer",
               "minimum": 1
             }
+          },
+          {
+            "name": "flowCalibration",
+            "in": "query",
+            "description": "动态流量校准的当前选择。带 AB 热端挂架的机型按它向打印机请求热端方案，改了要重新取；省略按系统设置里的默认值",
+            "schema": {
+              "$ref": "#/components/schemas/PrintOption"
+            }
           }
         ],
         "responses": {
@@ -3075,7 +3083,7 @@ export const openapiDocument: Record<string, unknown> = {
         ],
         "summary": "派单（关联订单的打印请求）",
         "x-permission": "order:dispatch",
-        "description": "以订单当前通过版本及其盘发起打印请求。受理时建立任务（source = PANEL）并关联订单；任务包含本次文件传输。订单 QUEUED → DISPATCHED。\n校验：映射、安全限值、当前占用、清板。maintenanceConfirmed 仅豁免维护标记，不豁免异常原因、占用、清板、安全校验。\n错误：422（映射有 BLOCK 项；有 WARN 项未填原因）；409 printer_not_available（params.state、params.reasons）；409 printer_in_maintenance（打印机在维护中且 maintenanceConfirmed ≠ true）。\n响应 jobId 为新任务。",
+        "description": "以订单当前通过版本及其盘发起打印请求。受理时建立任务（source = PANEL）并关联订单；任务包含本次文件传输。订单 QUEUED → DISPATCHED。\n校验：映射、安全限值、当前占用、清板。maintenanceConfirmed 仅豁免维护标记，不豁免异常原因、占用、清板、安全校验。\nprintOptions 只对这一次生效；带了打印机不支持的项返回 422 validation_failed。延时摄影不在请求里，按系统设置开打。\n错误：422（映射有 BLOCK 项；有 WARN 项未填原因）；409 printer_not_available（params.state、params.reasons）；409 printer_in_maintenance（打印机在维护中且 maintenanceConfirmed ≠ true）。\n响应 jobId 为新任务。",
         "parameters": [
           {
             "$ref": "#/components/parameters/PrinterId"
@@ -3127,6 +3135,9 @@ export const openapiDocument: Record<string, unknown> = {
                     "items": {
                       "$ref": "#/components/schemas/MappingEntry"
                     }
+                  },
+                  "printOptions": {
+                    "$ref": "#/components/schemas/PrintOptions"
                   }
                 },
                 "required": [
@@ -3229,6 +3240,9 @@ export const openapiDocument: Record<string, unknown> = {
                     "items": {
                       "$ref": "#/components/schemas/MappingEntry"
                     }
+                  },
+                  "printOptions": {
+                    "$ref": "#/components/schemas/PrintOptions"
                   }
                 },
                 "required": [
@@ -8988,6 +9002,54 @@ export const openapiDocument: Record<string, unknown> = {
         ],
         "additionalProperties": false
       },
+      "PrintOption": {
+        "type": "string",
+        "enum": [
+          "AUTO",
+          "ON",
+          "OFF"
+        ],
+        "description": "自动 / 打开 / 关闭；自动由打印机判断是否需要"
+      },
+      "PrintOptions": {
+        "type": "object",
+        "description": "开打前的校准选项。打印机不支持的项不能带；不带的项取系统设置里的默认值，打印机对该项没有「自动」时默认的自动按打开处理",
+        "properties": {
+          "bedLeveling": {
+            "$ref": "#/components/schemas/PrintOption"
+          },
+          "flowCalibration": {
+            "$ref": "#/components/schemas/PrintOption"
+          },
+          "nozzleOffsetCalibration": {
+            "$ref": "#/components/schemas/PrintOption"
+          }
+        },
+        "additionalProperties": false
+      },
+      "PrintOptionChoice": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "description": "打印机支持该项时给出可选值和预选值；不支持为 null，界面不显示该项",
+        "properties": {
+          "choices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PrintOption"
+            }
+          },
+          "default": {
+            "$ref": "#/components/schemas/PrintOption"
+          }
+        },
+        "required": [
+          "choices",
+          "default"
+        ],
+        "additionalProperties": false
+      },
       "NozzleFlow": {
         "type": [
           "string",
@@ -10514,6 +10576,27 @@ export const openapiDocument: Record<string, unknown> = {
             },
             "description": "不针对某个耗材的提醒，只提示，如热端方案多出的废料"
           },
+          "printOptions": {
+            "type": "object",
+            "description": "这台打印机支持的校准选项；预选值取系统设置里的默认值",
+            "properties": {
+              "bedLeveling": {
+                "$ref": "#/components/schemas/PrintOptionChoice"
+              },
+              "flowCalibration": {
+                "$ref": "#/components/schemas/PrintOptionChoice"
+              },
+              "nozzleOffsetCalibration": {
+                "$ref": "#/components/schemas/PrintOptionChoice"
+              }
+            },
+            "required": [
+              "bedLeveling",
+              "flowCalibration",
+              "nozzleOffsetCalibration"
+            ],
+            "additionalProperties": false
+          },
           "mappingRules": {
             "type": "object",
             "description": "当前映射设置，供人工改映射后在前端重新校验；以受理时服务端校验为准",
@@ -10620,6 +10703,7 @@ export const openapiDocument: Record<string, unknown> = {
           "filamentSwitch",
           "hotendPlan",
           "notices",
+          "printOptions",
           "mappingRules",
           "proposal",
           "safety",
@@ -11762,6 +11846,26 @@ export const openapiDocument: Record<string, unknown> = {
                 "type": "null"
               }
             ]
+          },
+          "printOptions": {
+            "x-requires": "printer:operate",
+            "description": "面板开打时发给打印机的校准选项（含按默认值补上的项）；外部任务为 null",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PrintOptions"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timelapse": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "x-requires": "printer:operate",
+            "description": "面板开打时是否开启延时摄影；外部任务为 null"
           },
           "startedAt": {
             "type": [

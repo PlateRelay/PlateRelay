@@ -346,6 +346,27 @@ class FilamentMapping(BaseModel):
     ] = None
 
 
+class PrintOption(StrEnum):
+    auto = "auto"
+    on = "on"
+    off = "off"
+
+
+class PrintOptions(BaseModel):
+    """
+    开打前的校准选项，面板已按打印机能力和系统设置补齐；只带打印机支持的项。auto 由打印机判断是否需要
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    bedLeveling: Annotated[PrintOption | None, Field(title="PrintOption")] = None
+    flowCalibration: Annotated[PrintOption | None, Field(title="PrintOption")] = None
+    nozzleOffsetCalibration: Annotated[
+        PrintOption | None, Field(title="PrintOption")
+    ] = None
+
+
 class JobStartParams(BaseModel):
     jobRef: Uuid
     expectedRunSeq: Annotated[
@@ -359,6 +380,13 @@ class JobStartParams(BaseModel):
     bedType: str
     mapping: list[FilamentMapping]
     timelapse: bool
+    printOptions: Annotated[
+        PrintOptions | None,
+        Field(
+            description="开打前的校准选项，面板已按打印机能力和系统设置补齐；只带打印机支持的项。auto 由打印机判断是否需要",
+            title="PrintOptions",
+        ),
+    ] = None
 
 
 class JobStartCommand(BaseModel):
@@ -576,6 +604,16 @@ class PlanFilament(BaseModel):
     colour: Annotated[str | None, Field(description="#RRGGBB")] = None
 
 
+class FlowCalibration(StrEnum):
+    """
+    这次打印选的动态流量校准；打印机按它分配热端，和开打时发的一致
+    """
+
+    auto = "auto"
+    on = "on"
+    off = "off"
+
+
 class HotendPlanParams(BaseModel):
     groups: Annotated[list[NozzleGroup], Field(description="切片的逻辑喷嘴分组")]
     filaments: Annotated[
@@ -585,6 +623,12 @@ class HotendPlanParams(BaseModel):
         ),
     ]
     sequence: Annotated[list[int], Field(description="切片的换料顺序（耗材槽）")]
+    flowCalibration: Annotated[
+        FlowCalibration | None,
+        Field(
+            description="这次打印选的动态流量校准；打印机按它分配热端，和开打时发的一致"
+        ),
+    ] = None
 
 
 class HotendPlanCommand(BaseModel):
@@ -1555,6 +1599,43 @@ class CameraCapabilities(BaseModel):
     snapshot: bool
 
 
+class PrintOptionValue(StrEnum):
+    auto = "auto"
+    on = "on"
+    off = "off"
+
+
+class PrintOptionValues(RootModel[list[PrintOptionValue]]):
+    root: Annotated[list[PrintOptionValue], Field(title="PrintOptionValues")]
+
+
+class PrintOptionValues1(RootModel[list[PrintOptionValue]]):
+    root: Annotated[list[PrintOptionValue], Field(title="PrintOptionValues")]
+
+
+class PrintOptionValues2(RootModel[list[PrintOptionValue]]):
+    root: Annotated[list[PrintOptionValue], Field(title="PrintOptionValues")]
+
+
+class PrintOptionCapabilities(BaseModel):
+    """
+    打印机报告支持的开打前校准选项，每项列出可选值；不支持的项省略。随固件上报变化
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    bedLeveling: Annotated[
+        PrintOptionValues | None, Field(title="PrintOptionValues")
+    ] = None
+    flowCalibration: Annotated[
+        PrintOptionValues1 | None, Field(title="PrintOptionValues")
+    ] = None
+    nozzleOffsetCalibration: Annotated[
+        PrintOptionValues2 | None, Field(title="PrintOptionValues")
+    ] = None
+
+
 class PrinterSnapshot(BaseModel):
     """
     整台打印机的完整状态（不是增量），变化时发，同一台最多每秒一次。不确认、不重发，下一份会覆盖它。拿不到的字段省略，不填假值。
@@ -1628,6 +1709,13 @@ class PrinterSnapshot(BaseModel):
     camera: Annotated[CameraCapabilities | None, Field(title="CameraCapabilities")] = (
         None
     )
+    printOptions: Annotated[
+        PrintOptionCapabilities | None,
+        Field(
+            description="打印机报告支持的开打前校准选项，每项列出可选值；不支持的项省略。随固件上报变化",
+            title="PrintOptionCapabilities",
+        ),
+    ] = None
     deviceBoot: Annotated[
         str | None,
         Field(description="适配器给的打印机这次开机的标识，拿不到就省略；只用于显示"),
