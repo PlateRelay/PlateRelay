@@ -8,6 +8,7 @@ export const orderEn: OrderMessages = {
     loadFailed: "Couldn't load this order",
     notFound: "Order not found",
     section: { queue: "Queue", review: "Review", pickup: "Pickup", print: "Print", file: "File", info: "Request", records: "Records" },
+    ended: "Ended",
     position: "Position",
     positionValue: "No. {{n}}",
     wait: "Estimated wait",

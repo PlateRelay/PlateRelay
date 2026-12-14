@@ -52,6 +52,10 @@ function position(o: Order): { at: number; state: Node["state"] } {
   }
 }
 
+/* Orders past printing no longer list a printer; their job keeps the one it ran on. */
+const printedOn = (o: Order) =>
+  o.printer ?? (["PRINTED", "READY", "COMPLETED", "DISPOSED"].includes(o.status) ? { id: id(900 + o.number), name: `${(o.plate.modelName ?? o.plate.modelId).replace(/^Bambu Lab /, "")}-01` } : null);
+
 /* The mock printer that lost track of this order's print, if any. */
 const unknownJob = (o: Order) => PRINTERS.find((p) => p.job?.orderId === o.id && p.reasons?.includes("JUDGE"));
 
@@ -84,7 +88,7 @@ export function orderRecords(orderId: string): OrderRecord[] | null {
   const o = ORDERS.find((x) => x.id === orderId);
   if (!o) return null;
   const { at } = position(o);
-  const printer = o.printer?.name ?? "—";
+  const printer = printedOn(o)?.name ?? "—";
   const list: OrderRecord[] = [record(o, 1, "order.submitted", 0, "OWNER")];
   if (o.status === "REJECTED") list.push(record(o, 2, "order.rejected", 4, STAFF.reviewer, {}, "悬空部分没有开启支撑，请开启树状支撑后重新提交。", true));
   if (o.status === "CANCELLED") list.push(record(o, 2, "order.cancelled", 6, "OWNER"));
@@ -107,7 +111,8 @@ export function orderRecords(orderId: string): OrderRecord[] | null {
 
 /* The job of a printed order: progress while printing, the failure or the end photo after. */
 function job(o: Order): Job | null {
-  if (!o.printer) return null;
+  const on = printedOn(o);
+  if (!on) return null;
   const failed = o.status === "FAILED";
   const done = ["PRINTED", "READY", "COMPLETED"].includes(o.status);
   const percent = o.progress?.percent ?? (failed ? 45 : done ? 100 : 0);
@@ -115,7 +120,7 @@ function job(o: Order): Job | null {
   return {
     id: id(500 + o.number),
     source: "PANEL",
-    printer: { id: o.printer.id, name: o.printer.name },
+    printer: { id: on.id, name: on.name },
     order: { id: o.id, number: o.number, owner: o.owner },
     attempt: 1,
     fileName: o.fileName ?? null,

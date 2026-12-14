@@ -86,7 +86,8 @@ function defaultPrintOptions(choices: OptionChoices): PrintOptions {
 /** Only what the printer supports goes with the print. */
 const supportedOptions = (choices: OptionChoices, values: PrintOptions): PrintOptions => Object.fromEntries(OPTION_KEYS.filter((k) => choices[k] && values[k]).map((k) => [k, values[k]]));
 
-export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; onClose: () => void; onSent: () => void; phone: boolean }) {
+/** `orderId` opens it on that queued order instead of the first in line. */
+export function PrintDialog({ open, onClose, onSent, phone, orderId: preselected }: { open: boolean; onClose: () => void; onSent: () => void; phone: boolean; orderId?: string }) {
   const { t } = useTranslation();
   const now = useNow();
   const queued = useLoad(() => (open ? ok(api.GET("/orders", { params: { query: { status: "QUEUED", limit: 200 } } })) : Promise.resolve(undefined)), [open]);
@@ -163,7 +164,7 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
     setTouched({ trays: new Set(), hotends: new Set() });
   }, [job?.key, printer?.id]);
   useEffect(() => {
-    if (open) return;
+    if (open) return void setOrderId(preselected ?? null);
     setSource("order");
     setOrderId(null);
     setPrinterId(null);
@@ -448,7 +449,7 @@ const BEDS = {
   "Textured PEI Plate": "bedType.Textured PEI Plate",
   "Textured Cool Plate": "bedType.Textured Cool Plate",
 } as const;
-function bedName(bed: string | null, t: TFn): string {
+export function bedName(bed: string | null, t: TFn): string {
   if (!bed) return t("dispatch.bedAny");
   return bed in BEDS ? t(BEDS[bed as keyof typeof BEDS]) : bed;
 }

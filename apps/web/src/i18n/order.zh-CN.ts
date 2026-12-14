@@ -7,6 +7,7 @@ export const orderZhCN = {
     loadFailed: "订单加载失败",
     notFound: "找不到这个订单",
     section: { queue: "排队", review: "审核", pickup: "取件", print: "打印", file: "文件", info: "申请信息", records: "记录" },
+    ended: "已结束",
     position: "位置",
     positionValue: "第 {{n}} 位",
     wait: "预计等待",
