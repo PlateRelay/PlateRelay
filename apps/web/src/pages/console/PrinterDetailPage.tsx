@@ -19,6 +19,7 @@ import { useLoad } from "@/lib/useLoad";
 import { useMedia } from "@/lib/useMedia";
 import { cn } from "@/lib/utils";
 import { DESKTOP } from "@/shells/ApplicantShell";
+import { LoadFailed, Skeleton } from "@/components/ui/states";
 
 /*
  * One printer for operators: camera, what it is printing, its history and details on the left; what needs
@@ -64,7 +65,19 @@ export function PrinterDetailPage() {
     );
   }
   if (!printer.data) {
-    return <ConsolePage wide className={DETAIL_WIDTH}>{printer.failed && <p className="text-sm text-muted-foreground">{t("printerDetail.loadFailed")}</p>}</ConsolePage>;
+    return (
+      <ConsolePage wide className={DETAIL_WIDTH}>
+        {printer.failed ? (
+          <LoadFailed title={t("printerDetail.loadFailed")} error={printer.error} onRetry={printer.reload} className="min-h-80 rounded-2xl bg-card shadow-[inset_0_0_0_1px_var(--border)]" />
+        ) : (
+          <div aria-hidden="true" className="flex flex-col gap-4">
+            <Skeleton className="h-8 w-48" />
+            <Skeleton className="h-64 w-full rounded-2xl" />
+            <Skeleton className="h-40 w-full rounded-2xl" />
+          </div>
+        )}
+      </ConsolePage>
+    );
   }
   const p = printer.data;
 
@@ -307,7 +320,8 @@ function MaintenanceDialog({ open, printer, onClose, onSave }: { open: boolean; 
           <Button onClick={onClose}>{t("printerDetail.cancel")}</Button>
           <Button
             variant="ink"
-            disabled={saving || !reason.trim()}
+            pending={saving}
+            disabled={!reason.trim()}
             onClick={() => {
               setSaving(true);
               void onSave(reason.trim()).finally(() => setSaving(false));
@@ -343,7 +357,7 @@ function NoteDialog({ open, printer, onClose, onSave }: { open: boolean; printer
           <Button onClick={onClose}>{t("printerDetail.cancel")}</Button>
           <Button
             variant="ink"
-            disabled={saving}
+            pending={saving}
             onClick={() => {
               setSaving(true);
               void onSave(note.trim() || null).finally(() => setSaving(false));

@@ -47,7 +47,9 @@ export function OverviewPage() {
         <QueueCard overview={overview.data} row={!member && desktop} />
         {submitter && desktop && <SubmitTile />}
       </div>
-      <PrinterSection printers={overview.data?.printers} failed={overview.failed} desktop={desktop} />
+      <PrinterSection printers={overview.data?.printers} failed={overview.failed}
+        error={overview.error}
+        onRetry={overview.reload} desktop={desktop} />
     </div>
   );
 }

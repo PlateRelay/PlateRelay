@@ -46,7 +46,8 @@ function me(role: Role): Me {
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-const problem = (status: number, code: string) => new Response(JSON.stringify({ type: "about:blank", title: code, status, code }), { status, headers: { "content-type": "application/problem+json" } });
+const problem = (status: number, code: string) =>
+  new Response(JSON.stringify({ type: "about:blank", title: code, status, code, requestId: crypto.randomUUID() }), { status, headers: { "content-type": "application/problem+json" } });
 
 const HANDLERS: Record<string, Handler> = {
   "GET /me": () => {
@@ -260,13 +261,16 @@ let dismissed = false;
 
 export function installMock(api: ApiClient, prefix: string) {
   setUploader(mockUpload);
-  /* ?mockDelay=1500 on the page holds every answer that long, to see loading states. */
-  const delay = Number(new URLSearchParams(window.location.search).get("mockDelay")) || 0;
+  /* ?mockDelay=1500 on the page holds every answer but the session's that long, to see loading states; ?mockFail=1 fails every read but the session's. */
+  const page = new URLSearchParams(window.location.search);
+  const delay = Number(page.get("mockDelay")) || 0;
+  const fail = page.get("mockFail") === "1";
   api.use({
     async onRequest({ request }) {
       const url = new URL(request.url);
       const found = route(request.method, url.pathname.slice(prefix.length));
-      if (found && delay > 0) await new Promise((r) => setTimeout(r, delay));
+      if (found && delay > 0 && !url.pathname.endsWith("/me")) await new Promise((r) => setTimeout(r, delay));
+      if (found && fail && request.method === "GET" && !url.pathname.endsWith("/me")) return problem(503, "upstream_unavailable");
       return found?.[0](request, url, found[1]);
     },
   });

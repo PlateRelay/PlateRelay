@@ -18,6 +18,7 @@ import { ok, useLoad } from "@/lib/useLoad";
 import { useMedia } from "@/lib/useMedia";
 import { cn } from "@/lib/utils";
 import { DESKTOP } from "@/shells/ApplicantShell";
+import { LoadFailed, Skeleton } from "@/components/ui/states";
 
 type Order = components["schemas"]["OrderSummary"];
 type Status = Order["status"];
@@ -128,7 +129,17 @@ export function OrdersPage() {
         </nav>
         {desktop && <SearchBox value={q} onChange={(v) => update({ q: v || null, page: null })} />}
       </div>
-      {list.failed && !data && <p className="text-sm text-muted-foreground">{t("orders.loadFailed")}</p>}
+      {!data &&
+        (desktop ? (
+          <div className={TABLE}>
+            <TableHead />
+            {list.failed ? <LoadFailed title={t("orders.loadFailed")} error={list.error} onRetry={list.reload} className="min-h-64 shadow-[0_-1px_0_var(--border)]" /> : <SkeletonRows phone={false} />}
+          </div>
+        ) : list.failed ? (
+          <LoadFailed title={t("orders.loadFailed")} error={list.error} onRetry={list.reload} />
+        ) : (
+          <SkeletonRows phone />
+        ))}
       {data &&
         (desktop ? (
           <Table orders={data.items} total={data.total} page={page} empty={q || tab !== "all" ? t("orders.noMatch") : t("orders.none")} onPage={(p) => update({ page: p > 1 ? String(p) : null })} />
@@ -224,20 +235,67 @@ function useSubmitted() {
   };
 }
 
+const TABLE = "flex flex-col overflow-hidden rounded-2xl bg-card shadow-[inset_0_0_0_1px_var(--border)]";
+const SKELETON_ROWS = 8;
+
+function TableHead() {
+  const { t } = useTranslation();
+  return (
+    <div className={cn("grid h-11 items-center gap-x-4 px-5 text-xs font-semibold text-muted-foreground", COLUMNS)}>
+      <span>{t("orders.columns.file")}</span>
+      <span>{t("orders.columns.owner")}</span>
+      <span>{t("orders.columns.status")}</span>
+      <span>{t("orders.columns.filament")}</span>
+      <span>{t("orders.columns.estimate")}</span>
+      <span>{t("orders.columns.submitted")}</span>
+    </div>
+  );
+}
+
+/* Rows the height of real ones, shaped like them, while the list loads. */
+function SkeletonRows({ phone }: { phone: boolean }) {
+  return (
+    <div aria-hidden="true">
+      {Array.from({ length: SKELETON_ROWS }, (_, i) =>
+        phone ? (
+          <div key={i} className="flex h-16 items-center gap-3 shadow-[0_-1px_0_var(--border)] first:shadow-none">
+            <Skeleton className="size-11 flex-none rounded-[10px]" />
+            <span className="flex flex-1 flex-col gap-2">
+              <Skeleton className="h-3 w-3/5" />
+              <Skeleton className="h-2.5 w-2/5" />
+            </span>
+          </div>
+        ) : (
+          <div key={i} className={cn("grid h-16 items-center gap-x-4 px-5 shadow-[0_-1px_0_var(--border)]", COLUMNS)}>
+            <span className="flex items-center gap-3">
+              <Skeleton className="size-11 flex-none rounded-[10px]" />
+              <span className="flex flex-1 flex-col gap-2">
+                <Skeleton className="h-3 w-[62%]" />
+                <Skeleton className="h-2.5 w-10" />
+              </span>
+            </span>
+            <span className="flex items-center gap-2">
+              <Skeleton className="size-6 rounded-full" />
+              <Skeleton className="h-3 w-12" />
+            </span>
+            <Skeleton className="h-6 w-16 rounded-full" />
+            <Skeleton className="h-3 w-7" />
+            <Skeleton className="h-3 w-12" />
+            <Skeleton className="h-3 w-10" />
+          </div>
+        ),
+      )}
+    </div>
+  );
+}
+
 function Table({ orders, total, page, empty, onPage }: { orders: Order[]; total: number; page: number; empty: string; onPage: (p: number) => void }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const submitted = useSubmitted();
   return (
-    <div className="flex flex-col overflow-hidden rounded-2xl bg-card shadow-[inset_0_0_0_1px_var(--border)]">
-      <div className={cn("grid h-11 items-center gap-x-4 px-5 text-xs font-semibold text-muted-foreground", COLUMNS)}>
-        <span>{t("orders.columns.file")}</span>
-        <span>{t("orders.columns.owner")}</span>
-        <span>{t("orders.columns.status")}</span>
-        <span>{t("orders.columns.filament")}</span>
-        <span>{t("orders.columns.estimate")}</span>
-        <span>{t("orders.columns.submitted")}</span>
-      </div>
+    <div className={TABLE}>
+      <TableHead />
       {orders.length === 0 && <p className="px-5 py-10 text-center text-sm text-muted-foreground shadow-[0_-1px_0_var(--border)]">{empty}</p>}
       <ul className="m-0 list-none p-0">
         {orders.map((o) => {

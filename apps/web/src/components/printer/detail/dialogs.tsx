@@ -97,7 +97,8 @@ export function StopDialog({ printer, job, open, onClose, onDone }: { printer: P
           <Button onClick={onClose}>{t("printerDialog.cancel")}</Button>
           <Button
             variant="danger"
-            disabled={busy || !reason.trim()}
+            pending={busy}
+            disabled={!reason.trim()}
             onClick={() =>
               void send((header) =>
                 api.POST("/printers/{printerId}/stop", {
@@ -141,7 +142,7 @@ export function ClearedDialog({ printer, open, onClose, onDone }: { printer: Pri
           <Button onClick={onClose}>{t("printerDialog.cancel")}</Button>
           <Button
             variant="ink"
-            disabled={busy}
+            pending={busy}
             onClick={() =>
               void send((header) =>
                 api.POST("/printers/{printerId}/clear-bed", { params: { path: { printerId: printer.id }, header }, body: { expectedState: "CLEARING_REQUIRED", expectedJobId: printer.job?.jobId ?? null } }),
@@ -211,7 +212,8 @@ export function StoreDialog({ job, open, onClose, onDone }: { job: Job; open: bo
           <Button onClick={onClose}>{t("printerDialog.cancel")}</Button>
           <Button
             variant="ink"
-            disabled={busy || !slot || !!taken || !photo || !cleared || !job.orderId}
+            pending={busy}
+            disabled={!slot || !!taken || !photo || !cleared || !job.orderId}
             onClick={() =>
               void send((header) =>
                 api.POST("/orders/{orderId}/store", {
@@ -334,7 +336,8 @@ export function JudgeDialog({ job, open, onClose, onDone }: { job: Job; open: bo
           <Button onClick={onClose}>{t("printerDialog.cancel")}</Button>
           <Button
             variant="ink"
-            disabled={busy || !ready}
+            pending={busy}
+            disabled={!ready}
             onClick={() =>
               void send((header) =>
                 api.POST("/orders/{orderId}/resolve-unknown", {
@@ -386,7 +389,8 @@ export function ReleaseDialog({ printer, open, onClose, onDone }: { printer: Pri
           <Button onClick={onClose}>{t("printerDialog.cancel")}</Button>
           <Button
             variant="ink"
-            disabled={busy || !reason.trim()}
+            pending={busy}
+            disabled={!reason.trim()}
             onClick={() => void send((header) => api.POST("/printers/{printerId}/release", { params: { path: { printerId: printer.id }, header }, body: { expectedState: "ATTENTION", reason: reason.trim() } }))}
           >
             {t("printerDialog.releaseConfirm")}
@@ -423,7 +427,8 @@ export function LinkDialog({ jobId, title, open, onClose, onDone }: { jobId: str
           <Button onClick={onClose}>{t("printerDialog.cancel")}</Button>
           <Button
             variant="ink"
-            disabled={busy || !orderId || !match}
+            pending={busy}
+            disabled={!orderId || !match}
             onClick={() =>
               void send((header) => api.POST("/jobs/{jobId}/link", { params: { path: { jobId }, header }, body: { orderId: orderId!, expectedOrderStatus: "QUEUED", confirmMatch: match } }))
             }

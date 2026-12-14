@@ -62,7 +62,7 @@ export const zhCN = {
     showAll: "查看全部 {{count}} 台打印机",
     showAllShort: "查看全部 {{count}} 台",
     showLess: "收起",
-    loadFailed: "加载失败，正在重试",
+    loadFailed: "打印机列表加载失败",
     noPrinters: "还没有打印机",
     order: {
       READY: "待取件",
@@ -149,7 +149,7 @@ export const zhCN = {
     noMatch: "没有符合条件的订单",
     yesterday: "昨天",
     preview: "切片预览",
-    loadFailed: "加载失败，正在重试",
+    loadFailed: "订单列表加载失败",
   },
   dispatch: {
     title: "打印",
@@ -257,6 +257,7 @@ export const zhCN = {
     printOption: { bedLeveling: "自动热床调平", flowCalibration: "动态流量校准", nozzleOffsetCalibration: "喷嘴偏移校准" },
     printOptionValue: { AUTO: "自动", ON: "打开", OFF: "关闭" },
   },
+  states: { retry: "重试" },
   colourWord: { black: "黑", white: "白", grey: "灰", red: "红", orange: "橙", yellow: "黄", green: "绿", cyan: "青", blue: "蓝", purple: "紫", pink: "粉", brown: "棕" },
   printers: {
     views: "打印机视图",
@@ -302,6 +303,7 @@ export const zhCN = {
     open: "打开 {{name}}",
   },
   printerModels: {
+    loadFailed: "机型列表加载失败",
     columns: {
       model: "机型",
       printers: "打印机",
@@ -449,7 +451,7 @@ export const zhCN = {
     save: "保存",
     cancel: "取消",
     commandFailed: "操作没有成功，请重试",
-    loadFailed: "加载失败，正在重试",
+    loadFailed: "打印机信息加载失败",
     notFound: "这台打印机不存在或已删除",
     job: {
       FINISHED: "已完成",

@@ -63,7 +63,7 @@ export const en: Messages = {
     showAll: "Show all {{count}} printers",
     showAllShort: "Show all {{count}}",
     showLess: "Show fewer",
-    loadFailed: "Could not load, retrying",
+    loadFailed: "Couldn't load printers",
     noPrinters: "No printers yet",
     order: {
       READY: "Ready for pickup",
@@ -150,7 +150,7 @@ export const en: Messages = {
     noMatch: "No orders match",
     yesterday: "Yesterday",
     preview: "Slice preview",
-    loadFailed: "Couldn't load, retrying",
+    loadFailed: "Couldn't load orders",
   },
   dispatch: {
     title: "Print",
@@ -258,6 +258,7 @@ export const en: Messages = {
     printOption: { bedLeveling: "Auto bed leveling", flowCalibration: "Flow dynamics calibration", nozzleOffsetCalibration: "Nozzle offset calibration" },
     printOptionValue: { AUTO: "Auto", ON: "On", OFF: "Off" },
   },
+  states: { retry: "Retry" },
   colourWord: { black: "black", white: "white", grey: "grey", red: "red", orange: "orange", yellow: "yellow", green: "green", cyan: "cyan", blue: "blue", purple: "purple", pink: "pink", brown: "brown" },
   printers: {
     views: "Printer views",
@@ -303,6 +304,7 @@ export const en: Messages = {
     open: "Open {{name}}",
   },
   printerModels: {
+    loadFailed: "Couldn't load printer models",
     columns: {
       model: "Model",
       printers: "Printers",
@@ -450,7 +452,7 @@ export const en: Messages = {
     save: "Save",
     cancel: "Cancel",
     commandFailed: "That did not go through; try again",
-    loadFailed: "Could not load, retrying",
+    loadFailed: "Couldn't load this printer",
     notFound: "This printer does not exist or was deleted",
     job: {
       FINISHED: "Finished",

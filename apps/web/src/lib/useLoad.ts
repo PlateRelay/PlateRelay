@@ -1,13 +1,30 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+/** Why a load failed, as a failure state shows it: HTTP status (0 without a response), problem code, request ID. */
+export interface LoadError {
+  status: number;
+  code: string | null;
+  requestId: string | null;
+}
+
+function loadError(e: unknown): LoadError {
+  const x = e as { status?: number; problem?: { code?: unknown; requestId?: unknown } } | null;
+  const problem = x?.problem;
+  return {
+    status: typeof x?.status === "number" ? x.status : 0,
+    code: typeof problem?.code === "string" ? problem.code : null,
+    requestId: typeof problem?.requestId === "string" ? problem.requestId : null,
+  };
+}
+
 /**
  * Loads something for a page and keeps it current: again whenever `deps` change, every `refreshMs`
  * while the tab is visible, and on `reload()`. A failed refresh keeps the last good data.
  * `undefined` means not loaded yet; a loader that returns null has nothing to show.
  */
-export function useLoad<T>(load: () => Promise<T>, deps: unknown[], refreshMs?: number): { data: T | undefined; failed: boolean; reload: () => void } {
+export function useLoad<T>(load: () => Promise<T>, deps: unknown[], refreshMs?: number): { data: T | undefined; failed: boolean; error: LoadError | null; reload: () => void } {
   const [data, setData] = useState<T | undefined>(undefined);
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState<LoadError | null>(null);
   const loadRef = useRef(load);
   loadRef.current = load;
   const generation = useRef(0);
@@ -19,10 +36,10 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[], refreshMs?: 
       .then((value) => {
         if (mine !== generation.current) return;
         setData(value);
-        setFailed(false);
+        setError(null);
       })
-      .catch(() => {
-        if (mine === generation.current) setFailed(true);
+      .catch((e: unknown) => {
+        if (mine === generation.current) setError(loadError(e));
       });
   }, []);
 
@@ -37,7 +54,7 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[], refreshMs?: 
     return () => clearInterval(id);
   }, [refreshMs, run]);
 
-  return { data, failed, reload: run };
+  return { data, failed: error !== null, error, reload: run };
 }
 
 /** Unwraps an openapi-fetch result: the data, or a thrown error the caller's `failed` picks up. */

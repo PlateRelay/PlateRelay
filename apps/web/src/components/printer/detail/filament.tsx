@@ -131,7 +131,7 @@ export function TrayDialog({ printer, tray, open, onClose, onDone }: { printer: 
       actions={
         <>
           <Button onClick={onClose}>{t("trayDialog.cancel")}</Button>
-          <Button variant="ink" disabled={busy || (!filamentChanged && !gramsChanged)} onClick={() => void save()}>
+          <Button variant="ink" pending={busy} disabled={!filamentChanged && !gramsChanged} onClick={() => void save()}>
             {t("trayDialog.save")}
           </Button>
         </>
@@ -346,7 +346,7 @@ export function DryDialog({ printer, unit, open, onClose, onDone }: { printer: P
         actions={
           <>
             <Button onClick={onClose}>{t("trayDialog.close")}</Button>
-            <Button variant="danger" disabled={busy || !spec} onClick={() => void send({ unit: unit.unit, stop: true })}>
+            <Button variant="danger" pending={busy} disabled={!spec} onClick={() => void send({ unit: unit.unit, stop: true })}>
               {t("trayDialog.stopDry")}
             </Button>
           </>
@@ -379,7 +379,7 @@ export function DryDialog({ printer, unit, open, onClose, onDone }: { printer: P
       actions={
         <>
           <Button onClick={onClose}>{t("trayDialog.cancel")}</Button>
-          <Button variant="ink" disabled={busy || !spec?.enabled} onClick={() => void send({ unit: unit.unit, material, temperatureC: Math.min(temp, max), hours, rotate })}>
+          <Button variant="ink" pending={busy} disabled={!spec?.enabled} onClick={() => void send({ unit: unit.unit, material, temperatureC: Math.min(temp, max), hours, rotate })}>
             {t("trayDialog.startDry")}
           </Button>
         </>

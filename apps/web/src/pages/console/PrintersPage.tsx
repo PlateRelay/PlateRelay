@@ -1,7 +1,7 @@
 import { cardAlert, consoleStatus, runningJob } from "@platerelay/shared";
 import type { components } from "@platerelay/shared/api";
 import { ChevronRight, Plus } from "lucide-react";
-import { useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useMatch, useNavigate, useSearchParams } from "react-router";
 import { ConsolePage } from "@/components/ConsolePage";
@@ -11,6 +11,7 @@ import { idleText, nozzleText, shortAlert, StatusPill } from "@/components/print
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog } from "@/components/ui/dialog";
+import { LoadFailed, Skeleton } from "@/components/ui/states";
 import { api, idempotencyKey } from "@/lib/api";
 import { printerPath } from "@/lib/paths";
 import { can, useSession } from "@/lib/session";
@@ -44,7 +45,7 @@ export function PrintersPage() {
   const me = useSession();
   const [params, setParams] = useSearchParams();
   const filter = (params.get("state") as State | null) ?? null;
-  const { data, failed, reload } = useLoad(() => ok(api.GET("/printers")), [], REFRESH_MS);
+  const { data, failed, error, reload } = useLoad(() => ok(api.GET("/printers")), [], REFRESH_MS);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const selectable = can(me, MANAGE) || can(me, MAINTAIN);
   const adding = !!useMatch("/console/printers/add");
@@ -83,13 +84,21 @@ export function PrintersPage() {
           ))}
         </nav>
       )}
-      {failed && !data && <p className="text-sm text-muted-foreground">{t("overview.loadFailed")}</p>}
-      {rows &&
-        (desktop ? (
-          <Table rows={rows} selectable={selectable} selected={selected} onSelect={setSelected} />
-        ) : (
-          <PhoneList rows={rows} />
-        ))}
+      {desktop ? (
+        <Table
+          rows={rows ?? null}
+          selectable={selectable}
+          selected={selected}
+          onSelect={setSelected}
+          failure={failed && !data && <LoadFailed title={t("overview.loadFailed")} error={error} onRetry={reload} className="min-h-64 shadow-[0_-1px_0_var(--border)]" />}
+        />
+      ) : failed && !data ? (
+        <LoadFailed title={t("overview.loadFailed")} error={error} onRetry={reload} />
+      ) : rows ? (
+        <PhoneList rows={rows} />
+      ) : (
+        <PhoneSkeleton />
+      )}
       <AddPrinterDialog open={adding && can(me, MANAGE)} onClose={() => void navigate("/console/printers")} onAdded={(id) => void navigate(printerPath(id))} />
     </ConsolePage>
   );
@@ -177,8 +186,49 @@ function jobLine(printer: Printer, t: ReturnType<typeof useTranslation>["t"]): {
   return { file: job.fileName ?? "", who };
 }
 
-function Table({ rows, selectable, selected, onSelect }: { rows: Printer[]; selectable: boolean; selected: Set<string>; onSelect: (s: Set<string>) => void }) {
+/* Rows shaped like real ones while the list loads. */
+function SkeletonRows() {
+  return (
+    <div aria-hidden="true">
+      {Array.from({ length: SKELETON_ROWS }, (_, i) => (
+        <div key={i} className={cn("grid h-16 items-center gap-x-4 px-5 shadow-[0_-1px_0_var(--border)]", COLUMNS)}>
+          <span />
+          <span className="flex flex-col gap-2">
+            <Skeleton className="h-3 w-20" />
+            <Skeleton className="h-2.5 w-14" />
+          </span>
+          <Skeleton className="h-6 w-16 rounded-full" />
+          <Skeleton className="h-3 w-3/5" />
+          <Skeleton className="h-3 w-12" />
+          <Skeleton className={cn("h-3 w-24", IP_COLUMN)} />
+          <Skeleton className={cn("h-3 w-16", WIDE_COLUMN)} />
+          <Skeleton className={cn("h-3 w-1/2", WIDE_COLUMN)} />
+          <span />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+const SKELETON_ROWS = 6;
+
+function Table({
+  rows,
+  selectable,
+  selected,
+  onSelect,
+  failure,
+}: {
+  /** Null while the list loads. */
+  rows: Printer[] | null;
+  selectable: boolean;
+  selected: Set<string>;
+  onSelect: (s: Set<string>) => void;
+  /** Shown in place of the rows when the list could not load. */
+  failure?: ReactNode;
+}) {
   const { t } = useTranslation();
+  if (!rows) return <TableFrame>{failure ?? <SkeletonRows />}</TableFrame>;
   const navigate = useNavigate();
   const allOn = rows.length > 0 && rows.every((r) => selected.has(r.id));
   const someOn = rows.some((r) => selected.has(r.id));
@@ -190,18 +240,9 @@ function Table({ rows, selectable, selected, onSelect }: { rows: Printer[]; sele
   };
   const cell = "font-mono text-[13px] text-foreground-2";
   return (
-    <div className="@container flex flex-col overflow-hidden rounded-2xl bg-card shadow-[inset_0_0_0_1px_var(--border)]">
-      <div className={cn("grid h-11 items-center gap-x-4 px-5 text-xs font-semibold text-muted-foreground", COLUMNS)}>
-        {selectable ? <Checkbox checked={allOn ? true : someOn ? "mixed" : false} onChange={(on) => onSelect(on ? new Set(rows.map((r) => r.id)) : new Set())} label={t("printers.selectAll")} /> : <span />}
-        <span>{t("printers.columns.name")}</span>
-        <span>{t("printers.columns.status")}</span>
-        <span>{t("printers.columns.order")}</span>
-        <span>{t("printers.columns.nozzle")}</span>
-        <span className={IP_COLUMN}>{t("printers.columns.ip")}</span>
-        <span className={WIDE_COLUMN}>{t("printers.columns.firmware")}</span>
-        <span className={WIDE_COLUMN}>{t("printers.columns.note")}</span>
-        <span />
-      </div>
+    <TableFrame
+      selectAll={selectable && <Checkbox checked={allOn ? true : someOn ? "mixed" : false} onChange={(on) => onSelect(on ? new Set(rows.map((r) => r.id)) : new Set())} label={t("printers.selectAll")} />}
+    >
       {rows.length === 0 && <p className="px-5 py-10 text-center text-sm text-muted-foreground shadow-[0_-1px_0_var(--border)]">{t("printers.none")}</p>}
       <ul className="m-0 list-none p-0">
         {rows.map((p) => {
@@ -238,6 +279,43 @@ function Table({ rows, selectable, selected, onSelect }: { rows: Printer[]; sele
           );
         })}
       </ul>
+    </TableFrame>
+  );
+}
+
+/** The table's box and column heads; `selectAll` goes in the first column. */
+function TableFrame({ selectAll, children }: { selectAll?: ReactNode; children: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <div className="@container flex flex-col overflow-hidden rounded-2xl bg-card shadow-[inset_0_0_0_1px_var(--border)]">
+      <div className={cn("grid h-11 items-center gap-x-4 px-5 text-xs font-semibold text-muted-foreground", COLUMNS)}>
+        {selectAll || <span />}
+        <span>{t("printers.columns.name")}</span>
+        <span>{t("printers.columns.status")}</span>
+        <span>{t("printers.columns.order")}</span>
+        <span>{t("printers.columns.nozzle")}</span>
+        <span className={IP_COLUMN}>{t("printers.columns.ip")}</span>
+        <span className={WIDE_COLUMN}>{t("printers.columns.firmware")}</span>
+        <span className={WIDE_COLUMN}>{t("printers.columns.note")}</span>
+        <span />
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function PhoneSkeleton() {
+  return (
+    <div aria-hidden="true" className="flex flex-col gap-2">
+      {Array.from({ length: SKELETON_ROWS }, (_, i) => (
+        <div key={i} className="flex flex-col gap-2.5 rounded-2xl bg-card px-4 py-3.5 shadow-[inset_0_0_0_1px_var(--border)]">
+          <span className="flex items-center justify-between">
+            <Skeleton className="h-3.5 w-24" />
+            <Skeleton className="h-6 w-14 rounded-full" />
+          </span>
+          <Skeleton className="h-2.5 w-3/5" />
+        </div>
+      ))}
     </div>
   );
 }
@@ -367,7 +445,7 @@ function SelectionBar({
         actions={
           <>
             <Button onClick={() => setDialog(null)}>{t("printers.cancel")}</Button>
-            <Button variant="danger" disabled={busyWith} onClick={() => void remove()}>
+            <Button variant="danger" pending={busyWith} onClick={() => void remove()}>
               {t("printers.delete")}
             </Button>
           </>
@@ -382,7 +460,7 @@ function SelectionBar({
         actions={
           <>
             <Button onClick={() => setDialog(null)}>{t("printers.cancel")}</Button>
-            <Button variant="ink" disabled={busyWith || !reason.trim()} onClick={() => void setMaintenance()}>
+            <Button variant="ink" pending={busyWith} disabled={!reason.trim()} onClick={() => void setMaintenance()}>
               {t("printers.confirm")}
             </Button>
           </>

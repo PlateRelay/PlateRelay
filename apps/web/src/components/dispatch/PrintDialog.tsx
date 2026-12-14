@@ -190,7 +190,7 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
   const status = o && job ? dispatchStatus(o, job.plate, mapping, checks) : null;
   const blocked = !input || !job || job.plate.filaments.some((f) => worst(f.slot) === "BLOCK");
   const reasonMissing = !!input && !!job && job.plate.filaments.some((f) => worst(f.slot) === "WARN" && !entryOf(f.slot)?.mismatchReason);
-  const ready = !!o && !!status && !status.waiting && !status.stop && !blocked && !reasonMissing && (!o.bedType.needsConfirmation || bedOk) && (!o.maintenance || maintenanceOk) && !busy;
+  const ready = !!o && !!status && !status.waiting && !status.stop && !blocked && !reasonMissing && (!o.bedType.needsConfirmation || bedOk) && (!o.maintenance || maintenanceOk);
 
   /* While the rack reads or moves, or the printer works out its plan, ask again until it is done. */
   const waiting = !!status?.waiting;
@@ -378,7 +378,7 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
                   {t("dispatch.next")}
                 </Button>
               ) : (
-                <Button size="lg" variant="ink" className="w-full" disabled={!ready} onClick={() => void send()}>
+                <Button size="lg" variant="ink" className="w-full" pending={busy} disabled={!ready} onClick={() => void send()}>
                   {t("dispatch.send")}
                 </Button>
               )}
@@ -428,7 +428,7 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
             <Button className={SOFT} onClick={onClose}>
               {t("dispatch.cancel")}
             </Button>
-            <Button variant="ink" disabled={!ready} onClick={() => void send()}>
+            <Button variant="ink" pending={busy} disabled={!ready} onClick={() => void send()}>
               {t("dispatch.send")}
             </Button>
           </footer>

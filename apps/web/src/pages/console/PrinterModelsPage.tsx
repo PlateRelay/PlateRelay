@@ -13,6 +13,7 @@ import { useMedia } from "@/lib/useMedia";
 import { cn } from "@/lib/utils";
 import { DESKTOP } from "@/shells/ApplicantShell";
 import { PrintersHeader } from "./PrintersPage";
+import { LoadFailed, Skeleton } from "@/components/ui/states";
 
 type Model = components["schemas"]["PrinterModel"];
 
@@ -29,14 +30,25 @@ export function PrinterModelsPage() {
   const { t } = useTranslation();
   const desktop = useMedia(DESKTOP);
   const me = useSession();
-  const { data, failed, reload } = useLoad(() => ok(api.GET("/printer-models")), []);
+  const { data, failed, error, reload } = useLoad(() => ok(api.GET("/printer-models")), []);
   const [editing, setEditing] = useState<Model | null>(null);
   const editable = can(me, EDIT);
 
   return (
     <ConsolePage wide>
       <PrintersHeader />
-      {failed && !data && <p className="text-sm text-muted-foreground">{t("overview.loadFailed")}</p>}
+      {failed && !data && <LoadFailed title={t("printerModels.loadFailed")} error={error} onRetry={reload} className="rounded-2xl bg-card shadow-[inset_0_0_0_1px_var(--border)]" />}
+      {!failed && !data && (
+        <div aria-hidden="true" className="flex flex-col overflow-hidden rounded-2xl bg-card shadow-[inset_0_0_0_1px_var(--border)]">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="flex h-16 items-center gap-4 px-5 shadow-[0_-1px_0_var(--border)] first:shadow-none">
+              <Skeleton className="h-3.5 w-24" />
+              <Skeleton className="h-3 w-12" />
+              <Skeleton className="h-3 w-1/3" />
+            </div>
+          ))}
+        </div>
+      )}
       {data && data.length === 0 && <p className="py-10 text-center text-sm text-muted-foreground">{t("printerModels.none")}</p>}
       {data && data.length > 0 && (desktop ? <Table rows={data} onEdit={editable ? setEditing : undefined} /> : <PhoneList rows={data} onEdit={editable ? setEditing : undefined} />)}
       <EditDialog
@@ -169,7 +181,7 @@ function EditDialog({ model, onClose, onDone }: { model: Model | null; onClose: 
       actions={
         <>
           <Button onClick={onClose}>{t("printerModels.cancel")}</Button>
-          <Button variant="ink" disabled={busy} onClick={() => void save()}>
+          <Button variant="ink" pending={busy} onClick={() => void save()}>
             {t("printerModels.save")}
           </Button>
         </>

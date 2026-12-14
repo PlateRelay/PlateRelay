@@ -232,7 +232,7 @@ function PrinterForm({ daemon, found, title, onClose, onAdded }: { daemon: Daemo
       actions={
         <>
           <Button onClick={onClose}>{t("addPrinter.cancel")}</Button>
-          <Button variant="ink" disabled={!ready || busy} onClick={() => void submit()}>
+          <Button variant="ink" pending={busy} disabled={!ready} onClick={() => void submit()}>
             {rebind ? t("addPrinter.rebindAction") : t("addPrinter.add")}
           </Button>
         </>

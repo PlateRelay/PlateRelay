@@ -61,6 +61,8 @@ export function ConsoleOverviewPage() {
       <PrinterSection
         printers={overview.data?.printers}
         failed={overview.failed}
+        error={overview.error}
+        onRetry={overview.reload}
         desktop={desktop}
         allTo="/console/printers"
         empty={<NoPrinters canAdd={can(me, MANAGE_PRINTERS)} />}
