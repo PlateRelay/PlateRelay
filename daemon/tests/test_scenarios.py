@@ -11,7 +11,7 @@ import asyncio
 from test_main_flow import CONTENT, connect
 
 from platerelay_daemon.link import new_id
-from platerelay_daemon.printers import file_name
+from platerelay_daemon.printers import file_name, task_name
 
 
 async def start(panel, printer_id, snapshot, **kwargs):
@@ -81,6 +81,26 @@ async def test_stop_for_a_job_that_is_not_running_never_touches_the_printer(pane
     result = await panel.wait_result(stop_id, "done")
     assert result["code"] == "not_running"
     assert sim.printer.state in ("preparing", "printing")  # 别人的任务没被停掉
+
+
+async def test_late_start_after_a_stop_is_still_counted_as_the_original_job(panel, sim, harness):
+    printer_id, _ = await connect(panel, sim, harness)
+    # 开打指令已经可能发出、打印机还没上报时，面板停了这个任务：daemon 只能记下不再开打
+    job_ref = new_id()
+    store = harness.daemon.store
+    store.start_add(job_ref, printer_id, new_id(), {})
+    store.start_mark_issued(job_ref)
+    store.file_add(printer_id, file_name(job_ref), job_ref)
+    stop_id = await panel.command(printer_id, "job.stop", {"jobRef": job_ref})
+    result = await panel.wait_result(stop_id, "done")
+    assert result["code"] == "not_running"
+    assert not panel.events("job.cancelled")
+
+    # 之后打印机迟到开打：算回原任务，不另建一个外部任务
+    sim.printer.operator_starts_local_print(task_name(job_ref))
+    started = await panel.wait_event("job.started")
+    assert started["jobRef"] == job_ref and started["data"]["source"] == "PANEL"
+    await panel.wait_event("job.finished", jobRef=job_ref)
 
 
 async def test_stop_pressed_on_the_printer_has_no_command_id(panel, sim, harness):

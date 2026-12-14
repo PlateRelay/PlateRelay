@@ -327,19 +327,31 @@ class PrinterWorker:
         """一次运行第一次被看到：沿用已有的绑定（daemon 重启、重连之后），没有就新建并先写盘。
 
         新运行才给运行序号加一。系统派的任务按打印机上的任务名对回任务 ID；对不上的，
-        或者对上了但那个任务已经结束（又被人在打印机上重新打了一遍），都算别处开的任务，另建任务 ID。
+        或者对上了但那个任务不可能是这次运行（已经结束，或开打指令从没发出过），
+        都算别处开的任务，另建任务 ID。开打指令可能已发出、之后才被停止的任务，
+        迟到开打时仍算回原任务，不另建任务。
         """
         store = self.daemon.store
         binding = store.run_find(self.printer_id, key)
-        if binding is not None and not (store.job_end_kind(binding.job_ref) or store.no_start_has(binding.job_ref)):
+        if binding is not None and store.job_end_kind(binding.job_ref) is None:
             return Run(name=name, key=key, job_ref=binding.job_ref, run_identity=binding.run_identity, source=binding.source)
         job_ref = self._job_ref_of(name)
-        if job_ref is not None and (store.job_end_kind(job_ref) or store.no_start_has(job_ref)):
+        if job_ref is not None and not self._may_run(job_ref):
             job_ref = None
         binding = RunBinding(run_identity=new_id(), job_ref=job_ref or new_id(), source="PANEL" if job_ref else "EXTERNAL")
         store.run_bind(self.printer_id, key, binding)
         self._bump_run_seq()
         return Run(name=name, key=key, job_ref=binding.job_ref, run_identity=binding.run_identity, source=binding.source)
+
+    def _may_run(self, job_ref: str) -> bool:
+        """这个任务还可能在打印机上跑起来：没结束，并且没被标成不再开打，或者标之前开打指令已经可能发出。"""
+        store = self.daemon.store
+        if store.job_end_kind(job_ref) is not None:
+            return False
+        if not store.no_start_has(job_ref):
+            return True
+        pending = store.start_get(job_ref)
+        return pending is not None and pending.start_issued_at is not None
 
     def _run_ended(self, run: Run, result: NormalizedState | None, cur: DeviceSnapshot) -> None:
         if result is None:
@@ -373,7 +385,7 @@ class PrinterWorker:
         binding = self.daemon.store.run_find(self.printer_id, key)
         if binding is None or binding.job_ref != str(current.root):
             return
-        if self.daemon.store.job_end_kind(binding.job_ref) or self.daemon.store.no_start_has(binding.job_ref):
+        if not self._may_run(binding.job_ref):
             return
         self._end_job(binding.job_ref, "job.finished", {"runIdentity": binding.run_identity})
 
