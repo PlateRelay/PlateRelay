@@ -99,7 +99,8 @@ const DRAWN: Order[] = [
 /* The rest of the canvas's tab counts: more waiting, printing, failed and pickup orders. */
 const MORE: Order[] = [
   order(46, "PENDING_REVIEW", "相机快装板.gcode.3mf", LAN, at("14:10"), "X2D", 52, 18, "#2B2B2B"),
-  order(45, "PENDING_REVIEW", "无人机支架.gcode.3mf", TONG, at("14:06"), "X2D", 95, 30, "#8B5CF6"),
+  /* Printing on X1C-01, which lost track of it: its result is unknown. */
+  order(45, "PRINTING", "无人机支架.gcode.3mf", LAN, at("14:06"), "X1C", 95, 30, "#8B5CF6", { printer: printer(10, "X1C-01", "ATTENTION"), progress: { percent: 37, remainingSeconds: null } }),
   order(42, "DISPATCHED", "花盆托盘.gcode.3mf", XIANG, at("12:58"), "P1S", 130, 55, "#E5484D", { printer: printer(3, "P1S-02") }),
   order(37, "PRINTING", "键帽套装.gcode.3mf", LAN, at("12:40"), "X2D", 70, 22, "#F2F2F2", { printer: printer(5, "X2D-02"), progress: { percent: 18, remainingSeconds: 57 * 60 } }),
   order(35, "QUEUED", "线缆夹.gcode.3mf", TONG, at("12:30"), "P1S", 20, 6, "#2B2B2B", { queue: queue(4) }),

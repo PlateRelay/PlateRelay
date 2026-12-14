@@ -47,7 +47,7 @@ const TABS = {
 type Tab = keyof typeof TABS;
 const TAB_KEYS = Object.keys(TABS) as Tab[];
 
-const STATUS_TONE: Record<Status, keyof typeof TONE> = {
+export const STATUS_TONE: Record<Status, keyof typeof TONE> = {
   PENDING_REVIEW: "wait",
   REJECTED: "idle",
   QUEUED: "idle",

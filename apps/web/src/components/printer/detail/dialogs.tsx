@@ -19,7 +19,7 @@ type Problem = { code?: string } | undefined;
 const orderNo = (n: number) => `#${String(n).padStart(4, "0")}`;
 
 /** Runs a request, tracking whether it is in flight and why it was refused. */
-function useSend(onDone: () => void) {
+export function useSend(onDone: () => void) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const send = async (call: (header: { "Idempotency-Key": string }) => Promise<{ error?: unknown }>) => {
@@ -33,7 +33,7 @@ function useSend(onDone: () => void) {
   return { busy, error, setError, send };
 }
 
-function ErrorLine({ code }: { code: string | null }) {
+export function ErrorLine({ code }: { code: string | null }) {
   const { t } = useTranslation();
   if (code === null) return null;
   return (
@@ -43,7 +43,7 @@ function ErrorLine({ code }: { code: string | null }) {
   );
 }
 
-function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-3.5">
       <div className="flex items-baseline justify-between">
@@ -68,7 +68,7 @@ export function TextInput({ value, onChange, placeholder, rows = 3 }: { value: s
   );
 }
 
-function CheckLine({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: string }) {
+export function CheckLine({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: string }) {
   return (
     <label className="flex cursor-pointer items-center gap-2.5 text-sm">
       <Checkbox checked={checked} onChange={onChange} label={children} />
@@ -314,7 +314,7 @@ function Choice({ checked, onSelect, title, hint }: { checked: boolean; onSelect
  * or queues it again. Only possible once the printer reports something else or idle, and when idle only
  * after someone checked on site.
  */
-export function JudgeDialog({ job, open, onClose, onDone }: { job: Job; open: boolean; onClose: () => void; onDone: () => void }) {
+export function JudgeDialog({ job, open, onClose, onDone }: { job: Pick<Job, "orderId" | "orderNumber" | "fileName" | "owner">; open: boolean; onClose: () => void; onDone: () => void }) {
   const { t } = useTranslation();
   const order = useLoad(() => (open && job.orderId ? ok(api.GET("/orders/{orderId}", { params: { path: { orderId: job.orderId } } })) : Promise.resolve(undefined)), [open, job.orderId]);
   const [action, setAction] = useState<"CONFIRM_PRINTED" | "REQUEUE">("CONFIRM_PRINTED");

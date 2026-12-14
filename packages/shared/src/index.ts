@@ -6,6 +6,7 @@ export * from "./mapping/colour.js";
 export * from "./mapping/compat.js";
 export * from "./mapping/flush.js";
 export * from "./mapping/suggest.js";
+export * from "./orders/recordKinds.js";
 export * from "./orders/status.js";
 export * from "./audit/api.js";
 export * from "./orders/api.js";

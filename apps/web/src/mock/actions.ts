@@ -91,19 +91,6 @@ export function setGrams(p: Detail, unit: number, slot: number, grams: number) {
   return tray;
 }
 
-/** The order the "unknown result" dialog loads: only what it reads, shaped like the panel's answer. */
-export function orderDetail(orderId: string) {
-  const p = PRINTERS.find((x) => x.job?.orderId === orderId);
-  if (!p?.job) return null;
-  const judge = p.reasons?.includes("JUDGE");
-  return {
-    id: orderId,
-    number: p.job.orderNumber,
-    status: judge ? "PRINTING" : "PRINTING",
-    unknownOutcome: judge ? { jobId: p.job.jobId, resolvable: true, blockedReason: null, needsSiteConfirmation: true } : null,
-  };
-}
-
 export const SLOTS: components["schemas"]["StorageSlots"] = {
   zones: [
     { zone: "A", rows: 3, cells: 4 },

@@ -3,7 +3,8 @@ import type { components } from "@platerelay/shared/api";
 import type { ApiClient } from "@platerelay/shared/api";
 import { setUploader } from "@/lib/upload";
 import { ANNOUNCEMENT, MY_ORDERS, TODO } from "./overview";
-import { clearBed, link, orderDetail, release, resolveUnknown, setControl, setGrams, SLOTS, stop, storeFor } from "./actions";
+import { clearBed, link, release, resolveUnknown, setControl, setGrams, SLOTS, stop, storeFor } from "./actions";
+import { addNote, declineReprint, orderDetail, orderRecords, reprint } from "./orderDetail";
 import { addPrinter, DAEMONS, discovered } from "./daemons";
 import { dispatch, dispatchOptions, printUpload, suggestions } from "./dispatch";
 import { fileCheck, mockUpload } from "./files";
@@ -114,7 +115,22 @@ const HANDLERS: Record<string, Handler> = {
   "POST /printers/:printerId/release": (_req, _url, { printerId }) => staffOnly() ?? withPrinter(printerId, (p) => (release(p) ? json(p) : problem(409, "state_conflict"))),
   "POST /orders/:orderId/store": (_req, _url, { orderId }) => staffOnly() ?? (storeFor(orderId) ? json({ id: orderId, status: "READY" }) : problem(409, "state_conflict")),
   "POST /orders/:orderId/resolve-unknown": (_req, _url, { orderId }) => staffOnly() ?? (resolveUnknown(orderId) ? json({ id: orderId }) : problem(409, "state_conflict")),
-  "GET /orders/:orderId": (_req, _url, { orderId }) => staffOnly() ?? (orderDetail(orderId) ? json(orderDetail(orderId)) : problem(404, "not_found")),
+  "GET /orders/:orderId": (_req, _url, { orderId }) => staffOnly() ?? (orderDetail({ id: orderId }) ? json(orderDetail({ id: orderId })) : problem(404, "not_found")),
+  "GET /orders/by-number/:number": (_req, _url, { number }) => staffOnly() ?? (orderDetail({ number: Number(number) }) ? json(orderDetail({ number: Number(number) })) : problem(404, "not_found")),
+  "GET /orders/:orderId/records": (_req, _url, { orderId }) => staffOnly() ?? (orderRecords(orderId) ? json(orderRecords(orderId)) : problem(404, "not_found")),
+  "POST /orders/:orderId/notes": async (req, _url, { orderId }) => {
+    const body = (await req.json()) as { note: string; noteVisible?: boolean };
+    const r = addNote(orderId, body.note, body.noteVisible ?? false);
+    return staffOnly() ?? (r ? json(r, 201) : problem(404, "not_found"));
+  },
+  "POST /orders/:orderId/reprint": async (req, _url, { orderId }) => {
+    const body = (await req.json()) as { note?: string | null };
+    return staffOnly() ?? (reprint(orderId, body.note ?? null) ? json({ id: orderId, status: "QUEUED" }) : problem(409, "state_conflict"));
+  },
+  "POST /orders/:orderId/decline-reprint": async (req, _url, { orderId }) => {
+    const body = (await req.json()) as { reason: string };
+    return staffOnly() ?? (declineReprint(orderId, body.reason) ? json({ id: orderId, status: "FAILED" }) : problem(409, "state_conflict"));
+  },
   "GET /orders": (_req, url) => staffOnly() ?? json(listOrders(url)),
   "GET /queue/suggestions": () => staffOnly() ?? json(suggestions()),
   "GET /settings/public": () => json({ uploadLimits: { modelFileBytes: 200 * 1024 * 1024, imageBytes: 10 * 1024 * 1024 } }),
