@@ -2860,6 +2860,19 @@ export interface components {
                 /** @description 装了且每个单元都读到了接法 */
                 ready: boolean;
             };
+            /** @description AB 热端挂架的状态；没有挂架的机型为 null。读取中、移动中或出错时不能派 */
+            hotendRack: {
+                /** @enum {string} */
+                status: "IDLE" | "READING" | "MOVING" | "ERROR";
+                /** @description 读取热端信息的进度，READING 时有值 */
+                reading: {
+                    /** @description 正在读第几个 */
+                    current: number;
+                    total: number;
+                } | null;
+                /** @description 挂架已完成初始化 */
+                calibrated: boolean;
+            } | null;
             /** @description 打印机给的热端方案（经 daemon 查 get_auto_nozzle_mapping）；没有 AB 热端挂架的机型为 null。PENDING 时稍后再取 */
             hotendPlan: {
                 /** @enum {string} */

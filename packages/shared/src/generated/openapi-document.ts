@@ -10441,6 +10441,57 @@ export const openapiDocument: Record<string, unknown> = {
             "additionalProperties": false,
             "description": "耗材变轨器"
           },
+          "hotendRack": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "AB 热端挂架的状态；没有挂架的机型为 null。读取中、移动中或出错时不能派",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "IDLE",
+                  "READING",
+                  "MOVING",
+                  "ERROR"
+                ]
+              },
+              "reading": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "读取热端信息的进度，READING 时有值",
+                "properties": {
+                  "current": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "正在读第几个"
+                  },
+                  "total": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                },
+                "required": [
+                  "current",
+                  "total"
+                ],
+                "additionalProperties": false
+              },
+              "calibrated": {
+                "type": "boolean",
+                "description": "挂架已完成初始化"
+              }
+            },
+            "required": [
+              "status",
+              "reading",
+              "calibrated"
+            ],
+            "additionalProperties": false
+          },
           "hotendPlan": {
             "type": [
               "object",
@@ -10700,6 +10751,7 @@ export const openapiDocument: Record<string, unknown> = {
           "bedType",
           "trays",
           "hotends",
+          "hotendRack",
           "filamentSwitch",
           "hotendPlan",
           "notices",

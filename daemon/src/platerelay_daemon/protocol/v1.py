@@ -1387,13 +1387,25 @@ class SnapshotNozzle(BaseModel):
 
 class Status(StrEnum):
     """
-    挂架在读取热端信息或换热端时不能派单
+    挂架在读取热端信息、换热端或出错时不能派单
     """
 
     IDLE = "IDLE"
     READING = "READING"
     MOVING = "MOVING"
     ERROR = "ERROR"
+
+
+class Reading(BaseModel):
+    """
+    读取热端信息的进度，READING 时报
+    """
+
+    model_config = ConfigDict(
+        extra="forbid",
+    )
+    current: Annotated[int, Field(description="正在读第几个", ge=1)]
+    total: Annotated[int, Field(ge=1)]
 
 
 class Place(StrEnum):
@@ -1433,7 +1445,13 @@ class SnapshotHotendRack(BaseModel):
     AB 热端挂架（如 H2C）；没有的机型省略。直连挂架 v1 不报
     """
 
-    status: Annotated[Status, Field(description="挂架在读取热端信息或换热端时不能派单")]
+    status: Annotated[
+        Status, Field(description="挂架在读取热端信息、换热端或出错时不能派单")
+    ]
+    reading: Annotated[
+        Reading | None, Field(description="读取热端信息的进度，READING 时报")
+    ] = None
+    calibrated: Annotated[bool, Field(description="挂架已完成初始化")]
     hotends: Annotated[
         list[SnapshotHotend], Field(description="挂架各位和工具头上的热端，空位也报")
     ]

@@ -2461,7 +2461,31 @@ export const daemonProtocolSchema: Record<string, unknown> = {
                 "MOVING",
                 "ERROR"
               ],
-              "description": "挂架在读取热端信息或换热端时不能派单"
+              "description": "挂架在读取热端信息、换热端或出错时不能派单"
+            },
+            "reading": {
+              "type": "object",
+              "description": "读取热端信息的进度，READING 时报",
+              "properties": {
+                "current": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "正在读第几个"
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "current",
+                "total"
+              ],
+              "additionalProperties": false
+            },
+            "calibrated": {
+              "type": "boolean",
+              "description": "挂架已完成初始化"
             },
             "hotends": {
               "type": "array",
@@ -2540,7 +2564,8 @@ export const daemonProtocolSchema: Record<string, unknown> = {
           },
           "required": [
             "status",
-            "hotends"
+            "hotends",
+            "calibrated"
           ]
         },
         "filamentSwitch": {

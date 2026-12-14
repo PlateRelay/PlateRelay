@@ -1193,9 +1193,23 @@ residueColour?: string
  */
 export interface SnapshotHotendRack {
 /**
- * 挂架在读取热端信息或换热端时不能派单
+ * 挂架在读取热端信息、换热端或出错时不能派单
  */
 status: ("IDLE" | "READING" | "MOVING" | "ERROR")
+/**
+ * 读取热端信息的进度，READING 时报
+ */
+reading?: {
+/**
+ * 正在读第几个
+ */
+current: number
+total: number
+}
+/**
+ * 挂架已完成初始化
+ */
+calibrated: boolean
 /**
  * 挂架各位和工具头上的热端，空位也报
  */
