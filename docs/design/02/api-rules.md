@@ -28,8 +28,10 @@
 | `listOrders` | `GET /orders` |  |  |
 | `listMyOrders` | `GET /orders/mine` |  |  |
 | `getOrder` | `GET /orders/{orderId}` |  |  |
+| `getOrderByNumber` | `GET /orders/by-number/{number}` |  |  |
 | `listOrderRecords` | `GET /orders/{orderId}/records` | R-NTE-01、R-NTE-02、R-VIS-07 |  |
 | `addDeviceStopNote` | `POST /orders/{orderId}/records` | R-NTE-01、R-NTE-03 |  |
+| `addOrderNote` | `POST /orders/{orderId}/notes` | R-NTE-01、R-NTE-03、R-NTE-07 |  |
 | `downloadVersionFile` | `GET /orders/{orderId}/versions/{n}/file` | R-FIL-01 |  |
 | `getOrderParts` | `GET /orders/{orderId}/parts` | 仅输入版本零件；本次实际零件及跳过状态以 E-JOB 为准（`getJob`） |  |
 | `approveOrder` | `POST /orders/{orderId}/approve` | R-REV-01、R-REV-04、R-REV-05 | S-ORD-T02 |

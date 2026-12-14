@@ -387,6 +387,40 @@ export const operations = {
       "forbidden"
     ]
   },
+  "getOrderByNumber": {
+    "method": "GET",
+    "path": "/orders/by-number/{number}",
+    "tag": "orders",
+    "permissions": [
+      "order:submit",
+      "order:view:any"
+    ],
+    "hasJsonBody": false,
+    "errorCodes": [
+      "not_found",
+      "unauthenticated",
+      "forbidden"
+    ]
+  },
+  "addOrderNote": {
+    "method": "POST",
+    "path": "/orders/{orderId}/notes",
+    "tag": "orders",
+    "permissions": [
+      "order:view:any"
+    ],
+    "hasJsonBody": true,
+    "errorCodes": [
+      "validation_failed",
+      "idempotency_key_required",
+      "not_found",
+      "idempotency_key_reused",
+      "idempotency_in_progress",
+      "unauthenticated",
+      "forbidden",
+      "origin_rejected"
+    ]
+  },
   "listOrderRecords": {
     "method": "GET",
     "path": "/orders/{orderId}/records",

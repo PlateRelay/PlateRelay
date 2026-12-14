@@ -667,6 +667,55 @@ paths:
             application/json:
               schema: {$ref: '#/components/schemas/OrderDetail'}
         default: {$ref: '#/components/responses/Problem'}
+  /orders/by-number/{number}:
+    get:
+      operationId: getOrderByNumber
+      x-error-codes: [not_found, unauthenticated, forbidden]
+      tags: [orders]
+      summary: 按编号取订单详情
+      x-permission: ['order:submit', 'order:view:any']
+      description: 编号是给人看的订单号。本人或 order:view:any；看不到返回 404。
+      parameters:
+      - name: number
+        in: path
+        required: true
+        schema: {type: integer, minimum: 1}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrderDetail'}
+        default: {$ref: '#/components/responses/Problem'}
+  /orders/{orderId}/notes:
+    post:
+      operationId: addOrderNote
+      x-error-codes: [validation_failed, idempotency_key_required, not_found, idempotency_key_reused, idempotency_in_progress, unauthenticated, forbidden, origin_rejected]
+      tags: [orders]
+      summary: 添加备注
+      x-permission: order:view:any
+      description: 记一条 note.added，归到订单当前所在的流程节点。noteVisible = false 的备注申请者看不到。
+      parameters:
+      - {$ref: '#/components/parameters/OrderId'}
+      - {$ref: '#/components/parameters/IdempotencyKey'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                note: {type: string, minLength: 1, maxLength: 2000}
+                noteVisible: {type: boolean, default: false}
+              required: [note]
+              additionalProperties: false
+      responses:
+        '201':
+          description: 成功
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrderRecord'}
+        default: {$ref: '#/components/responses/Problem'}
   /orders/{orderId}/records:
     get:
       operationId: listOrderRecords
