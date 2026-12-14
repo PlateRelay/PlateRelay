@@ -279,6 +279,24 @@ async def test_panel_restore_voids_transfers_that_have_not_started(panel, sim, h
     assert not panel.events("job.staged")
 
 
+async def test_start_waits_for_the_panel_while_the_control_link_is_down(panel, sim, harness):
+    printer_id, snapshot = await connect(panel, sim, harness)
+    panel.download_delay = 1.0
+    job_ref, command_id = await start(panel, printer_id, snapshot)
+    await panel.wait_snapshot(printer_id, lambda item: item.get("pendingStarts") == [{"jobRef": job_ref, "stage": "DOWNLOADING"}])
+
+    panel.refusing = True
+    await panel.drop_connection()
+    await settle(3.0)
+    # 文件早就传完了，但没有控制会话就不发开打
+    assert sim.printer.state == "idle" and sim.printer.history == []
+
+    panel.refusing = False
+    await panel.wait_event("job.staged", jobRef=job_ref, timeout=30)
+    await panel.wait_event("job.finished", jobRef=job_ref, timeout=30)
+    assert panel.results(command_id)[-1]["status"] == "sent"
+
+
 # 命令的过期和去重
 
 

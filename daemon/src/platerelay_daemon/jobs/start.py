@@ -150,8 +150,14 @@ class StartPipeline:
         store = self._daemon.store
         if store.no_start_has(self.job_ref):
             return
-        if not self._daemon.link.ready or self._daemon.recovery_generation != self.generation:
-            # 没有有效的控制会话，或面板已从备份恢复：不发开打，等重连后由面板重新派单
+        link = self._daemon.link
+        while not link.connected.is_set():
+            # 和面板断开了：不发开打，等重连握手完成。面板若在这期间从备份恢复，
+            # 握手时就会作废这条流水线，不会绕过恢复去开打
+            await link.connected.wait()
+        if store.no_start_has(self.job_ref):
+            return
+        if self._daemon.recovery_generation != self.generation:
             await self._give_up("rejected", "stale_generation")
             return
         if worker.snap.state in RUNNING_STATES:

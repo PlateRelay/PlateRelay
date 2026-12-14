@@ -42,6 +42,8 @@ class FakePanel:
         # 面板的恢复代次：从备份恢复后才会变
         self.recovery_generation = str(uuid.uuid4())
         self.connections = 0
+        # 为 True 时面板不接受 daemon 连上来（模拟面板停机）
+        self.refusing = False
         self._socket: web.WebSocketResponse | None = None
         self._arrived = asyncio.Condition()
         self._seen_ids: list[str] = []
@@ -191,6 +193,9 @@ class FakePanel:
     async def _ws(self, request: web.Request) -> web.WebSocketResponse:
         socket = web.WebSocketResponse()
         await socket.prepare(request)
+        if self.refusing:
+            await socket.close(code=1013)
+            return socket
         hello = parse_message(json.loads((await socket.receive()).data)).body
         daemon_id = str(hello.daemonId.root)
         nonce = base64.b64encode(os.urandom(32)).decode()
