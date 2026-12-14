@@ -217,7 +217,7 @@ export function UploadSection({ upload }: { upload: ReturnType<typeof useUpload>
       <SliceThumb url={plate.thumbnailUrl} colour={plate.filaments[0]?.colour ?? null} label={t("orders.preview")} className="size-12" />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-sm font-semibold">{state.check.fileName}</span>
-        <span className="text-[13px] text-foreground-2">{[plate.modelName ?? plate.modelId, formatDuration(plate.printSeconds), `${Math.round(plate.weightGrams)} g`].join(" · ")}</span>
+        <span className="text-[13px] text-foreground-2">{[plate.modelName?.replace(/^Bambu Lab /, "") ?? plate.modelId, formatDuration(plate.printSeconds), `${Math.round(plate.weightGrams)} g`].join(" · ")}</span>
       </span>
       <span className="relative flex h-9 flex-none items-center rounded-full bg-muted">
         <select

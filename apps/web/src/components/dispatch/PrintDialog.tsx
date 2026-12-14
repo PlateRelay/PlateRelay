@@ -1,6 +1,6 @@
 import { checkMapping, consoleStatus, type MappingInput, worstResult } from "@platerelay/shared";
 import type { components } from "@platerelay/shared/api";
-import { Check, ChevronDown, RefreshCw } from "lucide-react";
+import { Check, ChevronDown, LoaderCircle, RefreshCw } from "lucide-react";
 import { Dialog as D, Popover } from "radix-ui";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -54,8 +54,8 @@ const MENU = "z-[60] w-[var(--radix-popover-trigger-width)] overflow-hidden roun
 
 const orderNo = (n: number) => `#${String(n).padStart(4, "0")}`;
 
-/** "H2C · 1h 50m · 42 g". */
-const plateLine = (p: Plate) => [p.modelName ?? p.modelId, formatDuration(p.printSeconds), `${Math.round(p.weightGrams)} g`].join(" · ");
+/** "H2C · 1h 50m · 42 g": the model without its brand. */
+const plateLine = (p: Plate) => [p.modelName?.replace(/^Bambu Lab /, "") ?? p.modelId, formatDuration(p.printSeconds), `${Math.round(p.weightGrams)} g`].join(" · ");
 
 /* Busy printers say when they free up; idle ones how long they have waited. */
 function printerLine(p: Printer, now: number, t: TFn): string {
@@ -139,8 +139,11 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /* Options still on screen from the previous printer or job are not this one's: treat them as loading. */
+  const o = options.data && job && printer && options.data.printerId === printer.id && ("orderId" in job.query ? options.data.orderId === job.query.orderId : options.data.fileId === job.query.fileId && options.data.plate === job.query.plate) ? options.data : undefined;
+
   useEffect(() => {
-    const data = options.data;
+    const data = o;
     if (!data) return setMapping([]);
     if (data.hotendRack) setRackSeen(target);
     if (chosen?.target !== target) setChosen({ target, values: defaultPrintOptions(data.printOptions) });
@@ -151,7 +154,7 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
         return { ...entry, ...(touched.trays.has(entry.sliceSlot) ? { tray: mine.tray, mismatchReason: mine.mismatchReason, reasonVisibleToApplicant: mine.reasonVisibleToApplicant } : {}), ...(touched.hotends.has(entry.sliceSlot) ? { hotend: mine.hotend } : {}) };
       }),
     );
-  }, [options.data]);
+  }, [o]);
   useEffect(() => {
     setBedOk(false);
     setMaintenanceOk(false);
@@ -167,7 +170,6 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
     setStep(1);
   }, [open]);
 
-  const o = options.data;
   const input: MappingInput | null =
     o && job && printer
       ? {
@@ -328,6 +330,7 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
       nozzles={printer?.nozzles ?? []}
       shared={sharedWith(filament.slot)}
       extraFlush={o ? extraFlushGrams(o, mapping) : null}
+      phone={phone}
       onTray={(tray) => {
         update(filament.slot, { tray: { unit: tray.unit, slot: tray.slot } });
         if (!input.hotends.length) setPicking(null);
@@ -486,8 +489,8 @@ function OrderBody({ order, size }: { order: Order; size: number }) {
       <SliceThumb url={order.plate.thumbnailUrl} colour={order.plate.filaments[0]?.colour ?? null} label={t("orders.preview")} className={size === 56 ? "size-14" : "size-12"} />
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-sm/[22px] font-semibold">{order.fileName}</span>
-        <span className="text-[13px]/[18px] text-foreground-2">{plateLine(order.plate)}</span>
-        <span className="text-xs/4 text-muted-foreground">
+        <span className="text-sm/[18px] text-foreground-2">
+          {`${plateLine(order.plate)} · `}
           <span className="font-mono">{orderNo(order.number)}</span>
           {` · ${order.owner.name}`}
         </span>
@@ -717,15 +720,23 @@ function MappingSection({
   onVisible: (slot: number, visible: boolean) => void;
 }) {
   const { t, i18n } = useTranslation();
-  if (!options) return <p className="m-0 text-sm text-muted-foreground">{failed ? t("dispatch.optionsFailed") : t("dispatch.loading")}</p>;
+  if (failed && !options) return <p className="m-0 text-sm text-muted-foreground">{t("dispatch.optionsFailed")}</p>;
+  /* Nothing is known about the trays yet: the whole mapping loads as one. */
+  if (!options) {
+    return (
+      <div role="status" aria-label={t("dispatch.loading")} className="grid h-[120px] place-items-center rounded-[12px] bg-muted">
+        <LoaderCircle className="size-5 animate-spin text-muted-foreground" aria-hidden="true" />
+      </div>
+    );
+  }
   const rack = options.hotends.length > 0;
   const filaments = plate.filaments;
   const extruders = printer.nozzles.length > 1 ? printer.nozzles : [{ extruder: filaments[0]?.extruder ?? 1, side: null } as const];
   const trayOf = (e: Entry | undefined) => e && options.trays.find((tr) => tr.unit === e.tray.unit && tr.slot === e.tray.slot);
   const word = (hex: string) => t(`colourWord.${colourWord(hex)}`);
   /*
-   * Until the printer's hotend plan is in, filaments have no hotend; that is said once above the cards,
-   * not on each of them. Notices are listed there too; each filament only shows what blocks or warns.
+   * Until the printer's hotend plan is in, a card shows "?" for its hotend, as Bambu Studio does; the wait
+   * is said once above the cards. Notices are listed there too; each filament only shows what blocks or warns.
    */
   const planless = rack && options.hotendPlan?.status !== "READY";
   const shown = (slot: number) => (checks.get(slot) ?? []).filter((c) => !(planless && c.rule === "NOZZLE") && (c.result === "BLOCK" || c.result === "WARN" || c.result === "OK"));
@@ -753,7 +764,7 @@ function MappingSection({
                       colour={f.colour}
                       tray={tray?.label ?? null}
                       look={tray ? trayLook(tray) : null}
-                      hotend={e?.hotend ?? null}
+                      hotend={e?.hotend ?? (planless ? "?" : null)}
                       rack={rack}
                       state={state}
                       label={t("dispatch.cardLabel", { slot: f.slot, material: f.material, colour: word(f.colour), tray: tray?.label ?? t("dispatch.noTray"), nozzle: nozzleName(n, t), hotend: e?.hotend ?? "—" })}

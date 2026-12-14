@@ -237,7 +237,10 @@ export function dispatchOptions(
   const trays = suggestMapping({ filaments: plate.filaments, trays: printer.trays, extruders: printer.nozzles.map((n) => n.extruder), filamentSwitch: false });
   const state = hotends.length ? rackAndPlan(printer, `${printerId}:${JSON.stringify(source)}:${flowCalibration ?? ""}`, hotendPlan(plate, trays, printer.trays)) : { hotendRack: null, hotendPlan: null };
   const plan = state.hotendPlan;
-  const mapping = trays.map((e) => ({ ...e, hotend: plan?.groups.find((g) => g.sliceSlots.includes(e.sliceSlot))?.hotend ?? null }));
+  /* An extruder the rack does not serve has only its toolhead's hotend, plan or not. */
+  const ownHotend = (extruder: number | null | undefined) =>
+    hotends.some((h) => h.place === "RACK" && h.extruder === extruder) ? null : (hotends.find((h) => h.place === "TOOLHEAD" && h.extruder === extruder)?.label ?? null);
+  const mapping = trays.map((e) => ({ ...e, hotend: plan?.groups.find((g) => g.sliceSlots.includes(e.sliceSlot))?.hotend ?? ownHotend(e.extruder) }));
   const proposal = mapping.map((entry) => ({
     entry: { ...entry, mismatchReason: null, reasonVisibleToApplicant: true },
     checks: checkFilament({ ...base, mapping }, plate.filaments.find((f) => f.slot === entry.sliceSlot)!),

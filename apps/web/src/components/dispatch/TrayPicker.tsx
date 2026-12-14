@@ -5,7 +5,6 @@ import { useTranslation } from "react-i18next";
 import { Dialog } from "@/components/ui/dialog";
 import { colourWord } from "@/lib/colourWord";
 import { cn } from "@/lib/utils";
-import { HotendMark } from "./MappingCard";
 import { SpoolGlyph, trayLook } from "./Spool";
 import { MIN_FLUSH_GRAMS } from "./dispatchStatus";
 import { flushText, NoticeList } from "./StatusStrips";
@@ -79,6 +78,7 @@ export function TrayPicker({
   nozzles,
   shared,
   extraFlush,
+  phone = false,
   onTray,
   onHotend,
 }: {
@@ -92,6 +92,8 @@ export function TrayPicker({
   shared: { slot: number; colour: string; name: string }[];
   /** Extra flush waste of the hotends as now chosen, in grams. */
   extraFlush: number | null;
+  /** On a phone the hotend places are larger. */
+  phone?: boolean;
   onTray: (tray: Tray) => void;
   onHotend: (label: string) => void;
 }) {
@@ -118,7 +120,8 @@ export function TrayPicker({
       onOpenChange={(o) => !o && onClose()}
       width={440}
       close={t("dispatch.close")}
-      className="top-1/2 -translate-y-1/2 gap-5 px-7 pt-6 pb-7"
+      sheet={phone}
+      className={phone ? undefined : "top-1/2 -translate-y-1/2 gap-5 px-7 pt-6 pb-7"}
       title={t("dispatch.pickTitle")}
       description={
         <span className="inline-flex items-center gap-1.5 text-[13px] text-foreground-2">
@@ -228,14 +231,21 @@ export function TrayPicker({
             </div>
           )}
           {(["RACK", "TOOLHEAD"] as const).map((place) => {
-            const slots = input.hotends.filter((h) => h.place === place && h.extruder === extruder);
+            const slots = rackOrder(input.hotends.filter((h) => h.place === place && h.extruder === extruder));
             if (slots.length === 0) return null;
             return (
               <div key={place} className="flex flex-col gap-2">
-                <span className="text-[13px] font-semibold text-muted-foreground">{t(place === "RACK" ? "dispatch.rack" : "dispatch.toolhead")}</span>
-                <div className="grid grid-cols-[repeat(4,72px)] gap-2">
+                <span className="text-xs font-semibold text-muted-foreground">{t(place === "RACK" ? "dispatch.rack" : "dispatch.toolhead")}</span>
+                <div className={cn("grid gap-2", phone ? "grid-cols-[repeat(3,88px)]" : "grid-cols-[repeat(3,72px)]")}>
                   {slots.map((h) => (
-                    <HotendTile key={h.label} slot={h} chosen={entry?.hotend === h.label} blocked={tryWith({ hotend: h.label }).some((c) => c.rule === "NOZZLE" && c.result === "BLOCK")} onPick={() => onHotend(h.label)} />
+                    <HotendTile
+                      key={h.label}
+                      slot={h}
+                      phone={phone}
+                      chosen={entry?.hotend === h.label}
+                      blocked={tryWith({ hotend: h.label }).some((c) => c.rule === "NOZZLE" && c.result === "BLOCK")}
+                      onPick={() => onHotend(h.label)}
+                    />
                   ))}
                 </div>
               </div>
@@ -248,9 +258,40 @@ export function TrayPicker({
   );
 }
 
-function HotendTile({ slot, chosen, blocked, onPick }: { slot: HotendSlot; chosen: boolean; blocked: boolean; onPick: () => void }) {
+/* The rack's two rows as they sit on the machine: odd positions on top, even ones below, three across. */
+function rackOrder(slots: HotendSlot[]): HotendSlot[] {
+  const n = (h: HotendSlot) => Number(h.label);
+  if (!slots.every((h) => Number.isInteger(n(h)))) return slots;
+  const sorted = [...slots].sort((a, b) => n(a) - n(b));
+  return [...sorted.filter((h) => n(h) % 2 === 1), ...sorted.filter((h) => n(h) % 2 === 0)];
+}
+
+/** A hotend, its nozzle tip in the colour of the filament left in it; dashed for an empty place. */
+function HotendGlyph({ residue, empty, phone }: { residue: string | null; empty: boolean; phone: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 28 42"
+      width={phone ? 35 : 24}
+      height={phone ? 52 : 36}
+      aria-hidden="true"
+      fill="none"
+      stroke="var(--muted-foreground)"
+      strokeWidth={empty ? 1.5 : 1.6}
+      strokeDasharray={empty ? "2.5 2.5" : undefined}
+      strokeLinecap={empty ? undefined : "round"}
+      strokeLinejoin="round"
+    >
+      <path d="M4 3.3h20M4 8.3h20M4 13.3h20" />
+      <path d="M10.5 17.5H17.5V31.5L14 39L10.5 31.5Z" />
+      {residue && !empty && <path d="M14 19.5V31" stroke={residue} strokeWidth="3" strokeLinecap="round" />}
+    </svg>
+  );
+}
+
+function HotendTile({ slot, chosen, blocked, phone, onPick }: { slot: HotendSlot; chosen: boolean; blocked: boolean; phone: boolean; onPick: () => void }) {
   const { t } = useTranslation();
   const empty = !slot.hotend;
+  const faded = !phone && blocked && !empty && "opacity-45";
   return (
     <button
       type="button"
@@ -258,23 +299,20 @@ function HotendTile({ slot, chosen, blocked, onPick }: { slot: HotendSlot; chose
       disabled={blocked || empty}
       onClick={onPick}
       className={cn(
-        "relative flex h-24 flex-col items-center justify-end gap-0.5 rounded-[10px] bg-card pb-2 text-foreground",
-        empty ? "border border-dashed border-border-strong" : chosen ? RING : LINE,
-        blocked && !empty && "opacity-40",
+        "relative flex flex-none flex-col items-center rounded-[12px] bg-card text-foreground",
+        phone ? "w-[88px] gap-1.5 px-1 pt-2 pb-2.5" : "w-[72px] gap-1 px-1 pt-[18px] pb-2",
+        !phone && empty ? "border border-dashed border-border-strong" : chosen ? RING : LINE,
+        phone && (empty || blocked) && "opacity-40",
       )}
     >
-      <span className="absolute top-1 left-2 text-xs text-muted-foreground">{slot.label}</span>
-      <svg viewBox="0 0 9 13" width="18" height="26" aria-hidden="true" className={cn("mb-1", empty && "opacity-50")}>
-        <HotendMark x={0} y={0} />
-      </svg>
-      {slot.hotend ? (
-        <>
-          <span className="text-[13px] font-bold">{t("dispatch.diameter", { mm: slot.hotend.diameterMm })}</span>
-          {slot.hotend.flow && <span className="text-xs text-muted-foreground">{t(`dispatch.flow.${slot.hotend.flow}`)}</span>}
-        </>
-      ) : (
-        <span className="text-[13px] font-bold">{t("dispatch.empty")}</span>
-      )}
+      <span className={cn("text-xs/[14px] text-muted-foreground", phone ? "self-start pl-1.5" : "absolute top-1.5 left-2", faded)}>{slot.label}</span>
+      <span className={cn("inline-flex", faded)}>
+        <HotendGlyph residue={slot.hotend?.residue?.colour ?? null} empty={empty} phone={phone} />
+      </span>
+      <span className="flex flex-col items-center">
+        <span className={cn("text-xs/4 font-bold", faded)}>{slot.hotend ? t("dispatch.diameter", { mm: slot.hotend.diameterMm }) : t("dispatch.empty")}</span>
+        <span className="h-3.5 text-xs/[14px] whitespace-nowrap text-muted-foreground">{slot.hotend?.flow ? t(`dispatch.flow.${slot.hotend.flow}`) : ""}</span>
+      </span>
     </button>
   );
 }

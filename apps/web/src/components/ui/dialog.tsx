@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 /*
  * The design's centred dialog: dimmed page, a 400px white panel near the top, a bold title, an
  * optional line under it, then the body and the buttons on the right. Pickers without buttons get a
- * round close button beside the title instead.
+ * round close button beside the title instead. On phones a sheet rises from the bottom instead, with a
+ * grab handle on top.
  */
 export function Dialog({
   open,
@@ -17,6 +18,7 @@ export function Dialog({
   width = 400,
   close,
   className,
+  sheet = false,
   children,
   actions,
 }: {
@@ -29,6 +31,8 @@ export function Dialog({
   /** The close button's label; shows the button. */
   close?: string;
   className?: string;
+  /** A bottom sheet, the full width of the screen. */
+  sheet?: boolean;
   children?: ReactNode;
   actions?: ReactNode;
 }) {
@@ -40,14 +44,17 @@ export function Dialog({
           role={role}
           /* Without a description, say so rather than repeat the title (which may hold buttons). */
           {...(description ? {} : { "aria-describedby": undefined })}
-          style={{ width }}
+          style={sheet ? undefined : { width }}
           className={cn(
-            /* Tall dialogs (a colour picker opened) scroll rather than run off the bottom. */
-            "fixed top-[min(220px,20vh)] left-1/2 z-50 flex max-h-[calc(100dvh-min(220px,20vh)-16px)] max-w-[calc(100vw-32px)] -translate-x-1/2 flex-col gap-6 overflow-y-auto rounded-2xl bg-card p-7 shadow-[0_20px_50px_rgba(0,0,0,.25)] outline-none",
-            "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
+            sheet
+              ? "fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col gap-5 overflow-y-auto rounded-t-[24px] bg-card px-4 pt-2 pb-6 outline-none"
+              : /* Tall dialogs (a colour picker opened) scroll rather than run off the bottom. */
+                "fixed top-[min(220px,20vh)] left-1/2 z-50 flex max-h-[calc(100dvh-min(220px,20vh)-16px)] max-w-[calc(100vw-32px)] -translate-x-1/2 flex-col gap-6 overflow-y-auto rounded-2xl bg-card p-7 shadow-[0_20px_50px_rgba(0,0,0,.25)] outline-none",
+            sheet ? "data-[state=open]:animate-in data-[state=open]:slide-in-from-bottom" : "data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95",
             className,
           )}
         >
+          {sheet && <i className="mx-auto -mb-1 h-1 w-9 flex-none rounded-full bg-border-strong" />}
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 flex-col gap-2">
               <D.Title className="m-0 text-xl/[26px] font-bold">{title}</D.Title>

@@ -260,10 +260,13 @@ let dismissed = false;
 
 export function installMock(api: ApiClient, prefix: string) {
   setUploader(mockUpload);
+  /* ?mockDelay=1500 on the page holds every answer that long, to see loading states. */
+  const delay = Number(new URLSearchParams(window.location.search).get("mockDelay")) || 0;
   api.use({
-    onRequest({ request }) {
+    async onRequest({ request }) {
       const url = new URL(request.url);
       const found = route(request.method, url.pathname.slice(prefix.length));
+      if (found && delay > 0) await new Promise((r) => setTimeout(r, delay));
       return found?.[0](request, url, found[1]);
     },
   });
