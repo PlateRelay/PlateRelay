@@ -32,7 +32,9 @@ from platerelay_daemon.adapter_api import (
     PrinterSession,
     PrinterTarget,
 )
+from platerelay_daemon.link.client import new_id
 from platerelay_daemon.protocol import v1
+from platerelay_daemon.store import RunBinding
 
 if TYPE_CHECKING:
     from platerelay_daemon.app import Daemon
@@ -59,6 +61,8 @@ LAST_SEEN_WRITE_INTERVAL = 10.0
 FILE_SUFFIX = ".gcode.3mf"
 SYSTEM_NAME = re.compile(r"^pr-([0-9a-f]{12})(?:\.gcode\.3mf)?$")
 PAUSED_STATES = (NormalizedState.PAUSED, NormalizedState.ERROR_PAUSED)
+# 会终止任务的报错动作：和停止一样要核对目标运行
+JOB_ENDING_ACTIONS = frozenset({"STOP", "ABORT_OPERATION"})
 
 
 def task_name(job_ref: str) -> str:
@@ -72,17 +76,31 @@ def file_name(job_ref: str) -> str:
 
 @dataclass
 class Run:
-    """打印机上正在跑的一次运行。"""
+    """打印机上正在跑的一次运行，以及它绑着的任务。
+
+    面板派的任务和别处（打印机屏幕、其他软件）开的任务一样有任务 ID 和运行身份，只是来源不同。
+    """
 
     name: str | None
-    job_ref: str | None  # None = 外部任务
+    key: str  # 认出同一次运行用的：打印机给的运行标识，没有就用任务名
+    job_ref: str
+    run_identity: str
+    source: str  # PANEL / EXTERNAL
     started_reported: bool = False
     paused: bool = False
     skipped: tuple[int, ...] = ()
 
     @property
     def external(self) -> bool:
-        return self.job_ref is None
+        return self.source == "EXTERNAL"
+
+
+def run_key(job: Any) -> str | None:
+    if job is None:
+        return None
+    if job.run_key:
+        return f"run:{job.run_key}"
+    return f"name:{job.name}" if job.name else None
 
 
 @dataclass
@@ -261,88 +279,103 @@ class PrinterWorker:
     def _track_run(self, cur: DeviceSnapshot) -> None:
         running = cur.state in RUNNING_STATES
         name = cur.job.name if cur.job else None
+        key = run_key(cur.job)
         run = self.run
-        new_run = running and (run is None or run.name != name)
+        new_run = running and key is not None and (run is None or run.key != key)
 
         if run is not None and (not running or new_run):
-            same_task_ended = not new_run and cur.state in ENDED_STATES and name == run.name
+            same_task_ended = not new_run and cur.state in ENDED_STATES and key == run.key
             self._run_ended(run, cur.state if same_task_ended else None, cur)
             self._ended_run = run
             self.run = run = None
 
         if new_run:
-            self._bump_run_seq()
-            job_ref = self._job_ref_of(name)
-            if job_ref is not None and (self.daemon.store.job_end_kind(job_ref) or self.daemon.store.no_start_has(job_ref)):
-                # 一个已经结束的任务又跑了起来：当外部任务，不挂回原来的订单
-                job_ref = None
-            run = self.run = Run(name=name, job_ref=job_ref)
-            if run.external:
-                self._emit("external.started", data={"name": name or ""})
-            else:
-                pending = self.daemon.store.start_get(job_ref)
+            assert key is not None
+            run = self.run = self._bind_run(name, key)
+            if run.source == "PANEL":
+                pending = self.daemon.store.start_get(run.job_ref)
                 run.started_reported = bool(pending and pending.started_seen)
-                self.pipelines.pop(job_ref, None)
+                self.pipelines.pop(run.job_ref, None)
+            else:
+                # 别处开的任务：第一次看到时已经在跑，马上告诉面板建任务
+                run.started_reported = True
+                self._emit("job.started", job_ref=run.job_ref, data={"runIdentity": run.run_identity, "source": run.source})
         elif run is None and cur.state is NormalizedState.FINISHED and self._first_state:
-            self._report_finish_seen_late(name)
+            self._report_finish_seen_late(name, key)
 
         if run is None or not running:
             return
-        if not run.external:
-            assert run.job_ref is not None
-            if cur.state is NormalizedState.PRINTING and not run.started_reported:
-                run.started_reported = True
-                self.daemon.store.start_mark_seen(run.job_ref)
-                self._emit("job.started", job_ref=run.job_ref)
-            paused = cur.state in PAUSED_STATES
-            if paused and not run.paused:
-                reason = "USER"
-                if cur.state is NormalizedState.ERROR_PAUSED:
-                    reason = "RUNOUT" if any(error.runout for error in cur.errors) else "ERROR"
-                self._emit("job.paused", job_ref=run.job_ref, data={"reason": reason})
-            elif not paused and run.paused:
-                self._emit("job.resumed", job_ref=run.job_ref)
-            run.paused = paused
-            skipped = cur.job.skipped_parts if cur.job else ()
-            if skipped != run.skipped:
-                run.skipped = skipped
-                self._emit("job.parts_skipped", job_ref=run.job_ref, data={"partIds": list(skipped)})
+        if cur.state is NormalizedState.PRINTING and not run.started_reported:
+            run.started_reported = True
+            self.daemon.store.start_mark_seen(run.job_ref)
+            self._emit("job.started", job_ref=run.job_ref, data={"runIdentity": run.run_identity, "source": run.source})
+        paused = cur.state in PAUSED_STATES
+        if paused and not run.paused:
+            reason = "USER"
+            if cur.state is NormalizedState.ERROR_PAUSED:
+                reason = "RUNOUT" if any(error.runout for error in cur.errors) else "ERROR"
+            self._emit("job.paused", job_ref=run.job_ref, data={"reason": reason})
+        elif not paused and run.paused:
+            self._emit("job.resumed", job_ref=run.job_ref)
+        run.paused = paused
+        skipped = cur.job.skipped_parts if cur.job else ()
+        if skipped != run.skipped:
+            run.skipped = skipped
+            self._emit("job.parts_skipped", job_ref=run.job_ref, data={"runIdentity": run.run_identity, "partIds": list(skipped)})
+
+    def _bind_run(self, name: str | None, key: str) -> Run:
+        """一次运行第一次被看到：沿用已有的绑定（daemon 重启、重连之后），没有就新建并先写盘。
+
+        新运行才给运行序号加一。系统派的任务按打印机上的任务名对回任务 ID；对不上的，
+        或者对上了但那个任务已经结束（又被人在打印机上重新打了一遍），都算别处开的任务，另建任务 ID。
+        """
+        store = self.daemon.store
+        binding = store.run_find(self.printer_id, key)
+        if binding is not None and not (store.job_end_kind(binding.job_ref) or store.no_start_has(binding.job_ref)):
+            return Run(name=name, key=key, job_ref=binding.job_ref, run_identity=binding.run_identity, source=binding.source)
+        job_ref = self._job_ref_of(name)
+        if job_ref is not None and (store.job_end_kind(job_ref) or store.no_start_has(job_ref)):
+            job_ref = None
+        binding = RunBinding(run_identity=new_id(), job_ref=job_ref or new_id(), source="PANEL" if job_ref else "EXTERNAL")
+        store.run_bind(self.printer_id, key, binding)
+        self._bump_run_seq()
+        return Run(name=name, key=key, job_ref=binding.job_ref, run_identity=binding.run_identity, source=binding.source)
 
     def _run_ended(self, run: Run, result: NormalizedState | None, cur: DeviceSnapshot) -> None:
-        if run.external:
-            self._emit("external.ended", data={"result": result.value if result else "UNKNOWN"})
-            return
-        assert run.job_ref is not None
         if result is None:
             # 任务不见了但打印机没给结局（比如断电重启后回到空闲）：不下结论，留给面板对账或人判
             LOGGER.warning("任务 %s 没有结局就消失了", run.job_ref)
             return
+        identity = {"runIdentity": run.run_identity}
         before_start = not run.started_reported
         if result is NormalizedState.FINISHED:
-            self._end_job(run.job_ref, "job.finished", None)
+            self._end_job(run.job_ref, "job.finished", identity)
         elif result is NormalizedState.FAILED:
             fatal = next((error for error in cur.errors if error.severity == "fatal"), None)
             reason = (fatal.message or fatal.vendor_code) if fatal else "printer_reported_failure"
-            self._end_job(run.job_ref, "job.failed", {"reason": reason, "beforeStart": before_start})
+            self._end_job(run.job_ref, "job.failed", {**identity, "reason": reason, "beforeStart": before_start})
         else:
-            data: dict[str, Any] = {"beforeStart": before_start}
+            data: dict[str, Any] = {**identity, "beforeStart": before_start}
             command_id = self._stops.by_job.pop(run.job_ref, None)
             if command_id is not None:
                 data["commandId"] = command_id  # 是面板的停止生效了；没有就是有人在打印机上停的
             self._end_job(run.job_ref, "job.cancelled", data)
 
-    def _report_finish_seen_late(self, name: str | None) -> None:
+    def _report_finish_seen_late(self, name: str | None, key: str | None) -> None:
         """daemon 重启后第一眼看到打印机停在"打完"，而面板还把这个任务当作当前任务：补报一次。
 
-        失败和取消不补报：没看到过程，分不清是开打前还是开打后，留给人判。
+        只补报认得出是哪次运行的（之前绑过运行身份）。失败和取消不补报：没看到过程，
+        分不清是开打前还是开打后，留给人判。
         """
-        job_ref = self._job_ref_of(name)
         current = self.assignment.currentJobRef
-        if job_ref is None or current is None or str(current.root) != job_ref:
+        if key is None or current is None:
             return
-        if self.daemon.store.job_end_kind(job_ref) or self.daemon.store.no_start_has(job_ref):
+        binding = self.daemon.store.run_find(self.printer_id, key)
+        if binding is None or binding.job_ref != str(current.root):
             return
-        self._end_job(job_ref, "job.finished", None)
+        if self.daemon.store.job_end_kind(binding.job_ref) or self.daemon.store.no_start_has(binding.job_ref):
+            return
+        self._end_job(binding.job_ref, "job.finished", {"runIdentity": binding.run_identity})
 
     def _end_job(self, job_ref: str, kind: str, data: dict[str, Any] | None) -> bool:
         """记下任务的结局并报给面板。结束记录、待发的事件、"文件待删"在一个事务里。一个任务只结束一次。"""
@@ -463,13 +496,11 @@ class PrinterWorker:
             return body
         if snap.substage is not None:
             body["substage"] = snap.substage.value
-        if snap.job is not None and snap.state is not NormalizedState.IDLE:
+        known = self._known_run(snap)
+        if snap.job is not None and snap.state is not NormalizedState.IDLE and known is not None:
+            # 认不出是哪次运行（比如 daemon 刚启动时打印机停在上一个任务的结局上）就不报任务，等面板对账
             job = snap.job
-            known = next((run for run in (self.run, self._ended_run) if run is not None and run.name == job.name), None)
-            job_ref = known.job_ref if known is not None else self._job_ref_of(job.name)
-            entry: dict[str, Any] = {"external": job_ref is None}
-            if job_ref is not None:
-                entry["jobRef"] = job_ref
+            entry: dict[str, Any] = {"jobRef": known.job_ref, "runIdentity": known.run_identity, "source": known.source}
             for key, value in (
                 ("name", job.name),
                 ("percent", job.percent),
@@ -529,6 +560,15 @@ class PrinterWorker:
             body["modelName"] = snap.model_name
         return body
 
+    def _known_run(self, snap: DeviceSnapshot) -> Run | RunBinding | None:
+        key = run_key(snap.job)
+        if key is None:
+            return None
+        for run in (self.run, self._ended_run):
+            if run is not None and run.key == key:
+                return run
+        return self.daemon.store.run_find(self.printer_id, key)
+
     # 开打流程的重启收尾
 
     def _recover_unfinished_starts(self) -> None:
@@ -582,14 +622,14 @@ class PrinterWorker:
             elif kind == "job.stop":
                 await self._stop(command_id, command.params)
             elif kind == "job.skip_parts":
-                job_ref = str(command.params.jobRef.root)
-                if self.run is None or self.run.job_ref != job_ref:
+                params = command.params
+                if not self._is_current_run(str(params.jobRef.root), params.expectedRunIdentity):
                     self.result(command_id, "rejected", code="run_mismatch")
                     return
-                await self._session().skip_parts(list(command.params.partIds))
-                self.result(command_id, "accepted")
+                await self._session().skip_parts(list(params.partIds))
+                self.result(command_id, "sent")
             elif kind == "error.resolve":
-                await self._resolve_error(command_id, command.params.errorId, command.params.action.value)
+                await self._resolve_error(command_id, command.params)
             elif kind == "control":
                 await self._control(command_id, command.params.action, command.params.args or {})
             elif kind == "refresh":
@@ -624,59 +664,68 @@ class PrinterWorker:
             # 固件或打印机的原话，原样带给人看
             self.result(command_id, "failed", code="device_rejected", message=str(error))
 
-    async def _stop(self, command_id: str, params: Any) -> None:
+    def _is_current_run(self, job_ref: str, expected: Any) -> bool:
+        """命令要动的是不是打印机正在跑的这一次运行：任务 ID 和运行身份都要对得上。"""
         run = self.run
-        if isinstance(params, v1.StopExternalParams):
-            if run is None or not run.external:
+        identity = expected.root if expected is not None else None
+        return run is not None and run.job_ref == job_ref and identity == run.run_identity
+
+    async def _stop(self, command_id: str, params: Any) -> None:
+        job_ref = str(params.jobRef.root)
+        run = self.run
+        if run is not None and run.job_ref == job_ref:
+            # 打印机正在跑这个任务：运行身份也对上才发停止。有的打印机的停止不分任务，
+            # 目标变了还发出去，会停掉正在跑的别的运行。
+            if not self._is_current_run(job_ref, params.expectedRunIdentity):
                 self.result(command_id, "rejected", code="run_mismatch")
                 return
-            await self._session().stop()
-            self.result(command_id, "accepted")
-            return
-
-        job_ref = str(params.jobRef.root)
-        store = self.daemon.store
-        if run is not None and run.job_ref == job_ref:
-            # 只有打印机正在跑的就是这个任务时，才把停止发给打印机：
-            # 有的打印机的停止不分任务，发了会停掉正在跑的别的任务。
             self._stops.by_job[job_ref] = command_id
             try:
                 await self._session().stop()
             except AdapterError:
                 self._stops.by_job.pop(job_ref, None)
                 raise
-            self.result(command_id, "accepted")
+            self.result(command_id, "sent")
+            return
+        if params.expectedRunIdentity is not None:
+            # 面板以为它在跑，但打印机上跑的已经不是它了
+            self.daemon.store.no_start_add(job_ref)
+            self.result(command_id, "rejected", code="run_mismatch")
             return
 
         pipeline = self.pipelines.get(job_ref)
         if pipeline is not None and not pipeline.start_issued:
             # 开打指令只有 daemon 会发，还没发就以 daemon 为准，不用等打印机
             await pipeline.cancel(command_id)
-            self.result(command_id, "accepted")
+            self.result(command_id, "done")
             return
 
-        store.no_start_add(job_ref)
-        if pipeline is not None and pipeline.can_prove_not_started():
-            # 文件放上去之后一直看得到打印机，它也什么都没跑过：删掉文件，迟到的开打指令也就打不起来
-            await pipeline.withdraw(command_id)
-            self.result(command_id, "accepted")
-            return
-        # 其余情况不下结论：只记下不再开打，什么都不发给打印机
+        # 开打指令可能已经发出去了，或者根本没在这里：只记下不再开打，什么都不发给打印机。
+        # 删掉文件也证明不了它不会迟到开打，所以不报"开打前停下"，等打印机上报或面板对账。
+        self.daemon.store.no_start_add(job_ref)
         self.result(command_id, "done", code="not_running")
 
-    async def _resolve_error(self, command_id: str, error_id: str, action: str) -> None:
+    async def _resolve_error(self, command_id: str, params: Any) -> None:
+        error_id, action = params.errorId, params.action.value
         if error_id not in self._errors:
             self.result(command_id, "rejected", code="not_allowed_in_state")
             return
-        if action == "STOP" and self.run is not None and self.run.job_ref is not None:
+        ends_job = action in JOB_ENDING_ACTIONS
+        if ends_job and self.run is not None:
+            # 会终止任务的动作和停止一样，先核对目标运行
+            if params.jobRef is None or not self._is_current_run(str(params.jobRef.root), params.expectedRunIdentity):
+                self.result(command_id, "rejected", code="run_mismatch")
+                return
             self._stops.by_job[self.run.job_ref] = command_id
         self._resolved_errors.add(error_id)
         try:
             await self._session().resolve_error(error_id, action)
         except AdapterError:
             self._resolved_errors.discard(error_id)
+            if ends_job and self.run is not None:
+                self._stops.by_job.pop(self.run.job_ref, None)
             raise
-        self.result(command_id, "accepted")
+        self.result(command_id, "sent")
 
     async def _control(self, command_id: str, action: str, args: dict[str, Any]) -> None:
         description = self._adapter.describe(self.snap.model_id or "")
@@ -685,7 +734,7 @@ class PrinterWorker:
             self.result(command_id, "rejected", code="unsupported_command")
             return
         await self._session().control(action, args)
-        self.result(command_id, "accepted")
+        self.result(command_id, "sent")
 
     async def _hotend_plan(self, command_id: str, params: Any) -> None:
         """问打印机它会给每个分组用哪个热端。只读查询，打印机的回答原样带回去。"""

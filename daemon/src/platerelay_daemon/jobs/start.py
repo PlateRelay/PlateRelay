@@ -49,8 +49,7 @@ class StartPipeline:
         self._task: asyncio.Task | None = None
         self._uploaded = False
         self._sight_epoch: int | None = None
-        self._run_seq_at_issue: int | None = None
-        self._withdrawn = False
+        self.generation = str(command.recoveryGeneration.root)
 
     @property
     def _daemon(self):
@@ -151,6 +150,10 @@ class StartPipeline:
         store = self._daemon.store
         if store.no_start_has(self.job_ref):
             return
+        if not self._daemon.link.ready or self._daemon.recovery_generation != self.generation:
+            # 没有有效的控制会话，或面板已从备份恢复：不发开打，等重连后由面板重新派单
+            await self._give_up("rejected", "stale_generation")
+            return
         if worker.snap.state in RUNNING_STATES:
             # 打印机正在跑别的任务：什么都不发
             await self._give_up("rejected", "not_allowed_in_state", message="printer_busy")
@@ -176,7 +179,6 @@ class StartPipeline:
         store.start_mark_issued(self.job_ref)
         self.start_issued = True
         self.stage = "ISSUED"
-        self._run_seq_at_issue = worker.run_seq
         self._daemon.before_start_command(self)
         try:
             assert worker.session is not None
@@ -189,6 +191,8 @@ class StartPipeline:
                 # 打印机明确拒绝了，任务没有开始
                 await self._give_up("failed", "device_rejected", message=str(error))
                 return
+        else:
+            self.worker.result(self.command_id, "sent", data={"attempts": self.attempts} if self.attempts else None)
         worker.emit_job_event("job.staged", self.job_ref)
         worker.request_snapshot()
 
@@ -217,20 +221,18 @@ class StartPipeline:
         self.worker.end_job(self.job_ref, "job.cancelled", {"commandId": stop_command_id, "beforeStart": True})
         self.worker.request_snapshot()
 
-    def can_prove_not_started(self) -> bool:
-        worker = self.worker
-        return (
-            self.start_issued
-            and not self._withdrawn
-            and worker.sight.connected
-            and worker.sight.epoch == self._sight_epoch
-            and worker.run_seq == self._run_seq_at_issue
-        )
-
-    async def withdraw(self, stop_command_id: str) -> None:
-        """开打指令发了但打印机没跑起来，而且能证明它什么都没跑过：撤掉文件，报"开打前停下"。"""
-        self._withdrawn = True
-        self.worker.end_job(self.job_ref, "job.cancelled", {"commandId": stop_command_id, "beforeStart": True})
+    def void(self) -> None:
+        """面板换了恢复代次：还没发开打的流水线作废，写下不再开打并清理自己传的文件。"""
+        if self._task is not None:
+            self._task.cancel()
+        store = self._daemon.store
+        with store.transaction():
+            store.no_start_add(self.job_ref)
+            store.file_mark_delete(self.worker.printer_id, self.job_ref)
+            store.start_remove(self.job_ref)
+        self.worker.pipelines.pop(self.job_ref, None)
+        self.worker.result(self.command_id, "rejected", code="stale_generation")
+        self.worker._schedule_cleanup()
 
 
 def _describe(error: Exception) -> str:

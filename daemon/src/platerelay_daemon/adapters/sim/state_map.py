@@ -245,6 +245,7 @@ def map_snapshot(status: dict[str, Any], info: dict[str, Any]) -> DeviceSnapshot
         remain = raw_print.get("remain_min")
         job = DeviceJob(
             name=raw_print.get("task") or raw_print.get("file"),
+            run_key=raw_print.get("run"),
             percent=raw_print.get("progress"),
             remaining_seconds=remain * 60 if remain is not None else None,
             layer=raw_print.get("layer"),

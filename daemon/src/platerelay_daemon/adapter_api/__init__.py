@@ -90,6 +90,8 @@ class DeviceJob:
 
     name: str | None
     percent: int | None = None
+    # 打印机自己给这次运行的标识（如果它给）；daemon 据此认出"还是同一次运行"，不能只靠文件名
+    run_key: str | None = None
     remaining_seconds: int | None = None
     layer: int | None = None
     total_layers: int | None = None

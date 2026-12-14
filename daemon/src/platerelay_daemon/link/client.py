@@ -104,6 +104,11 @@ class PanelLink:
 
     # 时间：命令过不过期按面板的钟算
 
+    @property
+    def ready(self) -> bool:
+        """控制通道已认证、握手完成，可以据此发开打。"""
+        return self._ready
+
     def panel_now(self) -> datetime:
         return datetime.now(UTC) + self._clock_offset
 

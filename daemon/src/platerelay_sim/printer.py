@@ -226,6 +226,7 @@ class SimPrinter:
         progress = int(min(100, run.print_done / total * 100)) if total else 100
         remaining = (self.config.prepare_seconds - run.prepare_done) + (total - run.print_done)
         return {
+            "run": f"{run.started_at:.3f}",
             "task": run.task,
             "file": run.file,
             "plate": run.plate,

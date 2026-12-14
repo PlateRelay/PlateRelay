@@ -38,11 +38,15 @@ async def test_job_runs_from_start_command_to_finished(panel, sim, harness):
     assert steps == ["queued", "download", "upload"]
 
     preparing = await panel.wait_snapshot(printer_id, lambda item: item["state"] == "PREPARING")
-    assert preparing["job"]["jobRef"] == job_ref and preparing["job"]["external"] is False
+    assert preparing["job"]["jobRef"] == job_ref and preparing["job"]["source"] == "PANEL"
+    run_identity = preparing["job"]["runIdentity"]
     assert preparing["substage"] is not None
 
-    await panel.wait_event("job.started", jobRef=job_ref)
-    await panel.wait_event("job.finished", jobRef=job_ref)
+    started = await panel.wait_event("job.started", jobRef=job_ref)
+    assert started["data"] == {"runIdentity": run_identity, "source": "PANEL"}
+    finished_event = await panel.wait_event("job.finished", jobRef=job_ref)
+    assert finished_event["data"] == {"runIdentity": run_identity}
+    assert panel.results(command_id)[-1]["status"] == "sent"
     finished = await panel.wait_snapshot(printer_id, lambda item: item["state"] == "FINISHED")
     assert finished["runSeq"] == snapshot["runSeq"] + 1
     assert finished["job"]["percent"] == 100
