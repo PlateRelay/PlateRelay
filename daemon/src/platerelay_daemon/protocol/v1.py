@@ -419,7 +419,7 @@ class JobStopParams(BaseModel):
 
 class JobStopCommand(BaseModel):
     """
-    停止任务；适用于传输、准备、打印、暂停。未发送开打：中止传输，持久化不再开打，报 job.cancelled（beforeStart = true）。已在运行：发送前核对 jobRef 与 expectedRunIdentity，不一致或无法确认时回 rejected（job_mismatch），不发送无目标停止。固件仅支持无条件停止时，核对与执行之间不保证原子。
+    停止任务；适用于传输、准备、打印、暂停。未发送开打：中止传输，持久化不再开打，报 job.cancelled（beforeStart = true）。已在运行：发送前核对 jobRef 与 expectedRunIdentity，不一致或无法确认时回 rejected（run_mismatch），不发送无目标停止。固件仅支持无条件停止时，核对与执行之间不保证原子。
     """
 
     commandId: Uuid
@@ -439,7 +439,7 @@ class JobSkipPartsParams(BaseModel):
     jobRef: Uuid
     expectedRunIdentity: Annotated[
         RunIdentity,
-        Field(description="目标运行；与当前运行不一致时回 rejected（job_mismatch）"),
+        Field(description="目标运行；与当前运行不一致时回 rejected（run_mismatch）"),
     ]
     partIds: list[int]
 
