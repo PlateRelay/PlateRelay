@@ -2628,6 +2628,8 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             decidedAt?: string | null;
+            /** @description 审核人；还没审核、或由系统处理时为 null */
+            decidedBy?: components["schemas"]["Person"] | null;
             reason?: string | null;
             /** @description 文件没过保留期 */
             fileAvailable: boolean;

@@ -9551,6 +9551,17 @@ export const openapiDocument: Record<string, unknown> = {
             ],
             "format": "date-time"
           },
+          "decidedBy": {
+            "description": "审核人；还没审核、或由系统处理时为 null",
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Person"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "reason": {
             "type": [
               "string",

@@ -1,8 +1,9 @@
 import { isRecordKind } from "@platerelay/shared";
 import type { components } from "@platerelay/shared/api";
-import { Eye, X } from "lucide-react";
-import type { ReactNode } from "react";
+import { ChevronDown, Eye, X } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { TONE } from "@/components/printer/status";
+import { Dialog } from "@/components/ui/dialog";
 import { type OrderKey, type OrderT, useOrderT } from "@/i18n/order";
 import { formatClock, formatDayTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
@@ -13,11 +14,17 @@ import { cn } from "@/lib/utils";
  * are hollow and grey. The line is solid between steps done and dashed from the current one on. An
  * order that ended short of pickup (rejected, cancelled, ended after failing) gets a grey cross on its
  * last step and nothing after it.
+ *
+ * Review lists each version once, with its state as a tag. A print that was tried more than once
+ * splits into one part per try, named by printer and start time; only the latest is open. Each try's
+ * end photo, and the shelf photo, sit under the record they belong to.
  */
 
 type Detail = components["schemas"]["OrderDetail"];
 type OrderRecord = components["schemas"]["OrderRecord"];
 type TimelineNode = components["schemas"]["TimelineNode"];
+type Version = components["schemas"]["OrderVersion"];
+type Job = components["schemas"]["Job"];
 type Status = Detail["status"];
 type Tone = keyof typeof TONE;
 
@@ -63,7 +70,8 @@ function nodeStateText(o: Detail, n: TimelineNode, t: OrderT): string | null {
     case "SUBMIT":
       return t("orderDetail.nodeState.submitted");
     case "REVIEW":
-      return n.label;
+      /* Each version's line carries its own state. */
+      return null;
     case "QUEUE":
       if (n.state !== "ACTIVE" && n.state !== "PROBLEM") return t("orderDetail.nodeState.dispatched");
       if (o.status === "CANCELLED") return t("orderDetail.nodeState.cancelled");
@@ -138,20 +146,158 @@ export function OrderTimeline({ order, records }: { order: Detail; records: Orde
                 <span className={cn("font-semibold", !reached && "font-medium text-muted-foreground")}>{t(`orderDetail.node.${n.node}`)}</span>
                 {state && <span className={cn("text-[13px]", isCurrent ? TEXT[tone] : "text-muted-foreground")}>{state}</span>}
               </p>
-              {/* The reason for rejecting the order is shown above the file, so its record does not repeat it. */}
-              {items.map((r) => {
-                const text = recordText(r, t);
-                return (
-                  <RecordLine key={r.id} when={when(r.at)} text={text} tail={recordTail(r, text, t)}>
-                    {r.note && r.kind !== "order.rejected" && <Note author={r.actor?.name ?? null} text={r.note} visible={r.noteVisible} />}
-                  </RecordLine>
-                );
-              })}
+              {n.node === "REVIEW" ? (
+                <ReviewBody order={order} records={items} when={when} />
+              ) : n.node === "PRINT" ? (
+                <PrintBody order={order} records={items} when={when} />
+              ) : (
+                items.map((r) => <Record key={r.id} record={r} when={when} photo={r.kind === "order.stored" && order.storage?.photoUrl ? { url: order.storage.photoUrl, label: t("orderDetail.shelfPhoto"), at: r.at } : null} />)
+              )}
             </div>
           </li>
         );
       })}
     </ol>
+  );
+}
+
+type When = (at: string) => string;
+type PhotoRef = { url: string; label: string; at: string };
+
+const REVIEW_KINDS = new Set(["order.approved", "order.rejected", "version.submitted", "version.rejected", "version.withdrawn", "version.restored"]);
+
+/** One record: time, what happened, who or what; its note and photo under it. */
+function Record({ record: r, when, photo }: { record: OrderRecord; when: When; photo?: PhotoRef | null }) {
+  const { t } = useOrderT();
+  const text = recordText(r, t);
+  return (
+    <RecordLine when={when(r.at)} text={text} tail={recordTail(r, text, t)}>
+      {r.note && <Note author={r.actor?.name ?? null} text={r.note} visible={r.noteVisible} />}
+      {photo && <PhotoThumb photo={photo} />}
+    </RecordLine>
+  );
+}
+
+/* One line per version, oldest first, with the notes made while reviewing it. Other records (notes added later) follow. */
+function ReviewBody({ order: o, records, when }: { order: Detail; records: OrderRecord[]; when: When }) {
+  const { t } = useOrderT();
+  const versions = [...(o.versions ?? [o.activeVersion])].sort((a, b) => a.n - b.n);
+  /* The reason for rejecting the whole order is shown above the file, so it is not repeated here. */
+  const shownAbove = (v: Version) => o.status === "REJECTED" && v.id === o.activeVersion.id;
+  return (
+    <>
+      {versions.map((v) => {
+        const notes = shownAbove(v) ? [] : records.filter((r) => REVIEW_KINDS.has(r.kind) && r.versionN === v.n && r.note);
+        const decided = v.state !== "PENDING" && !!v.decidedAt;
+        return (
+          <div key={v.id} className="flex flex-col gap-2">
+            <p className="m-0 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm/5">
+              <span className="flex-none text-muted-foreground tabular-nums">{when(decided ? v.decidedAt! : v.createdAt)}</span>
+              <span>{t("orderDetail.version", { n: v.n })}</span>
+              <Tag tone={v.state === "PENDING" ? "wait" : undefined}>{t(`orderDetail.versionState.${v.state}`)}</Tag>
+              {v.restoredFromN != null && <Tag>{t("orderDetail.restoredFrom", { n: v.restoredFromN })}</Tag>}
+              {decided && v.decidedBy && <span className="text-muted-foreground">{v.decidedBy.name}</span>}
+            </p>
+            {notes.map((r) => (
+              <Note key={r.id} author={r.actor?.name ?? null} text={r.note!} visible={r.noteVisible} />
+            ))}
+            {notes.length === 0 && v.reason && !shownAbove(v) && <Note author={v.decidedBy?.name ?? null} text={v.reason} visible />}
+          </div>
+        );
+      })}
+      {records
+        .filter((r) => !REVIEW_KINDS.has(r.kind))
+        .map((r) => (
+          <Record key={r.id} record={r} when={when} />
+        ))}
+    </>
+  );
+}
+
+/* Which try a record belongs to: the latest one begun by then. */
+function attemptOf(r: OrderRecord, jobs: Job[]): Job | undefined {
+  let found = jobs[0];
+  for (const j of jobs) if (Date.parse(j.observedAt) <= Date.parse(r.at)) found = j;
+  return found;
+}
+
+function endPhoto(job: Job | undefined, t: OrderT): PhotoRef | null {
+  return job?.endPhoto ? { url: job.endPhoto.url, label: t("orderDetail.endPhoto"), at: job.endPhoto.capturedAt } : null;
+}
+
+/* The print step: one try reads as plain records; several split into parts, the latest open. */
+function PrintBody({ order: o, records, when }: { order: Detail; records: OrderRecord[]; when: When }) {
+  const { t } = useOrderT();
+  const jobs = [...(o.printJobs ?? [])].sort((a, b) => a.observedAt.localeCompare(b.observedAt));
+  if (jobs.length <= 1) {
+    const photo = endPhoto(jobs[0], t);
+    return (
+      <>
+        {records.map((r) => (
+          <Record key={r.id} record={r} when={when} />
+        ))}
+        {photo && <PhotoThumb photo={photo} />}
+      </>
+    );
+  }
+  const byJob = new Map<string, OrderRecord[]>();
+  for (const r of records) {
+    const j = attemptOf(r, jobs);
+    if (j) byJob.set(j.id, [...(byJob.get(j.id) ?? []), r]);
+  }
+  return (
+    <div className="flex flex-col">
+      {jobs.map((j, i) => (
+        <Attempt key={j.id} order={o} job={j} records={byJob.get(j.id) ?? []} when={when} latest={i === jobs.length - 1} />
+      ))}
+    </div>
+  );
+}
+
+function Attempt({ order: o, job, records, when, latest }: { order: Detail; job: Job; records: OrderRecord[]; when: When; latest: boolean }) {
+  const { t } = useOrderT();
+  const [open, setOpen] = useState(latest);
+  const outcome = job.outcome ?? (o.unknownOutcome?.jobId === job.id ? "UNKNOWN" : "RUNNING");
+  const photo = endPhoto(job, t);
+  return (
+    <div className="flex flex-col gap-1.5 border-t border-border py-2.5 first:border-t-0 first:pt-0 last:pb-0">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-2 text-left text-[13px]/5">
+        <span className="font-mono font-semibold">{job.printer.name}</span>
+        <span className="text-muted-foreground">{formatClock(job.startedAt ?? job.observedAt)}</span>
+        <Tag tone={outcome === "FAILED" || outcome === "UNKNOWN" ? "alert" : outcome === "RUNNING" ? "busy" : undefined}>{t(`orderDetail.outcome.${outcome}`)}</Tag>
+        <ChevronDown className={cn("ml-auto size-4 text-muted-foreground transition-transform", open && "rotate-180")} aria-label={open ? t("orderDetail.collapse") : t("orderDetail.expand")} />
+      </button>
+      {open && (
+        <>
+          {records.map((r) => (
+            <Record key={r.id} record={r} when={when} />
+          ))}
+          {photo && <PhotoThumb photo={photo} />}
+        </>
+      )}
+    </div>
+  );
+}
+
+function Tag({ tone, children }: { tone?: Tone; children: ReactNode }) {
+  return <span className={cn("inline-flex h-5 items-center rounded-full px-2 text-xs font-medium whitespace-nowrap", tone ? TONE[tone].pill : "bg-muted text-muted-foreground")}>{children}</span>;
+}
+
+/* A small photo under its record; opens large. */
+function PhotoThumb({ photo }: { photo: PhotoRef }) {
+  const { t } = useOrderT();
+  const [open, setOpen] = useState(false);
+  const caption = `${photo.label} · ${formatClock(photo.at, true)}`;
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)} className="ml-[52px] flex w-fit flex-col gap-1 text-left">
+        <img src={photo.url} alt={caption} className="aspect-video w-36 rounded-lg bg-neutral-800 object-cover" />
+        <span className="text-xs text-muted-foreground">{caption}</span>
+      </button>
+      <Dialog open={open} onOpenChange={setOpen} title={caption} width={760} close={t("orderDetail.close")}>
+        <img src={photo.url} alt={caption} className="aspect-video w-full rounded-[12px] bg-neutral-800 object-cover" />
+      </Dialog>
+    </>
   );
 }
 

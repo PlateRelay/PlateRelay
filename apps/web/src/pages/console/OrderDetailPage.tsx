@@ -450,7 +450,8 @@ function FileSection({ order: o }: { order: Detail }) {
           <SliceThumb url={plate.thumbnailUrl} colour={plate.filaments[0]?.colour ?? null} label={o.fileName ?? ""} className="size-14" />
           <span className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="truncate text-sm font-semibold">{o.fileName}</span>
-            <span className="text-xs text-muted-foreground">{t("orderDetail.versionPlate", { n: v.n, plate: plate.index })}</span>
+            {/* Only worth a number once there is more than one version. */}
+            {(o.versions?.length ?? 1) > 1 && <span className="text-xs text-muted-foreground">{t("orderDetail.version", { n: v.n })}</span>}
           </span>
           {download && (
             <a href={`${API_PREFIX}/orders/${o.id}/versions/${v.n}/file`} download aria-label={t("orderDetail.download")} title={t("orderDetail.download")} className="grid size-9 flex-none place-items-center rounded-full text-foreground-2 hover:bg-muted">

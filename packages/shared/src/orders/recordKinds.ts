@@ -14,7 +14,7 @@ export const RECORD_KINDS = {
   /** data: { count } — orders the upload was split into. */
   "order.split": "SUBMIT",
 
-  /* Review; the record's versionN is the version concerned. */
+  /* Review; the record's versionN is the version concerned. The timeline shows the review step as one line per version, so these records only lend it their notes. */
   "order.approved": "REVIEW",
   "order.rejected": "REVIEW",
   "version.submitted": "REVIEW",
@@ -43,26 +43,23 @@ export const RECORD_KINDS = {
   "print.error": "PRINT",
   "print.stopped": "PRINT",
   "print.stopped_on_device": "PRINT",
+  /** The print's end photo is shown with the record that ends it. */
   "print.finished": "PRINT",
   "print.failed": "PRINT",
-  "print.closed": "PRINT",
   "printer.disconnected": "PRINT",
   "print.outcome_unknown": "PRINT",
   "print.resolved_printed": "PRINT",
   "print.resolved_requeued": "PRINT",
-  "print.end_photo": "PRINT",
   /** data: { partIds } */
   "parts.skipped": "PRINT",
   "job.linked": "PRINT",
   "reprint.declined": "PRINT",
   "reprint.decline_revoked": "PRINT",
 
-  /* Store; data: { slot } */
+  /* Store; data: { slot }. The shelf photo is shown with this record. */
   "order.stored": "STORE",
-  "storage.photo": "STORE",
 
   /* Pickup */
-  "pickup.code_issued": "PICKUP",
   "pickup.collected": "PICKUP",
   "pickup.overdue": "PICKUP",
   "order.disposed": "PICKUP",

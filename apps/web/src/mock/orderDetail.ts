@@ -20,6 +20,11 @@ const id = (n: number) => `0193a000-0000-7000-8000-${String(n).padStart(12, "0")
 const STAFF: Record<string, Person> = { reviewer: { id: id(3), name: "王工", avatarUrl: null }, operator: { id: id(4), name: "赵雨", avatarUrl: null } };
 const minutesAfter = (iso: string, minutes: number) => new Date(Date.parse(iso) + minutes * 60_000).toISOString();
 
+const PHOTO = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'%3E%3Crect width='16' height='9' fill='%23262626'/%3E%3C/svg%3E";
+
+/* Orders printed once before and failed, then sent to the printer again. */
+const RETRIED = new Set([41]);
+
 /* Notes and decisions made in this session, by order id. */
 const extra = new Map<string, OrderRecord[]>();
 const declined = new Map<string, { at: string; reason: string }>();
@@ -104,9 +109,18 @@ export function orderRecords(orderId: string): OrderRecord[] | null {
   if (at >= 4) list.push(record(o, 6, "print.finished", 223, "SYSTEM", { printer }));
   if (at >= 5) list.push(record(o, 7, "order.stored", 237, STAFF.operator, { slot: o.storageSlot ?? "A-2-3" }));
   if (o.status === "COMPLETED") list.push(record(o, 8, "pickup.collected", 300, "OWNER"));
+  if (RETRIED.has(o.number)) {
+    list.push(
+      record(o, 40, "dispatch.sent", 20, STAFF.operator, { printer: "H2C-02" }),
+      record(o, 41, "print.started", 24, "SYSTEM", { printer: "H2C-02" }),
+      record(o, 42, "print.error", 50, "SYSTEM", { printer: "H2C-02", message: "热床调平失败", code: "0300_0D01" }),
+      record(o, 43, "print.failed", 51, "SYSTEM", { printer: "H2C-02" }),
+      record(o, 44, "order.reprinted", 60, STAFF.operator, {}, "热床有残留，清理后重打。", false),
+    );
+  }
   const d = declined.get(o.id);
   if (d) list.push({ ...record(o, 9, "reprint.declined", 0, STAFF.reviewer, {}, d.reason, true), at: d.at });
-  return [...list, ...(extra.get(o.id) ?? [])];
+  return [...list, ...(extra.get(o.id) ?? [])].sort((a, b) => a.at.localeCompare(b.at));
 }
 
 /* The job of a printed order: progress while printing, the failure or the end photo after. */
@@ -137,8 +151,28 @@ function job(o: Order): Job | null {
     lastProgress: { percent, layer: Math.round((percent / 100) * totalLayers), totalLayers, reportedAt: minutesAfter(o.submittedAt, unknownJob(o) ? 124 : 150) },
     parts: null,
     skippedParts: null,
-    endPhoto: failed || done ? { capturedAt: minutesAfter(o.submittedAt, failed ? 114 : 223), url: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'%3E%3Crect width='16' height='9' fill='%23262626'/%3E%3C/svg%3E" } : null,
+    endPhoto: failed || done ? { capturedAt: minutesAfter(o.submittedAt, failed ? 114 : 223), url: PHOTO } : null,
   } as Job;
+}
+
+/* The earlier failed try of a retried order. */
+function earlierJob(o: Order): Job {
+  const base = job(o)!;
+  return {
+    ...base,
+    id: id(600 + o.number),
+    printer: { id: id(950), name: "H2C-02" },
+    attempt: 1,
+    phase: "ENDED",
+    outcome: "FAILED",
+    failReason: "热床调平失败 0300_0D01",
+    observedAt: minutesAfter(o.submittedAt, 20),
+    dispatchedAt: minutesAfter(o.submittedAt, 20),
+    startedAt: minutesAfter(o.submittedAt, 24),
+    endedAt: minutesAfter(o.submittedAt, 51),
+    lastProgress: { percent: 3, layer: 2, totalLayers: 215, reportedAt: minutesAfter(o.submittedAt, 50) },
+    endPhoto: { capturedAt: minutesAfter(o.submittedAt, 51), url: PHOTO },
+  };
 }
 
 function actions(o: Order): string[] {
@@ -153,7 +187,7 @@ function actions(o: Order): string[] {
 export function orderDetail(key: { id: string } | { number: number }): Detail | null {
   const o = ORDERS.find((x) => ("id" in key ? x.id === key.id : x.number === key.number));
   if (!o) return null;
-  const version = { id: id(700 + o.number), n: 1, kind: "SUBMIT" as const, state: (o.status === "PENDING_REVIEW" ? "PENDING" : o.status === "REJECTED" ? "REJECTED" : "APPROVED") as "APPROVED", restoredFromN: null, plate: o.plate, fileName: o.fileName ?? "", deltaSeconds: null, placesBack: null, counted: false, modelSwitch: false, createdAt: o.submittedAt, decidedAt: null, reason: null, fileAvailable: true };
+  const version = { id: id(700 + o.number), n: 1, kind: "SUBMIT" as const, state: (o.status === "PENDING_REVIEW" ? "PENDING" : o.status === "REJECTED" ? "REJECTED" : "APPROVED") as "APPROVED", restoredFromN: null, plate: o.plate, fileName: o.fileName ?? "", deltaSeconds: null, placesBack: null, counted: false, modelSwitch: false, createdAt: o.submittedAt, decidedAt: o.status === "PENDING_REVIEW" ? null : minutesAfter(o.submittedAt, 4), decidedBy: o.status === "PENDING_REVIEW" ? null : STAFF.reviewer, reason: o.status === "REJECTED" ? "悬空部分没有开启支撑，请开启树状支撑后重新提交。" : null, fileAvailable: true };
   const j = job(o);
   const lost = unknownJob(o);
   const d = declined.get(o.id);
@@ -168,11 +202,11 @@ export function orderDetail(key: { id: string } | { number: number }): Detail | 
     revisions: { used: 0, max: 3, modelSwitches: 0, maxModelSwitches: 1 },
     nodes: nodes(o).map((n) => (n.node === "PRINT" && d ? { ...n, state: "PROBLEM" } : n)),
     findings: [],
-    storage: o.storageSlot ? { slot: o.storageSlot, photoUrl: null } : null,
+    storage: o.storageSlot ? { slot: o.storageSlot, photoUrl: PHOTO } : null,
     parts: null,
     unknownOutcome: lost?.job ? { jobId: lost.job.jobId, resolvable: true, blockedReason: null, needsSiteConfirmation: true } : null,
     actions: actions(o),
-    printJobs: j ? [j] : [],
+    printJobs: j ? (RETRIED.has(o.number) ? [{ ...j, attempt: 2 }, earlierJob(o)] : [j]) : [],
     reprintBlockedReason: d ? "declined" : null,
     reprintDeclined: d ? { at: d.at, by: STAFF.reviewer, reason: d.reason } : null,
   } as Detail;
