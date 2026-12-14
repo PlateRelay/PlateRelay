@@ -25,7 +25,7 @@ def main() -> None:
     run.add_argument("--host", default="127.0.0.1")
     run.add_argument("--base-port", type=int, default=7130)
     run.add_argument("--count", type=int, default=1)
-    run.add_argument("--model-id", default="N6")
+    run.add_argument("--model-id", default="N6", help="N6 = 双挤出机；O1C2 = 带 6 位热端挂架的双挤出机")
     run.add_argument("--prepare-seconds", type=float, default=20)
     run.add_argument("--print-seconds", type=float, default=120)
     run.add_argument("--speed", type=float, default=1.0, help="机器时间相对真实时间的倍数")

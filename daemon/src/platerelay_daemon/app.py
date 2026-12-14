@@ -71,7 +71,17 @@ class Daemon:
             "daemonVersion": __version__,
             "platform": platform.system().lower(),
             "bootId": self.boot_id,
-            "adapters": [{"brand": adapter.brand, "version": adapter.version} for adapter in ADAPTERS.values()],
+            "adapters": [
+                {
+                    "brand": adapter.brand,
+                    "version": adapter.version,
+                    "models": [
+                        {"modelId": model.model_id, "modelName": model.model_name, "bedTypes": list(model.bed_types)}
+                        for model in adapter.models()
+                    ],
+                }
+                for adapter in ADAPTERS.values()
+            ],
         }
 
     async def run(self) -> None:

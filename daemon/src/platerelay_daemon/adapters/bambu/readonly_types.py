@@ -9,7 +9,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from platerelay_daemon.adapter_api import NormalizedState, Substage
+from platerelay_daemon.adapter_api import AmsUnit, FilamentSwitch, HotendRack, NormalizedState, Nozzle, Substage
 
 
 @dataclass(frozen=True)
@@ -38,11 +38,25 @@ class Progress:
 
 
 @dataclass(frozen=True)
+class Hardware:
+    """喷嘴、热端挂架、变轨器、AMS 单元和开打前校准项，按 Bambu Studio 的规则从报文解析。"""
+
+    nozzles: tuple[Nozzle, ...] = ()
+    hotend_rack: HotendRack | None = None
+    filament_switch: FilamentSwitch | None = None
+    ams_units: tuple[AmsUnit, ...] = ()
+    # (AMS 编号, 料位) → (耗材预设 ID, 具体设置 ID)；外挂料的 AMS 编号是 -1
+    tray_ids: dict[tuple[int, int], tuple[str | None, str | None]] = field(default_factory=dict)
+    print_options: dict[str, tuple[str, ...]] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
 class DeviceSnapshot:
     info: DeviceInfo
     connected: bool
     status: DeviceStatus
     progress: Progress
+    hardware: Hardware = field(default_factory=Hardware)
 
 
 @dataclass(frozen=True)

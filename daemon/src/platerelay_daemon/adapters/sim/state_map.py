@@ -10,10 +10,14 @@ from datetime import UTC, datetime
 from typing import Any
 
 from platerelay_daemon.adapter_api import (
+    AmsUnit,
     DeviceError,
     DeviceJob,
     DeviceSnapshot,
     ErrorAction,
+    FilamentSwitch,
+    Hotend,
+    HotendRack,
     Nozzle,
     StorageStatus,
     Temperature,
@@ -56,6 +60,115 @@ CHOICES: dict[str, tuple[str, str, bool, bool]] = {
 }
 
 RUNOUT_CODE_PREFIX = "0700-20"
+
+# 热端：机器的叫法 → 标准值
+FLOWS = {"standard": "STANDARD", "high_flow": "HIGH", "tpu_high_flow": "TPU_HIGH", "e3d_high_flow": "E3D_HIGH"}
+TIPS = {"stainless": "STAINLESS", "hardened": "HARDENED", "tungsten_carbide": "TUNGSTEN_CARBIDE"}
+RACK_STATES = {"idle": "IDLE", "reading": "READING", "swapping": "MOVING", "fault": "ERROR"}
+# 开打前校准项：机器的叫法 → 标准名
+CALIBRATIONS = {"bed_level": "bedLeveling", "flow": "flowCalibration", "nozzle_offset": "nozzleOffsetCalibration"}
+
+# 工具头在哪个挤出机上：左边是 1，右边是 2；挂架上的热端只能装到右挤出机
+HEADS = {"head_left": ("L", 1), "head_right": ("R", 2)}
+RACK_EXTRUDER = 2
+
+
+def hotend_label(place: str) -> str | None:
+    """机器上的位置名 → 热端写法：工具头 L、R，挂架位号 1–6。"""
+    if place in HEADS:
+        return HEADS[place][0]
+    if place.startswith("dock") and place[4:].isdigit():
+        return place[4:]
+    return None
+
+
+def hotend_place(label: str) -> str | None:
+    for place, (head_label, _) in HEADS.items():
+        if head_label == label:
+            return place
+    return f"dock{label}" if label.isdigit() else None
+
+
+def _residue(raw: dict[str, Any]) -> tuple[str | None, str | None]:
+    residue = raw.get("residue") or {}
+    return residue.get("preset"), _colour(residue.get("color"))
+
+
+def map_nozzles(hotends: dict[str, Any]) -> tuple[Nozzle, ...]:
+    nozzles = []
+    for place, (_, extruder) in HEADS.items():
+        raw = hotends.get(place)
+        if not raw:
+            continue
+        preset, colour = _residue(raw)
+        nozzles.append(Nozzle(
+            extruder=extruder,
+            diameter_mm=raw["diameter"],
+            flow=FLOWS.get(raw.get("flow", "")),
+            material=TIPS.get(raw.get("tip", "")),
+            wear=raw.get("wear"),
+            reliable=raw.get("ok"),
+            residue_preset_id=preset,
+            residue_colour=colour,
+        ))
+    return tuple(nozzles)
+
+
+def map_rack(rack: dict[str, Any] | None, hotends: dict[str, Any]) -> HotendRack | None:
+    if rack is None:
+        return None
+    items = []
+    places = [*HEADS, *sorted((place for place in hotends if place.startswith("dock")), key=lambda place: int(place[4:]))]
+    for place in places:
+        label = hotend_label(place)
+        if label is None or place not in hotends:
+            continue
+        on_head = place in HEADS
+        where = "TOOLHEAD" if on_head else "RACK"
+        extruder = HEADS[place][1] if on_head else RACK_EXTRUDER
+        raw = hotends[place]
+        if not raw:
+            items.append(Hotend(label=label, place=where, extruder=extruder, empty=True))
+            continue
+        preset, colour = _residue(raw)
+        items.append(Hotend(
+            label=label,
+            place=where,
+            extruder=extruder,
+            empty=False,
+            diameter_mm=raw.get("diameter"),
+            flow=FLOWS.get(raw.get("flow", "")),
+            material=TIPS.get(raw.get("tip", "")),
+            wear=raw.get("wear"),
+            reliable=raw.get("ok"),
+            residue_preset_id=preset,
+            residue_colour=colour,
+        ))
+    reading = rack.get("reading")
+    return HotendRack(
+        # 不认识的状态当出错：挂架在干什么说不清，就不能派单
+        status=RACK_STATES.get(rack.get("state", ""), "ERROR"),  # type: ignore[arg-type]
+        calibrated=bool(rack.get("homed")),
+        hotends=tuple(items),
+        reading=(int(reading[0]), int(reading[1])) if reading else None,
+    )
+
+
+def map_print_options(calibrations: dict[str, Any]) -> dict[str, tuple[str, ...]]:
+    return {CALIBRATIONS[name]: tuple(values) for name, values in calibrations.items() if name in CALIBRATIONS and values}
+
+
+def map_ams_units(ams: list[dict[str, Any]]) -> tuple[AmsUnit, ...]:
+    return tuple(
+        AmsUnit(
+            unit=unit["unit"],
+            kind=unit.get("model", "AMS"),
+            extruders=tuple(unit.get("feeds", [])),
+            humidity_percent=unit.get("humidity"),
+            temperature_c=unit.get("temp"),
+        )
+        for unit in ams
+    )
 
 
 def map_state(state: str | None, pause_cause: str | None) -> S:
@@ -118,6 +231,8 @@ def map_trays(ams: list[dict[str, Any]]) -> tuple[Tray, ...]:
                 rfid_uid=slot.get("tag"),
                 remaining_percent=slot.get("remain"),
                 extruders=extruders,
+                preset_id=slot.get("preset"),
+                setting_id=slot.get("setting"),
             ))
     return tuple(trays)
 
@@ -156,11 +271,12 @@ def map_snapshot(status: dict[str, Any], info: dict[str, Any]) -> DeviceSnapshot
         substage=map_substage(state, status.get("phase")),
         job=job,
         temps=temps,
-        nozzles=tuple(
-            Nozzle(extruder=item["index"] + 1, diameter_mm=item["diameter"], flow=item.get("flow"))
-            for item in info.get("nozzles", [])
-        ),
+        nozzles=map_nozzles(status.get("hotends", {})),
         trays=map_trays(status.get("ams", [])),
+        ams_units=map_ams_units(status.get("ams", [])),
+        hotend_rack=map_rack(status.get("rack"), status.get("hotends", {})),
+        filament_switch=FilamentSwitch(installed=False, ready=False) if features.get("filament_switch") is False else None,
+        print_options=map_print_options(info.get("calibrations", {})),
         storage=storage,
         errors=tuple(map_error(alert) for alert in status.get("alerts", [])),
         controls={"light": "on" if lights.get("chamber") else "off"} if "chamber" in lights else {},

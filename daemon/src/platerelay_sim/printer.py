@@ -26,11 +26,22 @@ class Refused(Exception):
         self.status = status
 
 
+# 模拟的机型。O1C2 模拟带热端挂架的双挤出机：左挤出机固定一个热端，右挤出机从 6 位挂架上换热端。
+MODELS: dict[str, dict[str, Any]] = {
+    "N6": {"name": "X2D (simulated)", "hotend_rack": False},
+    "O1C2": {"name": "H2C (simulated)", "hotend_rack": True},
+}
+
+RACK_DOCKS = 6
+# 读一个热端的信息要多久（机器时间，秒）
+RACK_READ_SECONDS = 1.0
+
+
 @dataclass
 class SimConfig:
     serial: str = "SIM-0001"
     model_id: str = "N6"
-    model_name: str = "X2D (simulated)"
+    model_name: str = ""  # 不填就按机型给
     firmware: str = "01.00.00.00"
     access_code: str | None = None
     # 一次打印在"机器时间"里要多久；speed 是机器时间相对真实时间的倍数。
@@ -40,28 +51,73 @@ class SimConfig:
     speed: float = 1.0
     storage_total: int = 8 * 1024**3
 
+    def __post_init__(self) -> None:
+        model = MODELS.get(self.model_id, {})
+        if not self.model_name:
+            self.model_name = model.get("name", f"{self.model_id} (simulated)")
+
+    @property
+    def hotend_rack(self) -> bool:
+        return bool(MODELS.get(self.model_id, {}).get("hotend_rack"))
+
 
 def default_ams() -> list[dict[str, Any]]:
+    # preset / setting 是这台机器报的耗材预设号和具体设置号，和切片软件用的同一套
     return [
         {
             "unit": 0,
+            "model": "AMS 2 Pro",
+            "feeds": [1],
+            "humidity": 18,
+            "temp": 26.5,
             "slots": [
-                {"slot": 0, "material": "PLA", "sub": "PLA Basic", "color": "FFFFFFFF", "tag": "A1B2C3D400000001", "remain": 80, "feeds": [1]},
-                {"slot": 1, "material": "PLA", "sub": "PLA Basic", "color": "000000FF", "tag": "A1B2C3D400000002", "remain": 65, "feeds": [1]},
-                {"slot": 2, "material": "PETG", "sub": "PETG HF", "color": "F72323FF", "remain": 40, "feeds": [1]},
+                {"slot": 0, "material": "PLA", "sub": "PLA Basic", "color": "FFFFFFFF", "tag": "A1B2C3D400000001", "remain": 80, "feeds": [1], "preset": "GFA00", "setting": "GFSA00_02"},
+                {"slot": 1, "material": "PLA", "sub": "PLA Basic", "color": "000000FF", "tag": "A1B2C3D400000002", "remain": 65, "feeds": [1], "preset": "GFA00", "setting": "GFSA00_02"},
+                {"slot": 2, "material": "PETG", "sub": "PETG HF", "color": "F72323FF", "remain": 40, "feeds": [1], "preset": "GFG02"},
                 {"slot": 3, "empty": True, "feeds": [1]},
             ],
         },
         {
             "unit": 1,
+            "model": "AMS 2 Pro",
+            "feeds": [2],
+            "humidity": 22,
+            "temp": 25.0,
             "slots": [
-                {"slot": 0, "material": "PLA", "sub": "PLA Matte", "color": "0A6CF5FF", "tag": "A1B2C3D400000005", "remain": 90, "feeds": [2]},
-                {"slot": 1, "material": "PLA", "sub": "PLA Basic", "color": "FFFFFFFF", "tag": "A1B2C3D400000006", "remain": 100, "feeds": [2]},
+                {"slot": 0, "material": "PLA", "sub": "PLA Matte", "color": "0A6CF5FF", "tag": "A1B2C3D400000005", "remain": 90, "feeds": [2], "preset": "GFA01", "setting": "GFSA01_02"},
+                {"slot": 1, "material": "PLA", "sub": "PLA Basic", "color": "FFFFFFFF", "tag": "A1B2C3D400000006", "remain": 100, "feeds": [2], "preset": "GFA00", "setting": "GFSA00_02"},
                 {"slot": 2, "empty": True, "feeds": [2]},
                 {"slot": 3, "empty": True, "feeds": [2]},
             ],
         },
     ]
+
+
+def default_hotends(rack: bool) -> dict[str, dict[str, Any] | None]:
+    """各位置上的热端。head_left / head_right 是工具头，dock1..dock6 是挂架；None 是空位。
+
+    flow 用这台机器自己的叫法：standard / high_flow / tpu_high_flow / e3d_high_flow；tip 是喷嘴材质。
+    """
+    hotends: dict[str, dict[str, Any] | None] = {
+        "head_left": {"diameter": 0.4, "flow": "standard", "tip": "hardened", "wear": 0.12, "ok": True},
+        "head_right": {"diameter": 0.4, "flow": "standard", "tip": "hardened", "wear": 0.08, "ok": True},
+    }
+    if not rack:
+        return hotends
+    hotends["head_right"] = {"diameter": 0.4, "flow": "standard", "tip": "hardened", "wear": 0.05, "ok": True, "residue": {"preset": "GFA00", "color": "FFFFFF"}}
+    hotends.update({
+        "dock1": {"diameter": 0.4, "flow": "standard", "tip": "hardened", "wear": 0.2, "ok": True, "residue": {"preset": "GFA00", "color": "000000"}},
+        "dock2": {"diameter": 0.4, "flow": "high_flow", "tip": "hardened", "wear": 0.0, "ok": True},
+        "dock3": {"diameter": 0.6, "flow": "standard", "tip": "stainless", "wear": 0.4, "ok": True},
+        "dock4": {"diameter": 0.4, "flow": "standard", "tip": "hardened", "ok": False},
+        "dock5": None,
+        "dock6": None,
+    })
+    return hotends
+
+
+# 开打前可以选的校准项和它们的可选值
+CALIBRATIONS = {"bed_level": ["auto", "on", "off"], "flow": ["auto", "on", "off"], "nozzle_offset": ["auto", "on", "off"]}
 
 
 @dataclass
@@ -76,6 +132,7 @@ class _Run:
     fail_in_prepare: bool = False
     skipped: list[int] = field(default_factory=list)
     resume_state: str = "printing"
+    calibrations: dict[str, str] = field(default_factory=dict)
 
 
 class SimPrinter:
@@ -88,6 +145,7 @@ class SimPrinter:
         self.files: dict[str, dict[str, Any]] = {}
         self.history: list[dict[str, Any]] = []
         self.ams = default_ams()
+        self.hotends = default_hotends(self.config.hotend_rack)
         self.light = True
         self._listeners: list[Callable[[], None]] = []
         # 现场的人预先埋好的故障，下一次对应操作时触发一次
@@ -107,6 +165,12 @@ class SimPrinter:
         self._run: _Run | None = None
         self._last_print: dict[str, Any] | None = None
         self._temps = {"nozzle": [{"cur": 25.0, "set": 0.0}, {"cur": 25.0, "set": 0.0}], "bed": {"cur": 25.0, "set": 0.0}, "chamber": {"cur": 26.0}}
+        # 热端挂架：开机先把挂架上的热端信息读一遍
+        self.rack_state = "idle"
+        self._rack_read = 0.0
+        self.rack_homed = True
+        if self.config.hotend_rack:
+            self.operator_rack_reads()
 
     def on_change(self, listener: Callable[[], None]) -> None:
         self._listeners.append(listener)
@@ -123,8 +187,8 @@ class SimPrinter:
             "model_id": self.config.model_id,
             "model_name": self.config.model_name,
             "firmware": self.config.firmware,
-            "nozzles": [{"index": 0, "diameter": 0.4, "flow": "standard"}, {"index": 1, "diameter": 0.4, "flow": "standard"}],
-            "features": {"skip_objects": True, "light": True, "camera": False},
+            "features": {"skip_objects": True, "light": True, "camera": False, "hotend_rack": self.config.hotend_rack, "filament_switch": False},
+            "calibrations": copy.deepcopy(CALIBRATIONS),
         }
 
     def status(self) -> dict[str, Any]:
@@ -138,11 +202,21 @@ class SimPrinter:
             "ams": copy.deepcopy(self.ams),
             "alerts": copy.deepcopy(self.alerts),
             "lights": {"chamber": self.light},
+            "hotends": copy.deepcopy(self.hotends),
+            "rack": self._rack_view(),
             "storage": {"internal": {"total": self.config.storage_total, "free": max(0, self.config.storage_total - used)}},
             "boot_time": round(self.booted_at, 3),
         }
         # 没有值的字段不出现（增量推送里 null 的意思是"这个字段没了"）
         return {key: value for key, value in status.items() if value is not None}
+
+    def _rack_view(self) -> dict[str, Any] | None:
+        if not self.config.hotend_rack:
+            return None
+        view: dict[str, Any] = {"state": self.rack_state, "homed": self.rack_homed}
+        if self.rack_state == "reading":
+            view["reading"] = [min(RACK_DOCKS, int(self._rack_read / RACK_READ_SECONDS) + 1), RACK_DOCKS]
+        return view
 
     def _print_view(self) -> dict[str, Any] | None:
         run = self._run
@@ -165,10 +239,17 @@ class SimPrinter:
     # 机器时间往前走
 
     def tick(self, real_seconds: float) -> None:
+        dt = real_seconds * self.config.speed
+        if self.rack_state == "reading":
+            before_rack = self._rack_view()
+            self._rack_read += dt
+            if self._rack_read >= RACK_DOCKS * RACK_READ_SECONDS:
+                self.rack_state = "idle"
+            if self._rack_view() != before_rack:
+                self._changed()
         run = self._run
         if run is None or self.state not in ("preparing", "printing"):
             return
-        dt = real_seconds * self.config.speed
         before = (self.state, self.phase, self._print_view())
         if self.state == "preparing":
             run.prepare_done += dt
@@ -228,7 +309,15 @@ class SimPrinter:
         del self.files[name]
         self._changed()
 
-    def start_print(self, *, file: str | None, task: str, plate: int = 1, slots: list[dict[str, Any]] | None = None) -> None:
+    def start_print(
+        self,
+        *,
+        file: str | None,
+        task: str,
+        plate: int = 1,
+        slots: list[dict[str, Any]] | None = None,
+        calibrations: dict[str, str] | None = None,
+    ) -> None:
         if self.reject_next_print is not None:
             text, self.reject_next_print = self.reject_next_print, None
             raise Refused(text)
@@ -236,7 +325,24 @@ class SimPrinter:
             raise Refused("The printer is busy.")
         if file is not None and file not in self.files:
             raise Refused("File not found.", 404)
-        self._run = _Run(task=task, file=file, plate=plate, slots=slots or [], started_at=self._clock(), fail_in_prepare=self.fail_next_prepare)
+        if self.config.hotend_rack and self.rack_state != "idle":
+            raise Refused("The hotend rack is busy.")
+        for item in slots or []:
+            hotend = item.get("hotend")
+            if hotend is not None and not self.hotends.get(hotend):
+                raise Refused(f"No hotend at {hotend}.", 400)
+        for name, value in (calibrations or {}).items():
+            if value not in CALIBRATIONS.get(name, []):
+                raise Refused(f"Unknown calibration option {name}={value}.", 400)
+        self._run = _Run(
+            task=task,
+            file=file,
+            plate=plate,
+            slots=slots or [],
+            started_at=self._clock(),
+            fail_in_prepare=self.fail_next_prepare,
+            calibrations=dict(calibrations or {}),
+        )
         self.fail_next_prepare = False
         self.alerts = []
         self.state, self.phase, self.pause_cause = "preparing", PREPARE_PHASES[0], None
@@ -290,7 +396,64 @@ class SimPrinter:
             self.alerts.remove(alert)
             self._changed()
 
+    def plan_hotends(self, groups: list[dict[str, Any]]) -> dict[int, str]:
+        """给切片的每个喷嘴分组挑一个热端：口径和流量都对得上，一个热端只给一个分组。
+
+        左挤出机只有工具头上那一个；右挤出机先用工具头上的，再按挂架位号挑。
+        """
+        if not self.config.hotend_rack:
+            raise Refused("This printer has no hotend rack.", 400)
+        if self.rack_state != "idle":
+            raise Refused("The hotend rack is busy.")
+        plan: dict[int, str] = {}
+        used: set[str] = set()
+        for group in sorted(groups, key=lambda item: int(item["group"])):
+            extruder = int(group["extruder"])
+            places = ["head_left"] if extruder == 1 else ["head_right", *(f"dock{index}" for index in range(1, RACK_DOCKS + 1))]
+            chosen = next(
+                (
+                    place for place in places
+                    if place not in used
+                    and (hotend := self.hotends.get(place))
+                    and hotend.get("ok")
+                    and abs(hotend["diameter"] - float(group["diameter"])) < 0.01
+                    and hotend["flow"] == group["flow"]
+                ),
+                None,
+            )
+            if chosen is None:
+                raise Refused(f"No hotend fits nozzle group {group['group']}.")
+            used.add(chosen)
+            plan[int(group["group"])] = chosen
+        return plan
+
     # 现场的人和物理世界对机器做的事（不属于机器的局域网接口）
+
+    def operator_rack_reads(self) -> None:
+        """挂架从头读一遍各位置上的热端信息（开机、换了热端或有人在屏幕上点了刷新）。"""
+        if not self.config.hotend_rack:
+            raise Refused("This printer has no hotend rack.", 400)
+        self.rack_state, self._rack_read = "reading", 0.0
+        self._changed()
+
+    def operator_rack_jams(self) -> None:
+        if not self.config.hotend_rack:
+            raise Refused("This printer has no hotend rack.", 400)
+        self.rack_state = "fault"
+        self._changed()
+
+    def operator_rack_clears(self) -> None:
+        if not self.config.hotend_rack:
+            raise Refused("This printer has no hotend rack.", 400)
+        self.rack_state = "idle"
+        self._changed()
+
+    def operator_swaps_hotend(self, place: str, hotend: dict[str, Any] | None = None) -> None:
+        """有人在某个位置装上（或拿走）一个热端。"""
+        if place not in self.hotends:
+            raise Refused("No such hotend place.", 404)
+        self.hotends[place] = hotend
+        self._changed()
 
     def _feeding_slot_loaded(self) -> bool:
         run = self._run

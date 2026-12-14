@@ -161,7 +161,8 @@ class StartPipeline:
             # 板子可能没清，不能开打
             await self._give_up("rejected", "not_allowed_in_state", message="printer_used")
             return
-        mapping = tuple(SlotMapping(item.sliceSlot, item.extruder, item.unit, item.slot) for item in self.params.mapping)
+        mapping = tuple(SlotMapping(item.sliceSlot, item.extruder, item.unit, item.slot, item.hotend) for item in self.params.mapping)
+        options = self.params.printOptions.model_dump(exclude_none=True, mode="json") if self.params.printOptions else {}
         job = StartJob(
             remote_file=self.remote_name,
             task_name=self.task_name,
@@ -169,6 +170,7 @@ class StartPipeline:
             bed_type=self.params.bedType,
             mapping=mapping,
             timelapse=self.params.timelapse,
+            print_options=options,
         )
         # 先落盘"发起打印"，再发指令：重启后据此知道指令可能已经发出，不能重发
         store.start_mark_issued(self.job_ref)

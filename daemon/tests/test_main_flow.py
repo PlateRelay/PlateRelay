@@ -24,6 +24,7 @@ async def test_snapshot_reports_the_printer_in_standard_terms(panel, sim, harnes
     assert loaded[0] == {
         "unit": 0, "slot": 0, "label": "AMS 1 · 1", "material": "PLA", "subType": "PLA Basic",
         "colour": "#FFFFFF", "rfidUid": "A1B2C3D400000001", "remainingPercent": 80, "extruders": [1],
+        "presetId": "GFA00", "settingId": "GFSA00_02",
     }
     assert await panel.wait_event("connection.up", printerId=printer_id)
 

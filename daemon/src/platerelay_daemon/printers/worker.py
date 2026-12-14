@@ -24,7 +24,11 @@ from platerelay_daemon.adapter_api import (
     AdapterError,
     DeviceError,
     DeviceSnapshot,
+    Hotend,
+    HotendPlanRequest,
     NormalizedState,
+    NozzleGroup,
+    PlanFilament,
     PrinterSession,
     PrinterTarget,
 )
@@ -485,11 +489,26 @@ class PrinterWorker:
             }
         if snap.nozzles:
             body["nozzles"] = [
-                {"extruder": nozzle.extruder, "diameterMm": nozzle.diameter_mm, **({"flow": nozzle.flow} if nozzle.flow else {})}
+                {"extruder": nozzle.extruder, "diameterMm": nozzle.diameter_mm, **_hotend_details(nozzle)}
                 for nozzle in snap.nozzles
             ]
+        if snap.hotend_rack is not None:
+            rack = snap.hotend_rack
+            body["hotendRack"] = {
+                "status": rack.status,
+                "calibrated": rack.calibrated,
+                "hotends": [_hotend_body(hotend) for hotend in rack.hotends],
+            }
+            if rack.status == "READING" and rack.reading is not None:
+                body["hotendRack"]["reading"] = {"current": rack.reading[0], "total": rack.reading[1]}
+        if snap.filament_switch is not None:
+            body["filamentSwitch"] = {"installed": snap.filament_switch.installed, "ready": snap.filament_switch.ready}
         if snap.trays:
             body["trays"] = [_tray_body(tray) for tray in snap.trays]
+        if snap.ams_units:
+            body["amsUnits"] = [_ams_unit_body(unit) for unit in snap.ams_units]
+        if snap.print_options:
+            body["printOptions"] = {key: list(values) for key, values in snap.print_options.items() if values}
         if snap.bed_type is not None:
             body["bedType"] = snap.bed_type
         if snap.storage:
@@ -578,6 +597,8 @@ class PrinterWorker:
                 self.result(command_id, "done")
             elif kind == "storage.list":
                 await self._storage_list(command_id)
+            elif kind == "hotend.plan":
+                await self._hotend_plan(command_id, command.params)
             elif kind in ("snapshot.mode", "snapshot.now", "camera.close"):
                 self.result(command_id, "done")  # 抓拍和实况还没做，这几条收下即可
             elif kind == "camera.open":
@@ -666,6 +687,27 @@ class PrinterWorker:
         await self._session().control(action, args)
         self.result(command_id, "accepted")
 
+    async def _hotend_plan(self, command_id: str, params: Any) -> None:
+        """问打印机它会给每个分组用哪个热端。只读查询，打印机的回答原样带回去。"""
+        if self.snap.hotend_rack is None:
+            # 没有热端挂架的机型不用问，热端就是装在挤出机上的那个
+            self.result(command_id, "rejected", code="unsupported_command")
+            return
+        request = HotendPlanRequest(
+            groups=tuple(NozzleGroup(item.group, item.extruder, item.diameterMm, item.flow.value) for item in params.groups),
+            filaments=tuple(
+                PlanFilament(item.sliceSlot, tuple(item.groups), item.unit, item.slot, item.presetId, item.colour)
+                for item in params.filaments
+            ),
+            sequence=tuple(params.sequence),
+            flow_calibration=params.flowCalibration.value if params.flowCalibration else None,
+        )
+        plan = await self._session().hotend_plan(request)
+        self.result(command_id, "done", data={
+            "version": plan.version,
+            "mapping": {str(key): label for key, label in sorted(plan.mapping.items())},
+        })
+
     async def _storage_list(self, command_id: str) -> None:
         session = self._session()
         media = await session.storage_status()
@@ -697,11 +739,50 @@ def _tray_body(tray: Any) -> dict[str, Any]:
         ("colour", tray.colour),
         ("rfidUid", tray.rfid_uid),
         ("remainingPercent", tray.remaining_percent),
+        ("presetId", tray.preset_id),
+        ("settingId", tray.setting_id),
     ):
         if value is not None:
             body[key] = value
     if tray.extruders:
         body["extruders"] = list(tray.extruders)
+    return body
+
+
+def _hotend_details(item: Any) -> dict[str, Any]:
+    """喷嘴和热端共有的那几项，读不到的不写。"""
+    body: dict[str, Any] = {}
+    for key, value in (
+        ("flow", item.flow),
+        ("material", item.material),
+        ("wear", item.wear),
+        ("reliable", item.reliable),
+        ("residuePresetId", item.residue_preset_id),
+        ("residueColour", item.residue_colour),
+    ):
+        if value is not None:
+            body[key] = value
+    return body
+
+
+def _hotend_body(hotend: Hotend) -> dict[str, Any]:
+    body: dict[str, Any] = {"label": hotend.label, "place": hotend.place, "extruder": hotend.extruder, "empty": hotend.empty}
+    if hotend.empty:
+        return body
+    if hotend.diameter_mm is not None:
+        body["diameterMm"] = hotend.diameter_mm
+    body.update(_hotend_details(hotend))
+    return body
+
+
+def _ams_unit_body(unit: Any) -> dict[str, Any]:
+    body: dict[str, Any] = {"unit": unit.unit, "kind": unit.kind}
+    if unit.extruders:
+        body["extruders"] = list(unit.extruders)
+    if unit.humidity_percent is not None:
+        body["humidityPercent"] = unit.humidity_percent
+    if unit.temperature_c is not None:
+        body["temperatureC"] = unit.temperature_c
     return body
 
 
