@@ -182,8 +182,40 @@ function hotendPlan(plate: Plate, mapping: MappingInput["mapping"], trays: Tray[
   };
 }
 
+/*
+ * The printer answers a plan a couple of seconds after it is asked, per printer, job and flow calibration
+ * choice. H2C-04 first reads its six rack hotends, one a second, the first time it is asked.
+ */
+const asked = new Map<string, number>();
+const PLAN_SECONDS = 2;
+const RACK_HOTENDS = 6;
+function rackAndPlan(printer: Detail, key: string, plan: NonNullable<Options["hotendPlan"]>): Pick<Options, "hotendRack" | "hotendPlan"> {
+  const since = asked.get(key) ?? asked.set(key, Date.now()).get(key)!;
+  const seconds = (Date.now() - since) / 1000;
+  const reading = printer.name === "H2C-04" ? RACK_HOTENDS : 0;
+  if (seconds < reading) {
+    return { hotendRack: { status: "READING", reading: { current: Math.floor(seconds) + 1, total: reading }, calibrated: true }, hotendPlan: { ...plan, status: "PENDING", groups: [], baseGrams: null } };
+  }
+  const rack = { status: "IDLE" as const, reading: null, calibrated: true };
+  if (seconds < reading + PLAN_SECONDS) return { hotendRack: rack, hotendPlan: { ...plan, status: "PENDING", groups: [], baseGrams: null } };
+  return { hotendRack: rack, hotendPlan: plan };
+}
+
+/* What each model offers before a print: dual-nozzle machines have all three with "auto", others fewer. */
+const ALL: Options["printOptions"]["bedLeveling"] = { choices: ["AUTO", "ON", "OFF"], default: "AUTO" };
+const ON_OFF: Options["printOptions"]["bedLeveling"] = { choices: ["ON", "OFF"], default: "ON" };
+function printOptions(modelId: string | null | undefined): Options["printOptions"] {
+  if (modelId === "O1C2" || modelId === "O1D" || modelId === "N6") return { bedLeveling: ALL, flowCalibration: ALL, nozzleOffsetCalibration: ALL };
+  if (modelId === "N1" || modelId === "N2S") return { bedLeveling: ALL, flowCalibration: ALL, nozzleOffsetCalibration: null };
+  return { bedLeveling: ON_OFF, flowCalibration: ON_OFF, nozzleOffsetCalibration: null };
+}
+
 /** GET /printers/:id/dispatch-options?orderId= or ?fileId=&plate=: trays, hotends, the suggested mapping with its checks and the hotend plan. */
-export function dispatchOptions(printerId: string, source: { orderId: string } | { fileId: string; plate: number }): Options | "not_found" | "not_available" {
+export function dispatchOptions(
+  printerId: string,
+  source: { orderId: string } | { fileId: string; plate: number },
+  flowCalibration: string | null = null,
+): Options | "not_found" | "not_available" {
   const printer = PRINTERS.find((p) => p.id === printerId);
   const order = "orderId" in source ? ORDERS.find((o) => o.id === source.orderId) : undefined;
   const plate = order?.plate ?? ("fileId" in source ? uploadedPlate(source.fileId, source.plate) : null);
@@ -203,7 +235,8 @@ export function dispatchOptions(printerId: string, source: { orderId: string } |
   };
 
   const trays = suggestMapping({ filaments: plate.filaments, trays: printer.trays, extruders: printer.nozzles.map((n) => n.extruder), filamentSwitch: false });
-  const plan = hotends.length ? hotendPlan(plate, trays, printer.trays) : null;
+  const state = hotends.length ? rackAndPlan(printer, `${printerId}:${JSON.stringify(source)}:${flowCalibration ?? ""}`, hotendPlan(plate, trays, printer.trays)) : { hotendRack: null, hotendPlan: null };
+  const plan = state.hotendPlan;
   const mapping = trays.map((e) => ({ ...e, hotend: plan?.groups.find((g) => g.sliceSlots.includes(e.sliceSlot))?.hotend ?? null }));
   const proposal = mapping.map((entry) => ({
     entry: { ...entry, mismatchReason: null, reasonVisibleToApplicant: true },
@@ -221,9 +254,10 @@ export function dispatchOptions(printerId: string, source: { orderId: string } |
     bedType: { reported: null, required: order?.bedType ?? "Textured PEI Plate", needsConfirmation: true },
     trays: printer.trays,
     hotends,
+    ...state,
     filamentSwitch: { installed: false, ready: false },
-    hotendPlan: plan,
     notices: [],
+    printOptions: printOptions(printer.modelId),
     mappingRules: RULES,
     proposal,
     safety: { verdict: "PASS", findings: [] },

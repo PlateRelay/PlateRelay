@@ -7,6 +7,8 @@ import { colourWord } from "@/lib/colourWord";
 import { cn } from "@/lib/utils";
 import { HotendMark } from "./MappingCard";
 import { SpoolGlyph, trayLook } from "./Spool";
+import { MIN_FLUSH_GRAMS } from "./dispatchStatus";
+import { flushText, NoticeList } from "./StatusStrips";
 
 /*
  * Choosing the tray (and on machines with a hotend rack, the hotend) for one sliced filament. Only the
@@ -75,6 +77,8 @@ export function TrayPicker({
   input,
   entry,
   nozzles,
+  shared,
+  extraFlush,
   onTray,
   onHotend,
 }: {
@@ -84,6 +88,10 @@ export function TrayPicker({
   input: MappingInput;
   entry: Entry | undefined;
   nozzles: Nozzle[];
+  /** Other filaments printing with the chosen hotend. */
+  shared: { slot: number; colour: string; name: string }[];
+  /** Extra flush waste of the hotends as now chosen, in grams. */
+  extraFlush: number | null;
   onTray: (tray: Tray) => void;
   onHotend: (label: string) => void;
 }) {
@@ -208,6 +216,17 @@ export function TrayPicker({
         </div>
       ) : (
         <div className="flex flex-col gap-4">
+          {entry?.hotend && shared.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-[12px] bg-muted px-3 py-2.5">
+              <span className="text-sm text-foreground-2">{t("dispatch.sharedHotend", { label: entry.hotend })}</span>
+              {shared.map((f) => (
+                <span key={f.slot} className="inline-flex h-[26px] items-center gap-1.5 rounded-full bg-card px-2.5 text-xs font-semibold shadow-[inset_0_0_0_1px_var(--border)]">
+                  <i className="size-2 flex-none rounded-full shadow-[inset_0_0_0_1px_rgba(0,0,0,.22)]" style={{ background: f.colour }} />
+                  {f.name}
+                </span>
+              ))}
+            </div>
+          )}
           {(["RACK", "TOOLHEAD"] as const).map((place) => {
             const slots = input.hotends.filter((h) => h.place === place && h.extruder === extruder);
             if (slots.length === 0) return null;
@@ -222,6 +241,7 @@ export function TrayPicker({
               </div>
             );
           })}
+          {extraFlush !== null && extraFlush >= MIN_FLUSH_GRAMS && <NoticeList items={[flushText(extraFlush, t)]} />}
         </div>
       )}
     </Dialog>

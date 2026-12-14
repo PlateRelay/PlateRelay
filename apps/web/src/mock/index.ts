@@ -130,7 +130,8 @@ const HANDLERS: Record<string, Handler> = {
   },
   "GET /printers/:printerId/dispatch-options": (_req, url, { printerId }) => {
     const fileId = url.searchParams.get("fileId");
-    const options = dispatchOptions(printerId, fileId ? { fileId, plate: Number(url.searchParams.get("plate") ?? 1) } : { orderId: url.searchParams.get("orderId") ?? "" });
+    const source = fileId ? { fileId, plate: Number(url.searchParams.get("plate") ?? 1) } : { orderId: url.searchParams.get("orderId") ?? "" };
+    const options = dispatchOptions(printerId, source, url.searchParams.get("flowCalibration"));
     if (options === "not_found") return problem(404, "not_found");
     if (options === "not_available") return problem(409, "printer_not_available");
     return staffOnly() ?? json(options);

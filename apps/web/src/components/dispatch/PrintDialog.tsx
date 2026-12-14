@@ -15,8 +15,10 @@ import { colourWord } from "@/lib/colourWord";
 import { formatDuration, minutesSince, useNow } from "@/lib/time";
 import { ok, useLoad } from "@/lib/useLoad";
 import { cn } from "@/lib/utils";
+import { type DispatchStatus, dispatchStatus, extraFlushGrams } from "./dispatchStatus";
 import { type CardState, MappingCard } from "./MappingCard";
 import { trayLook } from "./Spool";
+import { StatusStrips } from "./StatusStrips";
 import { nozzleName, TrayPicker } from "./TrayPicker";
 import { UploadSection, useUpload } from "./UploadSection";
 
@@ -35,6 +37,9 @@ type Options = components["schemas"]["DispatchOptions"];
 type Entry = components["schemas"]["MappingEntry"];
 type Check = components["schemas"]["MappingCheck"];
 type Plate = components["schemas"]["Plate"];
+type PrintOptions = components["schemas"]["PrintOptions"];
+type PrintOption = components["schemas"]["PrintOption"];
+type OptionChoices = Options["printOptions"];
 type TFn = ReturnType<typeof useTranslation>["t"];
 type Source = "order" | "file";
 type Job = { plate: Plate; colourPref: Order["colourPref"]; key: string; query: { orderId: string } | { fileId: string; plate: number }; name: string };
@@ -63,6 +68,23 @@ function printerLine(p: Printer, now: number, t: TFn): string {
 }
 
 const selectable = (p: Printer) => p.state === "AVAILABLE";
+
+/** How often to ask again while the printer is busy with its rack or its hotend plan. */
+const POLL_MS = 1500;
+const OPTION_KEYS = ["bedLeveling", "flowCalibration", "nozzleOffsetCalibration"] as const;
+
+/* Each supported option starts at the settings' default; without "auto" on this printer, a default of auto means on. */
+function defaultPrintOptions(choices: OptionChoices): PrintOptions {
+  const values: PrintOptions = {};
+  for (const k of OPTION_KEYS) {
+    const c = choices[k];
+    if (c) values[k] = c.choices.includes(c.default) ? c.default : c.default === "AUTO" && c.choices.includes("ON") ? "ON" : c.choices[0];
+  }
+  return values;
+}
+
+/** Only what the printer supports goes with the print. */
+const supportedOptions = (choices: OptionChoices, values: PrintOptions): PrintOptions => Object.fromEntries(OPTION_KEYS.filter((k) => choices[k] && values[k]).map((k) => [k, values[k]]));
 
 export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; onClose: () => void; onSent: () => void; phone: boolean }) {
   const { t } = useTranslation();
@@ -94,11 +116,22 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
   }, [printers.data, suggested.data, job?.key]);
   const printer = fits.find((p) => p.id === printerId) ?? fits.find(selectable);
 
+  /* Print options start from the printer's defaults for each job and printer, and only last for this print. */
+  const target = `${job?.key ?? ""}:${printer?.id ?? ""}`;
+  const [chosen, setChosen] = useState<{ target: string; values: PrintOptions } | null>(null);
+  const [rackSeen, setRackSeen] = useState<string | null>(null);
+  /* Machines with a hotend rack ask the printer for a new hotend plan when flow calibration changes. */
+  const flowCalibration = rackSeen === target && chosen?.target === target ? chosen.values.flowCalibration : undefined;
   const options = useLoad(
-    () => (open && job && printer ? ok(api.GET("/printers/{printerId}/dispatch-options", { params: { path: { printerId: printer.id }, query: job.query } })) : Promise.resolve(undefined)),
-    [open, job?.key, printer?.id],
+    () =>
+      open && job && printer
+        ? ok(api.GET("/printers/{printerId}/dispatch-options", { params: { path: { printerId: printer.id }, query: { ...job.query, ...(flowCalibration ? { flowCalibration } : {}) } } }))
+        : Promise.resolve(undefined),
+    [open, job?.key, printer?.id, flowCalibration],
   );
   const [mapping, setMapping] = useState<Entry[]>([]);
+  /* Slots whose tray or hotend someone chose by hand; a fresh proposal keeps those choices. */
+  const [touched, setTouched] = useState<{ trays: Set<number>; hotends: Set<number> }>({ trays: new Set(), hotends: new Set() });
   const [bedOk, setBedOk] = useState(false);
   const [maintenanceOk, setMaintenanceOk] = useState(false);
   const [picking, setPicking] = useState<number | null>(null);
@@ -106,12 +139,25 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  /* A new proposal replaces the mapping; reopening starts over. */
-  useEffect(() => setMapping(options.data?.proposal.map((p) => p.entry) ?? []), [options.data]);
+  useEffect(() => {
+    const data = options.data;
+    if (!data) return setMapping([]);
+    if (data.hotendRack) setRackSeen(target);
+    if (chosen?.target !== target) setChosen({ target, values: defaultPrintOptions(data.printOptions) });
+    setMapping((current) =>
+      data.proposal.map(({ entry }) => {
+        const mine = current.find((e) => e.sliceSlot === entry.sliceSlot);
+        if (!mine) return entry;
+        return { ...entry, ...(touched.trays.has(entry.sliceSlot) ? { tray: mine.tray, mismatchReason: mine.mismatchReason, reasonVisibleToApplicant: mine.reasonVisibleToApplicant } : {}), ...(touched.hotends.has(entry.sliceSlot) ? { hotend: mine.hotend } : {}) };
+      }),
+    );
+  }, [options.data]);
   useEffect(() => {
     setBedOk(false);
     setMaintenanceOk(false);
     setError(null);
+    setMapping([]);
+    setTouched({ trays: new Set(), hotends: new Set() });
   }, [job?.key, printer?.id]);
   useEffect(() => {
     if (open) return;
@@ -139,16 +185,34 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
   const checks = input ? checkMapping(input) : new Map<number, Check[]>();
   const worst = (slot: number) => worstResult(checks.get(slot) ?? []);
   const entryOf = (slot: number) => mapping.find((e) => e.sliceSlot === slot);
+  const status = o && job ? dispatchStatus(o, job.plate, mapping, checks) : null;
   const blocked = !input || !job || job.plate.filaments.some((f) => worst(f.slot) === "BLOCK");
   const reasonMissing = !!input && !!job && job.plate.filaments.some((f) => worst(f.slot) === "WARN" && !entryOf(f.slot)?.mismatchReason);
-  const ready = !!o && !blocked && !reasonMissing && (!o.bedType.needsConfirmation || bedOk) && (!o.maintenance || maintenanceOk) && !busy;
+  const ready = !!o && !!status && !status.waiting && !status.stop && !blocked && !reasonMissing && (!o.bedType.needsConfirmation || bedOk) && (!o.maintenance || maintenanceOk) && !busy;
 
-  const update = (slot: number, change: Partial<Entry>) =>
+  /* While the rack reads or moves, or the printer works out its plan, ask again until it is done. */
+  const waiting = !!status?.waiting;
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => options.reload(), POLL_MS);
+    return () => clearTimeout(timer);
+  }, [waiting, options.data]);
+
+  const choose = (key: keyof PrintOptions, value: PrintOption) => {
+    if (!chosen) return;
+    setChosen({ ...chosen, values: { ...chosen.values, [key]: value } });
+    /* A new plan replaces the hotends, hand-picked ones too. */
+    if (key === "flowCalibration" && o?.hotendRack) setTouched((x) => ({ ...x, hotends: new Set() }));
+  };
+
+  const update = (slot: number, change: Partial<Entry>) => {
+    setTouched((x) => ({ trays: "tray" in change ? new Set(x.trays).add(slot) : x.trays, hotends: "hotend" in change ? new Set(x.hotends).add(slot) : x.hotends }));
     setMapping((m) => {
       const extruder = job?.plate.filaments.find((f) => f.slot === slot)?.extruder ?? null;
       const current = m.find((e) => e.sliceSlot === slot) ?? { sliceSlot: slot, extruder, tray: { unit: 0, slot: 0 }, hotend: null, mismatchReason: null, reasonVisibleToApplicant: true };
       return [...m.filter((e) => e.sliceSlot !== slot), { ...current, ...change }].sort((a, b) => a.sliceSlot - b.sliceSlot);
     });
+  };
 
   const send = async () => {
     if (!o || !job || !printer) return;
@@ -160,6 +224,7 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
       bedType: o.bedType.required,
       maintenanceConfirmed: o.maintenance && maintenanceOk,
       mapping: mapping.map((e) => (worst(e.sliceSlot) === "WARN" ? e : { ...e, mismatchReason: null })),
+      printOptions: chosen?.target === target ? supportedOptions(o.printOptions, chosen.values) : undefined,
     };
     const q = job.query;
     const { error: problem } = await ("orderId" in q
@@ -178,6 +243,14 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
   };
 
   const filament = picking === null ? undefined : job?.plate.filaments.find((f) => f.slot === picking);
+  /* The other filaments a hotend also prints, as the hotend tab names them. */
+  const sharedWith = (slot: number) => {
+    const hotend = entryOf(slot)?.hotend;
+    if (!hotend || !job) return [];
+    return job.plate.filaments
+      .filter((f) => f.slot !== slot && entryOf(f.slot)?.hotend === hotend)
+      .map((f) => ({ slot: f.slot, colour: f.colour, name: `${f.material} ${t(`colourWord.${colourWord(f.colour)}`)}` }));
+  };
   const loading = !queued.data || !printers.data;
   const empty = !!queued.data && orders.length === 0;
 
@@ -209,10 +282,17 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
       failed={options.failed}
       mapping={mapping}
       checks={checks}
+      status={status}
+      onRefresh={() => options.reload()}
       onOpen={setPicking}
       onReason={(slot, reason) => update(slot, { mismatchReason: reason || null })}
       onVisible={(slot, visible) => update(slot, { reasonVisibleToApplicant: visible })}
     />
+  );
+  const optionsSection = o && chosen?.target === target && OPTION_KEYS.some((k) => o.printOptions[k]) && (
+    <Section label={t("dispatch.printOptions")}>
+      <PrintOptionsGrid choices={o.printOptions} values={chosen.values} phone={phone} onChoose={choose} />
+    </Section>
   );
   const confirmations = o && (
     <>
@@ -246,6 +326,8 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
       input={input}
       entry={entryOf(filament.slot)}
       nozzles={printer?.nozzles ?? []}
+      shared={sharedWith(filament.slot)}
+      extraFlush={o ? extraFlushGrams(o, mapping) : null}
       onTray={(tray) => {
         update(filament.slot, { tray: { unit: tray.unit, slot: tray.slot } });
         if (!input.hotends.length) setPicking(null);
@@ -279,6 +361,7 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
               {step === 3 && (
                 <>
                   {mappingSection}
+                  {optionsSection}
                   {confirmations}
                 </>
               )}
@@ -333,6 +416,7 @@ export function PrintDialog({ open, onClose, onSent, phone }: { open: boolean; o
                   {printerSection}
                 </Section>
                 {printer && <Section label={t("dispatch.mapping")}>{mappingSection}</Section>}
+                {optionsSection}
                 {confirmations}
               </>
             )}
@@ -614,6 +698,8 @@ function MappingSection({
   failed,
   mapping,
   checks,
+  status,
+  onRefresh,
   onOpen,
   onReason,
   onVisible,
@@ -624,6 +710,8 @@ function MappingSection({
   failed: boolean;
   mapping: Entry[];
   checks: Map<number, Check[]>;
+  status: DispatchStatus | null;
+  onRefresh: () => void;
   onOpen: (slot: number) => void;
   onReason: (slot: number, reason: string) => void;
   onVisible: (slot: number, visible: boolean) => void;
@@ -635,9 +723,16 @@ function MappingSection({
   const extruders = printer.nozzles.length > 1 ? printer.nozzles : [{ extruder: filaments[0]?.extruder ?? 1, side: null } as const];
   const trayOf = (e: Entry | undefined) => e && options.trays.find((tr) => tr.unit === e.tray.unit && tr.slot === e.tray.slot);
   const word = (hex: string) => t(`colourWord.${colourWord(hex)}`);
+  /*
+   * Until the printer's hotend plan is in, filaments have no hotend; that is said once above the cards,
+   * not on each of them. Notices are listed there too; each filament only shows what blocks or warns.
+   */
+  const planless = rack && options.hotendPlan?.status !== "READY";
+  const shown = (slot: number) => (checks.get(slot) ?? []).filter((c) => !(planless && c.rule === "NOZZLE") && (c.result === "BLOCK" || c.result === "WARN" || c.result === "OK"));
 
   return (
     <>
+      {status && <StatusStrips status={status} nozzles={printer.nozzles} onRefresh={onRefresh} />}
       <div className="flex flex-wrap items-stretch gap-3">
         {extruders.map((n) => {
           const own = filaments.filter((f) => (printer.nozzles.length > 1 ? (f.extruder ?? 1) === n.extruder : true));
@@ -649,7 +744,7 @@ function MappingSection({
                 {own.map((f) => {
                   const e = mapping.find((m) => m.sliceSlot === f.slot);
                   const tray = trayOf(e);
-                  const result = worstResult(checks.get(f.slot) ?? []);
+                  const result = worstResult(shown(f.slot));
                   const state = CARD_STATE[result];
                   return (
                     <MappingCard
@@ -672,7 +767,7 @@ function MappingSection({
         })}
       </div>
       {filaments.map((f) => {
-        const list = (checks.get(f.slot) ?? []).filter((c) => c.result !== "OK");
+        const list = shown(f.slot).filter((c) => c.result !== "OK");
         if (list.length === 0) return null;
         const e = mapping.find((m) => m.sliceSlot === f.slot);
         const tray = trayOf(e);
@@ -732,5 +827,38 @@ function MappingSection({
         );
       })}
     </>
+  );
+}
+
+/* Each calibration the printer supports, with its choices; what is not supported is not shown. */
+function PrintOptionsGrid({ choices, values, phone, onChoose }: { choices: OptionChoices; values: PrintOptions; phone: boolean; onChoose: (key: keyof PrintOptions, value: PrintOption) => void }) {
+  const { t } = useTranslation();
+  return (
+    <div className={cn("grid gap-x-8 gap-y-2.5", phone ? "grid-cols-1" : "grid-cols-2")}>
+      {OPTION_KEYS.map((k) => {
+        const c = choices[k];
+        if (!c) return null;
+        const label = t(`dispatch.printOption.${k}`);
+        return (
+          <div key={k} className="flex min-w-0 items-center justify-between gap-3">
+            <span className="text-sm/5 whitespace-nowrap">{label}</span>
+            <span role="radiogroup" aria-label={label} className="inline-flex flex-none rounded-full bg-muted p-[3px]">
+              {c.choices.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={values[k] === v}
+                  onClick={() => onChoose(k, v)}
+                  className={cn("inline-flex h-[30px] items-center rounded-full px-3.5 text-sm font-semibold whitespace-nowrap", values[k] === v ? "bg-card text-foreground shadow-[0_1px_2px_rgba(0,0,0,.08)]" : "text-muted-foreground")}
+                >
+                  {t(`dispatch.printOptionValue.${v}`)}
+                </button>
+              ))}
+            </span>
+          </div>
+        );
+      })}
+    </div>
   );
 }
