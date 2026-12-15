@@ -2,27 +2,33 @@ import { isRecordKind } from "@platerelay/shared";
 import type { components } from "@platerelay/shared/api";
 import { ChevronDown, Eye, X } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { Link } from "react-router";
+import { ErrorCode, errorData } from "@/components/order/PrinterError";
 import { TONE } from "@/components/printer/status";
 import { Dialog } from "@/components/ui/dialog";
 import { type OrderKey, type OrderT, useOrderT } from "@/i18n/order";
+import { printerPath } from "@/lib/paths";
 import { formatClock, formatDayTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 
 /*
- * An order's way through its six steps, with everything recorded under the step it belongs to. Steps
- * done have a dark dot, the step the order is at takes the order's status colour, steps still ahead
- * are hollow and grey. The line is solid between steps done and dashed from the current one on. An
- * order that ended short of pickup (rejected, cancelled, ended after failing) gets a grey cross on its
- * last step and nothing after it.
+ * What happened to an order, as a line of steps that grows as things happen. Records are read in time
+ * order and a new step starts each time the order moves on, so a print that failed and was tried again
+ * reads 打印 → 排队 → 打印; the steps still ahead follow, hollow and grey. Steps done have a dark dot,
+ * the step the order is at takes the order's status colour. The line is solid between steps done and
+ * dashed from the current one on. An order that ended short of pickup (rejected, cancelled, ended after
+ * failing) gets a grey cross on its last step and nothing after it.
  *
- * Review lists each version once, with its state as a tag. A print that was tried more than once
- * splits into one part per try, named by printer and start time; only the latest is open. Each try's
- * end photo, and the shelf photo, sit under the record they belong to.
+ * A step that came round again later is folded: it keeps the records that say how it ended, and any
+ * notes, and the rest open on a click. A print step names its printer beside its name, so its records
+ * don't repeat it. Review lists each version once, with its state as a tag. End and shelf photos sit
+ * under the step they belong to.
  */
 
 type Detail = components["schemas"]["OrderDetail"];
 type OrderRecord = components["schemas"]["OrderRecord"];
 type TimelineNode = components["schemas"]["TimelineNode"];
+type ProcessNode = TimelineNode["node"];
 type Version = components["schemas"]["OrderVersion"];
 type Job = components["schemas"]["Job"];
 type Status = Detail["status"];
@@ -40,8 +46,10 @@ const CURRENT_TONE: Partial<Record<Status, Tone>> = {
 };
 const TEXT: Record<Tone, string> = { busy: "text-status-busy", wait: "text-status-wait", ok: "text-status-ok", idle: "text-muted-foreground", alert: "text-status-alert" };
 
+const STEPS: ProcessNode[] = ["SUBMIT", "REVIEW", "QUEUE", "PRINT", "STORE", "PICKUP"];
+
 /* A step in trouble is red whatever the order's status says (a print whose result is unknown is still "printing"). */
-const stepTone = (n: TimelineNode, statusTone: Tone): Tone => (n.state === "PROBLEM" ? "alert" : statusTone);
+const stepTone = (n: TimelineNode | undefined, statusTone: Tone): Tone => (n?.state === "PROBLEM" ? "alert" : statusTone);
 
 /** Whether the order stopped for good before being picked up. */
 export const orderEnded = (o: Pick<Detail, "status" | "reprintDeclined">) => o.status === "REJECTED" || o.status === "CANCELLED" || (o.status === "FAILED" && !!o.reprintDeclined);
@@ -52,20 +60,54 @@ const recordKey = (kind: string) => `orderRecord.${kind.replace(/_([a-z])/g, (_,
 function recordText(r: OrderRecord, t: OrderT): string {
   if (!isRecordKind(r.kind)) return r.kind;
   const data = r.data as Record<string, unknown>;
+  if (r.kind === "print.error") {
+    const { message } = errorData(data);
+    return message ? t("orderRecord.print.error", { message }) : t("orderRecord.print.errorBare");
+  }
   const partIds = Array.isArray(data.partIds) ? data.partIds : null;
   return t(recordKey(r.kind), { ...data, n: r.versionN ?? "", ...(partIds ? { count: partIds.length } : {}) }).trim();
 }
 
-/** Who or what the record is about, in grey after its text: the printer (unless the text names it already), the person, or the system. */
-function recordTail(r: OrderRecord, text: string, t: OrderT): string {
-  const printer = (r.data as Record<string, unknown>).printer;
-  if (typeof printer === "string" && printer && !text.includes(printer)) return printer;
-  return r.actor?.name ?? t("orderDetail.system");
+/** Who did it, in grey after the text. In a print step the printer is named on the step, so only a person is shown there. */
+function recordTail(r: OrderRecord, t: OrderT): string | null {
+  if (r.actor) return r.actor.name;
+  return r.node === "PRINT" ? null : t("orderDetail.system");
 }
 
-/** The words beside a step's name. */
-function nodeStateText(o: Detail, n: TimelineNode, t: OrderT): string | null {
-  if (n.state === "NOT_REACHED") return null;
+/* The records that say how a step ended; a folded step keeps these and its notes. */
+const KEY_KINDS = new Set([
+  "dispatch.sent",
+  "dispatch.send_failed",
+  "dispatch.stopped_before_start",
+  "order.reprinted",
+  "print.error",
+  "print.finished",
+  "print.failed",
+  "print.stopped",
+  "print.stopped_on_device",
+  "print.outcome_unknown",
+  "print.resolved_printed",
+  "print.resolved_requeued",
+]);
+
+type Step = { node: ProcessNode; records: OrderRecord[]; reached: boolean };
+
+/** Cuts the records into steps, a new one each time the step changes, then adds the steps the order has not come back from yet and those still ahead. */
+function buildSteps(order: Detail, records: OrderRecord[]): Step[] {
+  const steps: Step[] = [];
+  for (const r of [...records].sort((a, b) => a.at.localeCompare(b.at))) {
+    const last = steps[steps.length - 1];
+    if (last && last.node === r.node) last.records.push(r);
+    else steps.push({ node: r.node, records: [r], reached: true });
+  }
+  const after = steps.length ? STEPS.indexOf(steps[steps.length - 1]!.node) : -1;
+  for (const n of order.nodes) if (STEPS.indexOf(n.node) > after) steps.push({ node: n.node, records: [], reached: n.state !== "NOT_REACHED" });
+  return steps;
+}
+
+/** The words beside the latest step of its kind. */
+function nodeStateText(o: Detail, n: TimelineNode | undefined, t: OrderT): string | null {
+  if (!n || n.state === "NOT_REACHED") return null;
   switch (n.node) {
     case "SUBMIT":
       return t("orderDetail.nodeState.submitted");
@@ -94,15 +136,29 @@ function nodeStateText(o: Detail, n: TimelineNode, t: OrderT): string | null {
   }
 }
 
+/* The print job a print step is about: the latest one sent before the step began. */
+function jobOf(step: Step, jobs: Job[]): Job | undefined {
+  const from = step.records[0]?.at;
+  if (!from) return jobs[jobs.length - 1];
+  let found: Job | undefined;
+  for (const j of jobs) if (j.observedAt <= from) found = j;
+  return found ?? jobs[0];
+}
+
 export function OrderTimeline({ order, records }: { order: Detail; records: OrderRecord[] }) {
   const { t } = useOrderT();
   const ended = orderEnded(order);
+  const jobs = [...(order.printJobs ?? [])].sort((a, b) => a.observedAt.localeCompare(b.observedAt));
+  const all = buildSteps(order, records);
+  const lastReached = all.reduce((last, s, i) => (s.reached ? i : last), 0);
   /* An ended order stops at the last step it reached. */
-  const lastReached = order.nodes.reduce((last, n, i) => (n.state !== "NOT_REACHED" ? i : last), 0);
-  const nodes = ended ? order.nodes.slice(0, lastReached + 1) : order.nodes;
-  const current = nodes.findIndex((n) => n.state === "ACTIVE" || n.state === "PROBLEM");
+  const steps = ended ? all.slice(0, lastReached + 1) : all;
+  const nodeOf = (node: ProcessNode) => order.nodes.find((n) => n.node === node);
+  const lastStep = steps[lastReached];
+  const lastNode = lastStep && nodeOf(lastStep.node);
+  const current = !ended && lastNode && (lastNode.state === "ACTIVE" || lastNode.state === "PROBLEM") ? lastReached : -1;
   /* From here on the line is dashed: the current step, or the first not reached. */
-  const dashFrom = current >= 0 ? current : nodes.findIndex((n) => n.state === "NOT_REACHED");
+  const dashFrom = current >= 0 ? current : steps.findIndex((s) => !s.reached);
   const statusTone = CURRENT_TONE[order.status] ?? "idle";
 
   /* Records come oldest first; a date is shown only where the day changes. */
@@ -116,17 +172,25 @@ export function OrderTimeline({ order, records }: { order: Detail; records: Orde
 
   return (
     <ol className="m-0 flex list-none flex-col p-0">
-      {nodes.map((n, i) => {
-        const last = i === nodes.length - 1;
+      {steps.map((s, i) => {
+        const last = i === steps.length - 1;
         const isEnd = ended && i === lastReached;
-        const isCurrent = !isEnd && (n.state === "ACTIVE" || n.state === "PROBLEM");
-        const reached = n.state !== "NOT_REACHED";
-        const state = nodeStateText(order, n, t);
-        const items = records.filter((r) => r.node === n.node);
+        const isCurrent = i === current;
+        const superseded = steps.slice(i + 1).some((later) => later.node === s.node && later.reached);
+        const node = nodeOf(s.node);
+        const job = s.node === "PRINT" && s.reached ? jobOf(s, jobs) : undefined;
+        const outcome = job?.outcome;
+        const state = !s.reached ? null : superseded ? (s.node === "QUEUE" ? t("orderDetail.nodeState.dispatched") : s.node === "PRINT" ? (outcome ? t(`orderDetail.outcome.${outcome}`) : null) : nodeStateText(order, node, t)) : nodeStateText(order, node, t);
         const dashed = dashFrom >= 0 && i >= dashFrom;
-        const tone = stepTone(n, statusTone);
+        const tone = stepTone(node, statusTone);
+        const photo: PhotoRef | null =
+          s.node === "PRINT" && job?.endPhoto
+            ? { url: job.endPhoto.url, label: t("orderDetail.endPhoto"), at: job.endPhoto.capturedAt }
+            : s.node === "STORE" && order.storage?.photoUrl && s.records.some((r) => r.kind === "order.stored")
+              ? { url: order.storage.photoUrl, label: t("orderDetail.shelfPhoto"), at: s.records.find((r) => r.kind === "order.stored")!.at }
+              : null;
         return (
-          <li key={n.node} className="relative flex gap-3.5 pb-5 last:pb-0">
+          <li key={`${s.node}-${i}`} className="relative flex gap-3.5 pb-5 last:pb-0">
             {!last && <i aria-hidden className={cn("absolute top-[19px] bottom-[-3px] left-[4px] w-0 border-l", dashed ? "border-dashed border-border-strong" : "border-border-strong")} />}
             <span aria-hidden className="relative grid h-5 w-[9px] flex-none place-items-center">
               {isEnd ? (
@@ -135,23 +199,29 @@ export function OrderTimeline({ order, records }: { order: Detail; records: Orde
                 </span>
               ) : isCurrent ? (
                 <i className={cn("size-[9px] rounded-full border", TONE[tone].dot)} />
-              ) : reached ? (
+              ) : s.reached ? (
                 <i className="size-[9px] rounded-full bg-foreground" />
               ) : (
                 <i className="size-[9px] rounded-full border-[1.5px] border-faint bg-card" />
               )}
             </span>
             <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-              <p className="m-0 flex items-baseline gap-2 text-sm/5">
-                <span className={cn("font-semibold", !reached && "font-medium text-muted-foreground")}>{t(`orderDetail.node.${n.node}`)}</span>
+              <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-sm/5">
+                <span className={cn("font-semibold", !s.reached && "font-medium text-muted-foreground")}>{t(`orderDetail.node.${s.node}`)}</span>
+                {job && (
+                  <>
+                    <Link to={printerPath(job.printer.id)} className="text-[13px] text-foreground-2 underline decoration-border-strong underline-offset-[3px] hover:decoration-current">
+                      {job.printer.name}
+                    </Link>
+                    {state && <span className="text-[13px] text-muted-foreground">·</span>}
+                  </>
+                )}
                 {state && <span className={cn("text-[13px]", isCurrent ? TEXT[tone] : "text-muted-foreground")}>{state}</span>}
               </p>
-              {n.node === "REVIEW" ? (
-                <ReviewBody order={order} records={items} when={when} />
-              ) : n.node === "PRINT" ? (
-                <PrintBody order={order} records={items} when={when} />
+              {s.node === "REVIEW" ? (
+                <ReviewBody order={order} records={s.records} when={when} latest={!superseded} />
               ) : (
-                items.map((r) => <Record key={r.id} record={r} when={when} photo={r.kind === "order.stored" && order.storage?.photoUrl ? { url: order.storage.photoUrl, label: t("orderDetail.shelfPhoto"), at: r.at } : null} />)
+                <StepBody records={s.records} photo={photo} folded={superseded} when={when} />
               )}
             </div>
           </li>
@@ -161,27 +231,60 @@ export function OrderTimeline({ order, records }: { order: Detail; records: Orde
   );
 }
 
+/* A step's records; folded, only the ones that say how it ended and those with notes, the rest one click away. */
+function StepBody({ records, photo, folded, when }: { records: OrderRecord[]; photo: PhotoRef | null; folded: boolean; when: When }) {
+  const { t } = useOrderT();
+  const [open, setOpen] = useState(false);
+  let kept = records.filter((r) => KEY_KINDS.has(r.kind) || r.note);
+  if (kept.length === 0) kept = records.slice(-1);
+  const hidden = records.length - kept.length;
+  const foldable = folded && (hidden > 0 || !!photo);
+  const shown = foldable && !open ? kept : records;
+  /* Times are worked out in order, so hidden records still pass through when() to keep the day changes right. */
+  const lines = records.map((r) => ({ r, at: when(r.at) }));
+  return (
+    <>
+      {lines
+        .filter(({ r }) => shown.includes(r))
+        .map(({ r, at }) => (
+          <Record key={r.id} record={r} at={at} />
+        ))}
+      {photo && (!foldable || open) && <PhotoThumb photo={photo} />}
+      {foldable && (
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="ml-[52px] inline-flex w-fit items-center gap-1 text-xs text-muted-foreground">
+          {open ? t("orderDetail.collapse") : t("orderDetail.moreRecords", { count: hidden })}
+          <ChevronDown className={cn("size-3.5 transition-transform", open && "rotate-180")} aria-hidden />
+        </button>
+      )}
+    </>
+  );
+}
+
 type When = (at: string) => string;
 type PhotoRef = { url: string; label: string; at: string };
 
 const REVIEW_KINDS = new Set(["order.approved", "order.rejected", "version.submitted", "version.rejected", "version.withdrawn", "version.restored"]);
 
-/** One record: time, what happened, who or what; its note and photo under it. */
-function Record({ record: r, when, photo }: { record: OrderRecord; when: When; photo?: PhotoRef | null }) {
+/** One record: time, what happened, who; a printer error carries its code and help link; the note under it. */
+function Record({ record: r, at }: { record: OrderRecord; at: string }) {
   const { t } = useOrderT();
-  const text = recordText(r, t);
+  const error = r.kind === "print.error" ? errorData(r.data) : null;
   return (
-    <RecordLine when={when(r.at)} text={text} tail={recordTail(r, text, t)}>
+    <RecordLine when={at} text={recordText(r, t)} tail={recordTail(r, t)} extra={error && <ErrorCode code={error.code} helpUrl={error.helpUrl} className="ml-2" />}>
       {r.note && <Note author={r.actor?.name ?? null} text={r.note} visible={r.noteVisible} />}
-      {photo && <PhotoThumb photo={photo} />}
     </RecordLine>
   );
 }
 
-/* One line per version, oldest first, with the notes made while reviewing it. Other records (notes added later) follow. */
-function ReviewBody({ order: o, records, when }: { order: Detail; records: OrderRecord[]; when: When }) {
+/* One line per version this round of review was about, oldest first, with the notes made while reviewing it. Other records (notes added later) follow. */
+function ReviewBody({ order: o, records, when, latest }: { order: Detail; records: OrderRecord[]; when: When; latest: boolean }) {
   const { t } = useOrderT();
-  const versions = [...(o.versions ?? [o.activeVersion])].sort((a, b) => a.n - b.n);
+  const all = o.versions ?? [o.activeVersion];
+  const here = new Set(records.filter((r) => REVIEW_KINDS.has(r.kind)).map((r) => r.versionN));
+  let versions = all.filter((v) => here.has(v.n));
+  /* The order is waiting for its first review: nothing recorded yet, the version is still to be decided. */
+  if (versions.length === 0 && latest) versions = [o.activeVersion];
+  versions.sort((a, b) => a.n - b.n);
   /* The reason for rejecting the whole order is shown above the file, so it is not repeated here. */
   const shownAbove = (v: Version) => o.status === "REJECTED" && v.id === o.activeVersion.id;
   return (
@@ -208,74 +311,9 @@ function ReviewBody({ order: o, records, when }: { order: Detail; records: Order
       {records
         .filter((r) => !REVIEW_KINDS.has(r.kind))
         .map((r) => (
-          <Record key={r.id} record={r} when={when} />
+          <Record key={r.id} record={r} at={when(r.at)} />
         ))}
     </>
-  );
-}
-
-/* Which try a record belongs to: the latest one begun by then. */
-function attemptOf(r: OrderRecord, jobs: Job[]): Job | undefined {
-  let found = jobs[0];
-  for (const j of jobs) if (Date.parse(j.observedAt) <= Date.parse(r.at)) found = j;
-  return found;
-}
-
-function endPhoto(job: Job | undefined, t: OrderT): PhotoRef | null {
-  return job?.endPhoto ? { url: job.endPhoto.url, label: t("orderDetail.endPhoto"), at: job.endPhoto.capturedAt } : null;
-}
-
-/* The print step: one try reads as plain records; several split into parts, the latest open. */
-function PrintBody({ order: o, records, when }: { order: Detail; records: OrderRecord[]; when: When }) {
-  const { t } = useOrderT();
-  const jobs = [...(o.printJobs ?? [])].sort((a, b) => a.observedAt.localeCompare(b.observedAt));
-  if (jobs.length <= 1) {
-    const photo = endPhoto(jobs[0], t);
-    return (
-      <>
-        {records.map((r) => (
-          <Record key={r.id} record={r} when={when} />
-        ))}
-        {photo && <PhotoThumb photo={photo} />}
-      </>
-    );
-  }
-  const byJob = new Map<string, OrderRecord[]>();
-  for (const r of records) {
-    const j = attemptOf(r, jobs);
-    if (j) byJob.set(j.id, [...(byJob.get(j.id) ?? []), r]);
-  }
-  return (
-    <div className="flex flex-col">
-      {jobs.map((j, i) => (
-        <Attempt key={j.id} order={o} job={j} records={byJob.get(j.id) ?? []} when={when} latest={i === jobs.length - 1} />
-      ))}
-    </div>
-  );
-}
-
-function Attempt({ order: o, job, records, when, latest }: { order: Detail; job: Job; records: OrderRecord[]; when: When; latest: boolean }) {
-  const { t } = useOrderT();
-  const [open, setOpen] = useState(latest);
-  const outcome = job.outcome ?? (o.unknownOutcome?.jobId === job.id ? "UNKNOWN" : "RUNNING");
-  const photo = endPhoto(job, t);
-  return (
-    <div className="flex flex-col gap-1.5 border-t border-border py-2.5 first:border-t-0 first:pt-0 last:pb-0">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex items-center gap-2 text-left text-[13px]/5">
-        <span className="font-mono font-semibold">{job.printer.name}</span>
-        <span className="text-muted-foreground">{formatClock(job.startedAt ?? job.observedAt)}</span>
-        <Tag tone={outcome === "FAILED" || outcome === "UNKNOWN" ? "alert" : outcome === "RUNNING" ? "busy" : undefined}>{t(`orderDetail.outcome.${outcome}`)}</Tag>
-        <ChevronDown className={cn("ml-auto size-4 text-muted-foreground transition-transform", open && "rotate-180")} aria-label={open ? t("orderDetail.collapse") : t("orderDetail.expand")} />
-      </button>
-      {open && (
-        <>
-          {records.map((r) => (
-            <Record key={r.id} record={r} when={when} />
-          ))}
-          {photo && <PhotoThumb photo={photo} />}
-        </>
-      )}
-    </div>
   );
 }
 
@@ -301,14 +339,15 @@ function PhotoThumb({ photo }: { photo: PhotoRef }) {
   );
 }
 
-function RecordLine({ when, text, tail, children }: { when: string; text: string; tail: string; children?: ReactNode }) {
+function RecordLine({ when, text, tail, extra, children }: { when: string; text: string; tail: string | null; extra?: ReactNode; children?: ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
       <p className="m-0 flex gap-3 text-sm/5">
         <span className="flex-none text-muted-foreground tabular-nums">{when}</span>
         <span className="min-w-0 [overflow-wrap:anywhere]">
           {text}
-          <span className="ml-1.5 text-muted-foreground">{tail}</span>
+          {tail && <span className="ml-1.5 text-muted-foreground">{tail}</span>}
+          {extra}
         </span>
       </p>
       {children}

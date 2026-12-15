@@ -74,6 +74,9 @@ function nodes(o: Order): Node[] {
   }));
 }
 
+/* Where the printer maker explains its error codes. */
+const HELP = "https://wiki.bambulab.com/zh/hms/home";
+
 const record = (o: Order, n: number, kind: RecordKind, minutes: number, actor: Person | "SYSTEM" | "OWNER", data: Record<string, unknown> = {}, note: string | null = null, noteVisible = false): OrderRecord => ({
   id: `${o.id.slice(0, -4)}${String(n).padStart(4, "0")}`,
   at: minutesAfter(o.submittedAt, minutes),
@@ -102,7 +105,7 @@ export function orderRecords(orderId: string): OrderRecord[] | null {
   if (unknownJob(o)) list.push(record(o, 6, "printer.disconnected", 124, "SYSTEM", { printer }), record(o, 7, "print.outcome_unknown", 152, "SYSTEM", { printer }));
   if (o.status === "FAILED") {
     list.push(
-      record(o, 6, "print.error", 113, "SYSTEM", { printer, message: "挤出机堵料", code: "0300_4001" }),
+      record(o, 6, "print.error", 113, "SYSTEM", { printer, message: "喷嘴堵头。", code: "0300_4006", helpUrl: HELP }),
       record(o, 7, "print.failed", 114, "SYSTEM", { printer }, "喷嘴堵了，已经通针，机器正常，可以重打。", true),
     );
   }
@@ -113,7 +116,7 @@ export function orderRecords(orderId: string): OrderRecord[] | null {
     list.push(
       record(o, 40, "dispatch.sent", 20, STAFF.operator, { printer: "H2C-02" }),
       record(o, 41, "print.started", 24, "SYSTEM", { printer: "H2C-02" }),
-      record(o, 42, "print.error", 50, "SYSTEM", { printer: "H2C-02", message: "热床调平失败", code: "0300_0D01" }),
+      record(o, 42, "print.error", 50, "SYSTEM", { printer: "H2C-02", message: "热床调平失败，任务已停止。", code: "0300_4002", helpUrl: HELP }),
       record(o, 43, "print.failed", 51, "SYSTEM", { printer: "H2C-02" }),
       record(o, 44, "order.reprinted", 60, STAFF.operator, {}, "热床有残留，清理后重打。", false),
     );
@@ -143,7 +146,7 @@ function job(o: Order): Job | null {
     pausedFrom: null,
     pauseReason: null,
     outcome: failed ? "FAILED" : done ? "FINISHED" : null,
-    failReason: failed ? "挤出机堵料 0300_4001" : null,
+    failReason: failed ? "喷嘴堵头。" : null,
     observedAt: minutesAfter(o.submittedAt, 82),
     dispatchedAt: minutesAfter(o.submittedAt, 82),
     startedAt: minutesAfter(o.submittedAt, 90),
@@ -165,7 +168,7 @@ function earlierJob(o: Order): Job {
     attempt: 1,
     phase: "ENDED",
     outcome: "FAILED",
-    failReason: "热床调平失败 0300_0D01",
+    failReason: "热床调平失败，任务已停止。",
     observedAt: minutesAfter(o.submittedAt, 20),
     dispatchedAt: minutesAfter(o.submittedAt, 20),
     startedAt: minutesAfter(o.submittedAt, 24),

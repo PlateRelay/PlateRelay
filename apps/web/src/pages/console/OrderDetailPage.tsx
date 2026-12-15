@@ -8,6 +8,7 @@ import { Avatar } from "@/components/Avatar";
 import { ConsolePage } from "@/components/ConsolePage";
 import { bedName, PrintDialog } from "@/components/dispatch/PrintDialog";
 import { PrinterGlyph } from "@/components/icons/PrinterGlyph";
+import { ErrorCode, errorData } from "@/components/order/PrinterError";
 import { orderEnded, OrderTimeline } from "@/components/order/OrderTimeline";
 import { JudgeDialog } from "@/components/printer/detail/dialogs";
 import { nozzleText, TONE } from "@/components/printer/status";
@@ -349,7 +350,7 @@ function PrintSection({ order: o, job, records }: { order: Detail; job: Job; rec
   const progress = job.lastProgress;
   const layers = progress && progress.layer != null && progress.totalLayers != null ? t("orderDetail.progress", { percent: progress.percent, layer: progress.layer, total: progress.totalLayers }) : progress ? t("orderDetail.progressPercent", { percent: progress.percent }) : null;
   const error = [...records].reverse().find((r) => r.kind === "print.error");
-  const errorData = (error?.data ?? {}) as { message?: string; code?: string };
+  const err = errorData(error?.data);
   const lost = [...records].reverse().find((r) => r.kind === "print.outcome_unknown");
   const remaining = o.progress?.remainingSeconds;
 
@@ -368,8 +369,12 @@ function PrintSection({ order: o, job, records }: { order: Detail; job: Job; rec
         {printing ? <Photo src={`${API_PREFIX}/printers/${job.printer.id}/camera/snapshot?t=${Math.floor(now / REFRESH_MS)}`} label={t("orderDetail.live")} /> : job.endPhoto && <Photo src={job.endPhoto.url} label={`${t("orderDetail.endPhoto")} · ${formatClock(job.endPhoto.capturedAt, true)}`} />}
 
         {failed && (
-          <Alert title={t("orderDetail.errorTitle", { reason: errorData.message ?? job.failReason ?? "" })}>
-            {[errorData.code, progress && progress.layer != null && progress.totalLayers != null ? t("orderDetail.errorAt", { layer: progress.layer, total: progress.totalLayers, percent: progress.percent }) : null].filter(Boolean).join(" · ")}
+          <Alert title={t("orderDetail.errorTitle", { reason: err.message ?? job.failReason ?? "" })}>
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              {err.code && <ErrorCode code={err.code} onColour />}
+              {progress && progress.layer != null && progress.totalLayers != null && <span>{t("orderDetail.errorAt", { layer: progress.layer, total: progress.totalLayers, percent: progress.percent })}</span>}
+              {err.helpUrl && <ErrorCode helpUrl={err.helpUrl} className="ml-1.5" />}
+            </span>
           </Alert>
         )}
         {unknown && (
