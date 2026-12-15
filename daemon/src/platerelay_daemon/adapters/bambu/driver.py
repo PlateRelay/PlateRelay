@@ -15,6 +15,7 @@ from typing import Any
 
 from platerelay_daemon.adapter_api import (
     ControlNotAllowedError,
+    DeviceError,
     HotendPlan,
     HotendPlanRequest,
     NormalizedState,
@@ -23,6 +24,7 @@ from platerelay_daemon.adapter_api import (
 )
 
 from . import device_parse, hotend_plan
+from .errors import ErrorTracker
 from .read_only import ReadOnlyBambuClient
 from .readonly_types import (
     ConnectionEvent,
@@ -73,6 +75,7 @@ class BambuDriver:
             "user_language": user_language,
         }
         self._client: ReadOnlyBambuClient | None = None
+        self._error_tracker = ErrorTracker()
         self._loop: asyncio.AbstractEventLoop | None = None
         self._handlers: list[Handler] = []
         self._seq = 0
@@ -122,7 +125,14 @@ class BambuDriver:
             status=self._status(),
             progress=self._progress(),
             hardware=self.hardware(),
+            errors=self.errors(),
         )
+
+    def errors(self) -> tuple[DeviceError, ...]:
+        if not self._connected():
+            return ()
+        raw = self._status().raw
+        return self._error_tracker.errors(raw, self._config.get("device_type"))
 
     def hardware(self) -> Hardware:
         raw = self._client.merged_print if self._client is not None and self._connected() else {}

@@ -140,7 +140,7 @@ async def test_filament_runout_pauses_until_someone_reloads_and_confirms(panel, 
     assert paused["data"] == {"reason": "RUNOUT"}
     raised = await panel.wait_event("error.raised", jobRef=job_ref)
     error = raised["data"]["error"]
-    assert error["blocksJob"] is True and error["vendorCode"] == "0700-2000"
+    assert error["blocksJob"] is True and error["vendorCode"] == "0700_8011"
     assert [action["action"] for action in error["actions"]] == ["RESUME_PROBLEM_SOLVED", "STOP"]
 
     # 没装料就点继续：打印机拒绝，原话带回面板
@@ -164,7 +164,7 @@ async def test_failure_while_preparing_is_reported_as_before_start(panel, sim, h
 
     failed = await panel.wait_event("job.failed", jobRef=job_ref)
     assert failed["data"]["beforeStart"] is True
-    assert "Build plate not detected" in failed["data"]["reason"]
+    assert failed["data"]["reason"] == "未检测到打印板，请确认已正确放置。"
     assert not panel.events("job.started")
 
 

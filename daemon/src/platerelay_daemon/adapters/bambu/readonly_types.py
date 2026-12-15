@@ -9,7 +9,15 @@ import time
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from platerelay_daemon.adapter_api import AmsUnit, FilamentSwitch, HotendRack, NormalizedState, Nozzle, Substage
+from platerelay_daemon.adapter_api import (
+    AmsUnit,
+    DeviceError,
+    FilamentSwitch,
+    HotendRack,
+    NormalizedState,
+    Nozzle,
+    Substage,
+)
 
 
 @dataclass(frozen=True)
@@ -57,6 +65,8 @@ class DeviceSnapshot:
     status: DeviceStatus
     progress: Progress
     hardware: Hardware = field(default_factory=Hardware)
+    # 打印机上还没消失的报错（print_error 和 HMS），带官方中文原文
+    errors: tuple[DeviceError, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -256,7 +256,7 @@ class SimPrinter:
             run.prepare_done += dt
             share = run.prepare_done / self.config.prepare_seconds if self.config.prepare_seconds else 1
             if run.fail_in_prepare and share >= 0.5:
-                self._raise_alert("0C00-0300", "fatal", "Build plate not detected. The task was aborted.", [])
+                self._raise_alert("0500_8061", "fatal", "未检测到打印板，请确认已正确放置。", [])
                 self._end("failed")
                 return
             if share >= 1:
@@ -479,7 +479,7 @@ class SimPrinter:
             assert self._run is not None
             self._run.resume_state = self.state
             self.state, self.pause_cause = "paused", "filament_out"
-            self._raise_alert("0700-2000", "pause", f"AMS {unit + 1} slot {slot + 1} filament has run out. Please insert a new filament.", ["resume", "stop"])
+            self._raise_alert(f"07{unit:02X}_8011", "pause", "AMS耗材用尽。请把耗材放入同一个AMS槽位后继续。", ["resume", "stop"])
         self._changed()
 
     def operator_loads_filament(self, unit: int, slot: int, material: str = "PLA", sub: str = "PLA Basic", color: str = "FFFFFFFF", tag: str | None = None) -> None:
@@ -491,7 +491,7 @@ class SimPrinter:
             item["tag"] = tag
         self._changed()
 
-    def operator_raises_alert(self, level: str = "pause", code: str = "0300-4000", text: str = "Nozzle temperature malfunction.") -> None:
+    def operator_raises_alert(self, level: str = "pause", code: str = "0300_4006", text: str = "喷嘴堵头。") -> None:
         if level == "pause":
             if self.state not in ("preparing", "printing"):
                 raise Refused("A pausing alert needs a running task.")

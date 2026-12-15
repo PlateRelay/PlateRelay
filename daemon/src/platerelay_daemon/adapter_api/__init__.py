@@ -82,6 +82,8 @@ class DeviceError:
     actions: tuple[ErrorAction, ...] = ()
     # 这条报错是不是断料；核心据此区分暂停原因
     runout: bool = False
+    # 厂商对这条报错的帮助页
+    help_url: str | None = None
 
 
 @dataclass(frozen=True)

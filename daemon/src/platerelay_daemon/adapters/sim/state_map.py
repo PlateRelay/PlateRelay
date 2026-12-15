@@ -59,7 +59,8 @@ CHOICES: dict[str, tuple[str, str, bool, bool]] = {
     "dismiss": ("ACKNOWLEDGE", "知道了", False, False),
 }
 
-RUNOUT_CODE_PREFIX = "0700-20"
+# 断料：AMS 的「耗材用尽」报错码以 8011 结尾
+RUNOUT_CODE_SUFFIX = "_8011"
 
 # 热端：机器的叫法 → 标准值
 FLOWS = {"standard": "STANDARD", "high_flow": "HIGH", "tpu_high_flow": "TPU_HIGH", "e3d_high_flow": "E3D_HIGH"}
@@ -201,7 +202,7 @@ def map_error(alert: dict[str, Any]) -> DeviceError:
         message=alert.get("text"),
         module="ams" if code.startswith("07") else None,
         actions=tuple(actions),
-        runout=code.startswith(RUNOUT_CODE_PREFIX),
+        runout=code.endswith(RUNOUT_CODE_SUFFIX),
     )
 
 

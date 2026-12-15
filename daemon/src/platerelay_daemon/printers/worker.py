@@ -870,4 +870,6 @@ def _error_body(error: DeviceError) -> dict[str, Any]:
         body["module"] = error.module
     if error.message is not None:
         body["message"] = error.message
+    if error.help_url is not None:
+        body["helpUrl"] = error.help_url
     return body
