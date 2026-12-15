@@ -17,6 +17,7 @@
 | MSG-GEN-03 | 大的东西不走控制通道：模型文件、抓拍、延时摄影走 HTTPS（MSG-HTTP），实况走单独的媒体通道（MSG-MEDIA），免得把控制消息堵住（F-PRT-09）。 |
 | MSG-GEN-04 | 只能用 TLS。开发时允许连 `localhost` 的明文 `ws://`，靠一个只在开发构建里存在的开关。 |
 | MSG-GEN-05 | 时间是 RFC 3339 UTC 字符串；ID 是 UUIDv7。 |
+| MSG-GEN-06 | 命名同 HTTP 接口（API-BASE-09）：字段 camelCase，取值和原因码 UPPER_SNAKE_CASE；消息类型名（`printer.event`、`job.start`）用点分小写。协议另以 AsyncAPI 3 描述，由消息 Schema 生成。 |
 
 ## 2. 注册（MSG-ENR）
 
@@ -169,11 +170,11 @@ daemon                                  面板
 | --- | --- | --- |
 | `ACCESS_CODE_MISSING` | daemon 本机没有这台的访问码（MSG-ASSIGN） | 重填访问码 |
 | `AUTH_FAILED` | 打印机拒绝了访问码 | 核对或重填访问码 |
-| `unreachable` | 连不上：端口被拒、建连超时，或连上后超过适配器声明的时限没收到任何报文（MSG-HB-03）。具体是哪一种只写 daemon 本机日志 | 去打印机跟前查电源、网络、IP 和屏幕 |
+| `UNREACHABLE` | 连不上：端口被拒、建连超时，或连上后超过适配器声明的时限没收到任何报文（MSG-HB-03）。具体是哪一种只写 daemon 本机日志 | 去打印机跟前查电源、网络、IP 和屏幕 |
 | `TLS_FAILED` | 加密连接建立失败 | 查固件版本 |
 | `LAN_MODE_REQUIRED` | 打印机没开局域网模式或开发者模式 | 在打印机上打开 |
-| `disabled` | 打印机已停用（R-PRT-20） | — |
-| `unknown` | 其他 | 看 daemon 本机日志 |
+| `DISABLED` | 打印机已停用（R-PRT-20） | — |
+| `UNKNOWN` | 其他 | 看 daemon 本机日志 |
 
 `ActiveError` 的结构见[驱动接口草稿 §6.2](../../printer-driver-interface-draft.md)，`actions` 只能是标准动作（R-PRT-14）。
 
@@ -257,7 +258,7 @@ daemon                                  面板
 | `job.stop` | 已观察运行：`{ jobRef, expectedRunIdentity }`；尚未开打：`{ jobRef }` | 60 秒 | 控制 | 面板先核对用户所见任务及运行，daemon 发送前再次核对 `jobRef` 和 `expectedRunIdentity`；外部任务也必须携带预期运行身份，不再允许无目标的 `{ external: true }`。目标已变化或不能确认时拒绝。设备结束只看固件事件；传输中停止见 MSG-CMD-START | R-PRT-04、R-PRT-05 |
 | `job.skip_parts` | `{ jobRef, expectedRunIdentity, partIds }` | 60 秒 | 控制 | daemon 发送前核对目标运行，不一致回 `REJECTED`（`RUN_MISMATCH`）；发送不等于已跳过；仅固件确认后更新任务跳过列表 | F-SUB-07、R-SKP-02、R-JOB-06 |
 | `error.resolve` | `{ errorId, action, jobRef?, expectedRunIdentity? }` | 60 秒 | 控制；动作是“停止”时必须按 `job.stop` 携带和复核目标运行 | 报错消失或状态改变仍看固件，不等其物理完成才回发送结果 | R-PRT-14 |
-| `control` | `{ action, args }`，`action` 必须在静态命令清单（IF-ADP-02）；若动作是停止，必须改走带目标运行的 `job.stop` | 30 秒 | 按动作的 `category`：`light` `temperature` `fan` `speed` 是设定值，其余（`pause` `resume` `filament` `dry` `motion`）是控制 | 只追踪送达和一次发送，不等物理完成；设定值短暂保持用户目标值后显示真实上报（R-CMD-06） | R-PRT-15 |
+| `control` | `{ action, args }`，`action` 必须在静态命令清单（IF-ADP-02）；若动作是停止，必须改走带目标运行的 `job.stop` | 30 秒 | 按动作的 `category`：`LIGHT` `TEMPERATURE` `FAN` `SPEED` 是设定值，其余（`PAUSE` `RESUME` `FILAMENT` `DRY` `MOTION`）是控制 | 只追踪送达和一次发送，不等物理完成；设定值短暂保持用户目标值后显示真实上报（R-CMD-06） | R-PRT-15 |
 | `tray.set` | `{ unit, slot, filament: { brand, material, subType, colour, nozzleTempMin, nozzleTempMax } }`，耗材描述与品牌无关 | 30 秒 | 设定值 | 驱动换成本品牌耗材编号后一次发送；RFID 料位、空料位、在跑任务正在用的料位回 `REJECTED`（`NOT_ALLOWED_IN_STATE`）（IF-ADP-05、IF-ADP-09） | R-DSP-14 |
 | `refresh` | `{}` | 10 秒 | 只读 | — | R-PRT-12（拓竹 = 一次 `pushall`，只读） |
 | `storage.list` | `{}` | 10 秒 | 只读 | — | R-PRT-22、F-PRT-11。回 `DONE`，`data = { media: [{ medium, present, freeBytes, totalBytes }], files: [{ medium, name, sizeBytes, modifiedAt, system }] }`；`system` 按 MSG-JOBREF-02 判断。只列，不删不下载 |

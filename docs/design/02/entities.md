@@ -455,7 +455,7 @@
 | `payload` | jsonb，不含任何凭据 |
 | `requested_by?` | 用户；系统发起的为空 |
 | `created_at`、`expires_at` | 有效期见 MSG-CMD-TTL |
-| `status` | `QUEUED` 为待投递，`SENT` 为面板已投递；`ACCEPTED` 仅开打流水线受理传输，拒绝/过期/失败记对应值；普通动作返回发送结果 `sent` 后记 `DONE`，不表示物理完成 |
+| `status` | `QUEUED` 为待投递，`SENT` 为面板已投递；`ACCEPTED` 仅开打流水线受理传输，拒绝/过期/失败记对应值；普通动作返回发送结果 `SENT` 后记 `DONE`，不表示物理完成 |
 | `result` | jsonb，daemon 回报的原样结果（含固件拒绝原因，R-PRT-15） |
 | `finished_at?` | |
 

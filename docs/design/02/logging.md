@@ -32,11 +32,11 @@
 | --- | --- | --- | --- | --- |
 | 输入错误 | `VALIDATION_FAILED`、`UNSUPPORTED_FILE` | 具体哪里错 | 同左 | 只在请求摘要里 |
 | 业务冲突 | `STATE_CONFLICT`、`QUEUE_LIMIT_REACHED` | 按 `code` 的文案 | 另可展开 `detail` | info |
-| 认证与权限 | `unauthenticated`、`forbidden`、`ORIGIN_REJECTED` | 没登录或没权限 | 同左 | `ORIGIN_REJECTED` 和登录被锁为 warn，其余 info |
+| 认证与权限 | `UNAUTHENTICATED`、`FORBIDDEN`、`ORIGIN_REJECTED` | 没登录或没权限 | 同左 | `ORIGIN_REJECTED` 和登录被锁为 warn，其余 info |
 | 依赖不可用 | `PRINTER_UNREACHABLE`、`STREAM_UNAVAILABLE`、`STORAGE_FULL`、`UPSTREAM_UNAVAILABLE`（短信、邮件、登录提供方调用失败） | 通用提示和请求 ID | `detail` 和系统日志 | warn |
-| 设备拒绝（响应类，Q491） | 命令结果 `DEVICE_REJECTED`、`expired` | — | 只给点按钮的人：原因、厂商错误码、请求 ID | info，另记事件日志 |
+| 设备拒绝（响应类，Q491） | 命令结果 `DEVICE_REJECTED`、`EXPIRED` | — | 只给点按钮的人：原因、厂商错误码、请求 ID | info，另记事件日志 |
 | 设备故障（状态类） | HMS、断料、开打前失败、离线 | 概况上的状态 | 报错详情和选项 | 不记，进事件日志 |
-| 内部缺陷 | `internal` | 通用提示和请求 ID | 通用提示和请求 ID，凭 ID 在系统日志查 | error，带堆栈 |
+| 内部缺陷 | `INTERNAL` | 通用提示和请求 ID | 通用提示和请求 ID，凭 ID 在系统日志查 | error，带堆栈 |
 
 | 编号 | 约定 |
 | --- | --- |

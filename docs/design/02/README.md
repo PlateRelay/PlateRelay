@@ -69,7 +69,7 @@
 | SSE 命令广播 | API-RT-04 | `stream` 说明：`command.updated` 仅推送发起会话 |
 | daemon 快照 `job.external`；`external.started`、`external.ended` | R-JOB-01、MSG-SNAPSHOT | `job.source`、`job.runIdentity`；外部运行使用 `job.*` 事件 |
 | `job.stop` 的 `{ external: true }` | MSG-CMD | `job.stop` 为 `{ jobRef, expectedRunIdentity? }`；`job.skip_parts`、`error.resolve` 带目标运行 |
-| 无 `recoveryGeneration`、`sent` | MSG-AUTH-04、MSG-CMD-RESULT | `welcome` 与全部命令带 `recoveryGeneration`；`command.result` 增加 `sent` |
+| 无 `recoveryGeneration`、`SENT` | MSG-AUTH-04、MSG-CMD-RESULT | `welcome` 与全部命令带 `recoveryGeneration`；`command.result` 增加 `SENT` |
 | 分配列表带访问码密文 | MSG-ACCESS | 新增 `printer.access_code`；`AssignedPrinter` 去掉 `accessCodeCipher`、`keyFingerprint` |
 | 任务无最后进度 | 未知结局页显示最后一次上报的进度和时间（画布） | `Job.lastProgress` |
 | 密钥只有 `set`、`fromEnv` | 设置页显示密钥更新时间和末 4 位（画布） | `SettingsSection.secrets.*.updatedAt`、`hint` |
@@ -90,7 +90,7 @@
 | 入库、清板和停止请求尚未覆盖修订后的全部身份约束 | 固定格位布局、一格一单及 E-ORD 的占格唯一约束按已确认设计保留。入库登记照片和清板，只联动当前最近待清板任务；停止含外部运行都绑定预期运行身份，面板与 daemon 发送前复核（Q523、Q527）。现有操作的存在不表示本轮扩展约束已编码 |
 | main 已有密码重置、个人外部身份列表及解绑、存放格位列表和五个公告操作 | 已按最新 main 契约核对，保留 api-rules 中对应九项映射。`listStorageSlots` 已提供布局与占用读取；这不表示本轮新增的任务身份、安全校验或未知订单人工处置已经编码，不能沿用旧基线的缺失结论 |
 | daemon 快照仍将外部运行与系统 `jobRef` 分开，停止示例 `command.job.stop.external.json` 仅有 `external: true`；`runSeq` 不是稳定运行身份 | 新 `runIdentity` 支持外部普通任务归并、跨重连去重和停止目标校验；具体消息字段及事件需同步 JSON Schema，不能把旧序号当作完整保证 |
-| daemon 普通动作结果与恢复握手尚未同步 | 普通 `command.result: sent` 仅表示发送成功，开打 `accepted` 仅受理传输；恢复握手需让 daemon 旧未发开打流水线作废，已发送指令不重放、不自动停止真实运行（Q522、Q529） |
+| daemon 普通动作结果与恢复握手尚未同步 | 普通 `command.result: SENT` 仅表示发送成功，开打 `ACCEPTED` 仅受理传输；恢复握手需让 daemon 旧未发开打流水线作废，已发送指令不重放、不自动停止真实运行（Q522、Q529） |
 | 尚未定义完整备份导出 HTTP 契约与产物格式 | 本机增量备份库：每份快照含一致性 DB、配置（不含密钥）、清单和哈希，对象按 ID 原样复制、已有的跳过；备份和导出不加密、不含主密钥，恢复时没有原主密钥则清空第三方凭据待重填（Q553、Q554）；备份目录与数据同盘时提示（Q550）；失败不可报成功（Q547）。不含 daemon 私钥和访问码；恢复不依赖原桶，未完成命令作废、先离线对账、不自动开打（Q529） |
 | `archivePeriod` 仍在 OpenAPI；部分旧设计依赖归档标记 | 归档仅保留后续设计，非 v1；v1 重打与流转不得依赖归档字段或操作（Q531） |
 | 对象存储只有一个后端，由环境变量选定；业务表直接存对象键 | 存储后端登记在 E-STB（活跃 / 只读 / 退役），每个对象在 E-BLOB 登记所在后端，业务表存 `*_blob_id`；v1 只实现本地后端，部署时自动登记；设置的“数据”分区只读显示本地存储的目录、已用和磁盘占用；存储后端的增改查、切换活跃、退役和连接测试接口随 S3 实现推后（Q536–Q540、Q552） |
