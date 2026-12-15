@@ -415,7 +415,7 @@
         "properties": {
           "medium": {
             "type": "string",
-            "description": "internal / usb / sdcard 等"
+            "description": "存储介质：INTERNAL / SD / USB"
           },
           "present": {
             "type": "boolean"
@@ -572,9 +572,9 @@
       "type": "object",
       "description": "打印机报告支持的开打前校准选项，每项列出可选值；不支持的项省略。随固件上报变化",
       "properties": {
-        "bedLeveling": { "title": "PrintOptionValues", "type": "array", "items": { "type": "string", "enum": ["auto", "on", "off"] } },
-        "flowCalibration": { "title": "PrintOptionValues", "type": "array", "items": { "type": "string", "enum": ["auto", "on", "off"] } },
-        "nozzleOffsetCalibration": { "title": "PrintOptionValues", "type": "array", "items": { "type": "string", "enum": ["auto", "on", "off"] } }
+        "bedLeveling": { "title": "PrintOptionValues", "type": "array", "items": { "type": "string", "enum": ["AUTO", "ON", "OFF"] } },
+        "flowCalibration": { "title": "PrintOptionValues", "type": "array", "items": { "type": "string", "enum": ["AUTO", "ON", "OFF"] } },
+        "nozzleOffsetCalibration": { "title": "PrintOptionValues", "type": "array", "items": { "type": "string", "enum": ["AUTO", "ON", "OFF"] } }
       },
       "additionalProperties": false
     },

@@ -8,7 +8,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog } from "@/components/ui/dialog";
 import { api, idempotencyKey } from "@/lib/api";
 import { can, useSession } from "@/lib/session";
-import { ok, useLoad } from "@/lib/useLoad";
+import { items, useLoad } from "@/lib/useLoad";
 import { useMedia } from "@/lib/useMedia";
 import { cn } from "@/lib/utils";
 import { DESKTOP } from "@/shells/ApplicantShell";
@@ -30,7 +30,7 @@ export function PrinterModelsPage() {
   const { t } = useTranslation();
   const desktop = useMedia(DESKTOP);
   const me = useSession();
-  const { data, failed, error, reload } = useLoad(() => ok(api.GET("/printer-models")), []);
+  const { data, failed, error, reload } = useLoad(() => items(api.GET("/printer-models")), []);
   const [editing, setEditing] = useState<Model | null>(null);
   const editable = can(me, EDIT);
 

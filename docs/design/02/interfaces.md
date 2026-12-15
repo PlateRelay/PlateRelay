@@ -192,11 +192,11 @@ class Discovery(Protocol):
 
 | 类 | 命令结果 | 其他 |
 | --- | --- | --- |
-| `transient` | 重试耗尽后 `failed` / `send_failed`；传文件为 `transfer_failed` | 连接持续失败按 MSG-HB-03 报 `connection.down` |
-| `needs_human` | `failed` / `device_rejected` | 打印机状态仍只按固件事件推进 |
-| `fatal_config` | 不走命令结果 | 报 `connection.down`，`reason` 取 `auth_failed`、`lan_mode_required` 等 |
-| `unsupported` | `rejected` / `unsupported_command` | — |
-| `machine_fault` | `failed` / `device_rejected` | 同 `needs_human`；不据此判任务失败或给订单归因 |
+| `transient` | 重试耗尽后 `FAILED` / `SEND_FAILED`；传文件为 `TRANSFER_FAILED` | 连接持续失败按 MSG-HB-03 报 `connection.down` |
+| `needs_human` | `FAILED` / `DEVICE_REJECTED` | 打印机状态仍只按固件事件推进 |
+| `fatal_config` | 不走命令结果 | 报 `connection.down`，`reason` 取 `AUTH_FAILED`、`LAN_MODE_REQUIRED` 等 |
+| `unsupported` | `REJECTED` / `UNSUPPORTED_COMMAND` | — |
+| `machine_fault` | `FAILED` / `DEVICE_REJECTED` | 同 `needs_human`；不据此判任务失败或给订单归因 |
 
 ### IF-ADP-08 测试
 
@@ -238,7 +238,7 @@ interface ObjectStore {
   - 目录默认是数据目录下的 `objects/`。代码只经 `ObjectStore` 和签名链接访问文件，任何表都不存本机绝对路径，以后换成 S3 或多实例时只需新建后端（Q538）。
   - 落盘路径 = 目录 + `{类别}/{blob id 末两位}/{blob id 倒数三四位}/{blob id}`，按 ID 末尾的随机部分分层，避免单个目录文件过多。键写入前按格式校验，路径只由键拼出，不含用户输入；目录权限只给面板进程，不在网站根目录下。
   - 写入：先写到同一磁盘的 `.tmp/`，边写边算 SHA-256 和大小，核对一致后 fsync，再改名到正式位置；对象只新建、不覆盖。`.tmp/` 里超过一天的文件定时删除。
-  - 磁盘写满（ENOSPC）时删掉临时文件，返回 507 `storage_full`（Q544）；daemon 上传延时摄影、结束照片收到 507 时保留打印机上的原文件，稍后重试。
+  - 磁盘写满（ENOSPC）时删掉临时文件，返回 507 `STORAGE_FULL`（Q544）；daemon 上传延时摄影、结束照片收到 507 时保留打印机上的原文件，稍后重试。
   - 下载：`signedGetUrl` 返回面板自己的地址，带过期时间和用主密钥派生的 HMAC 签名，有效期同 API-FILE-02；面板校验后输出文件，支持 Range，ETag 用 SHA-256，可长期缓存。
   - 管理员在数据设置里看到本地存储的已用空间（按 E-BLOB 求和）和所在磁盘的已用、总量。普通用户看不到这些信息。
 - 对象键一律 `{类别}/{blob id}`，类别决定保留规则（Q540）：

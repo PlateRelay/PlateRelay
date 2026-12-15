@@ -60,12 +60,12 @@
 | `releasePrinter` 带人工 `outcome` | R-PRT-27 | `releasePrinter` 仅 `expectedState`、`reason` |
 | 无普通打印请求的无订单分支 | R-JOB-02 | `printFile`；`getDispatchOptions` 增加 `fileId`、`plate` |
 | 无任务视图、补关联、任务级零件 | R-JOB-01、R-JOB-03、R-JOB-06 | `Job` schema；`getJob`、`linkJobOrder`、`skipJobParts`；`listPrinterJobs`、`OrderDetail.printJobs` 改用 `Job`；删除订单级 `skipParts` |
-| 订单任务视图 `offline`、`storeFailed`、归档阻止原因；打印机 `takenOver`、`maintenanceReason`、`currentDispatchId` | 删除 | 已删除；`reprintBlockedReason` 为 `file_expired`、`declined`、`job_active` |
+| 订单任务视图 `offline`、`storeFailed`、归档阻止原因；打印机 `takenOver`、`maintenanceReason`、`currentDispatchId` | 删除 | 已删除；`reprintBlockedReason` 为 `FILE_EXPIRED`、`declined`、`job_active` |
 | `reprintOrder` 仅 `FAILED` | R-PRT-09 | `expectedStatus` 为 `FAILED` 或 `PRINTED` |
 | `stopPrint` 外部任务无目标 | R-PRT-04、API-CONC-02 | 必带 `expectedJobId`、`expectedRunIdentity`；`resolveError` 终止类动作同 |
 | `storeOrder`、`confirmBedCleared` 不核对目标任务 | INV-12、R-PCK-01、R-PCK-02 | 必带 `expectedJobId` |
 | 无备份接口 | R-OPS-05 | `listBackups`、`createBackup`、`downloadBackup`（导出一份快照）；`Backup` schema；不加密、无备份密码；恢复仅经命令行 |
-| 无排序政策切换约束 | R-QUE-06 | `saveSettingsSection` orders 分区：`queue_not_empty` |
+| 无排序政策切换约束 | R-QUE-06 | `saveSettingsSection` orders 分区：`QUEUE_NOT_EMPTY` |
 | SSE 命令广播 | API-RT-04 | `stream` 说明：`command.updated` 仅推送发起会话 |
 | daemon 快照 `job.external`；`external.started`、`external.ended` | R-JOB-01、MSG-SNAPSHOT | `job.source`、`job.runIdentity`；外部运行使用 `job.*` 事件 |
 | `job.stop` 的 `{ external: true }` | MSG-CMD | `job.stop` 为 `{ jobRef, expectedRunIdentity? }`；`job.skip_parts`、`error.resolve` 带目标运行 |
@@ -94,7 +94,7 @@
 | 尚未定义完整备份导出 HTTP 契约与产物格式 | 本机增量备份库：每份快照含一致性 DB、配置（不含密钥）、清单和哈希，对象按 ID 原样复制、已有的跳过；备份和导出不加密、不含主密钥，恢复时没有原主密钥则清空第三方凭据待重填（Q553、Q554）；备份目录与数据同盘时提示（Q550）；失败不可报成功（Q547）。不含 daemon 私钥和访问码；恢复不依赖原桶，未完成命令作废、先离线对账、不自动开打（Q529） |
 | `archivePeriod` 仍在 OpenAPI；部分旧设计依赖归档标记 | 归档仅保留后续设计，非 v1；v1 重打与流转不得依赖归档字段或操作（Q531） |
 | 对象存储只有一个后端，由环境变量选定；业务表直接存对象键 | 存储后端登记在 E-STB（活跃 / 只读 / 退役），每个对象在 E-BLOB 登记所在后端，业务表存 `*_blob_id`；v1 只实现本地后端，部署时自动登记；设置的“数据”分区只读显示本地存储的目录、已用和磁盘占用；存储后端的增改查、切换活跃、退役和连接测试接口随 S3 实现推后（Q536–Q540、Q552） |
-| 没有 `storage_full` 错误码；daemon 不上报主机状态 | 存储写满返回 507 `storage_full`（Q544）；daemon 发 `host.stats`，管理员在守护进程详情看最新值（Q546） |
+| 没有 `STORAGE_FULL` 错误码；daemon 不上报主机状态 | 存储写满返回 507 `STORAGE_FULL`（Q544）；daemon 发 `host.stats`，管理员在守护进程详情看最新值（Q546） |
 | `X-Request-Id`、SSE 事件 ID、daemon 注册令牌的格式未约束 | 请求 ID 只沿用安全字符，SSE 事件 ID 带面板启动标识，注册令牌带 `pre_` 前缀（Q541–Q543） |
 | 幂等、验证码、SSE 和秘密投递的旧文字与实现仍需对齐 | 指纹含真实目标、语义查询及 multipart 文件内容；邮件验证码按配置、短信必做人机验证；保留详情在场但移除命令点击广播；访问码和短期令牌不进入一般持久发件箱，访问码只由 daemon 持久保存（Q525、Q534） |
 | 报错与日志（Q560–Q579）：契约已同步全局错误码枚举 `ProblemCode`、`type: about:blank`、版本头说明、`healthCheck`、`listSystemLogs`、`listServiceStatus`、`testService`，daemon Schema 的命令结果码和 `connection.down` 原因枚举 | 尚未做：各操作列出自己可能返回的错误码；服务端实现这些接口、运行日志和系统日志表 |

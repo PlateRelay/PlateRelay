@@ -63,8 +63,8 @@ export class OrdersController {
   }
 
   @Op("listOrderRecords")
-  records(@ReqCtx() ctx: Ctx, @Param("orderId") id: string) {
-    return this.orders.records(ctx, id);
+  async records(@ReqCtx() ctx: Ctx, @Param("orderId") id: string) {
+    return { items: await this.orders.records(ctx, id) };
   }
 
   @Op("addDeviceStopNote", 201)
@@ -182,18 +182,18 @@ export class OrdersController {
   /* ───────── queue and dispatch ───────── */
 
   @Op("getQueue")
-  queue(@ReqCtx() ctx: Ctx) {
-    return this.orders.queue(ctx);
+  async queue(@ReqCtx() ctx: Ctx) {
+    return { items: await this.orders.queue(ctx) };
   }
 
   @Op("reorderQueue")
-  reorder(@ReqCtx() ctx: Ctx, @Body() b: { orderId: string; afterOrderId: string | null; expectedStatus: OrderStatus }) {
-    return this.orders.reorder(ctx, b);
+  async reorder(@ReqCtx() ctx: Ctx, @Body() b: { orderId: string; afterOrderId: string | null; expectedStatus: OrderStatus }) {
+    return { items: await this.orders.reorder(ctx, b) };
   }
 
   @Op("getDispatchSuggestions")
-  suggestions() {
-    return this.dispatcher.suggestions();
+  async suggestions() {
+    return { items: await this.dispatcher.suggestions() };
   }
 
   @Op("getDispatchOptions")

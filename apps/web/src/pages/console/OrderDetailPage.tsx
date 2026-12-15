@@ -22,7 +22,7 @@ import { api, idempotencyKey } from "@/lib/api";
 import { colourWord } from "@/lib/colourWord";
 import { orderNumberFrom, printerPath } from "@/lib/paths";
 import { formatClock, formatDayTime, formatDuration, minutesSince, useNow } from "@/lib/time";
-import { ok, useLoad } from "@/lib/useLoad";
+import { items, useLoad } from "@/lib/useLoad";
 import { useMedia } from "@/lib/useMedia";
 import { cn } from "@/lib/utils";
 import { DESKTOP } from "@/shells/ApplicantShell";
@@ -66,7 +66,7 @@ export function OrderDetailPage() {
     REFRESH_MS,
   );
   const orderId = detail.data?.id;
-  const records = useLoad(() => (orderId ? ok(api.GET("/orders/{orderId}/records", { params: { path: { orderId } } })) : Promise.resolve(undefined)), [orderId], REFRESH_MS);
+  const records = useLoad(() => (orderId ? items(api.GET("/orders/{orderId}/records", { params: { path: { orderId } } })) : Promise.resolve(undefined)), [orderId], REFRESH_MS);
 
   if (detail.data === null) {
     return (

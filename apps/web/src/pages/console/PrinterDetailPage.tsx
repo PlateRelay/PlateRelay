@@ -109,10 +109,10 @@ export function PrinterDetailPage() {
   const stateCard = (
     <StateCard
       printer={p}
-      onLight={can(me, P.control) ? (on) => control("light", { on }) : undefined}
-      onEdit={can(me, P.control) ? (category) => category === "fan" && setDialog("fan") : undefined}
-      onTemp={can(me, P.control) ? (heater, target) => control("temperature", { heater, target }) : undefined}
-      onSpeed={can(me, P.control) ? (level) => control("speed", { level }) : undefined}
+      onLight={can(me, P.control) ? (on) => control("LIGHT", { on }) : undefined}
+      onEdit={can(me, P.control) ? (category) => category === "FAN" && setDialog("fan") : undefined}
+      onTemp={can(me, P.control) ? (heater, target) => control("TEMPERATURE", { heater, target }) : undefined}
+      onSpeed={can(me, P.control) ? (level) => control("SPEED", { level }) : undefined}
     />
   );
   const trayPanel = (
@@ -210,7 +210,7 @@ export function PrinterDetailPage() {
       {linkTarget && <LinkDialog jobId={linkTarget.jobId} title={linkTarget.title} open={dialog === "link"} onClose={() => setDialog(null)} onDone={done} />}
       <TrayDialog printer={p} tray={p.trays.find((x) => x.unit === tray?.unit && x.slot === tray?.slot) ?? null} open={dialog === "tray"} onClose={() => setDialog(null)} onDone={done} />
       <DryDialog printer={p} unit={p.amsUnits.find((u) => u.unit === dryUnit) ?? null} open={dialog === "dry"} onClose={() => setDialog(null)} onDone={done} />
-      <FanDialog printer={p} open={dialog === "fan"} onClose={() => setDialog(null)} onApply={(fans) => control("fan", { fans })} />
+      <FanDialog printer={p} open={dialog === "fan"} onClose={() => setDialog(null)} onApply={(fans) => control("FAN", { fans })} />
     </ConsolePage>
   );
 }
@@ -260,8 +260,8 @@ function HeaderActions({
   const enabled = (c: string) => printer.controls.some((s) => s.category === c && s.enabled);
   const buttons: ReactNode[] = [];
   if (job && !attention) {
-    if (can(me, P.control) && enabled("pause")) buttons.push(<Button key="pause" variant="quiet" onClick={() => onControl("pause")}>{t("printerDetail.actions.pause")}</Button>);
-    if (can(me, P.control) && enabled("resume")) buttons.push(<Button key="resume" variant="quiet" onClick={() => onControl("resume")}>{t("printerDetail.actions.resume")}</Button>);
+    if (can(me, P.control) && enabled("PAUSE")) buttons.push(<Button key="pause" variant="quiet" onClick={() => onControl("PAUSE")}>{t("printerDetail.actions.pause")}</Button>);
+    if (can(me, P.control) && enabled("RESUME")) buttons.push(<Button key="resume" variant="quiet" onClick={() => onControl("RESUME")}>{t("printerDetail.actions.resume")}</Button>);
     if (can(me, "printer:stop")) buttons.push(<Button key="stop" variant="danger" onClick={() => onOpen("stop")}>{t("printerDetail.actions.stop")}</Button>);
   } else if (printer.state === "CLEARING_REQUIRED") {
     if (printer.job?.outcome === "FINISHED" && printer.job.orderId && can(me, P.store)) buttons.push(<Button key="store" variant="ink" onClick={() => onOpen("store")}>{t("printerDetail.actions.store")}</Button>);
@@ -292,9 +292,9 @@ function AttentionActions({ printer, me, onControl, onOpen }: { printer: Printer
   const job = runningJob(printer);
   const buttons: ReactNode[] = [];
   if (job?.phase === "PAUSED" && !reasons.includes("OFFLINE")) {
-    if (can(me, P.control) && printer.controls.some((c) => c.category === "resume" && c.enabled))
+    if (can(me, P.control) && printer.controls.some((c) => c.category === "RESUME" && c.enabled))
       buttons.push(
-        <Button key="resume" variant="ink" onClick={() => onControl("resume")}>
+        <Button key="resume" variant="ink" onClick={() => onControl("RESUME")}>
           {alert?.kind === "runout" ? t("printerDetail.resumeAfterRefill") : t("printerDetail.actions.resume")}
         </Button>,
       );

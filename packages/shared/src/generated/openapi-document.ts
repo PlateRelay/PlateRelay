@@ -6,11 +6,17 @@ export const openapiDocument: Record<string, unknown> = {
   "info": {
     "title": "PlateRelay API",
     "version": "1.0.0-draft",
-    "description": "接口契约，设计先行、手写，是接口的唯一来源。服务端的请求校验和前端客户端都从这里生成。\n\n- `x-permission`：调用这个接口需要的权限节点，或 public / guest / authenticated。数组表示满足任意一个；`order:submit` 出现在需要\"本人\"的操作上时，服务端还会检查订单所有者。\n- `x-requires`：字段级权限裁剪，没权限时字段不出现。\n- 错误一律是 `application/problem+json`，`code` 取自 `ProblemCode`，前端按它查文案；每个接口在 `x-error-codes` 里列出自己可能返回的码；`type` 固定为 `about:blank`。500 只带 `requestId`，完整诊断按请求 ID 在系统日志里查。\n- 每个响应带 `X-Request-Id` 和 `X-PlateRelay-Version`（面板的构建版本）。前端发现版本和自己加载时不同，提示用户刷新，不自动刷新。\n- 健康检查 `GET /healthz` 不在 `/api/v1` 下，见该接口。",
+    "description": "接口契约，设计先行、手写，是接口的唯一来源。服务端的请求校验和前端客户端都从这里生成。\n\n- `x-permission`：调用这个接口需要的权限节点，或 public / guest / authenticated。数组表示满足任意一个；`order:submit` 出现在需要\"本人\"的操作上时，服务端还会检查订单所有者。\n- `x-requires`：字段级权限裁剪，没权限时字段不出现。\n- 错误一律是 `application/problem+json`，`code` 取自 `ProblemCode`，前端按它查文案；每个接口在 `x-error-codes` 里列出自己可能返回的码；`type` 固定为 `about:blank`。500 只带 `requestId`，完整诊断按请求 ID 在系统日志里查。\n- 每个响应带 `X-Request-Id` 和 `PlateRelay-Version`（面板的构建版本）。前端发现版本和自己加载时不同，提示用户刷新，不自动刷新。\n- 健康检查 `GET /healthz` 不在 `/api/v1` 下，见该接口。\n- 命名：字段名和查询参数用 camelCase；枚举值、错误码、原因码一律 UPPER_SNAKE_CASE；路径段用小写加连字符，状态转换写成 `POST /对象/{id}/动作`。",
     "license": {
       "name": "GPL-3.0-only",
       "identifier": "GPL-3.0-only"
-    }
+    },
+    "contact": {
+      "name": "PlateRelay",
+      "url": "https://github.com/PlateRelay/PlateRelay"
+    },
+    "x-api-id": "5b3c8f2e-7d41-4c6a-9e0f-2a1b6c8d9e47",
+    "x-audience": "component-internal"
   },
   "servers": [
     {
@@ -92,12 +98,12 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "setup",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "auth"
@@ -167,11 +173,11 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "login",
         "x-error-codes": [
-          "validation_failed",
-          "captcha_required",
-          "bad_credentials",
-          "origin_rejected",
-          "rate_limited"
+          "VALIDATION_FAILED",
+          "CAPTCHA_REQUIRED",
+          "BAD_CREDENTIALS",
+          "ORIGIN_REJECTED",
+          "RATE_LIMITED"
         ],
         "tags": [
           "auth"
@@ -239,8 +245,8 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "logout",
         "x-error-codes": [
-          "unauthenticated",
-          "origin_rejected"
+          "UNAUTHENTICATED",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "auth"
@@ -261,12 +267,12 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "issueCaptcha",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "origin_rejected",
-          "rate_limited"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "ORIGIN_REJECTED",
+          "RATE_LIMITED"
         ],
         "tags": [
           "auth"
@@ -305,11 +311,11 @@ export const openapiDocument: Record<string, unknown> = {
                     "provider": {
                       "type": "string",
                       "enum": [
-                        "builtin-pow",
-                        "turnstile",
-                        "recaptcha",
-                        "hcaptcha",
-                        "custom"
+                        "BUILTIN_POW",
+                        "TURNSTILE",
+                        "RECAPTCHA",
+                        "HCAPTCHA",
+                        "CUSTOM"
                       ]
                     },
                     "payload": {
@@ -343,21 +349,21 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "sendOtp",
         "x-error-codes": [
-          "validation_failed",
-          "captcha_required",
-          "idempotency_key_required",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "origin_rejected",
-          "rate_limited",
-          "upstream_unavailable"
+          "VALIDATION_FAILED",
+          "CAPTCHA_REQUIRED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "ORIGIN_REJECTED",
+          "RATE_LIMITED",
+          "UPSTREAM_UNAVAILABLE"
         ],
         "tags": [
           "auth"
         ],
         "summary": "发送短信或邮件验证码",
         "x-permission": "public",
-        "description": "短信一律要 captcha；邮件按「发邮件验证码前的人机验证」设置，需要而没带时返回 422 captcha_required。",
+        "description": "短信一律要 captcha；邮件按「发邮件验证码前的人机验证」设置，需要而没带时返回 422 CAPTCHA_REQUIRED。",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -429,15 +435,15 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "register",
         "x-error-codes": [
-          "validation_failed",
-          "captcha_required",
-          "idempotency_key_required",
-          "username_taken",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "rule_violation",
-          "origin_rejected",
-          "rate_limited"
+          "VALIDATION_FAILED",
+          "CAPTCHA_REQUIRED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "USERNAME_TAKEN",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "RULE_VIOLATION",
+          "ORIGIN_REJECTED",
+          "RATE_LIMITED"
         ],
         "tags": [
           "auth"
@@ -518,20 +524,21 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "resetPassword",
         "x-error-codes": [
-          "validation_failed",
-          "captcha_required",
-          "idempotency_key_required",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "origin_rejected",
-          "rate_limited"
+          "VALIDATION_FAILED",
+          "CAPTCHA_REQUIRED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "ORIGIN_REJECTED",
+          "RATE_LIMITED",
+          "OTP_INVALID"
         ],
         "tags": [
           "auth"
         ],
         "summary": "用邮箱验证码重置密码",
         "x-permission": "public",
-        "description": "先用 sendOtp（purpose = RESET_PASSWORD，channel = EMAIL）发码。验证码对了就设新密码并直接登录，这个用户其他的会话全部作废。邮箱不存在和验证码不对一样返回 422 otp_invalid，不暴露邮箱是否注册过。",
+        "description": "先用 sendOtp（purpose = RESET_PASSWORD，channel = EMAIL）发码。验证码对了就设新密码并直接登录，这个用户其他的会话全部作废。邮箱不存在和验证码不对一样返回 422 OTP_INVALID，不暴露邮箱是否注册过。",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -586,15 +593,15 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "oidcStart",
         "x-error-codes": [
-          "not_found",
-          "upstream_unavailable"
+          "NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE"
         ],
         "tags": [
           "auth"
         ],
         "summary": "跳转到外部登录",
         "x-permission": "public",
-        "description": "mode = link 时是给已登录的账户绑定这个提供方，要有会话；同一个外部账户已经绑在别的账户上时回调跳回界面并带上错误 identity_taken。",
+        "description": "mode = LINK 时是给已登录的账户绑定这个提供方，要有会话；同一个外部账户已经绑在别的账户上时回调跳回界面并带上错误 IDENTITY_TAKEN。",
         "parameters": [
           {
             "name": "provider",
@@ -610,10 +617,10 @@ export const openapiDocument: Record<string, unknown> = {
             "schema": {
               "type": "string",
               "enum": [
-                "login",
-                "link"
+                "LOGIN",
+                "LINK"
               ],
-              "default": "login"
+              "default": "LOGIN"
             }
           }
         ],
@@ -631,8 +638,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "oidcCallback",
         "x-error-codes": [
-          "not_found",
-          "upstream_unavailable"
+          "NOT_FOUND",
+          "UPSTREAM_UNAVAILABLE"
         ],
         "tags": [
           "auth"
@@ -677,7 +684,7 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "getMe",
         "x-error-codes": [
-          "unauthenticated"
+          "UNAUTHENTICATED"
         ],
         "tags": [
           "me"
@@ -703,12 +710,12 @@ export const openapiDocument: Record<string, unknown> = {
       "patch": {
         "operationId": "updateMe",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "me"
@@ -770,13 +777,13 @@ export const openapiDocument: Record<string, unknown> = {
       "put": {
         "operationId": "changePassword",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "bad_credentials",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "BAD_CREDENTIALS",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "me"
@@ -826,15 +833,15 @@ export const openapiDocument: Record<string, unknown> = {
       "put": {
         "operationId": "setAvatar",
         "x-error-codes": [
-          "validation_failed",
-          "unsupported_file",
-          "payload_too_large",
-          "idempotency_key_required",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "origin_rejected",
-          "storage_full"
+          "VALIDATION_FAILED",
+          "UNSUPPORTED_FILE",
+          "PAYLOAD_TOO_LARGE",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "ORIGIN_REJECTED",
+          "STORAGE_FULL"
         ],
         "tags": [
           "me"
@@ -887,7 +894,7 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "listMyIdentities",
         "x-error-codes": [
-          "unauthenticated"
+          "UNAUTHENTICATED"
         ],
         "tags": [
           "me"
@@ -916,20 +923,22 @@ export const openapiDocument: Record<string, unknown> = {
       "delete": {
         "operationId": "unlinkIdentity",
         "x-error-codes": [
-          "idempotency_key_required",
-          "not_found",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "rule_violation",
-          "unauthenticated",
-          "origin_rejected"
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "RULE_VIOLATION",
+          "UNAUTHENTICATED",
+          "ORIGIN_REJECTED",
+          "LAST_LOGIN_METHOD",
+          "BINDING_REQUIRED"
         ],
         "tags": [
           "me"
         ],
         "summary": "解绑外部账户",
         "x-permission": "authenticated",
-        "description": "这是账户剩下的唯一登录方式（没设密码、也没绑别的提供方）时返回 409 last_login_method；管理员要求必须绑定这个提供方时返回 409 binding_required。记审计。",
+        "description": "这是账户剩下的唯一登录方式（没设密码、也没绑别的提供方）时返回 409 LAST_LOGIN_METHOD；管理员要求必须绑定这个提供方时返回 409 BINDING_REQUIRED。记审计。",
         "parameters": [
           {
             "name": "providerId",
@@ -964,7 +973,7 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "getNotificationPrefs",
         "x-error-codes": [
-          "unauthenticated"
+          "UNAUTHENTICATED"
         ],
         "tags": [
           "me"
@@ -977,9 +986,18 @@ export const openapiDocument: Record<string, unknown> = {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/NotificationPref"
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/NotificationPref"
+                      }
+                    }
                   }
                 }
               }
@@ -993,12 +1011,12 @@ export const openapiDocument: Record<string, unknown> = {
       "put": {
         "operationId": "setNotificationPrefs",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "me"
@@ -1038,9 +1056,18 @@ export const openapiDocument: Record<string, unknown> = {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/NotificationPref"
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/NotificationPref"
+                      }
+                    }
                   }
                 }
               }
@@ -1056,26 +1083,26 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "uploadFile",
         "x-error-codes": [
-          "validation_failed",
-          "unsupported_file",
-          "payload_too_large",
-          "captcha_required",
-          "idempotency_key_required",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected",
-          "rate_limited",
-          "storage_full",
-          "parse_busy"
+          "VALIDATION_FAILED",
+          "UNSUPPORTED_FILE",
+          "PAYLOAD_TOO_LARGE",
+          "CAPTCHA_REQUIRED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED",
+          "RATE_LIMITED",
+          "STORAGE_FULL",
+          "PARSE_BUSY"
         ],
         "tags": [
           "files"
         ],
         "summary": "上传 .gcode.3mf",
         "x-permission": "order:submit",
-        "description": "返回时校验通常还没完成，等 file.checked 推送或轮询。大小上限见 getPublicSettings 的 uploadLimits.modelFileBytes，超限返回 413 payload_too_large。这个人手上没提交的文件达到设置的个数（默认从第 3 个起；校验被拒的和已提交的不算）时要带 captcha（先调 issueCaptcha），没带返回 422 captcha_required，和登录一样。没提交的文件过了设置的保留时间（默认 2 小时）自动删除，没有删除接口。",
+        "description": "返回时校验通常还没完成，等 file.checked 推送或轮询。大小上限见 getPublicSettings 的 uploadLimits.modelFileBytes，超限返回 413 PAYLOAD_TOO_LARGE。这个人手上没提交的文件达到设置的个数（默认从第 3 个起；校验被拒的和已提交的不算）时要带 captcha（先调 issueCaptcha），没带返回 422 CAPTCHA_REQUIRED，和登录一样。没提交的文件过了设置的保留时间（默认 2 小时）自动删除，没有删除接口。",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -1128,10 +1155,10 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "getFileCheck",
         "x-error-codes": [
-          "not_found",
-          "file_expired",
-          "unauthenticated",
-          "forbidden"
+          "NOT_FOUND",
+          "FILE_EXPIRED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "files"
@@ -1171,25 +1198,25 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "submitOrders",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "version_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "file_expired",
-          "model_not_supported",
-          "queue_limit_reached",
-          "rule_violation",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "VERSION_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "FILE_EXPIRED",
+          "MODEL_NOT_SUPPORTED",
+          "QUEUE_LIMIT_REACHED",
+          "RULE_VIOLATION",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "orders"
         ],
         "summary": "提交：每盘一个订单",
         "x-permission": "order:submit",
-        "description": "多盘一次提交，超过排队上限整次拒绝。表单版本不是最新时返回 409 version_conflict。",
+        "description": "多盘一次提交，超过排队上限整次拒绝。表单版本不是最新时返回 409 VERSION_CONFLICT。",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -1288,8 +1315,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "listOrders",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "orders"
@@ -1449,8 +1476,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "listMyOrders",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "orders"
@@ -1514,9 +1541,9 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "getOrder",
         "x-error-codes": [
-          "not_found",
-          "unauthenticated",
-          "forbidden"
+          "NOT_FOUND",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "orders"
@@ -1553,9 +1580,9 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "getOrderByNumber",
         "x-error-codes": [
-          "not_found",
-          "unauthenticated",
-          "forbidden"
+          "NOT_FOUND",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "orders"
@@ -1598,14 +1625,14 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "addOrderNote",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "orders"
@@ -1667,9 +1694,9 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "listOrderRecords",
         "x-error-codes": [
-          "not_found",
-          "unauthenticated",
-          "forbidden"
+          "NOT_FOUND",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "orders"
@@ -1691,9 +1718,18 @@ export const openapiDocument: Record<string, unknown> = {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/OrderRecord"
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/OrderRecord"
+                      }
+                    }
                   }
                 }
               }
@@ -1707,16 +1743,16 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "addDeviceStopNote",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "job_mismatch",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "JOB_MISMATCH",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "orders"
@@ -1783,10 +1819,10 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "downloadVersionFile",
         "x-error-codes": [
-          "not_found",
-          "file_expired",
-          "unauthenticated",
-          "forbidden"
+          "NOT_FOUND",
+          "FILE_EXPIRED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "orders"
@@ -1818,9 +1854,9 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "getOrderParts",
         "x-error-codes": [
-          "not_found",
-          "unauthenticated",
-          "forbidden"
+          "NOT_FOUND",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "orders"
@@ -1891,16 +1927,16 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "approveOrder",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "version_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "VERSION_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "orders"
@@ -1969,16 +2005,16 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "rejectOrder",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "version_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "VERSION_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "orders"
@@ -2048,28 +2084,28 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "reviseOrder",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "version_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "file_expired",
-          "model_not_supported",
-          "revision_limit_reached",
-          "order_dispatched",
-          "order_started",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "VERSION_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "FILE_EXPIRED",
+          "MODEL_NOT_SUPPORTED",
+          "REVISION_LIMIT_REACHED",
+          "ORDER_DISPATCHED",
+          "ORDER_STARTED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "orders"
         ],
         "summary": "修改文件（上传新版本）",
         "x-permission": "order:submit",
-        "description": "只限本人。第一次审核前是替换；已派单返回 422 order_dispatched，开始打印及之后返回 422 order_started；次数用完返回 422 revision_limit_reached。",
+        "description": "只限本人。第一次审核前是替换；已派单返回 422 ORDER_DISPATCHED，开始打印及之后返回 422 ORDER_STARTED；次数用完返回 422 REVISION_LIMIT_REACHED。",
         "parameters": [
           {
             "$ref": "#/components/parameters/OrderId"
@@ -2128,16 +2164,16 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "withdrawRevision",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "version_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "VERSION_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "orders"
@@ -2198,19 +2234,19 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "restoreVersion",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "file_expired",
-          "revision_limit_reached",
-          "order_dispatched",
-          "order_started",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "FILE_EXPIRED",
+          "REVISION_LIMIT_REACHED",
+          "ORDER_DISPATCHED",
+          "ORDER_STARTED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "orders"
@@ -2269,17 +2305,17 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "cancelOrder",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "order_dispatched",
-          "order_started",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "ORDER_DISPATCHED",
+          "ORDER_STARTED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "orders"
@@ -2289,7 +2325,7 @@ export const openapiDocument: Record<string, unknown> = {
           "order:cancel:own",
           "order:cancel:any"
         ],
-        "description": "只有待审核、排队中能取消。已派单返回 422 order_dispatched（请操作员先停止）；打印中、失败、打印完成的单返回 422 order_started。",
+        "description": "只有待审核、排队中能取消。已派单返回 422 ORDER_DISPATCHED（请操作员先停止）；打印中、失败、打印完成的单返回 422 ORDER_STARTED。",
         "parameters": [
           {
             "$ref": "#/components/parameters/OrderId"
@@ -2348,24 +2384,24 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "reprintOrder",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "file_expired",
-          "reprint_not_allowed",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "FILE_EXPIRED",
+          "REPRINT_NOT_ALLOWED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "orders"
         ],
         "summary": "重打",
         "x-permission": "order:reprint",
-        "description": "订单 FAILED / PRINTED → QUEUED，恢复原排序值；文件、版本、修改次数不变；清空文件到期时间。下次打印建立新任务；原任务不变。不检查提交上限；不变更打印机清板状态。\n前置条件：订单最近一个任务为 ENDED；PRINTED 订单未入库；文件未过期；订单未标记不重打。\n错误：409 state_conflict（任务未 ENDED）；410 file_expired；422 reprint_not_allowed（params.reason = DECLINED，与申请者账户状态无关）。",
+        "description": "订单 FAILED / PRINTED → QUEUED，恢复原排序值；文件、版本、修改次数不变；清空文件到期时间。下次打印建立新任务；原任务不变。不检查提交上限；不变更打印机清板状态。\n前置条件：订单最近一个任务为 ENDED；PRINTED 订单未入库；文件未过期；订单未标记不重打。\n错误：409 STATE_CONFLICT（任务未 ENDED）；410 FILE_EXPIRED；422 REPRINT_NOT_ALLOWED（params.reason = DECLINED，与申请者账户状态无关）。",
         "parameters": [
           {
             "$ref": "#/components/parameters/OrderId"
@@ -2426,22 +2462,22 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "declineReprint",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "orders"
         ],
         "summary": "不重打，请申请者重新提交",
         "x-permission": "order:reprint",
-        "description": "只用于申请者模型本身的问题。订单仍是失败，记下不重打，重打按钮隐藏，移出操作员待办，通知申请者并带原因。时间线记 reprint.declined，挂在打印节点下，原因默认申请者可见。已经标过返回 409 state_conflict。",
+        "description": "只用于申请者模型本身的问题。订单仍是失败，记下不重打，重打按钮隐藏，移出操作员待办，通知申请者并带原因。时间线记 reprint.declined，挂在打印节点下，原因默认申请者可见。已经标过返回 409 STATE_CONFLICT。",
         "parameters": [
           {
             "$ref": "#/components/parameters/OrderId"
@@ -2501,21 +2537,21 @@ export const openapiDocument: Record<string, unknown> = {
       "delete": {
         "operationId": "revokeReprintDecline",
         "x-error-codes": [
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "orders"
         ],
         "summary": "撤销不重打",
         "x-permission": "order:reprint:restore",
-        "description": "只有管理员。清掉不重打标记，重打按钮恢复，订单回操作员待办；时间线记 reprint.decline_revoked，记审计。没标过返回 409 state_conflict。",
+        "description": "只有管理员。清掉不重打标记，重打按钮恢复，订单回操作员待办；时间线记 reprint.decline_revoked，记审计。没标过返回 409 STATE_CONFLICT。",
         "parameters": [
           {
             "$ref": "#/components/parameters/OrderId"
@@ -2545,27 +2581,27 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "resolveUnknownOrder",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "origin_rejected",
-          "not_found",
-          "state_conflict",
-          "job_mismatch",
-          "still_running",
-          "status_unclear",
-          "site_confirmation_required",
-          "pending_start_not_voided",
-          "unauthenticated",
-          "forbidden"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "ORIGIN_REJECTED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "JOB_MISMATCH",
+          "STILL_RUNNING",
+          "STATUS_UNCLEAR",
+          "SITE_CONFIRMATION_REQUIRED",
+          "PENDING_START_NOT_VOIDED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "orders"
         ],
         "summary": "处置结局未知的订单",
         "x-permission": "order:dispatch",
-        "description": "处置关联任务结局未知的订单。仅变更订单状态；任务 outcome 保持 null；不下发设备命令。\n动作：\n- CONFIRM_PRINTED：订单 DISPATCHED / PRINTING → PRINTED。\n- REQUEUE：订单 DISPATCHED / PRINTING → QUEUED，恢复原排序值；文件、版本、修改次数不变；清空文件到期时间；下次打印建立新任务。\n不变更：打印机清板状态、其他运行；派单安全要求不变。\n前置条件（同一事务内核对订单、任务、打印机）：\n- 打印机有新鲜报告，且报告另一运行；或报告空闲且 siteConfirmed = true。\n- 该任务的待执行开打请求均已作废；已发送的开打不重放。\n- 订单未经处置。\n错误（409）：\n- job_mismatch：关联任务不是 expectedJobId，或该任务已有 outcome。\n- still_running：固件报告该运行处于 PREPARING / PRINTING / PAUSED。\n- status_unclear：无新鲜报告。\n- site_confirmation_required：报告空闲且 siteConfirmed ≠ true。\n- pending_start_not_voided：存在未作废的待执行开打请求。\n- state_conflict：订单已处置。\n副作用：任务未收束时收束为 ENDED（closure.reason = NO_LONGER_CURRENT），outcome、endedAt 保持 null；订单时间线与审计记录处置人、时间、动作、任务。此后到达的同一运行固件结局仅写入任务，不变更订单、打印机状态，不重放开打、扣料、拍照。",
+        "description": "处置关联任务结局未知的订单。仅变更订单状态；任务 outcome 保持 null；不下发设备命令。\n动作：\n- CONFIRM_PRINTED：订单 DISPATCHED / PRINTING → PRINTED。\n- REQUEUE：订单 DISPATCHED / PRINTING → QUEUED，恢复原排序值；文件、版本、修改次数不变；清空文件到期时间；下次打印建立新任务。\n不变更：打印机清板状态、其他运行；派单安全要求不变。\n前置条件（同一事务内核对订单、任务、打印机）：\n- 打印机有新鲜报告，且报告另一运行；或报告空闲且 siteConfirmed = true。\n- 该任务的待执行开打请求均已作废；已发送的开打不重放。\n- 订单未经处置。\n错误（409）：\n- JOB_MISMATCH：关联任务不是 expectedJobId，或该任务已有 outcome。\n- STILL_RUNNING：固件报告该运行处于 PREPARING / PRINTING / PAUSED。\n- STATUS_UNCLEAR：无新鲜报告。\n- SITE_CONFIRMATION_REQUIRED：报告空闲且 siteConfirmed ≠ true。\n- PENDING_START_NOT_VOIDED：存在未作废的待执行开打请求。\n- STATE_CONFLICT：订单已处置。\n副作用：任务未收束时收束为 ENDED（closure.reason = NO_LONGER_CURRENT），outcome、endedAt 保持 null；订单时间线与审计记录处置人、时间、动作、任务。此后到达的同一运行固件结局仅写入任务，不变更订单、打印机状态，不重放开打、扣料、拍照。",
         "parameters": [
           {
             "$ref": "#/components/parameters/OrderId"
@@ -2644,23 +2680,25 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "storeOrder",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "job_mismatch",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "JOB_MISMATCH",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED",
+          "SLOT_UNKNOWN",
+          "SLOT_OCCUPIED"
         ],
         "tags": [
           "orders"
         ],
         "summary": "铲件入库",
         "x-permission": "order:store",
-        "description": "订单 PRINTED → READY。登记格位、入库照片、清板确认；不评判成品质量；不变更任务结果。\n打印机联动：expectedJobId 为打印机当前 CLEARING_REQUIRED 对象时，同一事务内打印机 → AVAILABLE；否则打印机状态、异常原因、维护标记均不变。\n错误：422 slot_unknown（格位不在布局内）；409 slot_occupied（格位已有 READY 订单）。",
+        "description": "订单 PRINTED → READY。登记格位、入库照片、清板确认；不评判成品质量；不变更任务结果。\n打印机联动：expectedJobId 为打印机当前 CLEARING_REQUIRED 对象时，同一事务内打印机 → AVAILABLE；否则打印机状态、异常原因、维护标记均不变。\n错误：422 SLOT_UNKNOWN（格位不在布局内）；409 SLOT_OCCUPIED（格位已有 READY 订单）。",
         "parameters": [
           {
             "$ref": "#/components/parameters/OrderId"
@@ -2736,15 +2774,15 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "disposeOrder",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "orders"
@@ -2809,16 +2847,16 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "issuePickupCode",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected",
-          "rate_limited"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED",
+          "RATE_LIMITED"
         ],
         "tags": [
           "pickup"
@@ -2877,9 +2915,9 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "listTimelapses",
         "x-error-codes": [
-          "not_found",
-          "unauthenticated",
-          "forbidden"
+          "NOT_FOUND",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "orders"
@@ -2901,9 +2939,18 @@ export const openapiDocument: Record<string, unknown> = {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Timelapse"
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Timelapse"
+                      }
+                    }
                   }
                 }
               }
@@ -2919,10 +2966,10 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "viewTimelapse",
         "x-error-codes": [
-          "not_found",
-          "file_expired",
-          "unauthenticated",
-          "forbidden"
+          "NOT_FOUND",
+          "FILE_EXPIRED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "orders"
@@ -2960,8 +3007,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "getQueue",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "queue"
@@ -2975,9 +3022,18 @@ export const openapiDocument: Record<string, unknown> = {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/QueueEntry"
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/QueueEntry"
+                      }
+                    }
                   }
                 }
               }
@@ -2993,15 +3049,15 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "reorderQueue",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "state_conflict",
-          "version_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "STATE_CONFLICT",
+          "VERSION_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "queue"
@@ -3052,9 +3108,18 @@ export const openapiDocument: Record<string, unknown> = {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/QueueEntry"
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/QueueEntry"
+                      }
+                    }
                   }
                 }
               }
@@ -3070,8 +3135,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "getDispatchSuggestions",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "queue"
@@ -3084,9 +3149,18 @@ export const openapiDocument: Record<string, unknown> = {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Suggestion"
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Suggestion"
+                      }
+                    }
                   }
                 }
               }
@@ -3102,18 +3176,18 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "getDispatchOptions",
         "x-error-codes": [
-          "not_found",
-          "state_conflict",
-          "printer_not_available",
-          "unauthenticated",
-          "forbidden"
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "PRINTER_NOT_AVAILABLE",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "queue"
         ],
         "summary": "某单或某个文件派到某台的可行性和映射建议",
         "x-permission": "order:dispatch",
-        "description": "orderId 与 fileId 二选一。orderId：使用订单当前通过版本及其盘。fileId：已完成校验的上传文件，plate 指定盘，用于不关联订单的打印。\n维护中的打印机正常返回，maintenance = true。\n错误：409 printer_not_available（打印机非 AVAILABLE 或已停用；params.state、params.reasons）。",
+        "description": "orderId 与 fileId 二选一。orderId：使用订单当前通过版本及其盘。fileId：已完成校验的上传文件，plate 指定盘，用于不关联订单的打印。\n维护中的打印机正常返回，maintenance = true。\n错误：409 PRINTER_NOT_AVAILABLE（打印机非 AVAILABLE 或已停用；params.state、params.reasons）。",
         "parameters": [
           {
             "$ref": "#/components/parameters/PrinterId"
@@ -3173,31 +3247,31 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "dispatchOrder",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "version_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "printer_not_available",
-          "file_expired",
-          "model_not_supported",
-          "bed_type_mismatch",
-          "mapping_blocked",
-          "mapping_reason_required",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected",
-          "printer_unreachable",
-          "printer_in_maintenance"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "VERSION_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "PRINTER_NOT_AVAILABLE",
+          "FILE_EXPIRED",
+          "MODEL_NOT_SUPPORTED",
+          "BED_TYPE_MISMATCH",
+          "MAPPING_BLOCKED",
+          "MAPPING_REASON_REQUIRED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED",
+          "PRINTER_UNREACHABLE",
+          "PRINTER_IN_MAINTENANCE"
         ],
         "tags": [
           "queue"
         ],
         "summary": "派单（关联订单的打印请求）",
         "x-permission": "order:dispatch",
-        "description": "以订单当前通过版本及其盘发起打印请求。受理时建立任务（source = PANEL）并关联订单；任务包含本次文件传输。订单 QUEUED → DISPATCHED。\n校验：映射、安全限值、当前占用、清板。maintenanceConfirmed 仅豁免维护标记，不豁免异常原因、占用、清板、安全校验。\nprintOptions 只对这一次生效；带了打印机不支持的项返回 422 validation_failed。延时摄影不在请求里，按系统设置开打。\n错误：422（映射有 BLOCK 项；有 WARN 项未填原因）；409 printer_not_available（params.state、params.reasons）；409 printer_in_maintenance（打印机在维护中且 maintenanceConfirmed ≠ true）。\n响应 jobId 为新任务。",
+        "description": "以订单当前通过版本及其盘发起打印请求。受理时建立任务（source = PANEL）并关联订单；任务包含本次文件传输。订单 QUEUED → DISPATCHED。\n校验：映射、安全限值、当前占用、清板。maintenanceConfirmed 仅豁免维护标记，不豁免异常原因、占用、清板、安全校验。\nprintOptions 只对这一次生效；带了打印机不支持的项返回 422 VALIDATION_FAILED。延时摄影不在请求里，按系统设置开打。\n错误：422（映射有 BLOCK 项；有 WARN 项未填原因）；409 PRINTER_NOT_AVAILABLE（params.state、params.reasons）；409 PRINTER_IN_MAINTENANCE（打印机在维护中且 maintenanceConfirmed ≠ true）。\n响应 jobId 为新任务。",
         "parameters": [
           {
             "$ref": "#/components/parameters/PrinterId"
@@ -3279,32 +3353,32 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "printFile",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "origin_rejected",
-          "not_found",
-          "state_conflict",
-          "printer_not_available",
-          "printer_in_maintenance",
-          "file_not_ready",
-          "file_rejected",
-          "file_expired",
-          "model_not_supported",
-          "bed_type_mismatch",
-          "mapping_blocked",
-          "mapping_reason_required",
-          "printer_unreachable",
-          "unauthenticated",
-          "forbidden"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "ORIGIN_REJECTED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "PRINTER_NOT_AVAILABLE",
+          "PRINTER_IN_MAINTENANCE",
+          "FILE_NOT_READY",
+          "FILE_REJECTED",
+          "FILE_EXPIRED",
+          "MODEL_NOT_SUPPORTED",
+          "BED_TYPE_MISMATCH",
+          "MAPPING_BLOCKED",
+          "MAPPING_REASON_REQUIRED",
+          "PRINTER_UNREACHABLE",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "queue"
         ],
         "summary": "不关联订单直接打印上传的文件",
         "x-permission": "order:dispatch",
-        "description": "以上传文件（uploadFile）的指定盘发起打印请求，不关联订单。受理时建立任务（source = PANEL，order = null）；任务包含本次文件传输。\n校验与维护豁免同 dispatchOrder。\n任务结束后打印机仅需清板（confirmBedCleared），不经入库。任务可经 linkJobOrder 关联订单。文件按任务保留期保留，不按临时上传期清理。\n错误：409 file_not_ready（校验未完成）；422 file_rejected（校验拒收）；其余同 dispatchOrder。",
+        "description": "以上传文件（uploadFile）的指定盘发起打印请求，不关联订单。受理时建立任务（source = PANEL，order = null）；任务包含本次文件传输。\n校验与维护豁免同 dispatchOrder。\n任务结束后打印机仅需清板（confirmBedCleared），不经入库。任务可经 linkJobOrder 关联订单。文件按任务保留期保留，不按临时上传期清理。\n错误：409 FILE_NOT_READY（校验未完成）；422 FILE_REJECTED（校验拒收）；其余同 dispatchOrder。",
         "parameters": [
           {
             "$ref": "#/components/parameters/PrinterId"
@@ -3384,8 +3458,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "listPrinters",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "printers"
@@ -3398,9 +3472,18 @@ export const openapiDocument: Record<string, unknown> = {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PrinterDetail"
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PrinterDetail"
+                      }
+                    }
                   }
                 }
               }
@@ -3414,23 +3497,23 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "createPrinter",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "rule_violation",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected",
-          "printer_unreachable"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "RULE_VIOLATION",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED",
+          "PRINTER_UNREACHABLE"
         ],
         "tags": [
           "printers"
         ],
         "summary": "添加打印机",
         "x-permission": "printer:manage",
-        "description": "新加的默认不开放给申请者。序列号对上一台原守护进程已删除的打印机时，重新绑定到这个 daemon，保留原来的 ID 和记录。访问码交给 daemon 并确认后才返回；daemon 不在线返回 409 printer_unreachable。",
+        "description": "新加的默认不开放给申请者。序列号对上一台原守护进程已删除的打印机时，重新绑定到这个 daemon，保留原来的 ID 和记录。访问码交给 daemon 并确认后才返回；daemon 不在线返回 409 PRINTER_UNREACHABLE。",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -3508,9 +3591,9 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "getPrinter",
         "x-error-codes": [
-          "not_found",
-          "unauthenticated",
-          "forbidden"
+          "NOT_FOUND",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "printers"
@@ -3541,22 +3624,22 @@ export const openapiDocument: Record<string, unknown> = {
       "patch": {
         "operationId": "updatePrinter",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "printers"
         ],
         "summary": "编辑打印机",
         "x-permission": "printer:manage",
-        "description": "改 daemonId = 显式把打印机移到另一个 daemon（一台打印机同一时间只归一个 daemon），必须同时重填访问码；新 daemon 按下发的 currentJobRef 认领还在打的系统任务。disabled=true 停用、false 重新启用：只在可用或异常且没有当前任务时能停用，否则 409 state_conflict；停用时挂 OFFLINE，重新启用后按对账走，必经待清板；停用后概况页和派单都不显示，记录保留。",
+        "description": "改 daemonId = 显式把打印机移到另一个 daemon（一台打印机同一时间只归一个 daemon），必须同时重填访问码；新 daemon 按下发的 currentJobRef 认领还在打的系统任务。disabled=true 停用、false 重新启用：只在可用或异常且没有当前任务时能停用，否则 409 STATE_CONFLICT；停用时挂 OFFLINE，重新启用后按对账走，必经待清板；停用后概况页和派单都不显示，记录保留。",
         "parameters": [
           {
             "$ref": "#/components/parameters/PrinterId"
@@ -3630,15 +3713,15 @@ export const openapiDocument: Record<string, unknown> = {
       "delete": {
         "operationId": "deletePrinter",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "printers"
@@ -3687,14 +3770,14 @@ export const openapiDocument: Record<string, unknown> = {
       "put": {
         "operationId": "setPrinterOpen",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "printers"
@@ -3753,15 +3836,15 @@ export const openapiDocument: Record<string, unknown> = {
       "put": {
         "operationId": "setTrayGrams",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "printers"
@@ -3836,23 +3919,23 @@ export const openapiDocument: Record<string, unknown> = {
       "put": {
         "operationId": "setTrayFilament",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected",
-          "printer_unreachable"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED",
+          "PRINTER_UNREACHABLE"
         ],
         "tags": [
           "printers"
         ],
         "summary": "设置料位耗材",
         "x-permission": "printer:control",
-        "description": "把料位设成一个耗材型号和一个颜色。面板把型号展开为品牌、材料、子类型和喷嘴温度范围，连同颜色经 daemon 写给打印机；由打印机驱动换成本品牌的耗材编号，对不上时用该材料的通用预设。颜色原样下发，格式由驱动转换。\n是设定值命令：只追踪送达和发送，料位显示以打印机之后的上报为准。不改面板记的克数。\n错误：409 state_conflict（RFID 料位、空料位，或打印中正在使用的料位）；404 not_found（料位或型号不存在）；409 printer_unreachable。",
+        "description": "把料位设成一个耗材型号和一个颜色。面板把型号展开为品牌、材料、子类型和喷嘴温度范围，连同颜色经 daemon 写给打印机；由打印机驱动换成本品牌的耗材编号，对不上时用该材料的通用预设。颜色原样下发，格式由驱动转换。\n是设定值命令：只追踪送达和发送，料位显示以打印机之后的上报为准。不改面板记的克数。\n错误：409 STATE_CONFLICT（RFID 料位、空料位，或打印中正在使用的料位）；404 NOT_FOUND（料位或型号不存在）；409 PRINTER_UNREACHABLE。",
         "parameters": [
           {
             "$ref": "#/components/parameters/PrinterId"
@@ -3918,14 +4001,14 @@ export const openapiDocument: Record<string, unknown> = {
       "put": {
         "operationId": "setPrinterStar",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "printers"
@@ -3980,15 +4063,15 @@ export const openapiDocument: Record<string, unknown> = {
       "put": {
         "operationId": "setMaintenance",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "origin_rejected",
-          "not_found",
-          "state_conflict",
-          "unauthenticated",
-          "forbidden"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "ORIGIN_REJECTED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "printers"
@@ -4044,21 +4127,21 @@ export const openapiDocument: Record<string, unknown> = {
       "delete": {
         "operationId": "clearMaintenance",
         "x-error-codes": [
-          "idempotency_key_required",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "origin_rejected",
-          "not_found",
-          "state_conflict",
-          "unauthenticated",
-          "forbidden"
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "ORIGIN_REJECTED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "printers"
         ],
         "summary": "去掉维护标记",
         "x-permission": "printer:maintenance",
-        "description": "清除维护标记。仅由本接口清除；任务结束与入库不清除。\n结果：打印机无运行中任务且无异常原因时 → CLEARING_REQUIRED；其他情况状态不变。写审计。\n错误：409 state_conflict（未设置维护标记）。",
+        "description": "清除维护标记。仅由本接口清除；任务结束与入库不清除。\n结果：打印机无运行中任务且无异常原因时 → CLEARING_REQUIRED；其他情况状态不变。写审计。\n错误：409 STATE_CONFLICT（未设置维护标记）。",
         "parameters": [
           {
             "$ref": "#/components/parameters/PrinterId"
@@ -4088,22 +4171,22 @@ export const openapiDocument: Record<string, unknown> = {
       "put": {
         "operationId": "setPrinterAccessCode",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected",
-          "printer_unreachable"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED",
+          "PRINTER_UNREACHABLE"
         ],
         "tags": [
           "printers"
         ],
         "summary": "重填访问码",
         "x-permission": "printer:manage",
-        "description": "面板经 daemon 的已认证连接转交访问码，daemon 加密存在本机并确认后返回；面板不落库、不进日志，审计只记「访问码已更新」。daemon 不在线返回 409 printer_unreachable。",
+        "description": "面板经 daemon 的已认证连接转交访问码，daemon 加密存在本机并确认后返回；面板不落库、不进日志，审计只记「访问码已更新」。daemon 不在线返回 409 PRINTER_UNREACHABLE。",
         "parameters": [
           {
             "$ref": "#/components/parameters/PrinterId"
@@ -4154,24 +4237,24 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "stopPrint",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "job_mismatch",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected",
-          "printer_unreachable"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "JOB_MISMATCH",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED",
+          "PRINTER_UNREACHABLE"
         ],
         "tags": [
           "printers"
         ],
         "summary": "停止打印",
         "x-permission": "printer:stop",
-        "description": "停止指定任务。须带 reason；客户端须二次确认。适用阶段：TRANSFERRING、PREPARING、PRINTING、PAUSED；适用所有 source；不受维护标记限制。不排在其他命令之后。\n目标核对：面板锁行后核对 expectedJobId、expectedRunIdentity；daemon 发送前再次核对。不一致时返回 409 job_mismatch（或命令结果 rejected / job_mismatch）。不发送无目标停止。\n结果：\n- 未发送开打：daemon 中止传输并持久化不再开打；任务 outcome = STOPPED_BEFORE_START；关联订单 → QUEUED（原排序值）。\n- 已发送开打：以固件取消事实为准；关联订单 → FAILED。\n命令发送成功不表示设备已停止；同一运行仍被报告时可再次请求。固件仅支持无条件停止时，核对与执行之间不保证原子。",
+        "description": "停止指定任务。须带 reason；客户端须二次确认。适用阶段：TRANSFERRING、PREPARING、PRINTING、PAUSED；适用所有 source；不受维护标记限制。不排在其他命令之后。\n目标核对：面板锁行后核对 expectedJobId、expectedRunIdentity；daemon 发送前再次核对。不一致时返回 409 JOB_MISMATCH（或命令结果 REJECTED / RUN_MISMATCH）。不发送无目标停止。\n结果：\n- 未发送开打：daemon 中止传输并持久化不再开打；任务 outcome = STOPPED_BEFORE_START；关联订单 → QUEUED（原排序值）。\n- 已发送开打：以固件取消事实为准；关联订单 → FAILED。\n命令发送成功不表示设备已停止；同一运行仍被报告时可再次请求。固件仅支持无条件停止时，核对与执行之间不保证原子。",
         "parameters": [
           {
             "$ref": "#/components/parameters/PrinterId"
@@ -4236,23 +4319,23 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "resolveError",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected",
-          "printer_unreachable"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED",
+          "PRINTER_UNREACHABLE"
         ],
         "tags": [
           "printers"
         ],
         "summary": "处理报错",
         "x-permission": "printer:operate",
-        "description": "对报错执行一个标准动作。每条报错仅受理第一个动作，其后返回 409 state_conflict。\nrequiresOnSite = true 的动作须 onSiteConfirmed = true。\ndestructive = true 的动作须带 expectedJobId、expectedRunIdentity，核对规则同 stopPrint；不一致返回 409 job_mismatch。",
+        "description": "对报错执行一个标准动作。每条报错仅受理第一个动作，其后返回 409 STATE_CONFLICT。\nrequiresOnSite = true 的动作须 onSiteConfirmed = true。\ndestructive = true 的动作须带 expectedJobId、expectedRunIdentity，核对规则同 stopPrint；不一致返回 409 JOB_MISMATCH。",
         "parameters": [
           {
             "$ref": "#/components/parameters/PrinterId"
@@ -4322,16 +4405,16 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "controlPrinter",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected",
-          "printer_unreachable"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED",
+          "PRINTER_UNREACHABLE"
         ],
         "tags": [
           "printers"
@@ -4384,15 +4467,15 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "refreshPrinter",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected",
-          "printer_unreachable"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED",
+          "PRINTER_UNREACHABLE"
         ],
         "tags": [
           "printers"
@@ -4433,10 +4516,10 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "getPrinterStorage",
         "x-error-codes": [
-          "not_found",
-          "unauthenticated",
-          "forbidden",
-          "printer_unreachable"
+          "NOT_FOUND",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "PRINTER_UNREACHABLE"
         ],
         "tags": [
           "printers"
@@ -4473,8 +4556,8 @@ export const openapiDocument: Record<string, unknown> = {
                           "medium": {
                             "type": "string",
                             "examples": [
-                              "internal",
-                              "sd"
+                              "INTERNAL",
+                              "SD"
                             ]
                           },
                           "present": {
@@ -4534,22 +4617,22 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "releasePrinter",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "printers"
         ],
         "summary": "解除异常",
         "x-permission": "printer:operate",
-        "description": "解除可人工解除的异常原因：SEND_FAILED；无待处理暂停类报错时的 ERROR。\n不可解除：OFFLINE、固件仍在报告的报错、DAEMON_UPGRADE、JUDGE（经 closeUnknownJob / resolveUnknownOrder 处理）。\n不变更：任务阶段与结果、维护标记。\n结果：无剩余异常原因且无运行中任务时 → CLEARING_REQUIRED。写审计。\n错误：409 state_conflict（打印机在线且最新报告为运行中）。打印机 OFFLINE 时不依据离线前报告判断。",
+        "description": "解除可人工解除的异常原因：SEND_FAILED；无待处理暂停类报错时的 ERROR。\n不可解除：OFFLINE、固件仍在报告的报错、DAEMON_UPGRADE、JUDGE（经 closeUnknownJob / resolveUnknownOrder 处理）。\n不变更：任务阶段与结果、维护标记。\n结果：无剩余异常原因且无运行中任务时 → CLEARING_REQUIRED。写审计。\n错误：409 STATE_CONFLICT（打印机在线且最新报告为运行中）。打印机 OFFLINE 时不依据离线前报告判断。",
         "parameters": [
           {
             "$ref": "#/components/parameters/PrinterId"
@@ -4608,9 +4691,9 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "listPrinterEvents",
         "x-error-codes": [
-          "not_found",
-          "unauthenticated",
-          "forbidden"
+          "NOT_FOUND",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "printers"
@@ -4731,24 +4814,24 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "confirmBedCleared",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "job_mismatch",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected",
-          "order_not_stored"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "JOB_MISMATCH",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED",
+          "ORDER_NOT_STORED"
         ],
         "tags": [
           "printers"
         ],
         "summary": "确认清板",
         "x-permission": "order:store",
-        "description": "打印机 CLEARING_REQUIRED → AVAILABLE。expectedJobId 为打印机当前待清板任务；无对应任务（清除维护、重连后）时为 null。维护标记不变。\n错误：409 job_mismatch（expectedJobId 不是当前待清板对象）；422 order_not_stored（该任务的关联订单为 PRINTED，须经 storeOrder）。",
+        "description": "打印机 CLEARING_REQUIRED → AVAILABLE。expectedJobId 为打印机当前待清板任务；无对应任务（清除维护、重连后）时为 null。维护标记不变。\n错误：409 JOB_MISMATCH（expectedJobId 不是当前待清板对象）；422 ORDER_NOT_STORED（该任务的关联订单为 PRINTED，须经 storeOrder）。",
         "parameters": [
           {
             "$ref": "#/components/parameters/PrinterId"
@@ -4808,9 +4891,9 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "listPrinterErrors",
         "x-error-codes": [
-          "not_found",
-          "unauthenticated",
-          "forbidden"
+          "NOT_FOUND",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "printers"
@@ -4915,11 +4998,11 @@ export const openapiDocument: Record<string, unknown> = {
       "put": {
         "operationId": "putPrinterPresence",
         "x-error-codes": [
-          "validation_failed",
-          "not_found",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "NOT_FOUND",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "printers"
@@ -4964,10 +5047,10 @@ export const openapiDocument: Record<string, unknown> = {
       "delete": {
         "operationId": "deletePrinterPresence",
         "x-error-codes": [
-          "not_found",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "NOT_FOUND",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "printers"
@@ -5001,9 +5084,9 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "listPrinterJobs",
         "x-error-codes": [
-          "not_found",
-          "unauthenticated",
-          "forbidden"
+          "NOT_FOUND",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "printers"
@@ -5062,17 +5145,17 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "openCameraSession",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "camera_limit",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected",
-          "printer_unreachable",
-          "stream_unavailable"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "CAMERA_LIMIT",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED",
+          "PRINTER_UNREACHABLE",
+          "STREAM_UNAVAILABLE"
         ],
         "tags": [
           "printers"
@@ -5082,7 +5165,7 @@ export const openapiDocument: Record<string, unknown> = {
           "guest",
           "printer:camera:stream"
         ],
-        "description": "没登录的访客要「概况页公开」和「访客可看实况」两个设置都开，否则 401。拿不到返回 409 stream_unavailable，到上限返回 409 camera_limit，前端改看抓拍。",
+        "description": "没登录的访客要「概况页公开」和「访客可看实况」两个设置都开，否则 401。拿不到返回 409 STREAM_UNAVAILABLE，到上限返回 409 CAMERA_LIMIT，前端改看抓拍。",
         "parameters": [
           {
             "$ref": "#/components/parameters/PrinterId"
@@ -5116,7 +5199,7 @@ export const openapiDocument: Record<string, unknown> = {
                         "kind": {
                           "type": "string",
                           "enum": [
-                            "video"
+                            "VIDEO"
                           ]
                         },
                         "whepUrl": {
@@ -5136,8 +5219,8 @@ export const openapiDocument: Record<string, unknown> = {
                         "prefer": {
                           "type": "string",
                           "enum": [
-                            "webrtc",
-                            "llhls"
+                            "WEBRTC",
+                            "LLHLS"
                           ]
                         },
                         "token": {
@@ -5153,8 +5236,8 @@ export const openapiDocument: Record<string, unknown> = {
                             "null"
                           ],
                           "enum": [
-                            "srt",
-                            "rtsps"
+                            "SRT",
+                            "RTSPS"
                           ]
                         }
                       },
@@ -5168,7 +5251,7 @@ export const openapiDocument: Record<string, unknown> = {
                         "transport"
                       ],
                       "additionalProperties": false,
-                      "description": "两个地址都给，prefer=webrtc（固定）"
+                      "description": "两个地址都给，prefer=WEBRTC（固定）"
                     },
                     {
                       "type": "object",
@@ -5176,7 +5259,7 @@ export const openapiDocument: Record<string, unknown> = {
                         "kind": {
                           "type": "string",
                           "enum": [
-                            "jpeg-frames"
+                            "JPEG_FRAMES"
                           ]
                         },
                         "wsUrl": {
@@ -5210,10 +5293,10 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "cameraSnapshot",
         "x-error-codes": [
-          "not_found",
-          "unauthenticated",
-          "forbidden",
-          "stream_unavailable"
+          "NOT_FOUND",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "STREAM_UNAVAILABLE"
         ],
         "tags": [
           "printers"
@@ -5273,9 +5356,9 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "getJob",
         "x-error-codes": [
-          "not_found",
-          "unauthenticated",
-          "forbidden"
+          "NOT_FOUND",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "jobs"
@@ -5309,25 +5392,25 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "linkJobOrder",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "origin_rejected",
-          "not_found",
-          "state_conflict",
-          "job_already_linked",
-          "file_mismatch",
-          "match_unconfirmed",
-          "unauthenticated",
-          "forbidden"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "ORIGIN_REJECTED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "JOB_ALREADY_LINKED",
+          "FILE_MISMATCH",
+          "MATCH_UNCONFIRMED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "jobs"
         ],
         "summary": "把任务补关联到订单",
         "x-permission": "order:dispatch",
-        "description": "将未关联订单的任务关联到订单。任务阶段为执行中或 ENDED 均可。\n前置条件（同一事务内锁定订单、任务、打印机，取排队锁）：订单已通过审核、状态 QUEUED、无其他活跃任务；任务实际文件对应订单当前通过版本。\n文件核对：可核对时由系统核对（link.basis = VERIFIED）；内容未知时须 confirmMatch = true（link.basis = OPERATOR_CONFIRMED，记录确认人、时间），不视为已完成系统安全复核。\n结果：分配 attempt；按任务已有阶段与固件结局推进订单。不下发开打；不重复扣料、拍照；不变更外部文件所有权。\n错误：422 file_mismatch（系统核对不一致）；422 match_unconfirmed（无法核对且 confirmMatch ≠ true）；409 state_conflict（订单非 QUEUED 或已有活跃任务）；409 job_already_linked。",
+        "description": "将未关联订单的任务关联到订单。任务阶段为执行中或 ENDED 均可。\n前置条件（同一事务内锁定订单、任务、打印机，取排队锁）：订单已通过审核、状态 QUEUED、无其他活跃任务；任务实际文件对应订单当前通过版本。\n文件核对：可核对时由系统核对（link.basis = VERIFIED）；内容未知时须 confirmMatch = true（link.basis = OPERATOR_CONFIRMED，记录确认人、时间），不视为已完成系统安全复核。\n结果：分配 attempt；按任务已有阶段与固件结局推进订单。不下发开打；不重复扣料、拍照；不变更外部文件所有权。\n错误：422 FILE_MISMATCH（系统核对不一致）；422 MATCH_UNCONFIRMED（无法核对且 confirmMatch ≠ true）；409 STATE_CONFLICT（订单非 QUEUED 或已有活跃任务）；409 JOB_ALREADY_LINKED。",
         "parameters": [
           {
             "$ref": "#/components/parameters/JobId"
@@ -5396,19 +5479,19 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "skipJobParts",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "origin_rejected",
-          "not_found",
-          "state_conflict",
-          "job_mismatch",
-          "parts_unknown",
-          "skip_all_parts",
-          "printer_unreachable",
-          "unauthenticated",
-          "forbidden"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "ORIGIN_REJECTED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "JOB_MISMATCH",
+          "PARTS_UNKNOWN",
+          "SKIP_ALL_PARTS",
+          "PRINTER_UNREACHABLE",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "jobs"
@@ -5418,7 +5501,7 @@ export const openapiDocument: Record<string, unknown> = {
           "order:skip-parts:own",
           "order:skip-parts:any"
         ],
-        "description": "跳过当前运行中的零件。不可撤回；客户端须二次确认。\n前置条件：固件报告该运行为 PRINTING，或由 PRINTING 进入的 PAUSED；机型支持跳过零件；零件清单已知。order:skip-parts:own 仅限本人订单关联的任务。\n受理（同一事务）：合计固件已确认跳过、已受理未确认、本次目标；持久化本次意图。\n结果：发送控制命令，不等待完成。任务 skippedParts 仅按固件确认写入；未确认意图只存命令记录。订单时间线打印节点记 parts.skipped，默认申请者可见。\n错误：409 state_conflict（阶段不符，如 PREPARING）；409 job_mismatch（expectedRunIdentity 不一致）；422 parts_unknown（零件清单未知）；422 skip_all_parts（调用者无 printer:stop 且合计将跳过全部零件）。",
+        "description": "跳过当前运行中的零件。不可撤回；客户端须二次确认。\n前置条件：固件报告该运行为 PRINTING，或由 PRINTING 进入的 PAUSED；机型支持跳过零件；零件清单已知。order:skip-parts:own 仅限本人订单关联的任务。\n受理（同一事务）：合计固件已确认跳过、已受理未确认、本次目标；持久化本次意图。\n结果：发送控制命令，不等待完成。任务 skippedParts 仅按固件确认写入；未确认意图只存命令记录。订单时间线打印节点记 parts.skipped，默认申请者可见。\n错误：409 STATE_CONFLICT（阶段不符，如 PREPARING）；409 JOB_MISMATCH（expectedRunIdentity 不一致）；422 PARTS_UNKNOWN（零件清单未知）；422 SKIP_ALL_PARTS（调用者无 printer:stop 且合计将跳过全部零件）。",
         "parameters": [
           {
             "$ref": "#/components/parameters/JobId"
@@ -5469,19 +5552,19 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "closeUnknownJob",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "origin_rejected",
-          "not_found",
-          "state_conflict",
-          "still_running",
-          "status_unclear",
-          "site_confirmation_required",
-          "pending_start_not_voided",
-          "unauthenticated",
-          "forbidden"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "ORIGIN_REJECTED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "STILL_RUNNING",
+          "STATUS_UNCLEAR",
+          "SITE_CONFIRMATION_REQUIRED",
+          "PENDING_START_NOT_VOIDED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "jobs"
@@ -5542,8 +5625,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "listRedemptions",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "pickup"
@@ -5616,8 +5699,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "listStorageSlots",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "pickup"
@@ -5646,10 +5729,10 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "lookupPickup",
         "x-error-codes": [
-          "pickup_code_invalid",
-          "not_found",
-          "unauthenticated",
-          "forbidden"
+          "PICKUP_CODE_INVALID",
+          "NOT_FOUND",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "pickup"
@@ -5688,16 +5771,16 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "redeemPickup",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "pickup_code_invalid",
-          "not_found",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "PICKUP_CODE_INVALID",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "pickup"
@@ -5760,8 +5843,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "getOverview",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "overview"
@@ -5792,8 +5875,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "getResources",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "overview"
@@ -5821,24 +5904,33 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "getTodo",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "overview"
         ],
         "summary": "待办",
         "x-permission": "printer:operate",
-        "description": "操作员和管理员唯一的收件箱。从状态实时算，事情做完就离开列表；待审核不在这里，审核页有自己的计数。处理时别人已经先处理了，返回 409 state_conflict。",
+        "description": "操作员和管理员唯一的收件箱。从状态实时算，事情做完就离开列表；待审核不在这里，审核页有自己的计数。处理时别人已经先处理了，返回 409 STATE_CONFLICT。",
         "responses": {
           "200": {
             "description": "成功",
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/TodoItem"
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TodoItem"
+                      }
+                    }
                   }
                 }
               }
@@ -5854,8 +5946,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "getCatalog",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "catalog"
@@ -5868,9 +5960,18 @@ export const openapiDocument: Record<string, unknown> = {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/CatalogRow"
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/CatalogRow"
+                      }
+                    }
                   }
                 }
               }
@@ -5884,14 +5985,14 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "createCatalogRow",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "catalog"
@@ -5974,8 +6075,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "listFilamentTypes",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "catalog"
@@ -5992,9 +6093,18 @@ export const openapiDocument: Record<string, unknown> = {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/FilamentType"
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/FilamentType"
+                      }
+                    }
                   }
                 }
               }
@@ -6008,21 +6118,21 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "createFilamentType",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "catalog"
         ],
         "summary": "加一个耗材型号",
         "x-permission": "filament:catalog",
-        "description": "品牌、材料、子类型、支撑及适配材料都和已有型号相同时返回 409 state_conflict。",
+        "description": "品牌、材料、子类型、支撑及适配材料都和已有型号相同时返回 409 STATE_CONFLICT。",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -6129,15 +6239,15 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "importFilamentColours",
         "x-error-codes": [
-          "validation_failed",
-          "unsupported_file",
-          "payload_too_large",
-          "idempotency_key_required",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "UNSUPPORTED_FILE",
+          "PAYLOAD_TOO_LARGE",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "catalog"
@@ -6217,23 +6327,23 @@ export const openapiDocument: Record<string, unknown> = {
       "patch": {
         "operationId": "updateFilamentType",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "version_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "VERSION_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "catalog"
         ],
         "summary": "改一个耗材型号",
         "x-permission": "filament:catalog",
-        "description": "引用它的目录行一起改变；之后设置料位按新的温度范围下发，已写入打印机的料位不变。内置型号改色卡返回 409 state_conflict。",
+        "description": "引用它的目录行一起改变；之后设置料位按新的温度范围下发，已写入打印机的料位不变。内置型号改色卡返回 409 STATE_CONFLICT。",
         "parameters": [
           {
             "name": "typeId",
@@ -6348,22 +6458,22 @@ export const openapiDocument: Record<string, unknown> = {
       "delete": {
         "operationId": "deleteFilamentType",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "catalog"
         ],
         "summary": "删一个耗材型号",
         "x-permission": "filament:catalog",
-        "description": "还有目录行引用它时返回 409 state_conflict，先删或改这些行。",
+        "description": "还有目录行引用它时返回 409 STATE_CONFLICT，先删或改这些行。",
         "parameters": [
           {
             "name": "typeId",
@@ -6411,15 +6521,15 @@ export const openapiDocument: Record<string, unknown> = {
       "patch": {
         "operationId": "updateCatalogRow",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "catalog"
@@ -6510,15 +6620,15 @@ export const openapiDocument: Record<string, unknown> = {
       "delete": {
         "operationId": "deleteCatalogRow",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "catalog"
@@ -6572,8 +6682,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "listPrinterModels",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "printers"
@@ -6587,9 +6697,18 @@ export const openapiDocument: Record<string, unknown> = {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PrinterModel"
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/PrinterModel"
+                      }
+                    }
                   }
                 }
               }
@@ -6605,22 +6724,22 @@ export const openapiDocument: Record<string, unknown> = {
       "patch": {
         "operationId": "updatePrinterModel",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "version_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "VERSION_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "printers"
         ],
         "summary": "编辑机型：本场能用的板型（整组替换）和备注",
         "x-permission": "filament:catalog",
-        "description": "bedTypes 只能取 bedTypeOptions 里的，否则 422 validation_failed。",
+        "description": "bedTypes 只能取 bedTypeOptions 里的，否则 422 VALIDATION_FAILED。",
         "parameters": [
           {
             "name": "modelId",
@@ -6689,8 +6808,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "listUsers",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "admin"
@@ -6766,15 +6885,15 @@ export const openapiDocument: Record<string, unknown> = {
       "patch": {
         "operationId": "updateUser",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "rule_violation",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "RULE_VIOLATION",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "admin"
@@ -6848,8 +6967,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "listInvites",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "admin"
@@ -6862,9 +6981,18 @@ export const openapiDocument: Record<string, unknown> = {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Invite"
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Invite"
+                      }
+                    }
                   }
                 }
               }
@@ -6878,13 +7006,13 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "createInvite",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "admin"
@@ -6909,7 +7037,7 @@ export const openapiDocument: Record<string, unknown> = {
                   "code": {
                     "type": "string",
                     "pattern": "^[A-Za-z0-9_-]{4,32}$",
-                    "description": "自定义邀请码；不填则随机 6 位，去掉易混字符。不分大小写，存大写；和有效的邀请码重复返回 409 state_conflict"
+                    "description": "自定义邀请码；不填则随机 6 位，去掉易混字符。不分大小写，存大写；和有效的邀请码重复返回 409 STATE_CONFLICT"
                   },
                   "maxUses": {
                     "type": "integer",
@@ -6954,14 +7082,14 @@ export const openapiDocument: Record<string, unknown> = {
       "delete": {
         "operationId": "revokeInvite",
         "x-error-codes": [
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "admin"
@@ -6996,8 +7124,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "listDaemons",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "admin"
@@ -7014,9 +7142,18 @@ export const openapiDocument: Record<string, unknown> = {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/Daemon"
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Daemon"
+                      }
+                    }
                   }
                 }
               }
@@ -7032,13 +7169,13 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "createEnrollment",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "admin"
@@ -7090,14 +7227,14 @@ export const openapiDocument: Record<string, unknown> = {
       "patch": {
         "operationId": "updateDaemon",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "admin"
@@ -7160,15 +7297,15 @@ export const openapiDocument: Record<string, unknown> = {
       "delete": {
         "operationId": "deleteDaemon",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "admin"
@@ -7228,15 +7365,15 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "rekeyDaemon",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "admin"
@@ -7303,10 +7440,10 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "listDiscovered",
         "x-error-codes": [
-          "not_found",
-          "unauthenticated",
-          "forbidden",
-          "printer_unreachable"
+          "NOT_FOUND",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "PRINTER_UNREACHABLE"
         ],
         "tags": [
           "admin"
@@ -7330,9 +7467,18 @@ export const openapiDocument: Record<string, unknown> = {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/DiscoveredPrinter"
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/DiscoveredPrinter"
+                      }
+                    }
                   }
                 }
               }
@@ -7348,8 +7494,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "getForm",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "admin"
@@ -7378,21 +7524,21 @@ export const openapiDocument: Record<string, unknown> = {
       "put": {
         "operationId": "saveForm",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "version_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "VERSION_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "admin"
         ],
         "summary": "保存申请表单（新版本）",
         "x-permission": "form:configure",
-        "description": "basedOnVersionId 不是最新版本时返回 409 version_conflict。",
+        "description": "basedOnVersionId 不是最新版本时返回 409 VERSION_CONFLICT。",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -7472,8 +7618,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "getSettings",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "admin"
@@ -7490,9 +7636,18 @@ export const openapiDocument: Record<string, unknown> = {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/SettingsSection"
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SettingsSection"
+                      }
+                    }
                   }
                 }
               }
@@ -7508,17 +7663,17 @@ export const openapiDocument: Record<string, unknown> = {
       "put": {
         "operationId": "saveSettingsSection",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "rule_violation",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected",
-          "queue_not_empty",
-          "version_conflict"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "RULE_VIOLATION",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED",
+          "QUEUE_NOT_EMPTY",
+          "VERSION_CONFLICT"
         ],
         "tags": [
           "admin"
@@ -7528,7 +7683,7 @@ export const openapiDocument: Record<string, unknown> = {
           "settings:manage",
           "resource:configure"
         ],
-        "description": "filament 分区要 resource:configure，其他要 settings:manage。范围和关联校验失败返回 422。按分区保存，同一分区的参数一起提交。orders 分区变更排序政策（首次提交 / 首次通过）须无 PENDING_REVIEW 与 QUEUED 订单，否则 409 queue_not_empty；变更不影响已派任务。",
+        "description": "filament 分区要 resource:configure，其他要 settings:manage。范围和关联校验失败返回 422。按分区保存，同一分区的参数一起提交。orders 分区变更排序政策（首次提交 / 首次通过）须无 PENDING_REVIEW 与 QUEUED 订单，否则 409 QUEUE_NOT_EMPTY；变更不影响已派任务。",
         "parameters": [
           {
             "name": "section",
@@ -7612,8 +7767,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "listServiceStatus",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "admin"
@@ -7626,9 +7781,18 @@ export const openapiDocument: Record<string, unknown> = {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ServiceStatus"
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ServiceStatus"
+                      }
+                    }
                   }
                 }
               }
@@ -7644,13 +7808,13 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "testService",
         "x-error-codes": [
-          "idempotency_key_required",
-          "not_found",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "admin"
@@ -7693,15 +7857,15 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "testNotificationEvent",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "origin_rejected",
-          "not_found",
-          "rate_limited",
-          "unauthenticated",
-          "forbidden"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "ORIGIN_REJECTED",
+          "NOT_FOUND",
+          "RATE_LIMITED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "admin"
@@ -7747,31 +7911,40 @@ export const openapiDocument: Record<string, unknown> = {
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "channel": {
-                        "type": "string",
-                        "description": "通知渠道标识"
-                      },
-                      "ok": {
-                        "type": "boolean"
-                      },
-                      "detail": {
-                        "type": [
-                          "string",
-                          "null"
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "channel": {
+                            "type": "string",
+                            "description": "通知渠道标识"
+                          },
+                          "ok": {
+                            "type": "boolean"
+                          },
+                          "detail": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "失败时的原因"
+                          }
+                        },
+                        "required": [
+                          "channel",
+                          "ok",
+                          "detail"
                         ],
-                        "description": "失败时的原因"
+                        "additionalProperties": false
                       }
-                    },
-                    "required": [
-                      "channel",
-                      "ok",
-                      "detail"
-                    ],
-                    "additionalProperties": false
+                    }
                   }
                 }
               }
@@ -7787,23 +7960,23 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "uploadSettingsImage",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "origin_rejected",
-          "unsupported_file",
-          "payload_too_large",
-          "storage_full",
-          "unauthenticated",
-          "forbidden"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "ORIGIN_REJECTED",
+          "UNSUPPORTED_FILE",
+          "PAYLOAD_TOO_LARGE",
+          "STORAGE_FULL",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "admin"
         ],
         "summary": "上传设置用图片",
         "x-permission": "settings:manage",
-        "description": "上传站点图标或登录提供方图标。接受 PNG、JPEG、WebP，不接受 SVG；服务端重新编码，去除元数据。\n结果：返回 imageId；在 site 分区（站点图标）或 accounts 分区（登录提供方图标）的 values 中引用后随该分区保存生效。未被任何已保存设置引用的图片按未提交文件保留时长删除。\n错误：413 payload_too_large；415 unsupported_file；422 validation_failed（无法解码）。",
+        "description": "上传站点图标或登录提供方图标。接受 PNG、JPEG、WebP，不接受 SVG；服务端重新编码，去除元数据。\n结果：返回 imageId；在 site 分区（站点图标）或 accounts 分区（登录提供方图标）的 values 中引用后随该分区保存生效。未被任何已保存设置引用的图片按未提交文件保留时长删除。\n错误：413 PAYLOAD_TOO_LARGE；415 UNSUPPORTED_FILE；422 VALIDATION_FAILED（无法解码）。",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -7866,8 +8039,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "getStorageUsage",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "admin"
@@ -7896,8 +8069,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "listAudit",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "admin"
@@ -7998,8 +8171,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "listSystemLogs",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "admin"
@@ -8107,8 +8280,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "listBackups",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "admin"
@@ -8162,21 +8335,21 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "createBackup",
         "x-error-codes": [
-          "idempotency_key_required",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "origin_rejected",
-          "backup_in_progress",
-          "storage_full",
-          "unauthenticated",
-          "forbidden"
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "ORIGIN_REJECTED",
+          "BACKUP_IN_PROGRESS",
+          "STORAGE_FULL",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "admin"
         ],
         "summary": "立即备份",
         "x-permission": "settings:manage",
-        "description": "异步往本机备份库加一份快照（kind = MANUAL），与定时备份相同。\n内容：一致性数据库快照与必要部署配置（不含密钥），每次全量；仍需保留的对象（模型、预览、照片、未过期延时摄影）按 ID 原样复制，库中已有的跳过；最后写快照清单（版本、引用对象及其大小和哈希、主密钥指纹）。\n不含：主密钥、daemon 程序、私钥、访问码、临时文件；不访问打印机存储。备份库不加密。\n失败判定：任一必需对象缺失、读取失败或哈希不符 → status = FAILED，不写清单，该快照不可用于恢复。\n恢复仅经命令行。写审计。\n错误：409 backup_in_progress。",
+        "description": "异步往本机备份库加一份快照（kind = MANUAL），与定时备份相同。\n内容：一致性数据库快照与必要部署配置（不含密钥），每次全量；仍需保留的对象（模型、预览、照片、未过期延时摄影）按 ID 原样复制，库中已有的跳过；最后写快照清单（版本、引用对象及其大小和哈希、主密钥指纹）。\n不含：主密钥、daemon 程序、私钥、访问码、临时文件；不访问打印机存储。备份库不加密。\n失败判定：任一必需对象缺失、读取失败或哈希不符 → status = FAILED，不写清单，该快照不可用于恢复。\n恢复仅经命令行。写审计。\n错误：409 BACKUP_IN_PROGRESS。",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -8203,17 +8376,17 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "downloadBackup",
         "x-error-codes": [
-          "not_found",
-          "state_conflict",
-          "unauthenticated",
-          "forbidden"
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "admin"
         ],
         "summary": "导出备份快照",
         "x-permission": "settings:manage",
-        "description": "把一份快照及其引用的对象打包成单个文件下载，可用于命令行恢复。不加密、不含主密钥，由管理员保管。仅 status = SUCCEEDED 可导出，否则 409 state_conflict。每次导出写审计。",
+        "description": "把一份快照及其引用的对象打包成单个文件下载，可用于命令行恢复。不加密、不含主密钥，由管理员保管。仅 status = SUCCEEDED 可导出，否则 409 STATE_CONFLICT。每次导出写审计。",
         "parameters": [
           {
             "name": "backupId",
@@ -8247,8 +8420,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "getAnnouncement",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "announcements"
@@ -8285,13 +8458,13 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "publishAnnouncement",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "announcements"
@@ -8354,22 +8527,22 @@ export const openapiDocument: Record<string, unknown> = {
       "patch": {
         "operationId": "updateAnnouncement",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "announcements"
         ],
         "summary": "修改当前公告",
         "x-permission": "announcement:manage",
-        "description": "改正文或过期时间不算新公告，关掉过的人不会重新看到；要让所有人重新看到就发布新的。已撤下或已过期返回 409 state_conflict。记审计。",
+        "description": "改正文或过期时间不算新公告，关掉过的人不会重新看到；要让所有人重新看到就发布新的。已撤下或已过期返回 409 STATE_CONFLICT。记审计。",
         "parameters": [
           {
             "$ref": "#/components/parameters/AnnouncementId"
@@ -8427,14 +8600,14 @@ export const openapiDocument: Record<string, unknown> = {
       "delete": {
         "operationId": "withdrawAnnouncement",
         "x-error-codes": [
-          "idempotency_key_required",
-          "not_found",
-          "state_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected"
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "announcements"
@@ -8464,9 +8637,9 @@ export const openapiDocument: Record<string, unknown> = {
       "put": {
         "operationId": "dismissAnnouncement",
         "x-error-codes": [
-          "not_found",
-          "unauthenticated",
-          "origin_rejected"
+          "NOT_FOUND",
+          "UNAUTHENTICATED",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "announcements"
@@ -8493,7 +8666,7 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "listNotifications",
         "x-error-codes": [
-          "unauthenticated"
+          "UNAUTHENTICATED"
         ],
         "tags": [
           "notifications"
@@ -8556,12 +8729,12 @@ export const openapiDocument: Record<string, unknown> = {
       "post": {
         "operationId": "markNotificationsRead",
         "x-error-codes": [
-          "validation_failed",
-          "idempotency_key_required",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "unauthenticated",
-          "origin_rejected"
+          "VALIDATION_FAILED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "UNAUTHENTICATED",
+          "ORIGIN_REJECTED"
         ],
         "tags": [
           "notifications"
@@ -8610,8 +8783,8 @@ export const openapiDocument: Record<string, unknown> = {
       "get": {
         "operationId": "stream",
         "x-error-codes": [
-          "unauthenticated",
-          "forbidden"
+          "UNAUTHENTICATED",
+          "FORBIDDEN"
         ],
         "tags": [
           "stream"
@@ -8717,66 +8890,71 @@ export const openapiDocument: Record<string, unknown> = {
       },
       "ProblemCode": {
         "type": "string",
-        "description": "错误码，括号里是 HTTP 状态。类型决定运行日志级别和谁看到什么。\n每个接口在 x-error-codes 里列出自己可能返回的码；bad_request、maintenance、internal 任何接口都可能返回，不逐个列出。\n客户端遇到不认识的值按 internal 处理。\n\n输入错误（只在请求摘要里）：\n- bad_request（400）：请求格式不对、JSON 解析失败\n- validation_failed（422）：参数校验失败，带 errors，path 是 JSON Pointer\n- unsupported_file（415）：文件类型不支持，比如不是 .gcode.3mf\n- payload_too_large（413）：上传超过上限，params.maxBytes 是该类上传的上限\n- captcha_required（422）：这次请求要先过人机验证\n- idempotency_key_required（428）：写请求没带幂等键\n- bad_credentials（401；改密码时 422）：用户名或密码不对\n- username_taken（422）：用户名已被使用\n- bad_public_key（422）：守护进程公钥格式不对\n- pickup_code_invalid（404）：没有这个有效的取件码\n- not_found（404）：对象不存在，或者当前用户看不到\n\n业务冲突（info）：\n- state_conflict（409）：对象当前状态不允许这个操作，params.current 是当前状态\n- job_mismatch（409）：请求带的打印任务或运行身份和打印机当前运行的对不上\n- version_conflict（409）：版本号对不上，别人刚改过，params.currentVersion\n- idempotency_key_reused（409）：同一个幂等键带了不同的请求内容\n- idempotency_in_progress（409）：同一个幂等键的上一个请求还没处理完\n- printer_not_available（409）：打印机不是可用状态或已停用，不能派单，params.state、params.reasons\n- file_expired（410）：文件过了保留期已删除\n- model_not_supported（422）：机型或喷嘴和开放的打印机都对不上\n- queue_limit_reached（422）：超过排队上限，整次拒绝\n- revision_limit_reached（422）：修改次数用完\n- order_dispatched（422）：订单已派单，不能修改或取消，要先停止\n- order_started（422）：订单已开始打印，不能修改或取消，params.current\n- reprint_not_allowed（422）：订单不符合重打条件，比如文件已过期、已标不重打\n- skip_all_parts（422）：跳过后一个零件都不剩\n- rule_violation（422）：其他违反业务规则、前端不需要单独文案的情况，detail 写明是哪条限制\n- camera_limit（409）：观看人数到了上限\n- already_enrolled（409）：守护进程已经注册过\n- key_changed（409）：守护进程的密钥和登记的不一致\n- bed_type_mismatch（422）：热床板类型和文件要求的不一致\n- mapping_blocked（422）：耗材映射有拦截级的问题\n- mapping_reason_required（422）：耗材映射有警告，需要填写原因才能继续\n- printer_in_maintenance（409）：打印机有维护标记，请求没有确认维护\n- still_running（409）：打印机仍报告同一次运行在准备、打印或暂停，不能处置或收束\n- status_unclear（409）：没有打印机当前的新鲜报告，无法判断旧运行是否结束\n- site_confirmation_required（409）：打印机报告空闲，需要现场确认旧运行不会继续\n- pending_start_not_voided（409）：仍有未作废的待执行开打请求\n- job_already_linked（409）：任务已经关联了订单\n- file_not_ready（409）：上传的文件还没完成解析和校验\n- queue_not_empty（409）：还有待审核或排队中的订单，不能切换排序政策\n- backup_in_progress（409）：已有备份在进行\n- file_rejected（422）：上传的文件校验没通过\n- file_mismatch（422）：任务的文件和订单当前通过的版本不一致\n- match_unconfirmed（422）：系统无法核对任务文件，需要确认与订单一致\n- parts_unknown（422）：任务的零件清单未知，不能跳过零件\n- order_not_stored（422）：该任务的订单还没入库，要先入库\n\n认证与权限：\n- unauthenticated（401）：需要登录\n- forbidden（403）：没有权限\n- origin_rejected（403，warn）：来源检查没通过，可能是跨站请求\n- rate_limited（429）：请求太频繁，带 Retry-After\n- bad_enrollment_token（401）：守护进程安装令牌无效或已用过\n\n依赖不可用（warn；申请者只看到通用提示和请求 ID）：\n- printer_unreachable（409）：打印机所在的守护进程不在线，命令发不出去\n- stream_unavailable（409）：拿不到实时画面，机型不支持或断流，改看抓拍\n- storage_full（507）：存储空间不足，写不进去；响应不带路径、剩余空间等服务器细节\n- maintenance（503）：正在升级或迁移\n- parse_busy（503）：文件解析排队已满，稍后再试\n- upstream_unavailable（502）：外部服务（短信、邮件、登录提供方）调用失败\n\n内部缺陷（error，带堆栈）：\n- internal（500）：服务端错误，只带 requestId",
+        "description": "错误码，括号里是 HTTP 状态。类型决定运行日志级别和谁看到什么。\n每个接口在 x-error-codes 里列出自己可能返回的码；BAD_REQUEST、MAINTENANCE、INTERNAL 任何接口都可能返回，不逐个列出。\n客户端遇到不认识的值按 INTERNAL 处理。\n\n输入错误（只在请求摘要里）：\n- BAD_REQUEST（400）：请求格式不对、JSON 解析失败\n- VALIDATION_FAILED（422）：参数校验失败，带 errors，path 是 JSON Pointer\n- UNSUPPORTED_FILE（415）：文件类型不支持，比如不是 .gcode.3mf\n- PAYLOAD_TOO_LARGE（413）：上传超过上限，params.maxBytes 是该类上传的上限\n- CAPTCHA_REQUIRED（422）：这次请求要先过人机验证\n- IDEMPOTENCY_KEY_REQUIRED（428）：写请求没带幂等键\n- BAD_CREDENTIALS（401；改密码时 422）：用户名或密码不对\n- USERNAME_TAKEN（422）：用户名已被使用\n- BAD_PUBLIC_KEY（422）：守护进程公钥格式不对\n- PICKUP_CODE_INVALID（404）：没有这个有效的取件码\n- OTP_INVALID（422）：验证码不对或已过期；邮箱不存在也返回它，不暴露是否注册过\n- SLOT_UNKNOWN（422）：暂存格位不在布局内\n- NOT_FOUND（404）：对象不存在，或者当前用户看不到\n\n业务冲突（info）：\n- STATE_CONFLICT（409）：对象当前状态不允许这个操作，params.current 是当前状态\n- JOB_MISMATCH（409）：请求带的打印任务或运行身份和打印机当前运行的对不上\n- VERSION_CONFLICT（409）：版本号对不上，别人刚改过，params.currentVersion\n- IDEMPOTENCY_KEY_REUSED（409）：同一个幂等键带了不同的请求内容\n- IDEMPOTENCY_IN_PROGRESS（409）：同一个幂等键的上一个请求还没处理完\n- PRINTER_NOT_AVAILABLE（409）：打印机不是可用状态或已停用，不能派单，params.state、params.reasons\n- FILE_EXPIRED（410）：文件过了保留期已删除\n- MODEL_NOT_SUPPORTED（422）：机型或喷嘴和开放的打印机都对不上\n- QUEUE_LIMIT_REACHED（422）：超过排队上限，整次拒绝\n- REVISION_LIMIT_REACHED（422）：修改次数用完\n- ORDER_DISPATCHED（422）：订单已派单，不能修改或取消，要先停止\n- ORDER_STARTED（422）：订单已开始打印，不能修改或取消，params.current\n- REPRINT_NOT_ALLOWED（422）：订单不符合重打条件，比如文件已过期、已标不重打\n- SKIP_ALL_PARTS（422）：跳过后一个零件都不剩\n- RULE_VIOLATION（422）：其他违反业务规则、前端不需要单独文案的情况，detail 写明是哪条限制\n- CAMERA_LIMIT（409）：观看人数到了上限\n- ALREADY_ENROLLED（409）：守护进程已经注册过\n- KEY_CHANGED（409）：守护进程的密钥和登记的不一致\n- BED_TYPE_MISMATCH（422）：热床板类型和文件要求的不一致\n- MAPPING_BLOCKED（422）：耗材映射有拦截级的问题\n- MAPPING_REASON_REQUIRED（422）：耗材映射有警告，需要填写原因才能继续\n- PRINTER_IN_MAINTENANCE（409）：打印机有维护标记，请求没有确认维护\n- STILL_RUNNING（409）：打印机仍报告同一次运行在准备、打印或暂停，不能处置或收束\n- STATUS_UNCLEAR（409）：没有打印机当前的新鲜报告，无法判断旧运行是否结束\n- SITE_CONFIRMATION_REQUIRED（409）：打印机报告空闲，需要现场确认旧运行不会继续\n- PENDING_START_NOT_VOIDED（409）：仍有未作废的待执行开打请求\n- JOB_ALREADY_LINKED（409）：任务已经关联了订单\n- FILE_NOT_READY（409）：上传的文件还没完成解析和校验\n- QUEUE_NOT_EMPTY（409）：还有待审核或排队中的订单，不能切换排序政策\n- BACKUP_IN_PROGRESS（409）：已有备份在进行\n- FILE_REJECTED（422）：上传的文件校验没通过\n- FILE_MISMATCH（422）：任务的文件和订单当前通过的版本不一致\n- MATCH_UNCONFIRMED（422）：系统无法核对任务文件，需要确认与订单一致\n- PARTS_UNKNOWN（422）：任务的零件清单未知，不能跳过零件\n- ORDER_NOT_STORED（422）：该任务的订单还没入库，要先入库\n- SLOT_OCCUPIED（409）：暂存格位已有待取件的订单\n- LAST_LOGIN_METHOD（409）：这是账户剩下的唯一登录方式，不能解绑\n- BINDING_REQUIRED（409）：管理员要求必须绑定这个登录方式，不能解绑\n\n认证与权限：\n- UNAUTHENTICATED（401）：需要登录\n- FORBIDDEN（403）：没有权限\n- ORIGIN_REJECTED（403，warn）：来源检查没通过，可能是跨站请求\n- RATE_LIMITED（429）：请求太频繁，带 Retry-After\n- BAD_ENROLLMENT_TOKEN（401）：守护进程安装令牌无效或已用过\n\n依赖不可用（warn；申请者只看到通用提示和请求 ID）：\n- PRINTER_UNREACHABLE（409）：打印机所在的守护进程不在线，命令发不出去\n- STREAM_UNAVAILABLE（409）：拿不到实时画面，机型不支持或断流，改看抓拍\n- STORAGE_FULL（507）：存储空间不足，写不进去；响应不带路径、剩余空间等服务器细节\n- MAINTENANCE（503）：正在升级或迁移\n- PARSE_BUSY（503）：文件解析排队已满，稍后再试\n- UPSTREAM_UNAVAILABLE（502）：外部服务（短信、邮件、登录提供方）调用失败\n\n内部缺陷（error，带堆栈）：\n- INTERNAL（500）：服务端错误，只带 requestId",
         "enum": [
-          "bad_request",
-          "validation_failed",
-          "unsupported_file",
-          "payload_too_large",
-          "captcha_required",
-          "idempotency_key_required",
-          "bad_credentials",
-          "username_taken",
-          "bad_public_key",
-          "pickup_code_invalid",
-          "not_found",
-          "state_conflict",
-          "job_mismatch",
-          "version_conflict",
-          "idempotency_key_reused",
-          "idempotency_in_progress",
-          "printer_not_available",
-          "file_expired",
-          "model_not_supported",
-          "queue_limit_reached",
-          "revision_limit_reached",
-          "order_dispatched",
-          "order_started",
-          "reprint_not_allowed",
-          "skip_all_parts",
-          "rule_violation",
-          "camera_limit",
-          "already_enrolled",
-          "key_changed",
-          "bed_type_mismatch",
-          "mapping_blocked",
-          "mapping_reason_required",
-          "printer_in_maintenance",
-          "still_running",
-          "status_unclear",
-          "site_confirmation_required",
-          "pending_start_not_voided",
-          "job_already_linked",
-          "file_not_ready",
-          "queue_not_empty",
-          "backup_in_progress",
-          "file_rejected",
-          "file_mismatch",
-          "match_unconfirmed",
-          "parts_unknown",
-          "order_not_stored",
-          "unauthenticated",
-          "forbidden",
-          "origin_rejected",
-          "rate_limited",
-          "bad_enrollment_token",
-          "printer_unreachable",
-          "stream_unavailable",
-          "storage_full",
-          "maintenance",
-          "parse_busy",
-          "upstream_unavailable",
-          "internal"
+          "BAD_REQUEST",
+          "VALIDATION_FAILED",
+          "UNSUPPORTED_FILE",
+          "PAYLOAD_TOO_LARGE",
+          "CAPTCHA_REQUIRED",
+          "IDEMPOTENCY_KEY_REQUIRED",
+          "BAD_CREDENTIALS",
+          "USERNAME_TAKEN",
+          "BAD_PUBLIC_KEY",
+          "PICKUP_CODE_INVALID",
+          "OTP_INVALID",
+          "SLOT_UNKNOWN",
+          "NOT_FOUND",
+          "STATE_CONFLICT",
+          "JOB_MISMATCH",
+          "VERSION_CONFLICT",
+          "IDEMPOTENCY_KEY_REUSED",
+          "IDEMPOTENCY_IN_PROGRESS",
+          "PRINTER_NOT_AVAILABLE",
+          "FILE_EXPIRED",
+          "MODEL_NOT_SUPPORTED",
+          "QUEUE_LIMIT_REACHED",
+          "REVISION_LIMIT_REACHED",
+          "ORDER_DISPATCHED",
+          "ORDER_STARTED",
+          "REPRINT_NOT_ALLOWED",
+          "SKIP_ALL_PARTS",
+          "RULE_VIOLATION",
+          "CAMERA_LIMIT",
+          "ALREADY_ENROLLED",
+          "KEY_CHANGED",
+          "BED_TYPE_MISMATCH",
+          "MAPPING_BLOCKED",
+          "MAPPING_REASON_REQUIRED",
+          "PRINTER_IN_MAINTENANCE",
+          "STILL_RUNNING",
+          "STATUS_UNCLEAR",
+          "SITE_CONFIRMATION_REQUIRED",
+          "PENDING_START_NOT_VOIDED",
+          "JOB_ALREADY_LINKED",
+          "FILE_NOT_READY",
+          "QUEUE_NOT_EMPTY",
+          "BACKUP_IN_PROGRESS",
+          "FILE_REJECTED",
+          "FILE_MISMATCH",
+          "MATCH_UNCONFIRMED",
+          "PARTS_UNKNOWN",
+          "ORDER_NOT_STORED",
+          "SLOT_OCCUPIED",
+          "LAST_LOGIN_METHOD",
+          "BINDING_REQUIRED",
+          "UNAUTHENTICATED",
+          "FORBIDDEN",
+          "ORIGIN_REJECTED",
+          "RATE_LIMITED",
+          "BAD_ENROLLMENT_TOKEN",
+          "PRINTER_UNREACHABLE",
+          "STREAM_UNAVAILABLE",
+          "STORAGE_FULL",
+          "MAINTENANCE",
+          "PARSE_BUSY",
+          "UPSTREAM_UNAVAILABLE",
+          "INTERNAL"
         ]
       },
       "SystemLogEntry": {
@@ -9357,10 +9535,10 @@ export const openapiDocument: Record<string, unknown> = {
           "check": {
             "type": "string",
             "enum": [
-              "structure",
-              "consistency",
-              "bounds",
-              "dangerous"
+              "STRUCTURE",
+              "CONSISTENCY",
+              "BOUNDS",
+              "DANGEROUS"
             ]
           },
           "code": {
@@ -9945,9 +10123,9 @@ export const openapiDocument: Record<string, unknown> = {
                       "null"
                     ],
                     "enum": [
-                      "still_running",
-                      "status_unclear",
-                      "pending_start_not_voided",
+                      "STILL_RUNNING",
+                      "STATUS_UNCLEAR",
+                      "PENDING_START_NOT_VOIDED",
                       null
                     ],
                     "description": "不满足的条件；resolvable = true 时为 null"
@@ -9985,12 +10163,12 @@ export const openapiDocument: Record<string, unknown> = {
                   "null"
                 ],
                 "enum": [
-                  "file_expired",
-                  "declined",
-                  "job_active",
+                  "FILE_EXPIRED",
+                  "DECLINED",
+                  "JOB_ACTIVE",
                   null
                 ],
-                "description": "不能重打的原因；job_active = 最近任务未 ENDED"
+                "description": "不能重打的原因；JOB_ACTIVE = 最近任务未 ENDED"
               },
               "reprintDeclined": {
                 "type": [
@@ -11005,10 +11183,10 @@ export const openapiDocument: Record<string, unknown> = {
           "severity": {
             "type": "string",
             "enum": [
-              "fatal",
-              "error",
-              "warning",
-              "info"
+              "FATAL",
+              "ERROR",
+              "WARNING",
+              "INFO"
             ]
           },
           "module": {
@@ -11220,16 +11398,16 @@ export const openapiDocument: Record<string, unknown> = {
           "category": {
             "type": "string",
             "enum": [
-              "light",
-              "temperature",
-              "fan",
-              "speed",
-              "pause",
-              "resume",
-              "filament",
-              "dry",
-              "motion",
-              "tray"
+              "LIGHT",
+              "TEMPERATURE",
+              "FAN",
+              "SPEED",
+              "PAUSE",
+              "RESUME",
+              "FILAMENT",
+              "DRY",
+              "MOTION",
+              "TRAY"
             ]
           },
           "args": {
@@ -11482,9 +11660,9 @@ export const openapiDocument: Record<string, unknown> = {
               "stream": {
                 "type": "string",
                 "enum": [
-                  "video",
-                  "jpeg-frames",
-                  "none"
+                  "VIDEO",
+                  "JPEG_FRAMES",
+                  "NONE"
                 ]
               },
               "snapshotAt": {
@@ -11649,9 +11827,9 @@ export const openapiDocument: Record<string, unknown> = {
                     "medium": {
                       "type": "string",
                       "enum": [
-                        "internal",
-                        "sd",
-                        "usb"
+                        "INTERNAL",
+                        "SD",
+                        "USB"
                       ]
                     },
                     "present": {
@@ -12312,12 +12490,12 @@ export const openapiDocument: Record<string, unknown> = {
               "null"
             ],
             "enum": [
-              "storage_full",
-              "objects_unreadable",
-              "internal",
+              "STORAGE_FULL",
+              "OBJECTS_UNREADABLE",
+              "INTERNAL",
               null
             ],
-            "description": "失败原因分类；storage_full 备份目录写不进去，objects_unreadable 有对象缺失、读取失败或哈希不符"
+            "description": "失败原因分类；STORAGE_FULL 备份目录写不进去，OBJECTS_UNREADABLE 有对象缺失、读取失败或哈希不符"
           },
           "error": {
             "type": [
@@ -13489,11 +13667,11 @@ export const openapiDocument: Record<string, unknown> = {
       "FormFieldType": {
         "type": "string",
         "enum": [
-          "text",
-          "textarea",
-          "single",
-          "multi",
-          "number"
+          "TEXT",
+          "TEXTAREA",
+          "SINGLE",
+          "MULTI",
+          "NUMBER"
         ]
       },
       "FormField": {
@@ -13708,7 +13886,7 @@ export const openapiDocument: Record<string, unknown> = {
           },
           "uploadLimits": {
             "type": "object",
-            "description": "上传大小上限，由部署配置提供。前端按此值在上传前拦截；服务端超限返回 413 payload_too_large，params.maxBytes 为对应上限",
+            "description": "上传大小上限，由部署配置提供。前端按此值在上传前拦截；服务端超限返回 413 PAYLOAD_TOO_LARGE，params.maxBytes 为对应上限",
             "properties": {
               "modelFileBytes": {
                 "type": "integer",

@@ -126,7 +126,7 @@ export class PrinterViews {
         openToApplicants: p.openToApplicants,
         job,
         temps: (!offline && s?.temps) || {},
-        camera: { stream: "none" as const, snapshotAt: null },
+        camera: { stream: "NONE" as const, snapshotAt: null },
         /* Can be opened to applicants once the printer has told its model: submissions are matched by it. */
         openable: !!p.modelId,
       };

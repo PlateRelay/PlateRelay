@@ -4,7 +4,7 @@ import { Navigate, NavLink, Outlet, useLocation } from "react-router";
 import { Avatar } from "@/components/Avatar";
 import { api } from "@/lib/api";
 import { CONSOLE_PERMISSION, can, type Me, useSession } from "@/lib/session";
-import { ok, useLoad } from "@/lib/useLoad";
+import { items, ok, useLoad } from "@/lib/useLoad";
 import { useMedia } from "@/lib/useMedia";
 import { cn } from "@/lib/utils";
 import { AccountMenu } from "./AccountMenu";
@@ -21,7 +21,7 @@ export interface ConsoleCounts {
 const COUNTS_REFRESH_MS = 15_000;
 
 function useCounts(me: Me): ConsoleCounts {
-  const todo = useLoad(() => ok(api.GET("/todo")), [me.user.id], COUNTS_REFRESH_MS);
+  const todo = useLoad(() => items(api.GET("/todo")), [me.user.id], COUNTS_REFRESH_MS);
   const overview = useLoad(() => ok(api.GET("/overview")), [me.user.id], COUNTS_REFRESH_MS);
   return { todo: todo.data?.length ?? 0, review: overview.data?.queue.pendingReview ?? 0 };
 }
