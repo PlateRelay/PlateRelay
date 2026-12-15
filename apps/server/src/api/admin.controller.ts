@@ -5,6 +5,7 @@ import { AuthService } from "../auth/auth.service.js";
 import { can, type Ctx, ReqCtx, userIdOf } from "../common/ctx.js";
 import { Op } from "../common/op.js";
 import { forbidden, notFound, ruleViolation, versionConflict } from "../common/problem.js";
+import { APP_CONFIG, type AppConfig } from "../config/config.js";
 import { DaemonsService } from "../daemons/daemons.service.js";
 import { DB, type Db } from "../db/db.js";
 import { auditLog, users } from "../db/schema.js";
@@ -20,6 +21,7 @@ const RESOURCE_SECTIONS = new Set(["submit", "queue", "mapping"]);
 export class AdminController {
   constructor(
     @Inject(DB) private readonly db: Db,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly auth: AuthService,
     private readonly audit: AuditService,
     private readonly settings: SettingsService,
@@ -116,7 +118,15 @@ export class AdminController {
   @Op("getPublicSettings")
   async publicSettings() {
     const [general, ui, camera] = await Promise.all([this.settings.get("general"), this.settings.get("ui"), this.settings.get("camera")]);
-    return { orgName: general.orgName, timezone: general.timezone, defaultLocale: general.defaultLocale, overviewPublic: ui.overviewPublic, guestStream: camera.guestStream };
+    return {
+      orgName: general.orgName,
+      siteIconUrl: null,
+      timezone: general.timezone,
+      defaultLocale: general.defaultLocale,
+      overviewPublic: ui.overviewPublic,
+      guestStream: camera.guestStream,
+      uploadLimits: this.config.uploadLimits,
+    };
   }
 
   private async sectionView(r: SectionRow) {

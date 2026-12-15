@@ -2,7 +2,9 @@ import { Menu } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Navigate, NavLink, Outlet, useLocation } from "react-router";
 import { Avatar } from "@/components/Avatar";
+import { api } from "@/lib/api";
 import { CONSOLE_PERMISSION, can, type Me, useSession } from "@/lib/session";
+import { ok, useLoad } from "@/lib/useLoad";
 import { useMedia } from "@/lib/useMedia";
 import { cn } from "@/lib/utils";
 import { AccountMenu } from "./AccountMenu";
@@ -10,13 +12,19 @@ import { DESKTOP } from "./ApplicantShell";
 import { allowed, CONSOLE_MAIN, CONSOLE_MANAGE, CONSOLE_PHONE_BAR, CONSOLE_SYSTEM, type NavItem } from "./nav";
 import { CountBadge, SideBar, SideGroup, SideLink } from "./SideBar";
 
-/** Counts shown next to links; filled in once the to-do and review pages are wired. */
+/** Counts shown next to links: open to-dos and orders waiting for review. */
 export interface ConsoleCounts {
   todo: number;
   review: number;
 }
 
-const NO_COUNTS: ConsoleCounts = { todo: 0, review: 0 };
+const COUNTS_REFRESH_MS = 15_000;
+
+function useCounts(me: Me): ConsoleCounts {
+  const todo = useLoad(() => ok(api.GET("/todo")), [me.user.id], COUNTS_REFRESH_MS);
+  const overview = useLoad(() => ok(api.GET("/overview")), [me.user.id], COUNTS_REFRESH_MS);
+  return { todo: todo.data?.length ?? 0, review: overview.data?.queue.pendingReview ?? 0 };
+}
 
 /** Operators and administrators only; anyone else is sent to sign in, or back to the overview. */
 export function ConsoleShell() {
@@ -26,26 +34,25 @@ export function ConsoleShell() {
   if (me === undefined) return null;
   if (!me) return <Navigate to={`/login?next=${encodeURIComponent(pathname)}`} replace />;
   if (!can(me, CONSOLE_PERMISSION)) return <Navigate to="/" replace />;
-  return desktop ? <Desktop me={me} counts={NO_COUNTS} /> : <Phone me={me} counts={NO_COUNTS} />;
+  return desktop ? <Desktop me={me} /> : <Phone me={me} />;
 }
 
 function badgeFor(item: NavItem, counts: ConsoleCounts) {
-  if (item.to === "/console/todo") return <CountBadge count={counts.todo} tone="alert" />;
-  if (item.to === "/console/review") return <CountBadge count={counts.review} tone="ink" />;
+  if (item.to === "/console/todo") return <CountBadge count={counts.todo} />;
+  if (item.to === "/console/review") return <CountBadge count={counts.review} />;
   return null;
 }
 
-function Desktop({ me, counts }: { me: Me; counts: ConsoleCounts }) {
+function Desktop({ me }: { me: Me }) {
   const { t } = useTranslation();
+  const counts = useCounts(me);
   const show = (items: NavItem[]) => items.filter((i) => allowed(i, me.permissions));
   const manage = show(CONSOLE_MANAGE);
   const system = show(CONSOLE_SYSTEM);
   return (
     <div className="flex min-h-dvh">
-      <div className="min-w-0 flex-1 px-10 pt-7 pb-10">
-        <div className="mx-auto max-w-[1040px]">
-          <Outlet context={counts} />
-        </div>
+      <div className="min-w-0 flex-1">
+        <Outlet context={counts} />
       </div>
       <SideBar
         label={t("nav.consoleNav")}
@@ -79,12 +86,13 @@ function Desktop({ me, counts }: { me: Me; counts: ConsoleCounts }) {
   );
 }
 
-function Phone({ me, counts }: { me: Me; counts: ConsoleCounts }) {
+function Phone({ me }: { me: Me }) {
   const { t } = useTranslation();
+  const counts = useCounts(me);
   const bar = CONSOLE_MAIN.filter((i) => CONSOLE_PHONE_BAR.includes(i.to) && allowed(i, me.permissions));
   return (
     <div className="flex h-dvh flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-4">
+      <div className="min-h-0 flex-1 overflow-y-auto">
         <Outlet context={counts} />
       </div>
       <nav aria-label={t("nav.consoleNav")} className="flex h-16 flex-none bg-card shadow-[0_-1px_0_var(--border)]">
@@ -106,7 +114,8 @@ function BarLink({ to, end, label, icon: Icon, badge = 0 }: { to: string; end?: 
     >
       <Icon className="size-6" strokeWidth={2} />
       {label}
-      {badge > 0 && <span className="absolute top-1 left-1/2 ml-1 h-4 min-w-4 rounded-full bg-status-alert-dot px-1 text-center text-xs/4 font-semibold text-white">{badge}</span>}
+      {badge > 0 && <span className="absolute top-1 left-1/2 ml-1 h-4 min-w-4 rounded-full bg-border-strong px-1 text-center text-xs/4 font-semibold text-foreground">{badge}</span>}
     </NavLink>
   );
 }
+

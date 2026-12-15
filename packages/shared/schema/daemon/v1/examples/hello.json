@@ -11,7 +11,29 @@
     "adapters": [
       {
         "brand": "bambu",
-        "version": "0.1.0"
+        "version": "0.1.0",
+        "models": [
+          {
+            "modelId": "N6",
+            "modelName": "X2D",
+            "bedTypes": [
+              "Textured PEI Plate",
+              "High Temp Plate",
+              "Engineering Plate",
+              "Cool Plate"
+            ]
+          },
+          {
+            "modelId": "C12",
+            "modelName": "P1S",
+            "bedTypes": [
+              "Textured PEI Plate",
+              "High Temp Plate",
+              "Engineering Plate",
+              "Cool Plate"
+            ]
+          }
+        ]
       }
     ]
   }

@@ -7,27 +7,43 @@
 from __future__ import annotations
 
 import asyncio
+import itertools
 import logging
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
-from platerelay_daemon.adapter_api import ControlNotAllowedError, NormalizedState
+from platerelay_daemon.adapter_api import (
+    ControlNotAllowedError,
+    DeviceError,
+    HotendPlan,
+    HotendPlanRequest,
+    NormalizedState,
+    TransientError,
+    UnsupportedError,
+)
 
+from . import device_parse, hotend_plan
+from .errors import ErrorTracker
+from .read_only import ReadOnlyBambuClient
 from .readonly_types import (
     ConnectionEvent,
     DeviceInfo,
     DeviceSnapshot,
     DeviceStatus,
     Envelope,
+    Hardware,
     Progress,
     ProgressEvent,
     StatusEvent,
 )
-
-from .read_only import ReadOnlyBambuClient
 from .state_map import map_state, stage_name
 
 LOGGER = logging.getLogger(__name__)
+
+# 打印机算热端方案要读挂架上的热端，给它多一点时间
+HOTEND_PLAN_TIMEOUT = 30.0
+_SEQUENCE = itertools.count(20000)
 
 Handler = Callable[[Envelope], None]
 
@@ -59,12 +75,15 @@ class BambuDriver:
             "user_language": user_language,
         }
         self._client: ReadOnlyBambuClient | None = None
+        self._error_tracker = ErrorTracker()
         self._loop: asyncio.AbstractEventLoop | None = None
         self._handlers: list[Handler] = []
         self._seq = 0
         self._last_connected: bool | None = None
         self._last_status: DeviceStatus | None = None
         self._last_progress: Progress | None = None
+        # 上一次查热端方案时各耗材槽所在的分组；开打时照它把热端排成打印机要的顺序
+        self.plan_groups: dict[int, tuple[int, ...]] = {}
 
     # 连接
 
@@ -105,7 +124,52 @@ class BambuDriver:
             connected=self._connected(),
             status=self._status(),
             progress=self._progress(),
+            hardware=self.hardware(),
+            errors=self.errors(),
         )
+
+    def errors(self) -> tuple[DeviceError, ...]:
+        if not self._connected():
+            return ()
+        raw = self._status().raw
+        return self._error_tracker.errors(raw, self._config.get("device_type"))
+
+    def hardware(self) -> Hardware:
+        raw = self._client.merged_print if self._client is not None and self._connected() else {}
+        if not raw:
+            return Hardware()
+        return parse_hardware(raw)
+
+    async def hotend_plan(self, request: HotendPlanRequest) -> HotendPlan:
+        """问打印机热端方案（get_auto_nozzle_mapping，只读）。"""
+        client = self._client
+        if client is None or not self._connected():
+            raise TransientError("printer_unreachable")
+        raw = client.merged_print
+        if device_parse.parse_rack(raw) is None:
+            raise UnsupportedError("printer has no hotend rack")
+        sequence_id = str(next(_SEQUENCE))
+        loop = asyncio.get_running_loop()
+        reply: asyncio.Future[dict[str, Any]] = loop.create_future()
+
+        def on_reply(body: dict[str, Any]) -> None:
+            if str(body.get("sequence_id")) == sequence_id:
+                loop.call_soon_threadsafe(lambda: reply.done() or reply.set_result(body))
+
+        client.reply_listeners.append(on_reply)
+        try:
+            if not client.publish(hotend_plan.build_request(request, sequence_id)):
+                raise TransientError("send_failed")
+            try:
+                body = await asyncio.wait_for(reply, HOTEND_PLAN_TIMEOUT)
+            except TimeoutError as error:
+                raise TransientError("no_reply") from error
+        finally:
+            client.reply_listeners.remove(on_reply)
+        replacing = ((raw.get("device") or {}).get("nozzle") or {}).get("tar_id")
+        plan = hotend_plan.parse_reply(body, replacing if isinstance(replacing, int) else None, device_parse.is_dual(raw))
+        self.plan_groups = {item.slice_slot: item.groups for item in request.filaments}
+        return plan
 
     def subscribe(self, handler: Handler) -> Callable[[], None]:
         self._handlers.append(handler)
@@ -197,3 +261,14 @@ class BambuDriver:
                 handler(envelope)
             except Exception:
                 LOGGER.exception("driver 事件处理出错")
+
+
+def parse_hardware(raw: dict[str, Any]) -> Hardware:
+    return Hardware(
+        nozzles=device_parse.parse_nozzles(raw),
+        hotend_rack=device_parse.parse_rack(raw),
+        filament_switch=device_parse.parse_filament_switch(raw),
+        ams_units=device_parse.parse_ams_units(raw),
+        tray_ids=device_parse.parse_tray_ids(raw),
+        print_options=device_parse.parse_print_options(raw),
+    )

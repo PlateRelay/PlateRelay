@@ -1,0 +1,4982 @@
+[
+  {
+    "brand": "Bambu",
+    "material": "ABS",
+    "subType": null,
+    "nozzleTempMin": 240,
+    "nozzleTempMax": 280,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#FF6A13",
+        "colours": [
+          "#FF6A13"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "橙色",
+          "en": "Orange"
+        },
+        "code": "B00-A0"
+      },
+      {
+        "colour": "#0A2CA5",
+        "colours": [
+          "#0A2CA5"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "蓝色",
+          "en": "Blue"
+        },
+        "code": "B00-B0"
+      },
+      {
+        "colour": "#489FDF",
+        "colours": [
+          "#489FDF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "天蓝色",
+          "en": "Azure"
+        },
+        "code": "B00-B4"
+      },
+      {
+        "colour": "#0C2340",
+        "colours": [
+          "#0C2340"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "藏青色",
+          "en": "Navy Blue"
+        },
+        "code": "B00-B6"
+      },
+      {
+        "colour": "#7AE1BF",
+        "colours": [
+          "#7AE1BF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "青色",
+          "en": "Mint"
+        },
+        "code": "B00-B8"
+      },
+      {
+        "colour": "#87909A",
+        "colours": [
+          "#87909A"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "银色",
+          "en": "Silver"
+        },
+        "code": "B00-D1"
+      },
+      {
+        "colour": "#00AE42",
+        "colours": [
+          "#00AE42"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "拓竹绿",
+          "en": "Bambu Green"
+        },
+        "code": "B00-G6"
+      },
+      {
+        "colour": "#789D4A",
+        "colours": [
+          "#789D4A"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "橄榄绿",
+          "en": "Olive"
+        },
+        "code": "B00-G7"
+      },
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "B00-K0"
+      },
+      {
+        "colour": "#7248BD",
+        "colours": [
+          "#7248BD"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "薰衣草紫",
+          "en": "Lavender"
+        },
+        "code": "B00-P4"
+      },
+      {
+        "colour": "#AF1685",
+        "colours": [
+          "#AF1685"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "紫色",
+          "en": "Purple"
+        },
+        "code": "B00-P6"
+      },
+      {
+        "colour": "#D32941",
+        "colours": [
+          "#D32941"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "红色",
+          "en": "Red"
+        },
+        "code": "B00-R0"
+      },
+      {
+        "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "白色",
+          "en": "White"
+        },
+        "code": "B00-W0"
+      },
+      {
+        "colour": "#FCE900",
+        "colours": [
+          "#FCE900"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黄色",
+          "en": "Yellow"
+        },
+        "code": "B00-Y0"
+      },
+      {
+        "colour": "#FFC72C",
+        "colours": [
+          "#FFC72C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "橘黄",
+          "en": "Tangerine Yellow"
+        },
+        "code": "B00-Y1"
+      },
+      {
+        "colour": "#DFD1A7",
+        "colours": [
+          "#DFD1A7"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "卡其色",
+          "en": "Beige"
+        },
+        "code": "B00-Y2"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "ABS",
+    "subType": null,
+    "nozzleTempMin": 240,
+    "nozzleTempMax": 270,
+    "support": true,
+    "pairsWith": [
+      "ABS"
+    ],
+    "colours": [
+      {
+        "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "白色",
+          "en": "White"
+        },
+        "code": "S06-W0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "ABS-GF",
+    "subType": null,
+    "nozzleTempMin": 240,
+    "nozzleTempMax": 280,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#F48438",
+        "colours": [
+          "#F48438"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "橙色",
+          "en": "Orange"
+        },
+        "code": "B50-A0"
+      },
+      {
+        "colour": "#0C3B95",
+        "colours": [
+          "#0C3B95"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "蓝色",
+          "en": "Blue"
+        },
+        "code": "B50-B0"
+      },
+      {
+        "colour": "#C6C6C6",
+        "colours": [
+          "#C6C6C6"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "灰色",
+          "en": "Gray"
+        },
+        "code": "B50-D0"
+      },
+      {
+        "colour": "#61BF36",
+        "colours": [
+          "#61BF36"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "绿色",
+          "en": "Green"
+        },
+        "code": "B50-G0"
+      },
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "B50-K0"
+      },
+      {
+        "colour": "#E83100",
+        "colours": [
+          "#E83100"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "红色",
+          "en": "Red"
+        },
+        "code": "B50-R0"
+      },
+      {
+        "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "白色",
+          "en": "White"
+        },
+        "code": "B50-W0"
+      },
+      {
+        "colour": "#FFE133",
+        "colours": [
+          "#FFE133"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黄色",
+          "en": "Yellow"
+        },
+        "code": "B50-Y0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "ASA",
+    "subType": null,
+    "nozzleTempMin": 240,
+    "nozzleTempMax": 280,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#2140B4",
+        "colours": [
+          "#2140B4"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "蓝色",
+          "en": "Blue"
+        },
+        "code": "B01-B0"
+      },
+      {
+        "colour": "#8A949E",
+        "colours": [
+          "#8A949E"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "灰色",
+          "en": "Gray"
+        },
+        "code": "B01-D0"
+      },
+      {
+        "colour": "#00A6A0",
+        "colours": [
+          "#00A6A0"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "绿色",
+          "en": "Green"
+        },
+        "code": "B01-G0"
+      },
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "B01-K0"
+      },
+      {
+        "colour": "#E02928",
+        "colours": [
+          "#E02928"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "红色",
+          "en": "Red"
+        },
+        "code": "B01-R0"
+      },
+      {
+        "colour": "#FFFAF2",
+        "colours": [
+          "#FFFAF2"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "白色",
+          "en": "White"
+        },
+        "code": "B01-W0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "ASA",
+    "subType": "Aero",
+    "nozzleTempMin": 240,
+    "nozzleTempMax": 280,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#F5F1DD",
+        "colours": [
+          "#F5F1DD"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "白色",
+          "en": "White"
+        },
+        "code": "B02-W0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "ASA-CF",
+    "subType": null,
+    "nozzleTempMin": 250,
+    "nozzleTempMax": 280,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "B51-K0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PA",
+    "subType": null,
+    "nozzleTempMin": 260,
+    "nozzleTempMax": 300,
+    "support": true,
+    "pairsWith": [
+      "PA",
+      "PET"
+    ],
+    "colours": [
+      {
+        "colour": "#C0DF16",
+        "colours": [
+          "#C0DF16"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "绿色",
+          "en": "Green"
+        },
+        "code": "S03-G1"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PA6-CF",
+    "subType": null,
+    "nozzleTempMin": 260,
+    "nozzleTempMax": 300,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "N05-K0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PA6-GF",
+    "subType": null,
+    "nozzleTempMin": 260,
+    "nozzleTempMax": 300,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#75AED8",
+        "colours": [
+          "#75AED8"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "蓝色",
+          "en": "Blue"
+        },
+        "code": "N08-B0"
+      },
+      {
+        "colour": "#EAEAE4",
+        "colours": [
+          "#EAEAE4"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "白色",
+          "en": "White"
+        },
+        "code": "N08-D0"
+      },
+      {
+        "colour": "#353533",
+        "colours": [
+          "#353533"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "灰色",
+          "en": "Gray"
+        },
+        "code": "N08-D1"
+      },
+      {
+        "colour": "#C5ED48",
+        "colours": [
+          "#C5ED48"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "柠檬绿",
+          "en": "Lime"
+        },
+        "code": "N08-G0"
+      },
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "N08-K0"
+      },
+      {
+        "colour": "#5B492F",
+        "colours": [
+          "#5B492F"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "棕色",
+          "en": "Brown"
+        },
+        "code": "N08-N0"
+      },
+      {
+        "colour": "#FF4800",
+        "colours": [
+          "#FF4800"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "橙色",
+          "en": "Orange"
+        },
+        "code": "N08-R0"
+      },
+      {
+        "colour": "#FFCE00",
+        "colours": [
+          "#FFCE00"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黄色",
+          "en": "Yellow"
+        },
+        "code": "N08-Y0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PAHT-CF",
+    "subType": null,
+    "nozzleTempMin": 260,
+    "nozzleTempMax": 300,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "N04-K0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PC",
+    "subType": null,
+    "nozzleTempMin": 260,
+    "nozzleTempMax": 290,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#686865",
+        "colours": [
+          "#686865"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
+        "names": {
+          "zh-CN": "透明黑",
+          "en": "Clear Black"
+        },
+        "code": "C00-C0"
+      },
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSPARENT",
+        "names": {
+          "zh-CN": "透明",
+          "en": "Transparent"
+        },
+        "code": "C00-C1"
+      },
+      {
+        "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "白色",
+          "en": "White"
+        },
+        "code": "C00-W0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PC",
+    "subType": "FR",
+    "nozzleTempMin": 260,
+    "nozzleTempMax": 290,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#A8A8AA",
+        "colours": [
+          "#A8A8AA"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "灰色",
+          "en": "Gray"
+        },
+        "code": "C01-D0"
+      },
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "C01-K0"
+      },
+      {
+        "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "白色",
+          "en": "White"
+        },
+        "code": "C01-W0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PET-CF",
+    "subType": null,
+    "nozzleTempMin": 260,
+    "nozzleTempMax": 290,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "T01-K0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PETG",
+    "subType": "Basic",
+    "nozzleTempMin": 230,
+    "nozzleTempMax": 270,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "G00-K00"
+      },
+      {
+        "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "白色",
+          "en": "White"
+        },
+        "code": "G00-W00"
+      },
+      {
+        "colour": "#7F7E83",
+        "colours": [
+          "#7F7E83"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "灰色",
+          "en": "Gray"
+        },
+        "code": "G00-D00"
+      },
+      {
+        "colour": "#FCE300",
+        "colours": [
+          "#FCE300"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黄色",
+          "en": "Yellow"
+        },
+        "code": "G00-Y00"
+      },
+      {
+        "colour": "#D6001C",
+        "colours": [
+          "#D6001C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "红色",
+          "en": "Red"
+        },
+        "code": "G00-R00"
+      },
+      {
+        "colour": "#001489",
+        "colours": [
+          "#001489"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "深蓝色",
+          "en": "Reflex Blue"
+        },
+        "code": "G00-B00"
+      },
+      {
+        "colour": "#4F2C1D",
+        "colours": [
+          "#4F2C1D"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "深棕色",
+          "en": "Dark Brown"
+        },
+        "code": "G00-N00"
+      },
+      {
+        "colour": "#009639",
+        "colours": [
+          "#009639"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "绿色",
+          "en": "Green"
+        },
+        "code": "G00-G00"
+      },
+      {
+        "colour": "#FF671F",
+        "colours": [
+          "#FF671F"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "橙色",
+          "en": "Orange"
+        },
+        "code": "G00-A00"
+      },
+      {
+        "colour": "#034638",
+        "colours": [
+          "#034638"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "墨绿色",
+          "en": "Pine Green"
+        },
+        "code": "G00-G01"
+      },
+      {
+        "colour": "#0086D6",
+        "colours": [
+          "#0086D6"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "湖蓝色",
+          "en": "Navy Blue"
+        },
+        "code": "G00-B01"
+      },
+      {
+        "colour": "#688197",
+        "colours": [
+          "#688197"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "蓝灰色",
+          "en": "Misty Blue"
+        },
+        "code": "G00-D01"
+      },
+      {
+        "colour": "#DBC8B6",
+        "colours": [
+          "#DBC8B6"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "深米色",
+          "en": "Dark Beige"
+        },
+        "code": "G00-Y01"
+      },
+      {
+        "colour": "#8A75D1",
+        "colours": [
+          "#8A75D1"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "紫色",
+          "en": "Purple"
+        },
+        "code": "G00-P01"
+      },
+      {
+        "colour": "#FFB81C",
+        "colours": [
+          "#FFB81C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "芒果橙",
+          "en": "Sunflower Yellow"
+        },
+        "code": "G00-Y04"
+      },
+      {
+        "colour": "#97D700",
+        "colours": [
+          "#97D700"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "苹果绿",
+          "en": "Bright Green"
+        },
+        "code": "G00-G04"
+      },
+      {
+        "colour": "#F277C6",
+        "colours": [
+          "#F277C6"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "粉紫色",
+          "en": "Hot Pink"
+        },
+        "code": "G00-P02"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PETG",
+    "subType": "HF",
+    "nozzleTempMin": 230,
+    "nozzleTempMax": 270,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#F75403",
+        "colours": [
+          "#F75403"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "橙色",
+          "en": "Orange"
+        },
+        "code": "G02-A0"
+      },
+      {
+        "colour": "#002E96",
+        "colours": [
+          "#002E96"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "蓝色",
+          "en": "Blue"
+        },
+        "code": "G02-B0"
+      },
+      {
+        "colour": "#1F79E5",
+        "colours": [
+          "#1F79E5"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "湖蓝",
+          "en": "Lake Blue"
+        },
+        "code": "G02-B1"
+      },
+      {
+        "colour": "#ADB1B2",
+        "colours": [
+          "#ADB1B2"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "灰色",
+          "en": "Gray"
+        },
+        "code": "G02-D0"
+      },
+      {
+        "colour": "#515151",
+        "colours": [
+          "#515151"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "深灰",
+          "en": "Dark Gray"
+        },
+        "code": "G02-D1"
+      },
+      {
+        "colour": "#00AE42",
+        "colours": [
+          "#00AE42"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "绿色",
+          "en": "Green"
+        },
+        "code": "G02-G0"
+      },
+      {
+        "colour": "#6EE53C",
+        "colours": [
+          "#6EE53C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "柠檬绿",
+          "en": "Lime Green"
+        },
+        "code": "G02-G1"
+      },
+      {
+        "colour": "#39541A",
+        "colours": [
+          "#39541A"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "丛林绿",
+          "en": "Forest Green"
+        },
+        "code": "G02-G2"
+      },
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "G02-K0"
+      },
+      {
+        "colour": "#875718",
+        "colours": [
+          "#875718"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "花生棕",
+          "en": "Peanut Brown"
+        },
+        "code": "G02-N1"
+      },
+      {
+        "colour": "#BC0900",
+        "colours": [
+          "#BC0900"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "红色",
+          "en": "Red"
+        },
+        "code": "G02-R0"
+      },
+      {
+        "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "白色",
+          "en": "White"
+        },
+        "code": "G02-W0"
+      },
+      {
+        "colour": "#FFD00B",
+        "colours": [
+          "#FFD00B"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黄色",
+          "en": "Yellow"
+        },
+        "code": "G02-Y0"
+      },
+      {
+        "colour": "#F9DFB9",
+        "colours": [
+          "#F9DFB9"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "奶油白",
+          "en": "Cream"
+        },
+        "code": "G02-Y1"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PETG",
+    "subType": "Matte",
+    "nozzleTempMin": 230,
+    "nozzleTempMax": 270,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "白色",
+          "en": "White"
+        },
+        "code": "G03-W00"
+      },
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "G03-K00"
+      },
+      {
+        "colour": "#C0DF16",
+        "colours": [
+          "#C0DF16"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黄绿色",
+          "en": "Lime"
+        },
+        "code": "G03-G00"
+      },
+      {
+        "colour": "#7F7E83",
+        "colours": [
+          "#7F7E83"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "灰色",
+          "en": "Gray"
+        },
+        "code": "G03-D00"
+      },
+      {
+        "colour": "#FABBCB",
+        "colours": [
+          "#FABBCB"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "粉色",
+          "en": "Pink"
+        },
+        "code": "G03-P00"
+      },
+      {
+        "colour": "#B9D9EB",
+        "colours": [
+          "#B9D9EB"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "浅蓝色",
+          "en": "Baby Blue"
+        },
+        "code": "G03-B00"
+      },
+      {
+        "colour": "#F0BDA5",
+        "colours": [
+          "#F0BDA5"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "米玫瑰",
+          "en": "Rose Beige"
+        },
+        "code": "G03-P01"
+      },
+      {
+        "colour": "#A7A4E0",
+        "colours": [
+          "#A7A4E0"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "紫罗兰",
+          "en": "Violet"
+        },
+        "code": "G03-P02"
+      },
+      {
+        "colour": "#BCE194",
+        "colours": [
+          "#BCE194"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "牛油果绿",
+          "en": "Avocado Green"
+        },
+        "code": "G03-G01"
+      },
+      {
+        "colour": "#FFD100",
+        "colours": [
+          "#FFD100"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黄色",
+          "en": "Yellow"
+        },
+        "code": "G03-Y00"
+      },
+      {
+        "colour": "#003087",
+        "colours": [
+          "#003087"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "深蓝色",
+          "en": "Dark Blue"
+        },
+        "code": "G03-B02"
+      },
+      {
+        "colour": "#00A9E0",
+        "colours": [
+          "#00A9E0"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "蓝色",
+          "en": "Cyan"
+        },
+        "code": "G03-B01"
+      },
+      {
+        "colour": "#D6001C",
+        "colours": [
+          "#D6001C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "红色",
+          "en": "Red"
+        },
+        "code": "G03-R00"
+      },
+      {
+        "colour": "#FF671F",
+        "colours": [
+          "#FF671F"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "橙色",
+          "en": "Orange"
+        },
+        "code": "G03-A00"
+      },
+      {
+        "colour": "#00C7B1",
+        "colours": [
+          "#00C7B1"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "翠绿",
+          "en": "Turquoise"
+        },
+        "code": "G03-B03"
+      },
+      {
+        "colour": "#EF4A81",
+        "colours": [
+          "#EF4A81"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "玫粉色",
+          "en": "Hot Pink"
+        },
+        "code": "G03-P03"
+      },
+      {
+        "colour": "#BF9474",
+        "colours": [
+          "#BF9474"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "奶茶色",
+          "en": "Caramel"
+        },
+        "code": "G03-N01"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PETG",
+    "subType": "Translucent",
+    "nozzleTempMin": 230,
+    "nozzleTempMax": 270,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#FF911A",
+        "colours": [
+          "#FF911A"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
+        "names": {
+          "zh-CN": "透明橘",
+          "en": "Translucent Orange"
+        },
+        "code": "G01-A0"
+      },
+      {
+        "colour": "#61B0FF",
+        "colours": [
+          "#61B0FF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
+        "names": {
+          "zh-CN": "透明浅蓝",
+          "en": "Translucent Light Blue"
+        },
+        "code": "G01-B0"
+      },
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSPARENT",
+        "names": {
+          "zh-CN": "透明",
+          "en": "Clear"
+        },
+        "code": "G01-C0"
+      },
+      {
+        "colour": "#8E8E8E",
+        "colours": [
+          "#8E8E8E"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
+        "names": {
+          "zh-CN": "透明灰",
+          "en": "Translucent Gray"
+        },
+        "code": "G01-D0"
+      },
+      {
+        "colour": "#748C45",
+        "colours": [
+          "#748C45"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
+        "names": {
+          "zh-CN": "透明橄榄绿",
+          "en": "Translucent Olive"
+        },
+        "code": "G01-G0"
+      },
+      {
+        "colour": "#77EDD7",
+        "colours": [
+          "#77EDD7"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
+        "names": {
+          "zh-CN": "透明浅绿",
+          "en": "Translucent Teal"
+        },
+        "code": "G01-G1"
+      },
+      {
+        "colour": "#C9A381",
+        "colours": [
+          "#C9A381"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
+        "names": {
+          "zh-CN": "透明茶色",
+          "en": "Translucent Brown"
+        },
+        "code": "G01-N0"
+      },
+      {
+        "colour": "#D6ABFF",
+        "colours": [
+          "#D6ABFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
+        "names": {
+          "zh-CN": "透明紫",
+          "en": "Translucent Purple"
+        },
+        "code": "G01-P0"
+      },
+      {
+        "colour": "#F9C1BD",
+        "colours": [
+          "#F9C1BD"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
+        "names": {
+          "zh-CN": "透明粉",
+          "en": "Translucent Pink"
+        },
+        "code": "G01-P1"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PETG-CF",
+    "subType": null,
+    "nozzleTempMin": 240,
+    "nozzleTempMax": 270,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#324585",
+        "colours": [
+          "#324585"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "靛蓝色",
+          "en": "Indigo Blue"
+        },
+        "code": "G50-B6"
+      },
+      {
+        "colour": "#565656",
+        "colours": [
+          "#565656"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "钛灰色",
+          "en": "Titan Gray"
+        },
+        "code": "G50-D6"
+      },
+      {
+        "colour": "#16B08E",
+        "colours": [
+          "#16B08E"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "孔雀绿",
+          "en": "Malachite Green"
+        },
+        "code": "G50-G7"
+      },
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "G50-K0"
+      },
+      {
+        "colour": "#583061",
+        "colours": [
+          "#583061"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "紫罗兰色",
+          "en": "Violet Purple"
+        },
+        "code": "G50-P7"
+      },
+      {
+        "colour": "#9F332A",
+        "colours": [
+          "#9F332A"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "砖红色",
+          "en": "Brick Red"
+        },
+        "code": "G50-R4"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PLA",
+    "subType": null,
+    "nozzleTempMin": 190,
+    "nozzleTempMax": 240,
+    "support": true,
+    "pairsWith": [
+      "PLA",
+      "PETG"
+    ],
+    "colours": [
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSPARENT",
+        "names": {
+          "zh-CN": "半透明",
+          "en": "Nature"
+        },
+        "code": "S05-C0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PLA",
+    "subType": null,
+    "nozzleTempMin": 190,
+    "nozzleTempMax": 240,
+    "support": true,
+    "pairsWith": [
+      "PLA"
+    ],
+    "colours": [
+      {
+        "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "白色",
+          "en": "White"
+        },
+        "code": "S02-W1"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PLA",
+    "subType": "Aero",
+    "nozzleTempMin": 210,
+    "nozzleTempMax": 260,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#CDCECA",
+        "colours": [
+          "#CDCECA"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "灰色",
+          "en": "Gray"
+        },
+        "code": "A11-D0"
+      },
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "A11-K0"
+      },
+      {
+        "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "白色",
+          "en": "White"
+        },
+        "code": "A11-W0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PLA",
+    "subType": "Basic",
+    "nozzleTempMin": 190,
+    "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#FF6A13",
+        "colours": [
+          "#FF6A13"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "橙色",
+          "en": "Orange"
+        },
+        "code": "A00-A0"
+      },
+      {
+        "colour": "#FF9016",
+        "colours": [
+          "#FF9016"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "南瓜橙",
+          "en": "Pumpkin Orange"
+        },
+        "code": "A00-A1"
+      },
+      {
+        "colour": "#5B6579",
+        "colours": [
+          "#5B6579"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "蓝灰",
+          "en": "Blue Gray"
+        },
+        "code": "A00-B1"
+      },
+      {
+        "colour": "#0056B8",
+        "colours": [
+          "#0056B8"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "钴蓝色",
+          "en": "Cobalt Blue"
+        },
+        "code": "A00-B3"
+      },
+      {
+        "colour": "#00B1B7",
+        "colours": [
+          "#00B1B7"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "松石绿",
+          "en": "Turquoise"
+        },
+        "code": "A00-B5"
+      },
+      {
+        "colour": "#0086D6",
+        "colours": [
+          "#0086D6"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "青色",
+          "en": "Cyan"
+        },
+        "code": "A00-B8"
+      },
+      {
+        "colour": "#0A2989",
+        "colours": [
+          "#0A2989"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "蓝色",
+          "en": "Blue"
+        },
+        "code": "A00-B9"
+      },
+      {
+        "colour": "#8E9089",
+        "colours": [
+          "#8E9089"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "灰色",
+          "en": "Gray"
+        },
+        "code": "A00-D0"
+      },
+      {
+        "colour": "#A6A9AA",
+        "colours": [
+          "#A6A9AA"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "银色",
+          "en": "Silver"
+        },
+        "code": "A00-D1"
+      },
+      {
+        "colour": "#D1D3D5",
+        "colours": [
+          "#D1D3D5"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "浅灰",
+          "en": "Light Gray"
+        },
+        "code": "A00-D2"
+      },
+      {
+        "colour": "#545454",
+        "colours": [
+          "#545454"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "深灰",
+          "en": "Dark Gray"
+        },
+        "code": "A00-D3"
+      },
+      {
+        "colour": "#3F8E43",
+        "colours": [
+          "#3F8E43"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "圣诞绿",
+          "en": "Mistletoe Green"
+        },
+        "code": "A00-G2"
+      },
+      {
+        "colour": "#BECF00",
+        "colours": [
+          "#BECF00"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "苹果绿",
+          "en": "Bright Green"
+        },
+        "code": "A00-G3"
+      },
+      {
+        "colour": "#00AE42",
+        "colours": [
+          "#00AE42"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "拓竹绿",
+          "en": "Bambu Green"
+        },
+        "code": "A00-G6"
+      },
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "A00-K0"
+      },
+      {
+        "colour": "#9CDBD9",
+        "colours": [
+          "#9CDBD9",
+          "#FFFFFF"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "蓝白渐变",
+          "en": "Arctic Whisper"
+        },
+        "code": "A00-M0"
+      },
+      {
+        "colour": "#E94B3C",
+        "colours": [
+          "#E94B3C",
+          "#FFFFFF"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "红白渐变",
+          "en": "Solar Breeze"
+        },
+        "code": "A00-M1"
+      },
+      {
+        "colour": "#307FE2",
+        "colours": [
+          "#307FE2",
+          "#54FF9B"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "蓝绿渐变",
+          "en": "Ocean to Meadow"
+        },
+        "code": "A00-M2"
+      },
+      {
+        "colour": "#F78F77",
+        "colours": [
+          "#F78F77",
+          "#E4505A"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "霞光粉",
+          "en": "Pink Citrus"
+        },
+        "code": "A00-M3"
+      },
+      {
+        "colour": "#B6FF43",
+        "colours": [
+          "#B6FF43",
+          "#4EC939"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "青柠绿",
+          "en": "Mint Lime"
+        },
+        "code": "A00-M4"
+      },
+      {
+        "colour": "#6FCAEF",
+        "colours": [
+          "#6FCAEF",
+          "#8573DD"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "泡泡紫",
+          "en": "Blueberry Bubblegum"
+        },
+        "code": "A00-M5"
+      },
+      {
+        "colour": "#CE4406",
+        "colours": [
+          "#CE4406",
+          "#ED9558"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "日落橙",
+          "en": "Dusk Glare"
+        },
+        "code": "A00-M6"
+      },
+      {
+        "colour": "#E7C1D5",
+        "colours": [
+          "#E7C1D5",
+          "#8EC9E9"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "多巴胺（粉蓝渐变）",
+          "en": "Cotton Candy Cloud"
+        },
+        "code": "A00-M7"
+      },
+      {
+        "colour": "#9D432C",
+        "colours": [
+          "#9D432C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "棕色",
+          "en": "Brown"
+        },
+        "code": "A00-N0"
+      },
+      {
+        "colour": "#6F5034",
+        "colours": [
+          "#6F5034"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "可可棕",
+          "en": "Cocoa Brown"
+        },
+        "code": "A00-N1"
+      },
+      {
+        "colour": "#F7E6DE",
+        "colours": [
+          "#F7E6DE"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "杏色",
+          "en": "Beige"
+        },
+        "code": "A00-P0"
+      },
+      {
+        "colour": "#F55A74",
+        "colours": [
+          "#F55A74"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "粉色",
+          "en": "Pink"
+        },
+        "code": "A00-P1"
+      },
+      {
+        "colour": "#482960",
+        "colours": [
+          "#482960"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "绀紫色",
+          "en": "Indigo Purple"
+        },
+        "code": "A00-P2"
+      },
+      {
+        "colour": "#5E43B7",
+        "colours": [
+          "#5E43B7"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "紫色",
+          "en": "Purple"
+        },
+        "code": "A00-P5"
+      },
+      {
+        "colour": "#EC008C",
+        "colours": [
+          "#EC008C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "品红",
+          "en": "Magenta"
+        },
+        "code": "A00-P6"
+      },
+      {
+        "colour": "#C12E1F",
+        "colours": [
+          "#C12E1F"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "红色",
+          "en": "Red"
+        },
+        "code": "A00-R0"
+      },
+      {
+        "colour": "#9D2235",
+        "colours": [
+          "#9D2235"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "胭脂红",
+          "en": "Maroon Red"
+        },
+        "code": "A00-R2"
+      },
+      {
+        "colour": "#F5547C",
+        "colours": [
+          "#F5547C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "桃红色",
+          "en": "Hot Pink"
+        },
+        "code": "A00-R3"
+      },
+      {
+        "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "玉石白",
+          "en": "Jade White"
+        },
+        "code": "A00-W1"
+      },
+      {
+        "colour": "#F4EE2A",
+        "colours": [
+          "#F4EE2A"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黄色",
+          "en": "Yellow"
+        },
+        "code": "A00-Y0"
+      },
+      {
+        "colour": "#FEC600",
+        "colours": [
+          "#FEC600"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "暖黄色",
+          "en": "Sunflower Yellow"
+        },
+        "code": "A00-Y2"
+      },
+      {
+        "colour": "#847D48",
+        "colours": [
+          "#847D48"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "青铜",
+          "en": "Bronze"
+        },
+        "code": "A00-Y3"
+      },
+      {
+        "colour": "#E4BD68",
+        "colours": [
+          "#E4BD68"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "金色",
+          "en": "Gold"
+        },
+        "code": "A00-Y4"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PLA",
+    "subType": "Dynamic",
+    "nozzleTempMin": 190,
+    "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "光变-白变粉",
+          "en": "UV Color Changing - White to Coral"
+        },
+        "code": "A13-W0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PLA",
+    "subType": "Galaxy",
+    "nozzleTempMin": 190,
+    "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#594177",
+        "colours": [
+          "#594177"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "星河紫",
+          "en": "Purple"
+        },
+        "code": "A15-B0"
+      },
+      {
+        "colour": "#3B665E",
+        "colours": [
+          "#3B665E"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "星河绿",
+          "en": "Green"
+        },
+        "code": "A15-G0"
+      },
+      {
+        "colour": "#424379",
+        "colours": [
+          "#424379"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "星云色",
+          "en": "Nebulae"
+        },
+        "code": "A15-G1"
+      },
+      {
+        "colour": "#684A43",
+        "colours": [
+          "#684A43"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "星河棕",
+          "en": "Brown"
+        },
+        "code": "A15-R0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PLA",
+    "subType": "Glow",
+    "nozzleTempMin": 190,
+    "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#FF9D5B",
+        "colours": [
+          "#FF9D5B"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "夜光橙",
+          "en": "Glow Orange"
+        },
+        "code": "A12-A0"
+      },
+      {
+        "colour": "#7AC0E9",
+        "colours": [
+          "#7AC0E9"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "夜光蓝",
+          "en": "Glow Blue"
+        },
+        "code": "A12-B0"
+      },
+      {
+        "colour": "#A1FFAC",
+        "colours": [
+          "#A1FFAC"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "夜光绿",
+          "en": "Glow Green"
+        },
+        "code": "A12-G0"
+      },
+      {
+        "colour": "#F17B8F",
+        "colours": [
+          "#F17B8F"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "夜光粉",
+          "en": "Glow Pink"
+        },
+        "code": "A12-R0"
+      },
+      {
+        "colour": "#F8FF80",
+        "colours": [
+          "#F8FF80"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "夜光黄",
+          "en": "Glow Yellow"
+        },
+        "code": "A12-Y0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PLA",
+    "subType": "Lite",
+    "nozzleTempMin": 190,
+    "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "A18-K0"
+      },
+      {
+        "colour": "#EFE255",
+        "colours": [
+          "#EFE255"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黄色",
+          "en": "Yellow"
+        },
+        "code": "A18-Y0"
+      },
+      {
+        "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "白色",
+          "en": "White"
+        },
+        "code": "A18-W0"
+      },
+      {
+        "colour": "#4DAFDA",
+        "colours": [
+          "#4DAFDA"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "天蓝色",
+          "en": "Cyan"
+        },
+        "code": "A18-B0"
+      },
+      {
+        "colour": "#C6001A",
+        "colours": [
+          "#C6001A"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "深红色",
+          "en": "Red"
+        },
+        "code": "A18-R0"
+      },
+      {
+        "colour": "#999D9D",
+        "colours": [
+          "#999D9D"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "灰色",
+          "en": "Gray"
+        },
+        "code": "A18-D0"
+      },
+      {
+        "colour": "#004EA8",
+        "colours": [
+          "#004EA8"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "蓝色",
+          "en": "Blue"
+        },
+        "code": "A18-B1"
+      },
+      {
+        "colour": "#FFB549",
+        "colours": [
+          "#FFB549"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "橙黄色",
+          "en": "Sunflower Yellow"
+        },
+        "code": "A18-Y1"
+      },
+      {
+        "colour": "#00BB31",
+        "colours": [
+          "#00BB31"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "绿色",
+          "en": "Green"
+        },
+        "code": "A18-G1"
+      },
+      {
+        "colour": "#FF671F",
+        "colours": [
+          "#FF671F"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "橙色",
+          "en": "Orange"
+        },
+        "code": "A18-A1"
+      },
+      {
+        "colour": "#ECC3B2",
+        "colours": [
+          "#ECC3B2"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "浅肤色",
+          "en": "Matte Beige"
+        },
+        "code": "A18-P0"
+      },
+      {
+        "colour": "#745335",
+        "colours": [
+          "#745335"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "棕色",
+          "en": "Cocoa Brown"
+        },
+        "code": "A18-N0"
+      },
+      {
+        "colour": "#8C8B8C",
+        "colours": [
+          "#8C8B8C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "深灰",
+          "en": "Dark Gray"
+        },
+        "code": "A18-D1"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PLA",
+    "subType": "Marble",
+    "nozzleTempMin": 190,
+    "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#F7F3F0",
+        "colours": [
+          "#F7F3F0"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "大理石",
+          "en": "White Marble"
+        },
+        "code": "A07-D4"
+      },
+      {
+        "colour": "#AD4E38",
+        "colours": [
+          "#AD4E38"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "砖红",
+          "en": "Red Granite"
+        },
+        "code": "A07-R5"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PLA",
+    "subType": "Matte",
+    "nozzleTempMin": 190,
+    "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#F99963",
+        "colours": [
+          "#F99963"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "橘橙",
+          "en": "Mandarin Orange"
+        },
+        "code": "A01-A2"
+      },
+      {
+        "colour": "#56B7E6",
+        "colours": [
+          "#56B7E6"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "天蓝色",
+          "en": "Sky Blue"
+        },
+        "code": "A01-B0"
+      },
+      {
+        "colour": "#0078BF",
+        "colours": [
+          "#0078BF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "海蓝",
+          "en": "Marine Blue"
+        },
+        "code": "A01-B3"
+      },
+      {
+        "colour": "#A3D8E1",
+        "colours": [
+          "#A3D8E1"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "冰蓝",
+          "en": "Ice Blue"
+        },
+        "code": "A01-B4"
+      },
+      {
+        "colour": "#042F56",
+        "colours": [
+          "#042F56"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "暗夜蓝",
+          "en": "Dark Blue"
+        },
+        "code": "A01-B6"
+      },
+      {
+        "colour": "#757575",
+        "colours": [
+          "#757575"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "枪灰色",
+          "en": "Nardo Gray"
+        },
+        "code": "A01-D0"
+      },
+      {
+        "colour": "#9B9EA0",
+        "colours": [
+          "#9B9EA0"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "岩石灰",
+          "en": "Ash Gray"
+        },
+        "code": "A01-D3"
+      },
+      {
+        "colour": "#C2E189",
+        "colours": [
+          "#C2E189"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "果绿色",
+          "en": "Apple Green"
+        },
+        "code": "A01-G0"
+      },
+      {
+        "colour": "#61C680",
+        "colours": [
+          "#61C680"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "草绿",
+          "en": "Grass Green"
+        },
+        "code": "A01-G1"
+      },
+      {
+        "colour": "#68724D",
+        "colours": [
+          "#68724D"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "暗夜绿",
+          "en": "Dark Green"
+        },
+        "code": "A01-G7"
+      },
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "炭黑",
+          "en": "Charcoal"
+        },
+        "code": "A01-K1"
+      },
+      {
+        "colour": "#4D3324",
+        "colours": [
+          "#4D3324"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "深棕色",
+          "en": "Dark Chocolate"
+        },
+        "code": "A01-N0"
+      },
+      {
+        "colour": "#D3B7A7",
+        "colours": [
+          "#D3B7A7"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "拿铁褐",
+          "en": "Latte Brown"
+        },
+        "code": "A01-N1"
+      },
+      {
+        "colour": "#7D6556",
+        "colours": [
+          "#7D6556"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "暗夜棕",
+          "en": "Dark Brown"
+        },
+        "code": "A01-N2"
+      },
+      {
+        "colour": "#AE835B",
+        "colours": [
+          "#AE835B"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "沙棕色",
+          "en": "Caramel"
+        },
+        "code": "A01-N3"
+      },
+      {
+        "colour": "#E8AFCF",
+        "colours": [
+          "#E8AFCF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "樱花粉",
+          "en": "Sakura Pink"
+        },
+        "code": "A01-P3"
+      },
+      {
+        "colour": "#AE96D4",
+        "colours": [
+          "#AE96D4"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "丁香紫",
+          "en": "Lilac Purple"
+        },
+        "code": "A01-P4"
+      },
+      {
+        "colour": "#DE4343",
+        "colours": [
+          "#DE4343"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "猩红",
+          "en": "Scarlet Red"
+        },
+        "code": "A01-R1"
+      },
+      {
+        "colour": "#B15533",
+        "colours": [
+          "#B15533"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "砖红色",
+          "en": "Terracotta"
+        },
+        "code": "A01-R2"
+      },
+      {
+        "colour": "#950051",
+        "colours": [
+          "#950051"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "莓果紫",
+          "en": "Plum"
+        },
+        "code": "A01-R3"
+      },
+      {
+        "colour": "#BB3D43",
+        "colours": [
+          "#BB3D43"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "暗夜红",
+          "en": "Dark Red"
+        },
+        "code": "A01-R4"
+      },
+      {
+        "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "象牙白",
+          "en": "Ivory White"
+        },
+        "code": "A01-W2"
+      },
+      {
+        "colour": "#CBC6B8",
+        "colours": [
+          "#CBC6B8"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "骨白",
+          "en": "Bone White"
+        },
+        "code": "A01-W3"
+      },
+      {
+        "colour": "#F7D959",
+        "colours": [
+          "#F7D959"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "柠檬黄",
+          "en": "Lemon Yellow"
+        },
+        "code": "A01-Y2"
+      },
+      {
+        "colour": "#E8DBB7",
+        "colours": [
+          "#E8DBB7"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "沙漠黄",
+          "en": "Desert Tan"
+        },
+        "code": "A01-Y3"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PLA",
+    "subType": "Metal",
+    "nozzleTempMin": 190,
+    "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#43403D",
+        "colours": [
+          "#43403D"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "深空灰",
+          "en": "Iron Gray Metallic"
+        },
+        "code": "A02-D2"
+      },
+      {
+        "colour": "#B39B84",
+        "colours": [
+          "#B39B84"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "香槟金",
+          "en": "Iridium Gold Metallic"
+        },
+        "code": "A02-Y1"
+      },
+      {
+        "colour": "#1D7C6A",
+        "colours": [
+          "#1D7C6A"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "极光绿",
+          "en": "Oxide Green Metallic"
+        },
+        "code": "A02-G2"
+      },
+      {
+        "colour": "#39699E",
+        "colours": [
+          "#39699E"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "典雅蓝",
+          "en": "Cobalt Blue Metallic"
+        },
+        "code": "A02-B2"
+      },
+      {
+        "colour": "#AA6443",
+        "colours": [
+          "#AA6443"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "咖啡金",
+          "en": "Copper Brown Metallic"
+        },
+        "code": "A02-N3"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PLA",
+    "subType": "Palette",
+    "nozzleTempMin": 190,
+    "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#0090DA",
+        "colours": [
+          "#0090DA"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "青色",
+          "en": "Cyan"
+        },
+        "code": "A20-B00"
+      },
+      {
+        "colour": "#E24585",
+        "colours": [
+          "#E24585"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "品红",
+          "en": "Magenta"
+        },
+        "code": "A20-R00"
+      },
+      {
+        "colour": "#FCE300",
+        "colours": [
+          "#FCE300"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黄色",
+          "en": "Yellow"
+        },
+        "code": "A20-Y00"
+      },
+      {
+        "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "白色",
+          "en": "White"
+        },
+        "code": "A20-W00"
+      },
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Key"
+        },
+        "code": "A20-K00"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PLA",
+    "subType": "Pure",
+    "nozzleTempMin": 190,
+    "nozzleTempMax": 220,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "纯净白",
+          "en": "Pure White"
+        },
+        "code": "A19-W00"
+      },
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "纯净黑",
+          "en": "Absolute Black"
+        },
+        "code": "A19-K00"
+      },
+      {
+        "colour": "#F7CED7",
+        "colours": [
+          "#F7CED7"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "水玉粉",
+          "en": "Milky Pink"
+        },
+        "code": "A19-P00"
+      },
+      {
+        "colour": "#A4DBE8",
+        "colours": [
+          "#A4DBE8"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "雪山蓝",
+          "en": "Baby Blue"
+        },
+        "code": "A19-B00"
+      },
+      {
+        "colour": "#FFB673",
+        "colours": [
+          "#FFB673"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "杏子黄",
+          "en": "Apricot"
+        },
+        "code": "A19-A00"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PLA",
+    "subType": "Silk",
+    "nozzleTempMin": 190,
+    "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#147BD1",
+        "colours": [
+          "#147BD1"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "蓝色",
+          "en": "Blue"
+        },
+        "code": "A05-B0"
+      },
+      {
+        "colour": "#EAECEB",
+        "colours": [
+          "#EAECEB"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "银色",
+          "en": "Silver"
+        },
+        "code": "A05-D1"
+      },
+      {
+        "colour": "#4CE4A0",
+        "colours": [
+          "#4CE4A0"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "绿色",
+          "en": "Green"
+        },
+        "code": "A05-G1"
+      },
+      {
+        "colour": "#5E4B3C",
+        "colours": [
+          "#5E4B3C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "铜色",
+          "en": "Copper"
+        },
+        "code": "A05-N4"
+      },
+      {
+        "colour": "#EEB1C1",
+        "colours": [
+          "#EEB1C1"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "粉色",
+          "en": "Pink"
+        },
+        "code": "A05-P3"
+      },
+      {
+        "colour": "#854CE4",
+        "colours": [
+          "#854CE4"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "紫色",
+          "en": "Purple"
+        },
+        "code": "A05-P5"
+      },
+      {
+        "colour": "#FF9425",
+        "colours": [
+          "#FF9425",
+          "#C16784"
+        ],
+        "pattern": "MULTI",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "金粉双色",
+          "en": "Gilded Rose"
+        },
+        "code": "A05-T1"
+      },
+      {
+        "colour": "#0047BB",
+        "colours": [
+          "#0047BB",
+          "#7D1B49"
+        ],
+        "pattern": "MULTI",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "蓝红双色",
+          "en": "Midnight Blaze"
+        },
+        "code": "A05-T2"
+      },
+      {
+        "colour": "#0047BB",
+        "colours": [
+          "#0047BB",
+          "#BB22A3"
+        ],
+        "pattern": "MULTI",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "蓝粉双色",
+          "en": "Neon City"
+        },
+        "code": "A05-T3"
+      },
+      {
+        "colour": "#418FDE",
+        "colours": [
+          "#418FDE",
+          "#70C884"
+        ],
+        "pattern": "MULTI",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "蓝绿双色",
+          "en": "Blue Hawaii"
+        },
+        "code": "A05-T4"
+      },
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000",
+          "#A34342"
+        ],
+        "pattern": "MULTI",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "灰烬红",
+          "en": "Velvet Eclipse (Black-Red)"
+        },
+        "code": "A05-T5"
+      },
+      {
+        "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "白色",
+          "en": "White"
+        },
+        "code": "A05-W0"
+      },
+      {
+        "colour": "#E5B03D",
+        "colours": [
+          "#E5B03D"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "金色",
+          "en": "Gold"
+        },
+        "code": "A05-Y4"
+      },
+      {
+        "colour": "#F772A4",
+        "colours": [
+          "#F772A4",
+          "#00918B"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "马卡龙",
+          "en": "South Beach"
+        },
+        "code": "A05-M1"
+      },
+      {
+        "colour": "#7F3696",
+        "colours": [
+          "#7F3696",
+          "#006EC9"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "星云紫",
+          "en": "Aurora Purple"
+        },
+        "code": "A05-M4"
+      },
+      {
+        "colour": "#EC984C",
+        "colours": [
+          "#EC984C",
+          "#6CD4BC",
+          "#A66EB9",
+          "#D87694"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "浅彩虹",
+          "en": "Dawn Radiance"
+        },
+        "code": "A05-M8"
+      },
+      {
+        "colour": "#720062",
+        "colours": [
+          "#720062",
+          "#3A913F"
+        ],
+        "pattern": "MULTI",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "北极光",
+          "en": "Mystic Magenta"
+        },
+        "code": "A05-T7"
+      },
+      {
+        "colour": "#00629B",
+        "colours": [
+          "#00629B",
+          "#000000"
+        ],
+        "pattern": "MULTI",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "幻影蓝",
+          "en": "Phantom Blue"
+        },
+        "code": "A05-T9"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PLA",
+    "subType": "Silk+",
+    "nozzleTempMin": 190,
+    "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#A8C6EE",
+        "colours": [
+          "#A8C6EE"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "天空蓝",
+          "en": "Baby Blue"
+        },
+        "code": "A06-B0"
+      },
+      {
+        "colour": "#008BDA",
+        "colours": [
+          "#008BDA"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "丝绸蓝",
+          "en": "Blue"
+        },
+        "code": "A06-B1"
+      },
+      {
+        "colour": "#5F6367",
+        "colours": [
+          "#5F6367"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "钛灰色",
+          "en": "Titan Gray"
+        },
+        "code": "A06-D0"
+      },
+      {
+        "colour": "#C8C8C8",
+        "colours": [
+          "#C8C8C8"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "丝绸银",
+          "en": "Silver"
+        },
+        "code": "A06-D1"
+      },
+      {
+        "colour": "#018814",
+        "colours": [
+          "#018814"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "糖果绿",
+          "en": "Candy Green"
+        },
+        "code": "A06-G0"
+      },
+      {
+        "colour": "#96DCB9",
+        "colours": [
+          "#96DCB9"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "薄荷绿",
+          "en": "Mint"
+        },
+        "code": "A06-G1"
+      },
+      {
+        "colour": "#8671CB",
+        "colours": [
+          "#8671CB"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "丝绸紫",
+          "en": "Purple"
+        },
+        "code": "A06-P0"
+      },
+      {
+        "colour": "#D02727",
+        "colours": [
+          "#D02727"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "糖果红",
+          "en": "Candy Red"
+        },
+        "code": "A06-R0"
+      },
+      {
+        "colour": "#BA9594",
+        "colours": [
+          "#BA9594"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "烟粉色",
+          "en": "Rose Gold"
+        },
+        "code": "A06-R1"
+      },
+      {
+        "colour": "#F7ADA6",
+        "colours": [
+          "#F7ADA6"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "丝绸粉",
+          "en": "Pink"
+        },
+        "code": "A06-R2"
+      },
+      {
+        "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "丝绸白",
+          "en": "White"
+        },
+        "code": "A06-W0"
+      },
+      {
+        "colour": "#F3CFB2",
+        "colours": [
+          "#F3CFB2"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "香槟色",
+          "en": "Champagne"
+        },
+        "code": "A06-Y0"
+      },
+      {
+        "colour": "#F4A925",
+        "colours": [
+          "#F4A925"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "丝绸金",
+          "en": "Gold"
+        },
+        "code": "A06-Y1"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PLA",
+    "subType": "Sparkle",
+    "nozzleTempMin": 190,
+    "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#483D8B",
+        "colours": [
+          "#483D8B"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "深蓝",
+          "en": "Royal Purple Sparkle"
+        },
+        "code": "A08-B7"
+      },
+      {
+        "colour": "#8E9089",
+        "colours": [
+          "#8E9089"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "灰色",
+          "en": "Slate Gray Sparkle"
+        },
+        "code": "A08-D5"
+      },
+      {
+        "colour": "#3F5443",
+        "colours": [
+          "#3F5443"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "绿色",
+          "en": "Alpine Green Sparkle"
+        },
+        "code": "A08-G3"
+      },
+      {
+        "colour": "#2D2B28",
+        "colours": [
+          "#2D2B28"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Onyx Black Sparkle"
+        },
+        "code": "A08-K2"
+      },
+      {
+        "colour": "#792B36",
+        "colours": [
+          "#792B36"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "红色",
+          "en": "Crimson Red Sparkle"
+        },
+        "code": "A08-R2"
+      },
+      {
+        "colour": "#CEA629",
+        "colours": [
+          "#CEA629"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "金色",
+          "en": "Classic Gold Sparkle"
+        },
+        "code": "A08-Y1"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PLA",
+    "subType": "Tough",
+    "nozzleTempMin": 190,
+    "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#FF7F41",
+        "colours": [
+          "#FF7F41"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "橙色",
+          "en": "Orange"
+        },
+        "code": "A09-A0"
+      },
+      {
+        "colour": "#0085AD",
+        "colours": [
+          "#0085AD"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "浅蓝",
+          "en": "Light Blue"
+        },
+        "code": "A09-B4"
+      },
+      {
+        "colour": "#6667AB",
+        "colours": [
+          "#6667AB"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "薰衣草紫",
+          "en": "Lavender Blue"
+        },
+        "code": "A09-B5"
+      },
+      {
+        "colour": "#515A6C",
+        "colours": [
+          "#515A6C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "灰色",
+          "en": "Gray"
+        },
+        "code": "A09-D0"
+      },
+      {
+        "colour": "#898D8D",
+        "colours": [
+          "#898D8D"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "银色",
+          "en": "Silver"
+        },
+        "code": "A09-D1"
+      },
+      {
+        "colour": "#00482B",
+        "colours": [
+          "#00482B"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "松绿",
+          "en": "Pine Green"
+        },
+        "code": "A09-G4"
+      },
+      {
+        "colour": "#25282A",
+        "colours": [
+          "#25282A"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "A09-K0"
+      },
+      {
+        "colour": "#DD3C22",
+        "colours": [
+          "#DD3C22"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "朱砂红",
+          "en": "Vermilion Red"
+        },
+        "code": "A09-R3"
+      },
+      {
+        "colour": "#F9F7F4",
+        "colours": [
+          "#F9F7F4"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "白色",
+          "en": "White"
+        },
+        "code": "A09-W3"
+      },
+      {
+        "colour": "#FEDB00",
+        "colours": [
+          "#FEDB00"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黄色",
+          "en": "Yellow"
+        },
+        "code": "A09-Y0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PLA",
+    "subType": "Tough+",
+    "nozzleTempMin": 220,
+    "nozzleTempMax": 250,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "A10-K0"
+      },
+      {
+        "colour": "#AFB1AE",
+        "colours": [
+          "#AFB1AE"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "浅灰色",
+          "en": "Gray"
+        },
+        "code": "A10-D0"
+      },
+      {
+        "colour": "#959698",
+        "colours": [
+          "#959698"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "银色",
+          "en": "Silver"
+        },
+        "code": "A10-D1"
+      },
+      {
+        "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "白色",
+          "en": "White"
+        },
+        "code": "A10-W0"
+      },
+      {
+        "colour": "#DC3A27",
+        "colours": [
+          "#DC3A27"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "橙色",
+          "en": "Orange"
+        },
+        "code": "A10-A0"
+      },
+      {
+        "colour": "#F4D53F",
+        "colours": [
+          "#F4D53F"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "亮黄色",
+          "en": "Yellow"
+        },
+        "code": "A10-Y0"
+      },
+      {
+        "colour": "#009BD8",
+        "colours": [
+          "#009BD8"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "天蓝色",
+          "en": "Cyan"
+        },
+        "code": "A10-B0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PLA",
+    "subType": "Translucent",
+    "nozzleTempMin": 190,
+    "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#B50011",
+        "colours": [
+          "#B50011"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
+        "names": {
+          "zh-CN": "透明红",
+          "en": "Red"
+        },
+        "code": "A17-R0"
+      },
+      {
+        "colour": "#F5B6CD",
+        "colours": [
+          "#F5B6CD"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
+        "names": {
+          "zh-CN": "果冻粉",
+          "en": "Cherry Pink"
+        },
+        "code": "A17-R1"
+      },
+      {
+        "colour": "#F74E02",
+        "colours": [
+          "#F74E02"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
+        "names": {
+          "zh-CN": "透明橙",
+          "en": "Orange"
+        },
+        "code": "A17-A0"
+      },
+      {
+        "colour": "#F5DBAB",
+        "colours": [
+          "#F5DBAB"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
+        "names": {
+          "zh-CN": "黄水晶",
+          "en": "Mellow Yellow"
+        },
+        "code": "A17-Y0"
+      },
+      {
+        "colour": "#96D8AF",
+        "colours": [
+          "#96D8AF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
+        "names": {
+          "zh-CN": "浅青玉",
+          "en": "Light Jade"
+        },
+        "code": "A17-G0"
+      },
+      {
+        "colour": "#B8CDE9",
+        "colours": [
+          "#B8CDE9"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
+        "names": {
+          "zh-CN": "冰蓝",
+          "en": "Ice Blue"
+        },
+        "code": "A17-B0"
+      },
+      {
+        "colour": "#0047BB",
+        "colours": [
+          "#0047BB"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
+        "names": {
+          "zh-CN": "透明蓝",
+          "en": "Blue"
+        },
+        "code": "A17-B1"
+      },
+      {
+        "colour": "#009FA1",
+        "colours": [
+          "#009FA1"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
+        "names": {
+          "zh-CN": "蓝绿色",
+          "en": "Teal"
+        },
+        "code": "A17-B2"
+      },
+      {
+        "colour": "#8344B0",
+        "colours": [
+          "#8344B0"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
+        "names": {
+          "zh-CN": "透明紫",
+          "en": "Purple"
+        },
+        "code": "A17-P0"
+      },
+      {
+        "colour": "#B8ACD6",
+        "colours": [
+          "#B8ACD6"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
+        "names": {
+          "zh-CN": "紫罗兰",
+          "en": "Lavender"
+        },
+        "code": "A17-P1"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PLA",
+    "subType": "Wood",
+    "nozzleTempMin": 190,
+    "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#918669",
+        "colours": [
+          "#918669"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "经典桦木",
+          "en": "Classic Birch"
+        },
+        "code": "A16-G0"
+      },
+      {
+        "colour": "#4F3F24",
+        "colours": [
+          "#4F3F24"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑胡桃",
+          "en": "Black Walnut"
+        },
+        "code": "A16-K0"
+      },
+      {
+        "colour": "#995F11",
+        "colours": [
+          "#995F11"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "陶土褐",
+          "en": "Clay Brown"
+        },
+        "code": "A16-N0"
+      },
+      {
+        "colour": "#4C241C",
+        "colours": [
+          "#4C241C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "红木",
+          "en": "Rosewood"
+        },
+        "code": "A16-R0"
+      },
+      {
+        "colour": "#D6CCA3",
+        "colours": [
+          "#D6CCA3"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "白橡木",
+          "en": "White Oak"
+        },
+        "code": "A16-W0"
+      },
+      {
+        "colour": "#C98935",
+        "colours": [
+          "#C98935"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "赭石黄",
+          "en": "Ochre Yellow"
+        },
+        "code": "A16-Y0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PLA-CF",
+    "subType": null,
+    "nozzleTempMin": 210,
+    "nozzleTempMax": 250,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#2842AD",
+        "colours": [
+          "#2842AD"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "皇家蓝",
+          "en": "Royal Blue"
+        },
+        "code": "A50-B6"
+      },
+      {
+        "colour": "#6E88BC",
+        "colours": [
+          "#6E88BC"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "牛仔蓝",
+          "en": "Jeans Blue"
+        },
+        "code": "A50-B9"
+      },
+      {
+        "colour": "#4D5054",
+        "colours": [
+          "#4D5054"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "熔岩灰",
+          "en": "Lava Gray"
+        },
+        "code": "A50-D6"
+      },
+      {
+        "colour": "#5C9748",
+        "colours": [
+          "#5C9748"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "抹茶绿",
+          "en": "Matcha Green"
+        },
+        "code": "A50-G7"
+      },
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "A50-K0"
+      },
+      {
+        "colour": "#69398E",
+        "colours": [
+          "#69398E"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "鸢尾花紫",
+          "en": "Iris Purple"
+        },
+        "code": "A50-P7"
+      },
+      {
+        "colour": "#951E23",
+        "colours": [
+          "#951E23"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "勃艮第红",
+          "en": "Burgundy Red"
+        },
+        "code": "A50-R4"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PPA-CF",
+    "subType": null,
+    "nozzleTempMin": null,
+    "nozzleTempMax": null,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "N06-K0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PPS-CF",
+    "subType": null,
+    "nozzleTempMin": 310,
+    "nozzleTempMax": 340,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "T02-K0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "PVA",
+    "subType": null,
+    "nozzleTempMin": 210,
+    "nozzleTempMax": 250,
+    "support": true,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#F0F1A8",
+        "colours": [
+          "#F0F1A8"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
+        "names": {
+          "zh-CN": "透明浅黄色",
+          "en": "Clear"
+        },
+        "code": "S04-Y0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "TPU",
+    "subType": "75A (2.85mm)",
+    "nozzleTempMin": 200,
+    "nozzleTempMax": 250,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "U06-K00"
+      },
+      {
+        "colour": "#FBDB65",
+        "colours": [
+          "#FBDB65"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "柠檬黄",
+          "en": "Lemon Yellow"
+        },
+        "code": "U06-Y00"
+      },
+      {
+        "colour": "#F1E6B2",
+        "colours": [
+          "#F1E6B2"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "奶油黄",
+          "en": "Dark Ivory"
+        },
+        "code": "U06-Y01"
+      },
+      {
+        "colour": "#617354",
+        "colours": [
+          "#617354"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "橄榄绿",
+          "en": "Dark Green"
+        },
+        "code": "U06-G00"
+      },
+      {
+        "colour": "#7CCC6C",
+        "colours": [
+          "#7CCC6C"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "草绿色",
+          "en": "Grass Green"
+        },
+        "code": "U06-G01"
+      },
+      {
+        "colour": "#FFA06A",
+        "colours": [
+          "#FFA06A"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "橙色",
+          "en": "Mandarin Orange"
+        },
+        "code": "U06-A00"
+      },
+      {
+        "colour": "#AD96DC",
+        "colours": [
+          "#AD96DC"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "紫色",
+          "en": "Purple"
+        },
+        "code": "U06-P00"
+      },
+      {
+        "colour": "#FABBCB",
+        "colours": [
+          "#FABBCB"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "粉色",
+          "en": "Pink"
+        },
+        "code": "U06-P01"
+      },
+      {
+        "colour": "#E4002B",
+        "colours": [
+          "#E4002B"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "红色",
+          "en": "Red"
+        },
+        "code": "U06-R00"
+      },
+      {
+        "colour": "#00A3E1",
+        "colours": [
+          "#00A3E1"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "晴空蓝",
+          "en": "Cyan"
+        },
+        "code": "U06-B00"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "TPU",
+    "subType": "85A",
+    "nozzleTempMin": 200,
+    "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#F68B1B",
+        "colours": [
+          "#F68B1B"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "暖橙色",
+          "en": "Neon Orange"
+        },
+        "code": "U04-A1"
+      },
+      {
+        "colour": "#C3E2D6",
+        "colours": [
+          "#C3E2D6"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "苍青色",
+          "en": "Light Cyan"
+        },
+        "code": "U04-G0"
+      },
+      {
+        "colour": "#F3CFB2",
+        "colours": [
+          "#F3CFB2"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "肤色",
+          "en": "Rose Beige/Flesh"
+        },
+        "code": "U04-P0"
+      },
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "U04-K0"
+      },
+      {
+        "colour": "#CDEA80",
+        "colours": [
+          "#CDEA80"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "苹果绿",
+          "en": "Lime Green"
+        },
+        "code": "U04-G1"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "TPU",
+    "subType": "90A",
+    "nozzleTempMin": 200,
+    "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "U03-K0"
+      },
+      {
+        "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "白色",
+          "en": "White"
+        },
+        "code": "U03-W1"
+      },
+      {
+        "colour": "#40B6E4",
+        "colours": [
+          "#40B6E4",
+          "#FFFFFF"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "冰封蓝",
+          "en": "Frozen"
+        },
+        "code": "U03-M0"
+      },
+      {
+        "colour": "#D21B3C",
+        "colours": [
+          "#D21B3C",
+          "#F1AAA8"
+        ],
+        "pattern": "GRADIENT",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "西瓜红",
+          "en": "Blaze"
+        },
+        "code": "U03-M1"
+      },
+      {
+        "colour": "#7EB4E1",
+        "colours": [
+          "#7EB4E1"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
+        "names": {
+          "zh-CN": "水晶蓝",
+          "en": "Crystal Blue"
+        },
+        "code": "U03-B1"
+      },
+      {
+        "colour": "#9EA2A2",
+        "colours": [
+          "#9EA2A2"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "水银色",
+          "en": "Quicksilver"
+        },
+        "code": "U03-D0"
+      },
+      {
+        "colour": "#D6ABFF",
+        "colours": [
+          "#D6ABFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "TRANSLUCENT",
+        "names": {
+          "zh-CN": "果冻紫",
+          "en": "Grape Jelly"
+        },
+        "code": "U03-P1"
+      },
+      {
+        "colour": "#5C4738",
+        "colours": [
+          "#5C4738"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "皮革棕",
+          "en": "Cocoa Brown"
+        },
+        "code": "U03-N0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "TPU",
+    "subType": "95A",
+    "nozzleTempMin": 200,
+    "nozzleTempMax": 250,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "U01-K0"
+      },
+      {
+        "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "白色",
+          "en": "White"
+        },
+        "code": "U01-W0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "TPU",
+    "subType": "95A HF",
+    "nozzleTempMin": 200,
+    "nozzleTempMax": 250,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#0072CE",
+        "colours": [
+          "#0072CE"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "蓝色",
+          "en": "Blue"
+        },
+        "code": "U00-B0"
+      },
+      {
+        "colour": "#898D8D",
+        "colours": [
+          "#898D8D"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "灰色",
+          "en": "Gray"
+        },
+        "code": "U00-D0"
+      },
+      {
+        "colour": "#101820",
+        "colours": [
+          "#101820"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "U00-K0"
+      },
+      {
+        "colour": "#C8102E",
+        "colours": [
+          "#C8102E"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "红色",
+          "en": "Red"
+        },
+        "code": "U00-R0"
+      },
+      {
+        "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "白色",
+          "en": "White"
+        },
+        "code": "U00-W0"
+      },
+      {
+        "colour": "#F3E600",
+        "colours": [
+          "#F3E600"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黄色",
+          "en": "Yellow"
+        },
+        "code": "U00-Y0"
+      }
+    ]
+  },
+  {
+    "brand": "Bambu",
+    "material": "TPU",
+    "subType": "for AMS",
+    "nozzleTempMin": 220,
+    "nozzleTempMax": 240,
+    "support": false,
+    "pairsWith": [],
+    "colours": [
+      {
+        "colour": "#5898DD",
+        "colours": [
+          "#5898DD"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "蓝色",
+          "en": "Blue"
+        },
+        "code": "U02-B0"
+      },
+      {
+        "colour": "#939393",
+        "colours": [
+          "#939393"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "灰色",
+          "en": "Gray"
+        },
+        "code": "U02-D0"
+      },
+      {
+        "colour": "#90FF1A",
+        "colours": [
+          "#90FF1A"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "荧光绿",
+          "en": "Neon Green"
+        },
+        "code": "U02-G0"
+      },
+      {
+        "colour": "#000000",
+        "colours": [
+          "#000000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黑色",
+          "en": "Black"
+        },
+        "code": "U02-K0"
+      },
+      {
+        "colour": "#ED0000",
+        "colours": [
+          "#ED0000"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "红色",
+          "en": "Red"
+        },
+        "code": "U02-R0"
+      },
+      {
+        "colour": "#FFFFFF",
+        "colours": [
+          "#FFFFFF"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "白色",
+          "en": "White"
+        },
+        "code": "U02-W0"
+      },
+      {
+        "colour": "#F9EF41",
+        "colours": [
+          "#F9EF41"
+        ],
+        "pattern": "SOLID",
+        "transparency": "NONE",
+        "names": {
+          "zh-CN": "黄色",
+          "en": "Yellow"
+        },
+        "code": "U02-Y0"
+      }
+    ]
+  }
+]

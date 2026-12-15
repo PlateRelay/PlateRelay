@@ -21,7 +21,8 @@
 - 每个品牌一个目录：`platerelay_daemon/adapters/<brand>/`，接口和类型在 `platerelay_daemon/adapter_api/`。适配器跟 daemon 一起安装、一起定版本，v1 不用 entry point（Q251、DAE-ADP-01）。`adapters` 只能 import `adapter_api`，CI 用 import-linter 检查。
 - 品牌库的类型（比如 pybambu 的对象）不越过适配器边界（F-PRT-01）：适配器对外只用本节定义的类型。
 - 适配器只报“这台打印机现在是什么样”，不认识 `jobRef`；面板和外部来源的运行关联、`job.*` 事件、`runIdentity` 和 `beforeStart` 在 daemon 核心处理。来源不产生特殊任务类型；不知道的输入、操作者或物理时间留未知（R-JOB-01、Q515、DAE-ADP-02、DAE-ADP-03）。人工订单处置由面板按 R-PRT-31 执行，不增加适配器人工结果调用。
-- 适配器有"只读模式"：打开时拒绝一切会改变打印机状态的调用，抛 `ControlNotAllowed`。开发和调试默认打开（项目开发规则：除非用户在开发驱动时明确同意，否则不发控制命令）。
+- 适配器有"只读模式"：打开时拒绝一切会改变打印机状态的调用，抛 `ControlNotAllowed`。开关为 daemon 本机配置中每台打印机的 `readOnly`，默认 `false`，不由面板下发；本地开发和调试真机时设为 `true`（项目开发规则：除非用户在开发驱动时明确同意，否则不发控制命令）。
+- 版本：daemon 版本标识发布包；适配器接口版本（`adapter_api` 中的常量）标识核心与适配器之间的接口，适配器声明所需接口版本，不匹配时 daemon 拒绝加载该适配器；每个适配器另有自身 `version`，经 `hello.adapters` 上报，用于排查。适配器随 daemon 一起发布，v1 不单独发布适配器（DAE-ADP-01）。
 
 ### IF-ADP-02 静态描述
 
@@ -43,6 +44,7 @@ class ModelDescription:
     controls: list[ControlSpec]                          # 设备控制的静态命令清单
     limits: SafetyLimits                                 # 给 IF-PARSE 用的限值（INV-11）
     silence_timeout_s: int                               # 连着但多久没收到报文算离线（MSG-HB-03）
+    bed_types: list[str]                                 # 能装的板型，取切片里的板型名；随 hello 报给面板（E-MODEL）
 
 @dataclass(frozen=True)
 class ControlSpec:
@@ -63,7 +65,7 @@ class SafetyLimits:
     forbidden_gcodes: list[str]                          # 危险指令，固定拒收（R-SUB-03）
 ```
 
-能力字段沿用[驱动接口草稿 §2](../../printer-driver-interface-draft.md)，并加上 v1 用到的：`refresh`（能不能主动要一次完整状态）、`discovery`（能不能被动发现）、`skip_parts`、`camera.stream`、`camera.snapshot`、`timelapse`、`bed_type_reported`。
+能力字段沿用[驱动接口草稿 §2](../../printer-driver-interface-draft.md)，并加上 v1 用到的：`refresh`（能不能主动要一次完整状态）、`discovery`（能不能被动发现）、`skip_parts`、`camera.stream`、`camera.snapshot`、`timelapse`、`bed_type_reported`，以及 `print_options`（打印机报告支持的开打前校准项和各自的可选值，随状态上报，R-DSP-21）。
 
 ### IF-ADP-03 运行时接口
 
@@ -71,12 +73,14 @@ class SafetyLimits:
 class PrinterSession(Protocol):
     """一台打印机的一次连接。daemon 为每台分配到的打印机建一个。"""
 
-    async def connect(self, host: str, serial: str, access_code: SecretStr) -> None: ...
+    # 会话由 Adapter.open(PrinterTarget) 创建；PrinterTarget = { host, serial, access_code: Callable[[], str] }，
+    # 访问码在用到时调用取得，不存进会话字段、不落盘、不进日志
+    async def connect(self) -> None: ...
     async def close(self) -> None: ...
 
     def events(self) -> AsyncIterator[DriverEvent]: ...  # 只有设备层面的变化（连接、状态、报错、存储）；
                                                           # job.* 由 daemon 核心比较快照合成（Q258）
-    async def snapshot(self) -> DeviceSnapshot: ...       # 合并后的完整状态；daemon 转成 MSG-SNAPSHOT，不保证这是新收到的设备报告
+    def snapshot(self) -> DeviceSnapshot: ...             # 合并后的完整状态，返回缓存，不发起网络请求；daemon 转成 MSG-SNAPSHOT，不保证这是新收到的设备报告
     async def refresh(self) -> None: ...                  # 只读，拓竹 = pushall（R-PRT-12）
     async def ran_during_gap(self, since: datetime) -> bool | None: ...  # 看不到打印机的这段时间它跑没跑过东西；
                                                           # None = 证明不了，核心按跑过算，runSeq 加一（DAE-ADP-02）
@@ -103,6 +107,8 @@ class Discovery(Protocol):
     """被动监听局域网广播，只听不发（F-PRT-12）。"""
     def listen(self) -> AsyncIterator[DiscoveredPrinter]: ...
 ```
+
+`DeviceSnapshot.job`（`DeviceJob`）含 `device_run_id: str | None`：固件提供的运行标识，适配器原样转交，核心视为不透明字符串，用作 `runIdentity` 的依据；另含 `device_started_at: datetime | None`：固件报告的开打时间。固件不提供时为 `None`，核心按无法判定处理，不以文件名或任务名代替。拓竹的取值字段待真机录制确认。
 
 `StartJob = { remote_file, task_name, plate_index, bed_type, mapping, timelapse }`，`remote_file` 和 `task_name` 由核心按 MSG-JOBREF-01 起名（`pr-<jobRef 后 12 位>`），适配器不认识 `jobRef`（Q258）。适配器负责把 `mapping` 翻译成品牌自己的格式（拓竹是 `ams_mapping`），不改切片里定好的挤出机分配（R-DSP-11）。
 
@@ -150,6 +156,18 @@ class Discovery(Protocol):
 
 离线时所有命令都发不出去；维护标记不等于离线或异常，不强制断开，控制仍看真实上报状态和能力。上表不是物理完成队列：普通命令只追踪有效期内送达与设备发送结果，不等待物理完成，不用固定延时猜完成。有冲突的受理校验与记录须原子化，跳过校验须合并已确认及已受理未确认意图，停止不能排在普通动作后等它物理完成（Q522、Q524）。
 
+### IF-ADP-09 料位耗材写入
+
+- 面板给的是与品牌无关的耗材描述：品牌（可空，表示通用）、材料、子类型、喷嘴温度范围来自耗材型号（E-FTYPE），颜色另给。可选的耗材由面板决定，不由驱动上报。
+- 驱动维护本品牌的对照：品牌、材料、子类型对得上就用本品牌的耗材编号；对不上（其他品牌、通用耗材、本品牌没有的子类型）就用该材料的通用预设，温度范围按描述下发。
+- 颜色是 `#RRGGBB`，驱动按本品牌要求转换格式（如带透明度）后写入，不维护颜色对照表；温度范围照描述写入；驱动不改面板记的克数。
+- 不能写的料位（RFID、空料位、在跑任务正在用的料位）按 IF-ADP-05 拒绝。
+- 上报料位时，多色料卷带全部颜色和花色（单色 / 渐变 / 多拼色），透明耗材按半透明或完全透明上报（如拓竹颜色值的透明位 80 / 00），只做格式转换。
+- 料位够得着哪个挤出机照 Bambu Studio 的解析：每个 AMS 单元的 `info`（第 0–3 位单元类型，第 8–11 位所接挤出机；为 `0xE` 时，装了耗材变轨器则看第 24–27 位接在变轨器哪个入口，两个挤出机都能送，否则读不到绑定），变轨器装没装看 `aux` 第 29 位，入口和出口看 `device.fila_switch`。驱动上报每个单元能送到的挤出机和变轨器状态，料位的 `extruders` 据此给出；读不到绑定的单元留空，映射当作够不着（R-DSP-06）。PTFE 四合一等被动配件固件不报，不建模。
+- 喷嘴和热端照 Bambu Studio 的解析上报：类型码（如 `HS01`）第 2 位是流量（S、A、X 标准，H、E 高流量，U TPU 高流量，B E3D 高流量），第 3–4 位是材质（00 不锈钢、01 硬化钢、05 碳化钨），另报口径、磨损、状态是否可靠，以及残留耗材（`fila_id` 预设 ID 和 `color_m` 颜色，不关联料位）。带 AB 热端挂架的机型（H2C）还报挂架各位（空位也报）、工具头上的热端和挂架状态（读取中带读到第几个、共几个，移动中，出错），以及挂架是否已完成初始化。直连挂架（H3C、P3C）v1 不接。
+- 热端方案（R-DSP-20）：面板经 `hotend.plan` 命令让 daemon 向打印机发 `get_auto_nozzle_mapping`（只读查询），带切片的逻辑喷嘴分组（编号、挤出机、口径、流量）、各耗材所在分组和映射到的料位；daemon 把打印机返回的"分组或耗材 → 热端"原样回给面板。开打时 `job.start` 带上最终的热端方案，daemon 照 Bambu Studio 的打印指令格式下发。
+- 上报料位时带上能读到的品牌和厂商色号（如拓竹 RFID 卷的 `tray_id_name`），原样转发、只做格式转换；色名由面板按型号色卡取（E-FTYPE），驱动不带色名，也不带任何耗材品牌的色表。
+
 ### IF-ADP-06 对照 Moonraker（F-PRT-02）
 
 | 接口 | Moonraker 对应 | 结论 |
@@ -182,9 +200,9 @@ class Discovery(Protocol):
 
 ### IF-ADP-08 测试
 
-- `adapters/fake` 是一台带完整状态机的模拟打印机，能注入报错、断料、断线、重启、固件拒绝、传输中断，用来测控制类流程（DAE-TST-01，Q260）。
+- 模拟打印机是独立驱动 `adapters/sim`，配套独立进程的设备本体 `platerelay_sim`（局域网接口加现场操作接口，可同时运行多台），不随 daemon 生产安装包发布。核心对 `sim` 无特殊处理（含访问码流程）。它是一台带完整状态机的模拟打印机，能注入报错、断料、断线、重启、固件拒绝、传输中断，用来测控制类流程（DAE-TST-01，Q260）。
 - 品牌适配器另用录下来的真机消息回放，测状态换算（MSG-SCH-04、DAE-TST-02）。
-- 一致性测试套件对所有适配器跑同一组用例：状态换算、事件顺序、白名单拒绝、只读模式拒绝、文件清单只删自己的。
+- 一致性测试套件对所有适配器（`bambu`、`sim`）跑同一组用例：状态换算、事件顺序、白名单拒绝、只读模式拒绝、文件清单只删自己的。
 
 ## 2. 对象存储（IF-STO）
 
@@ -247,7 +265,8 @@ interface ObjectStore {
 - 每次备份先取得数据库一致性快照和对应的 E-BLOB 清单。面板用 `get` 只读拉取备份库里还没有的对象：未过期模型、永久保留的预览、入库及结束照片、未过期延时摄影，以及恢复所需的其他被引用对象；不要求管理员逐个下载。备份期间保留清单里的对象，不能让并发清理破坏一致性。
 - 清单含格式版本、应用版本、数据库版本、引用的对象及其大小、哈希和 `enc`。必需对象缺失、下载失败、大小或哈希不符即这次备份失败，不写清单，不能报告可恢复成功。没有清单的快照不算数。
 - 按 CFG-BAK-01 只保留最近几份快照；删旧快照后，删除不再被任何保留快照引用的对象副本。快照已记录过期且不需保留的模型不要求补回，不把打印机外部存储纳入对象拉取。
-- 恢复时选一份快照（或手动导出的单个文件），先验证版本兼容、清单完整性和它引用的各对象哈希，再恢复到新部署提供的目标存储后端，不依赖原存储后端或已失效签名链接。新部署的主密钥指纹与清单一致时凭据照常可用；不一致或没有提供原主密钥时照样恢复，清空 E-SET、E-STB 里加密的凭据，管理员页面提示逐项重新填写（Q554）；恢复不向打印机存储上传或删除文件。缺必需对象或材料不能宣称完整恢复。
+- PostgreSQL 快照用单一只读事务的一致性导出（如 `pg_dump`），面板在线备份不停机；部署须提供不低于数据库服务器大版本的导出客户端。
+- 恢复仅经命令行，面板停止时执行。选一份快照（或手动导出的单个文件），先验证版本兼容、清单完整性和它引用的各对象哈希；目标数据库与存储后端须为空（非空即拒绝，不合并）；再原样恢复到新部署提供的目标存储后端，不依赖原存储后端或已失效签名链接。新部署的主密钥指纹与清单一致时凭据照常可用；不一致或没有提供原主密钥时照样恢复，清空 E-SET、E-STB 里加密的凭据，管理员页面提示逐项重新填写（Q554）；恢复不向打印机存储上传或删除文件。缺必需对象或材料不能宣称完整恢复。
 - daemon 程序、私钥、打印机访问码和本机临时文件不备份。数据库中的 daemon 公钥注册身份可随快照恢复；原地址和身份仍有效才自动认证重连，否则更新地址、重新注册或填写访问码。恢复所有未完成命令作废、不重发，打印机先离线再对账，不自动开打（E-MIG-08）。
 
 ## 3. 文件解析与安全校验（IF-PARSE）
@@ -346,12 +365,17 @@ interface DispatchSuggester {
 }
 
 interface MappingSuggester {
-  /** R-DSP-05、R-DSP-06、R-DSP-07、R-DSP-10–R-DSP-12。 */
-  suggest(input: { filaments: SliceFilament[]; trays: Tray[]; nozzles: Nozzle[];
-                   colourPref: ColourPref; cfg: MappingSettings }): MappingProposal;
-  /** 人工改过之后重新校验，返回每一项的检查结果。 */
+  /** R-DSP-10、R-DSP-11：照 Bambu Studio 给料位建议；热端方案来自打印机（R-DSP-20），不在这里算。 */
+  suggest(input: { filaments: SliceFilament[]; trays: Tray[]; amsUnits: AmsUnit[];
+                   filamentSwitch: FilamentSwitch; cfg: MappingSettings }): MappingEntry[];
+  /** R-DSP-06、R-DSP-07、R-DSP-12、R-DSP-19：人工改过之后重新校验，返回每一项的检查结果。 */
   validate(input: { mapping: MappingEntry[]; filaments: SliceFilament[]; trays: Tray[];
-                    nozzles: Nozzle[]; colourPref: ColourPref; cfg: MappingSettings }): MappingCheck[];
+                    nozzles: Nozzle[]; hotends: HotendSlot[]; colourPref: ColourPref; cfg: MappingSettings;
+                    printer: { modelId: string; amsUnits: AmsUnit[]; filamentSwitch: FilamentSwitch };
+                    studio: BambuCompat }): MappingCheck[];
+  /** R-DSP-20：按切片的换料顺序和冲刷量矩阵估算一个热端方案的废料克数。 */
+  flushGrams(input: { sequence: number[]; flush: number[][][]; hotendOf: (sliceSlot: number) => string | null;
+                      hotends: HotendSlot[] }): number;
 }
 
 interface WaitEstimator {
@@ -360,7 +384,12 @@ interface WaitEstimator {
 }
 ```
 
-- 颜色比较用 CIEDE2000（CFG-MAP-03、CFG-MAP-04）。
+- `BambuCompat` 是从 Bambu Studio 的 `resources` 目录生成、随代码提交的数据文件（`packages/shared/data/bambu-compat.json`，`pnpm bambu-compat <resources 目录>`），跟 Studio 版本走：耗材黑名单（`printers/filaments_blacklist.json`，每条带消息代码和中英文案，文案取自 Studio 的翻译）、多挤出机机型各挤出机的耗材兼容性（预设的 `filament_printable`、`filament_extruder_compatibility`）、各耗材 ID 的名称、厂商和要求的喷嘴硬度、喷嘴材质硬度（`info/nozzle_info.json`）。
+- 黑名单按 Studio 打印前检查的口径匹配：料位实际耗材的 ID、类型、预设名和厂商，喷嘴或所选热端的流量、口径和挤出机，AMS 型号，外挂还是 AMS，耗材变轨器。同组只留优先级最高的一条；标了不在打印前检查显示的条目不显示。禁用 → BLOCK，严重警告和警告 → NOTICE；和预设兼容性的结论取更严的一方，一样严取黑名单。切片里耗材的支撑、模型用途还没传，要求这两项的条目不匹配；Studio 发打印前的检查不传流量动态校准模式，要求校准模式的条目也不匹配。
+- 硬度用料位耗材预设要求的硬度对比喷嘴或所选热端的材质，材质未知不判。
+- BLACKLIST、HARDNESS 的 `params` 带 `code` 和填充文案的 `values`；前端按当前语言从数据文件取文案，挤出机、热端、喷嘴材质的名称由前端按语言给出。
+
+- 订单颜色要求的检查用 CIEDE2000（CFG-MAP-03、CFG-MAP-04）；料位建议的排序照 Bambu Studio 用 ΔE76 加透明度差（R-DSP-10）。
 - CFG-QUE-10 决定初次排序值按提交或首次通过分配，默认提交顺序；读取队列按持久 `sort_key`，不在纯函数里用时间重算覆盖人工调序。审核列表始终最早提交在前，政策切换由事务层确保无待审核或排队订单（Q521）。
 - 参考顺位按政策分别说明前方待审和已通过数量，不能承诺严格开打次序。等待估算仅让已通过订单成为确定执行负载，按兼容设备及耗材资源模拟队列，并计可估的当前运行剩余时间；不把不兼容设备拿来均摊，不预测审核、清板、换料或插队时间。数据不足返回 null，而非伪精确时刻（Q535）。
 - 策略测试以规则内容描述场景，比如“变短不前进”；设计编号只用于本文之间引用，不进入实现或测试。

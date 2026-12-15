@@ -10,6 +10,7 @@
   DELETE /api/files/{name}       删除
   POST /api/print                开打已上传的文件
   POST /api/command              pause / resume / stop / skip / light / alert
+  POST /api/hotend_plan          带热端挂架的机型：给切片的各喷嘴分组挑热端，只读
   GET  /api/history              最近的任务记录
 设了访问码时，/api 下的请求都要带请求头 X-Access-Code。
 
@@ -91,6 +92,7 @@ class SimPrinterServer:
             web.delete("/api/files/{name}", self._guard(self._delete)),
             web.post("/api/print", self._guard(self._print)),
             web.post("/api/command", self._guard(self._command)),
+            web.post("/api/hotend_plan", self._guard(self._hotend_plan)),
             web.get("/api/history", self._guard(self._history)),
             web.post("/operator/{action}", self._operator),
         ])
@@ -215,8 +217,14 @@ class SimPrinterServer:
             task=str(body.get("task") or body["file"]),
             plate=int(body.get("plate", 1)),
             slots=list(body.get("slots", [])),
+            calibrations=dict(body.get("calibrations") or {}),
         )
         return web.json_response({"ok": True})
+
+    async def _hotend_plan(self, request: web.Request) -> web.Response:
+        body = await request.json()
+        plan = self.printer.plan_hotends(list(body["groups"]))
+        return web.json_response({"ok": True, "plan": [{"group": group, "hotend": place} for group, place in plan.items()]})
 
     async def _command(self, request: web.Request) -> web.Response:
         body = await request.json()

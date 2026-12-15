@@ -39,7 +39,11 @@ class FakePanel:
         self.acking = True
         self.download_failures = 0
         self.download_delay = 0.0
+        # 面板的恢复代次：从备份恢复后才会变
+        self.recovery_generation = str(uuid.uuid4())
         self.connections = 0
+        # 为 True 时面板不接受 daemon 连上来（模拟面板停机）
+        self.refusing = False
         self._socket: web.WebSocketResponse | None = None
         self._arrived = asyncio.Condition()
         self._seen_ids: list[str] = []
@@ -93,15 +97,27 @@ class FakePanel:
     async def command(self, printer_id: str, kind: str, params: dict[str, Any], *, expires_in: float = 60) -> str:
         command_id = new_id()
         expires = (datetime.now(UTC) + timedelta(seconds=expires_in)).isoformat().replace("+00:00", "Z")
-        await self.send("command", {"commandId": command_id, "printerId": printer_id, "kind": kind, "expiresAt": expires, "params": params})
+        await self.send("command", {"commandId": command_id, "printerId": printer_id, "kind": kind, "recoveryGeneration": self.recovery_generation, "expiresAt": expires, "params": params})
         return command_id
 
-    async def start_job(self, printer_id: str, file: dict[str, Any], *, expected_run_seq: int, job_ref: str | None = None) -> tuple[str, str]:
+    async def start_job(
+        self,
+        printer_id: str,
+        file: dict[str, Any],
+        *,
+        expected_run_seq: int,
+        job_ref: str | None = None,
+        mapping: list[dict[str, Any]] | None = None,
+        print_options: dict[str, str] | None = None,
+    ) -> tuple[str, str]:
         job_ref = job_ref or new_id()
-        command_id = await self.command(printer_id, "job.start", {
+        params: dict[str, Any] = {
             "jobRef": job_ref, "expectedRunSeq": expected_run_seq, "file": file, "plateIndex": 1,
-            "bedType": "textured_pei", "mapping": [{"sliceSlot": 0, "extruder": 1, "unit": 0, "slot": 0}], "timelapse": False,
-        })
+            "bedType": "textured_pei", "mapping": mapping or [{"sliceSlot": 0, "extruder": 1, "unit": 0, "slot": 0}], "timelapse": False,
+        }
+        if print_options is not None:
+            params["printOptions"] = print_options
+        command_id = await self.command(printer_id, "job.start", params)
         return job_ref, command_id
 
     async def send_access_code(self, printer_id: str, access_code: str) -> dict[str, Any]:
@@ -177,6 +193,9 @@ class FakePanel:
     async def _ws(self, request: web.Request) -> web.WebSocketResponse:
         socket = web.WebSocketResponse()
         await socket.prepare(request)
+        if self.refusing:
+            await socket.close(code=1013)
+            return socket
         hello = parse_message(json.loads((await socket.receive()).data)).body
         daemon_id = str(hello.daemonId.root)
         nonce = base64.b64encode(os.urandom(32)).decode()
@@ -191,7 +210,7 @@ class FakePanel:
             return socket
         self.connections += 1
         await socket.send_json({"id": new_id(), "type": "welcome", "ts": now(), "body": {
-            "sessionId": str(uuid.uuid4()), "protocolVersion": "1.0", "serverTime": now(), "heartbeatSeconds": 15,
+            "sessionId": str(uuid.uuid4()), "protocolVersion": "1.0", "recoveryGeneration": self.recovery_generation, "serverTime": now(), "heartbeatSeconds": 15,
             "httpToken": "test-http-token", "httpTokenExpiresAt": now(), "printers": self.printers,
             "config": {
                 "snapshot": {"watchedSeconds": 5, "unwatchedSeconds": 60, "staggerSeconds": 1, "uploadKbps": 512},

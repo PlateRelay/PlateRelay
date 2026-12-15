@@ -49,6 +49,15 @@ CREATE TABLE IF NOT EXISTS job_ends (
     at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS run_seq (printer_id TEXT PRIMARY KEY, value INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS runs (
+    printer_id TEXT NOT NULL,
+    run_key TEXT NOT NULL,
+    run_identity TEXT NOT NULL UNIQUE,
+    job_ref TEXT NOT NULL,
+    source TEXT NOT NULL,
+    at TEXT NOT NULL,
+    PRIMARY KEY (printer_id, run_key)
+);
 CREATE TABLE IF NOT EXISTS starts (
     job_ref TEXT PRIMARY KEY,
     printer_id TEXT NOT NULL,
@@ -73,6 +82,13 @@ class OutboxMessage:
 
     def frame(self) -> dict[str, Any]:
         return {"id": self.id, "type": self.type, "ts": self.ts, "body": self.body}
+
+
+@dataclass(frozen=True)
+class RunBinding:
+    run_identity: str
+    job_ref: str
+    source: str  # PANEL / EXTERNAL
 
 
 @dataclass(frozen=True)
@@ -221,6 +237,27 @@ class Store:
                 (printer_id, value),
             )
 
+    # 运行和任务的绑定：第一次看到一次运行时生成运行身份、绑上任务，之后重连、重启都沿用
+
+    def run_find(self, printer_id: str, run_key: str) -> RunBinding | None:
+        row = self._db.execute(
+            "SELECT run_identity, job_ref, source FROM runs WHERE printer_id = ? AND run_key = ?", (printer_id, run_key)
+        ).fetchone()
+        return RunBinding(*row) if row else None
+
+    def run_bind(self, printer_id: str, run_key: str, binding: RunBinding) -> None:
+        with self.transaction():
+            self._db.execute(
+                "INSERT INTO runs VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(printer_id, run_key) DO UPDATE SET "
+                "run_identity = excluded.run_identity, job_ref = excluded.job_ref, source = excluded.source, at = excluded.at",
+                (printer_id, run_key, binding.run_identity, binding.job_ref, binding.source, _now()),
+            )
+
+    # 面板的恢复代次
+
+    def recovery_generation(self) -> str | None:
+        return self.get_setting("recovery_generation")
+
     # 还没结束的开打流程
 
     def start_add(self, job_ref: str, printer_id: str, command_id: str, params: dict[str, Any]) -> None:
@@ -260,5 +297,5 @@ class Store:
 
     def forget_printer(self, printer_id: str) -> None:
         with self.transaction():
-            for table in ("files", "run_seq", "starts"):
+            for table in ("files", "run_seq", "starts", "runs"):
                 self._db.execute(f"DELETE FROM {table} WHERE printer_id = ?", (printer_id,))

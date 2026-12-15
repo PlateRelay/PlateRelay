@@ -82,6 +82,8 @@ class DeviceError:
     actions: tuple[ErrorAction, ...] = ()
     # 这条报错是不是断料；核心据此区分暂停原因
     runout: bool = False
+    # 厂商对这条报错的帮助页
+    help_url: str | None = None
 
 
 @dataclass(frozen=True)
@@ -90,6 +92,8 @@ class DeviceJob:
 
     name: str | None
     percent: int | None = None
+    # 打印机自己给这次运行的标识（如果它给）；daemon 据此认出"还是同一次运行"，不能只靠文件名
+    run_key: str | None = None
     remaining_seconds: int | None = None
     layer: int | None = None
     total_layers: int | None = None
@@ -102,11 +106,77 @@ class Temperature:
     target: float | None = None
 
 
+# 喷嘴流量和材质，取值同协议
+NOZZLE_FLOWS = ("STANDARD", "HIGH", "TPU_HIGH", "E3D_HIGH")
+NOZZLE_MATERIALS = ("STAINLESS", "HARDENED", "TUNGSTEN_CARBIDE")
+
+
 @dataclass(frozen=True)
 class Nozzle:
+    """装在挤出机上的喷嘴。读不到的项留空。"""
+
     extruder: int
     diameter_mm: float
     flow: str | None = None
+    material: str | None = None
+    wear: float | None = None
+    reliable: bool | None = None
+    residue_preset_id: str | None = None
+    residue_colour: str | None = None
+
+
+@dataclass(frozen=True)
+class Hotend:
+    """热端挂架上一个位置或工具头上的热端；空位 empty 为真，其余项留空。
+
+    label 是挂架位号 1–6，或工具头 L、R；extruder 是它能装到的挤出机。
+    """
+
+    label: str
+    place: Literal["RACK", "TOOLHEAD"]
+    extruder: int
+    empty: bool
+    diameter_mm: float | None = None
+    flow: str | None = None
+    material: str | None = None
+    wear: float | None = None
+    reliable: bool | None = None
+    residue_preset_id: str | None = None
+    residue_colour: str | None = None
+
+
+@dataclass(frozen=True)
+class HotendRack:
+    """可以自动换热端的挂架。读取、换热端或出错时不能派单。"""
+
+    status: Literal["IDLE", "READING", "MOVING", "ERROR"]
+    calibrated: bool
+    hotends: tuple[Hotend, ...] = ()
+    # 读取热端信息的进度 (正在读第几个, 共几个)，只在 READING 时有
+    reading: tuple[int, int] | None = None
+
+
+@dataclass(frozen=True)
+class FilamentSwitch:
+    """耗材变轨器：装没装，以及每个 AMS 单元的接法是不是都读到了。"""
+
+    installed: bool
+    ready: bool
+
+
+@dataclass(frozen=True)
+class AmsUnit:
+    unit: int
+    kind: str
+    # 这个单元能送到的挤出机；读不到绑定时为空
+    extruders: tuple[int, ...] = ()
+    humidity_percent: int | None = None
+    temperature_c: float | None = None
+
+
+# 开打前校准项，取值同协议：auto 由打印机自己判断要不要做
+PRINT_OPTIONS = ("bedLeveling", "flowCalibration", "nozzleOffsetCalibration")
+PRINT_OPTION_VALUES = ("auto", "on", "off")
 
 
 @dataclass(frozen=True)
@@ -120,6 +190,8 @@ class Tray:
     rfid_uid: str | None = None
     remaining_percent: int | None = None
     extruders: tuple[int, ...] = ()
+    preset_id: str | None = None
+    setting_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -151,6 +223,11 @@ class DeviceSnapshot:
     device_boot: str | None = None
     model_id: str | None = None
     model_name: str | None = None
+    hotend_rack: HotendRack | None = None
+    filament_switch: FilamentSwitch | None = None
+    ams_units: tuple[AmsUnit, ...] = ()
+    # 打印机支持的开打前校准项 → 可选值；不支持的项不列
+    print_options: dict[str, tuple[str, ...]] = field(default_factory=dict)
 
 
 OFFLINE_SNAPSHOT = DeviceSnapshot(connected=False, state=NormalizedState.OFFLINE)
@@ -178,6 +255,8 @@ class SlotMapping:
     extruder: int
     unit: int
     slot: int
+    # 带热端挂架的机型：这个耗材用的热端（挂架位号或 L、R）
+    hotend: str | None = None
 
 
 @dataclass(frozen=True)
@@ -188,6 +267,47 @@ class StartJob:
     bed_type: str
     mapping: tuple[SlotMapping, ...]
     timelapse: bool
+    # 开打前校准项 → auto / on / off，只带打印机支持的项
+    print_options: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class NozzleGroup:
+    """切片里的一个逻辑喷嘴分组。flow 取值同 Nozzle.flow。"""
+
+    group: int
+    extruder: int
+    diameter_mm: float
+    flow: str
+
+
+@dataclass(frozen=True)
+class PlanFilament:
+    slice_slot: int
+    groups: tuple[int, ...]
+    unit: int
+    slot: int
+    preset_id: str | None = None
+    colour: str | None = None
+
+
+@dataclass(frozen=True)
+class HotendPlanRequest:
+    groups: tuple[NozzleGroup, ...]
+    filaments: tuple[PlanFilament, ...]
+    sequence: tuple[int, ...]
+    flow_calibration: str | None = None
+
+
+@dataclass(frozen=True)
+class HotendPlan:
+    """打印机给的热端方案。
+
+    version 1：mapping 是逻辑喷嘴分组 → 热端；version 0：切片耗材槽 → 热端。热端写法同 Hotend.label。
+    """
+
+    version: int
+    mapping: dict[int, str]
 
 
 @dataclass(frozen=True)
@@ -205,6 +325,8 @@ class ModelDescription:
     controls: tuple[ControlSpec, ...]
     skip_parts: bool = False
     refresh: bool = True
+    # 这个机型能装的板型，取切片里的板型名
+    bed_types: tuple[str, ...] = ()
 
 
 class AdapterError(Exception):
@@ -267,6 +389,10 @@ class PrinterSession(Protocol):
     async def resolve_error(self, error_id: str, action: str) -> None: ...
     async def control(self, action: str, args: dict[str, Any]) -> None: ...
 
+    async def hotend_plan(self, request: HotendPlanRequest) -> HotendPlan:
+        """向打印机查它会给各分组用哪个热端，只读。没有热端挂架的机型抛 UnsupportedError；
+        打印机算不出来抛 MachineFaultError，message 是它给的原因。"""
+
     async def storage_status(self) -> list[StorageStatus]: ...
     async def list_files(self) -> list[RemoteFile]: ...
     async def delete(self, remote_name: str) -> None: ...
@@ -286,6 +412,10 @@ class Adapter(Protocol):
 
     @classmethod
     def describe(cls, model_id: str) -> ModelDescription: ...
+
+    @classmethod
+    def models(cls) -> tuple[ModelDescription, ...]:
+        """这个适配器支持的机型，连上面板时报上去。"""
 
     @classmethod
     def open(cls, target: PrinterTarget) -> PrinterSession: ...

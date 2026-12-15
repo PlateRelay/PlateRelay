@@ -22,6 +22,8 @@ from platerelay_daemon.adapter_api import (
     DeviceEvent,
     DeviceSnapshot,
     FatalConfigError,
+    HotendPlan,
+    HotendPlanRequest,
     MachineFaultError,
     ModelDescription,
     PrinterTarget,
@@ -32,7 +34,17 @@ from platerelay_daemon.adapter_api import (
     UnsupportedError,
 )
 
-from .state_map import CHOICES, map_snapshot
+from .state_map import (
+    CALIBRATIONS,
+    CHOICES,
+    FLOWS,
+    hotend_label,
+    hotend_place,
+    map_snapshot,
+)
+
+BED_TYPES = ("Textured PEI Plate", "High Temp Plate", "Engineering Plate", "Cool Plate")
+MODELS = {"N6": "X2D (simulated)", "O1C2": "H2C (simulated)"}
 
 LOGGER = logging.getLogger(__name__)
 
@@ -220,9 +232,27 @@ class SimSession:
             "plate": job.plate_index,
             "bed": job.bed_type,
             "timelapse": job.timelapse,
-            # 这台机器按"切片里的第几个耗材用哪个料位"收映射
-            "slots": [{"filament": item.slice_slot, "unit": item.unit, "slot": item.slot} for item in job.mapping],
+            # 这台机器按"切片里的第几个耗材用哪个料位、哪个热端"收映射
+            "slots": [_slot_body(item.slice_slot, item.unit, item.slot, item.hotend) for item in job.mapping],
+            "calibrations": {raw: job.print_options[name] for raw, name in CALIBRATIONS.items() if name in job.print_options},
         })
+
+    async def hotend_plan(self, request: HotendPlanRequest) -> HotendPlan:
+        if not self._info.get("features", {}).get("hotend_rack"):
+            raise UnsupportedError("printer has no hotend rack")
+        raw_flows = {value: key for key, value in FLOWS.items()}
+        reply = await self._request("POST", "/api/hotend_plan", json={
+            "groups": [
+                {"group": group.group, "extruder": group.extruder, "diameter": group.diameter_mm, "flow": raw_flows.get(group.flow, group.flow)}
+                for group in request.groups
+            ],
+        })
+        mapping = {}
+        for item in reply.get("plan", []):
+            label = hotend_label(str(item.get("hotend", "")))
+            if label is not None:
+                mapping[int(item["group"])] = label
+        return HotendPlan(version=1, mapping=mapping)
 
     async def stop(self) -> None:
         await self._command(cmd="stop")
@@ -247,15 +277,27 @@ class SimSession:
             raise UnsupportedError(f"unsupported control: {action}")
 
 
+def _slot_body(slice_slot: int, unit: int, slot: int, hotend: str | None) -> dict[str, Any]:
+    body: dict[str, Any] = {"filament": slice_slot, "unit": unit, "slot": slot}
+    if hotend is not None:
+        body["hotend"] = hotend_place(hotend) or hotend
+    return body
+
+
 class SimAdapter:
     brand: ClassVar[str] = "sim"
     version: ClassVar[str] = "0.1.0"
 
     @classmethod
+    def models(cls) -> tuple[ModelDescription, ...]:
+        return tuple(cls.describe(model_id) for model_id in MODELS)
+
+    @classmethod
     def describe(cls, model_id: str) -> ModelDescription:
         return ModelDescription(
             model_id=model_id,
-            model_name="Simulated printer",
+            model_name=MODELS.get(model_id, "Simulated printer"),
+            bed_types=BED_TYPES,
             controls=(
                 ControlSpec("light.set", "light", {"type": "object", "properties": {"on": {"type": "boolean"}}, "required": ["on"]}),
                 ControlSpec("job.pause", "pause", {"type": "object"}),

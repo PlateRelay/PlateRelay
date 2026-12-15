@@ -71,7 +71,17 @@ class Daemon:
             "daemonVersion": __version__,
             "platform": platform.system().lower(),
             "bootId": self.boot_id,
-            "adapters": [{"brand": adapter.brand, "version": adapter.version} for adapter in ADAPTERS.values()],
+            "adapters": [
+                {
+                    "brand": adapter.brand,
+                    "version": adapter.version,
+                    "models": [
+                        {"modelId": model.model_id, "modelName": model.model_name, "bedTypes": list(model.bed_types)}
+                        for model in adapter.models()
+                    ],
+                }
+                for adapter in ADAPTERS.values()
+            ],
         }
 
     async def run(self) -> None:
@@ -122,6 +132,7 @@ class Daemon:
     # 面板来的消息
 
     async def on_welcome(self, welcome: v1.Welcome) -> None:
+        self._apply_generation(str(welcome.recoveryGeneration.root))
         self._apply_config(welcome.config)
         await self._apply_assignment(welcome.printers)
         # 每台打印机先报一份快照，面板拿它对账
@@ -138,6 +149,29 @@ class Daemon:
             self._apply_config(body.root)
         elif isinstance(body, v1.Command):
             self._on_command(body.root)
+
+    @property
+    def recovery_generation(self) -> str | None:
+        return self.store.recovery_generation()
+
+    def _apply_generation(self, generation: str) -> None:
+        """面板从备份恢复后会换一个新代次：旧代次下还没发开打的流水线一律作废，不能等它们下载完再绕过恢复去开打。
+
+        已经可能发过开打的不重放，也不去停真实运行，交给对账。
+        """
+        previous = self.store.recovery_generation()
+        if previous == generation:
+            return
+        self.store.set_setting("recovery_generation", generation)
+        if previous is None:
+            return
+        voided = 0
+        for worker in self.workers.values():
+            for pipeline in list(worker.pipelines.values()):
+                if not pipeline.start_issued:
+                    pipeline.void()
+                    voided += 1
+        LOGGER.warning("面板的恢复代次变了，作废了 %d 条还没发开打的流水线", voided)
 
     def _apply_config(self, config: v1.DaemonConfig) -> None:
         self.transfer_timeout_seconds = float(config.transferTimeoutSeconds)
@@ -175,6 +209,10 @@ class Daemon:
             return
         if worker is None:
             self.link.send("command.result", {"commandId": command_id, "status": "rejected", "code": "invalid_params", "message": "unknown_printer"})
+            return
+        if str(command.recoveryGeneration.root) != self.recovery_generation:
+            # 面板恢复备份之前发的命令：不执行
+            worker.result(command_id, "rejected", code="stale_generation")
             return
         if self.link.panel_now() > command.expiresAt.root:
             # 过期的命令永远不再执行：断线很久之后，积压的旧"开打"不会突然被执行

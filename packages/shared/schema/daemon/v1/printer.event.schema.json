@@ -107,7 +107,7 @@
           "type": "object"
         }
       },
-      "description": "文件已经放到打印机上，开打指令已发出。",
+      "description": "文件已放到打印机上，开打指令已调用一次发送。不表示固件已开始打印。",
       "required": [
         "printerId",
         "bootId",
@@ -137,16 +137,30 @@
           "$ref": "common.schema.json#/$defs/Uuid"
         },
         "data": {
-          "type": "object"
+          "title": "JobStartedData",
+          "type": "object",
+          "properties": {
+            "runIdentity": {
+              "$ref": "common.schema.json#/$defs/RunIdentity"
+            },
+            "source": {
+              "$ref": "common.schema.json#/$defs/JobSource"
+            }
+          },
+          "required": [
+            "runIdentity",
+            "source"
+          ]
         }
       },
-      "description": "打印机报告开始打印。",
+      "description": "观察到设备运行开始。适用所有 source；EXTERNAL 的 jobRef 由 daemon 生成。面板按打印机与 runIdentity 幂等处理，重连不重复建立任务。",
       "required": [
         "printerId",
         "bootId",
         "seq",
         "kind",
-        "jobRef"
+        "jobRef",
+        "data"
       ]
     },
     {
@@ -252,16 +266,26 @@
           "$ref": "common.schema.json#/$defs/Uuid"
         },
         "data": {
-          "type": "object"
+          "title": "JobFinishedData",
+          "type": "object",
+          "properties": {
+            "runIdentity": {
+              "$ref": "common.schema.json#/$defs/RunIdentity"
+            }
+          },
+          "required": [
+            "runIdentity"
+          ]
         }
       },
-      "description": "打印机报告打完。",
+      "description": "固件明确报告该运行完成。仅来自固件，daemon 不推断。同一运行的迟到结束事件幂等处理。",
       "required": [
         "printerId",
         "bootId",
         "seq",
         "kind",
-        "jobRef"
+        "jobRef",
+        "data"
       ]
     },
     {
@@ -288,21 +312,25 @@
           "title": "JobFailedData",
           "type": "object",
           "properties": {
+            "runIdentity": {
+              "$ref": "common.schema.json#/$defs/RunIdentity"
+            },
             "reason": {
-              "type": "string"
+              "type": "string",
+              "description": "固件失败原因原文或代码"
             },
             "beforeStart": {
               "type": "boolean",
-              "description": "true = 开打前就失败了"
+              "description": "true：确认开打前失败；false：已开打；无法确认时省略"
             }
           },
           "required": [
-            "reason",
-            "beforeStart"
+            "runIdentity",
+            "reason"
           ]
         }
       },
-      "description": "打印机报告任务失败。",
+      "description": "固件明确报告该运行失败。仅来自固件；文件传输等技术失败经 command.result 报告，不产生本事件。",
       "required": [
         "printerId",
         "bootId",
@@ -336,13 +364,17 @@
           "title": "JobCancelledData",
           "type": "object",
           "properties": {
+            "runIdentity": {
+              "$ref": "common.schema.json#/$defs/RunIdentity",
+              "description": "已观察到设备运行时必填；开打前终止时省略"
+            },
             "commandId": {
               "$ref": "common.schema.json#/$defs/Uuid",
-              "description": "带着 = 面板发的停止生效了；没有 = 有人在打印机屏幕上停的"
+              "description": "可确认对应的面板停止命令时填写；省略不表示由设备端停止"
             },
             "beforeStart": {
               "type": "boolean",
-              "description": "true = 没开打就停下了。订单去向只看这个字段"
+              "description": "true：daemon 可证明未发送开打即终止（技术结束，不属打印失败）；false：发送开打后固件报告取消"
             }
           },
           "required": [
@@ -350,7 +382,7 @@
           ]
         }
       },
-      "description": "任务被停止。",
+      "description": "任务被停止。开打后的取消须有固件取消事实。",
       "required": [
         "printerId",
         "bootId",
@@ -384,105 +416,30 @@
           "title": "JobPartsSkippedData",
           "type": "object",
           "properties": {
+            "runIdentity": {
+              "$ref": "common.schema.json#/$defs/RunIdentity"
+            },
             "partIds": {
               "type": "array",
               "items": {
                 "type": "integer"
               },
-              "description": "打印机上报的已跳过零件的完整列表"
+              "description": "固件确认已跳过的零件的完整列表"
             }
           },
           "required": [
+            "runIdentity",
             "partIds"
           ]
         }
       },
-      "description": "已跳过的零件变了。",
+      "description": "该运行中固件确认跳过的零件发生变化。仅含固件确认项；已发送未确认的跳过请求不计入。",
       "required": [
         "printerId",
         "bootId",
         "seq",
         "kind",
         "jobRef",
-        "data"
-      ]
-    },
-    {
-      "title": "ExternalStartedEvent",
-      "type": "object",
-      "properties": {
-        "printerId": {
-          "$ref": "common.schema.json#/$defs/Uuid"
-        },
-        "bootId": {
-          "$ref": "common.schema.json#/$defs/Uuid"
-        },
-        "seq": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "kind": {
-          "const": "external.started"
-        },
-        "data": {
-          "title": "ExternalStartedData",
-          "type": "object",
-          "properties": {
-            "name": {
-              "type": "string"
-            }
-          },
-          "required": [
-            "name"
-          ]
-        }
-      },
-      "description": "打印机开始跑一个不是系统下发的任务。一个已结束任务又跑起来也报成这个。",
-      "required": [
-        "printerId",
-        "bootId",
-        "seq",
-        "kind",
-        "data"
-      ]
-    },
-    {
-      "title": "ExternalEndedEvent",
-      "type": "object",
-      "properties": {
-        "printerId": {
-          "$ref": "common.schema.json#/$defs/Uuid"
-        },
-        "bootId": {
-          "$ref": "common.schema.json#/$defs/Uuid"
-        },
-        "seq": {
-          "type": "integer",
-          "minimum": 0
-        },
-        "kind": {
-          "const": "external.ended"
-        },
-        "data": {
-          "title": "ExternalEndedData",
-          "type": "object",
-          "properties": {
-            "result": {
-              "type": "string",
-              "description": "FINISHED / FAILED / CANCELLED"
-            }
-          },
-          "required": [
-            "result"
-          ]
-        }
-      },
-      "description": "外部任务结束。",
-      "required": [
-        "printerId",
-        "bootId",
-        "seq",
-        "kind",
         "data"
       ]
     },
