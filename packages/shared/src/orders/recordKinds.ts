@@ -39,7 +39,7 @@ export const RECORD_KINDS = {
   "print.started": "PRINT",
   "print.paused": "PRINT",
   "print.resumed": "PRINT",
-  /** data: { message, code } — as the printer reports them. */
+  /** data: { message, code, helpUrl } — as the printer reports them; helpUrl only when the maker has a page for the code. */
   "print.error": "PRINT",
   "print.stopped": "PRINT",
   "print.stopped_on_device": "PRINT",
