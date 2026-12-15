@@ -63,7 +63,7 @@ describe("console list status", () => {
 
 describe("printer card alert", () => {
   const tray = (label: string, runout = false) => ({ unit: 0, slot: 0, label, colours: [], pattern: null, transparency: null, typeId: null, colourName: null, presetId: null, settingId: null, remainingGrams: 0, gramsUnconfirmed: false, rfid: false, serial: null, extruders: [1], active: false, runout });
-  const error = { errorId: "e1", vendorCode: "0700 2000", channel: "hms", severity: "error" as const, message: "喷嘴堵塞", actions: [], raisedAt: "2026-12-10T06:00:00Z" };
+  const error = { errorId: "e1", vendorCode: "0700 2000", channel: "hms", severity: "ERROR" as const, message: "喷嘴堵塞", actions: [], raisedAt: "2026-12-10T06:00:00Z" };
 
   it("names the empty trays when paused for a runout", () => {
     expect(cardAlert({ reasons: ["ERROR"], pauseReason: "RUNOUT", trays: [tray("A1"), tray("A2", true)], activeErrors: [] })).toEqual({ kind: "runout", trays: ["A2"] });
@@ -72,7 +72,7 @@ describe("printer card alert", () => {
     expect(cardAlert({ reasons: ["ERROR"], pauseReason: "ERROR", trays: [], activeErrors: [error] })).toEqual({ kind: "error", message: "喷嘴堵塞", vendorCode: "0700 2000" });
   });
   it("ignores warnings and falls back to the attention reason", () => {
-    expect(cardAlert({ reasons: ["SEND_FAILED"], pauseReason: null, trays: [], activeErrors: [{ ...error, severity: "warning" }] })).toEqual({ kind: "attention", reason: "SEND_FAILED" });
+    expect(cardAlert({ reasons: ["SEND_FAILED"], pauseReason: null, trays: [], activeErrors: [{ ...error, severity: "WARNING" }] })).toEqual({ kind: "attention", reason: "SEND_FAILED" });
   });
   it("says nothing while offline; the label already does", () => {
     expect(cardAlert({ reasons: ["OFFLINE", "JUDGE"], pauseReason: null, trays: [], activeErrors: [error] })).toBeNull();

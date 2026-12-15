@@ -545,9 +545,9 @@ export const en: Messages = {
     notePlaceholder: "e.g. checked on site, the part finished",
     siteConfirm: "Checked on site: the printer is not printing this job",
     blocked: {
-      still_running: "The printer still reports this print; handle it once it ends",
-      status_unclear: "No current report from the printer; handle it once it reconnects",
-      pending_start_not_voided: "A start request is still pending; try again shortly",
+      STILL_RUNNING: "The printer still reports this print; handle it once it ends",
+      STATUS_UNCLEAR: "No current report from the printer; handle it once it reconnects",
+      PENDING_START_NOT_VOIDED: "A start request is still pending; try again shortly",
     },
     releaseTitle: "Clear the problem on {{name}}?",
     releaseHint: "The printer then waits for its bed to be cleared",

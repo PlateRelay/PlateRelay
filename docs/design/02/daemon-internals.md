@@ -68,7 +68,7 @@ platerelay_daemon/
 | 编号 | 约定 |
 | --- | --- |
 | DAE-XFER-01 | 一个 daemon 同时最多下载 2 个文件，其余是本次普通打印任务的传输排队；往打印机 FTPS 上传每台各自进行。这不是普通动作等物理完成的长队列，停止不排在普通动作后等待完成。 |
-| DAE-XFER-02 | 有效期内受理、命令及流水线记录落盘并进入下载队列后回 `accepted`，不因排队过期（MSG-CMD-TTL）；CFG-CMD-02 单次超时从真正传输开始计。受理不表示已发开打，发送不表示固件执行。 |
+| DAE-XFER-02 | 有效期内受理、命令及流水线记录落盘并进入下载队列后回 `ACCEPTED`，不因排队过期（MSG-CMD-TTL）；CFG-CMD-02 单次超时从真正传输开始计。受理不表示已发开打，发送不表示固件执行。 |
 | DAE-XFER-03 | 已删除（Q388：没有缓存，不跳过下载）。 |
 | DAE-XFER-04 | 进度 `queued` → `download` → `upload` 经 `command.result.data` 上报；传输中断或失败是技术原因，`outcome` 留空，不能产生固件 `job.failed`。 |
 
@@ -85,7 +85,7 @@ platerelay_daemon/
 
 | 编号 | 约定 |
 | --- | --- |
-| DAE-JOB-01 | 未发开打前停止 → daemon 证明的 `STOPPED_BEFORE_START` 技术终止；传输重试耗尽 → `command.result failed` / `SEND_FAILED`；开打前检查不通过 → `rejected`（`printer_busy` / `printer_used`）。这些都不写固件成功/失败 `outcome`，有关联订单时才按 R-DSP-08 回原位。 |
+| DAE-JOB-01 | 未发开打前停止 → daemon 证明的 `STOPPED_BEFORE_START` 技术终止；传输重试耗尽 → `command.result FAILED` / `SEND_FAILED`；开打前检查不通过 → `REJECTED`（`PRINTER_BUSY` / `PRINTER_USED`）。这些都不写固件成功/失败 `outcome`，有关联订单时才按 R-DSP-08 回原位。 |
 | DAE-JOB-02 | **发起记录**：检查通过后先提交 `startIssuedAt`，再调用一次开打发送。这是“开打指令可能已发出”的分界，不是物理开始时间，也不保证固件受理。 |
 | DAE-JOB-03 | **重启收尾**：逐条检查未结束 `job.start`；无 `startIssuedAt` 则确认未发开打，清理系统自有半成品、持久化不再开打，报 `daemon_restarted` 技术失败，`outcome` 留空，有关联订单回原位。有 `startIssuedAt` 则不重发、不猜结局：同一运行仍在进行则继续观察；先补持久结束记录，再接收能匹配该运行的固件末次终态，已有明确结局不转人工处置；仍缺结局才保持未知待确认结果（MSG-RECON）。收束历史占用及订单人工出口按 DAE-JOB-06，不人工补任务成功、失败或“没开打”（R-JOB-05、R-PRT-31、Q517）。 |
 | DAE-JOB-04 | 重启后不自动续传或续打。能否证明失去视线期间未运行仍待实测，不能把未验证能力写成恢复保证。维护不触发重启收尾、不停止已有任务，也不伪造 `connection.down`。 |

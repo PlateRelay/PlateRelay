@@ -63,3 +63,8 @@ export async function ok<T>(request: Promise<{ data?: T; error?: unknown; respon
   if (error !== undefined || data === undefined) throw Object.assign(new Error(`HTTP ${response.status}`), { problem: error, status: response.status });
   return data;
 }
+
+/** Like `ok`, for list endpoints that answer `{ items: [...] }`: the items alone. */
+export async function items<T>(request: Promise<{ data?: { items: T[] }; error?: unknown; response: Response }>): Promise<T[]> {
+  return (await ok(request)).items;
+}

@@ -13,7 +13,7 @@ import { api, idempotencyKey } from "@/lib/api";
 import { BAMBU_COMPAT, compatText } from "@/lib/bambuCompat";
 import { colourWord } from "@/lib/colourWord";
 import { formatDuration, minutesSince, useNow } from "@/lib/time";
-import { ok, useLoad } from "@/lib/useLoad";
+import { items, ok, useLoad } from "@/lib/useLoad";
 import { cn } from "@/lib/utils";
 import { type DispatchStatus, dispatchStatus, extraFlushGrams } from "./dispatchStatus";
 import { type CardState, MappingCard } from "./MappingCard";
@@ -91,8 +91,8 @@ export function PrintDialog({ open, onClose, onSent, phone, orderId: preselected
   const { t } = useTranslation();
   const now = useNow();
   const queued = useLoad(() => (open ? ok(api.GET("/orders", { params: { query: { status: "QUEUED", limit: 200 } } })) : Promise.resolve(undefined)), [open]);
-  const printers = useLoad(() => (open ? ok(api.GET("/printers")) : Promise.resolve(undefined)), [open]);
-  const suggested = useLoad(() => (open ? ok(api.GET("/queue/suggestions")) : Promise.resolve(undefined)), [open]);
+  const printers = useLoad(() => (open ? items(api.GET("/printers")) : Promise.resolve(undefined)), [open]);
+  const suggested = useLoad(() => (open ? items(api.GET("/queue/suggestions")) : Promise.resolve(undefined)), [open]);
   const orders = useMemo(() => [...(queued.data?.items ?? [])].sort((a, b) => (a.queue?.position ?? 0) - (b.queue?.position ?? 0)), [queued.data]);
 
   const [source, setSource] = useState<Source>("order");
@@ -237,7 +237,7 @@ export function PrintDialog({ open, onClose, onSent, phone, orderId: preselected
     setBusy(false);
     if (problem) {
       const code = (problem as { code?: string }).code;
-      setError(t(code === "state_conflict" || code === "printer_not_available" ? "dispatch.errorChanged" : "dispatch.errorGeneric"));
+      setError(t(code === "STATE_CONFLICT" || code === "PRINTER_NOT_AVAILABLE" ? "dispatch.errorChanged" : "dispatch.errorGeneric"));
       options.reload();
       printers.reload();
       return;

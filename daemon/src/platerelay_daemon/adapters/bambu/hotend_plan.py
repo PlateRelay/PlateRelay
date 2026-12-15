@@ -29,7 +29,7 @@ VERSION_BY_FILAMENT = 0
 FLOW_NAMES = {"STANDARD": "Standard", "HIGH": "High Flow", "TPU_HIGH": "TPU Flow", "E3D_HIGH": "E3D High Flow"}
 
 # 校准项取值 → 打印指令里的整数（Studio 的 PrintOption::getValueInt）
-OPTION_CODES = {"off": 0, "on": 1, "auto": 2}
+OPTION_CODES = {"OFF": 0, "ON": 1, "AUTO": 2}
 
 
 def build_request(request: HotendPlanRequest, sequence_id: str) -> dict[str, Any]:
@@ -146,7 +146,7 @@ def print_option_fields(options: Mapping[str, str]) -> dict[str, Any]:
         if option in options:
             fields[field] = OPTION_CODES[options[option]]
     if "bedLeveling" in options:
-        fields["bed_leveling"] = options["bedLeveling"] == "on"
+        fields["bed_leveling"] = options["bedLeveling"] == "ON"
     if "flowCalibration" in options:
-        fields["flow_cali"] = options["flowCalibration"] == "on"
+        fields["flow_cali"] = options["flowCalibration"] == "ON"
     return fields

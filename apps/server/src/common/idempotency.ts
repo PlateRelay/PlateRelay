@@ -45,8 +45,8 @@ export class IdempotencyInterceptor implements NestInterceptor {
 
   private async run(req: PanelRequest, res: Response, id: string, next: CallHandler): Promise<unknown> {
     const key = req.get("idempotency-key");
-    if (!key) throw new Problem(428, "idempotency_key_required", "write requests need an Idempotency-Key header");
-    if (key.length < 8 || key.length > 128) throw new Problem(400, "bad_request", "Idempotency-Key must be 8 to 128 characters");
+    if (!key) throw new Problem(428, "IDEMPOTENCY_KEY_REQUIRED", "write requests need an Idempotency-Key header");
+    if (key.length < 8 || key.length > 128) throw new Problem(400, "BAD_REQUEST", "Idempotency-Key must be 8 to 128 characters");
     const actor = req.ctx!.actor;
     const where = { principal: actor.type === "USER" ? `user:${actor.id}` : `guest:${req.ip ?? ""}`, method: req.method, route: id, key };
     const file = (req as PanelRequest & { file?: { size: number } }).file;
@@ -63,8 +63,8 @@ export class IdempotencyInterceptor implements NestInterceptor {
       .returning({ key: idempotencyKeys.key });
     if (!inserted.length) {
       const [seen] = await this.db.select().from(idempotencyKeys).where(match);
-      if (seen && seen.requestHash !== requestHash) throw new Problem(409, "idempotency_key_reused", "this key was used with a different request");
-      if (!seen || seen.statusCode === null) throw new Problem(409, "idempotency_in_progress", "the first request with this key is still running");
+      if (seen && seen.requestHash !== requestHash) throw new Problem(409, "IDEMPOTENCY_KEY_REUSED", "this key was used with a different request");
+      if (!seen || seen.statusCode === null) throw new Problem(409, "IDEMPOTENCY_IN_PROGRESS", "the first request with this key is still running");
       res.setHeader("Idempotent-Replayed", "true");
       res.status(seen.statusCode);
       if (seen.statusCode >= 400) res.type("application/problem+json");

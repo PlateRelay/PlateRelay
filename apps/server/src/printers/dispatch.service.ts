@@ -112,7 +112,7 @@ export class DispatchService {
     if (!row) throw notFound("order");
     const fit = await this.fit(p, row.order, row.version);
     const blockers = [...fit.blockers];
-    if (p.state !== "AVAILABLE" || p.disabledAt) blockers.unshift({ code: "printer_not_available", rule: "STATE" });
+    if (p.state !== "AVAILABLE" || p.disabledAt) blockers.unshift({ code: "PRINTER_NOT_AVAILABLE", rule: "STATE" });
     if (row.order.status !== "QUEUED") blockers.unshift({ code: "order_not_queued", rule: "STATE" });
     const checked = checkMapping(fit.context, fit.proposal);
     const required = row.order.bedType ?? row.version.slicedBedType;
@@ -142,7 +142,7 @@ export class DispatchService {
       if (!p) throw notFound("printer");
       if (p.state !== "AVAILABLE" || p.disabledAt) {
         const reasons = (await u.tx.select({ reason: printerReasons.reason }).from(printerReasons).where(eq(printerReasons.printerId, p.id))).map((r) => r.reason);
-        throw new Problem(409, "state_conflict", `the printer is ${p.disabledAt ? "disabled" : p.state}`, { current: p.state, reasons, disabled: !!p.disabledAt });
+        throw new Problem(409, "STATE_CONFLICT", `the printer is ${p.disabledAt ? "disabled" : p.state}`, { current: p.state, reasons, disabled: !!p.disabledAt });
       }
       const [o] = await u.tx.select().from(orders).where(eq(orders.id, b.orderId)).for("update");
       if (!o) throw notFound("order");
@@ -164,13 +164,13 @@ export class DispatchService {
       const checked = checkMapping(fit.context, choices);
       const failing = (result: Check["result"], only?: Set<string>) => checked.flatMap((c) => c.checks.filter((k) => k.result === result && (!only || only.has(k.rule))).map((k) => ({ sliceSlot: c.entry.sliceSlot, rule: k.rule })));
       const blocked = failing("BLOCK");
-      if (blocked.length) throw new Problem(422, "mapping_blocked", "the mapping breaks a rule that cannot be overridden", { entries: blocked });
+      if (blocked.length) throw new Problem(422, "MAPPING_BLOCKED", "the mapping breaks a rule that cannot be overridden", { entries: blocked });
       const unexplained = failing("WARN", NEEDS_REASON).filter((x) => !b.mapping.find((m) => m.sliceSlot === x.sliceSlot)?.mismatchReason?.trim());
-      if (unexplained.length) throw new Problem(422, "mapping_reason_required", "a tray that differs from what the applicant asked for needs a reason", { entries: unexplained });
+      if (unexplained.length) throw new Problem(422, "MAPPING_REASON_REQUIRED", "a tray that differs from what the applicant asked for needs a reason", { entries: unexplained });
 
       const required = o.bedType ?? v.slicedBedType;
       const bedType = b.bedType ?? p.bedType ?? required ?? "";
-      if (required && bedType !== required && !b.bedTypeMismatchConfirmed) throw new Problem(422, "bed_type_mismatch", "the plate on the printer is not the one the order asks for", { required, chosen: bedType });
+      if (required && bedType !== required && !b.bedTypeMismatchConfirmed) throw new Problem(422, "BED_TYPE_MISMATCH", "the plate on the printer is not the one the order asks for", { required, chosen: bedType });
 
       const proposal = fit.proposal;
       const suggested = (await this.suggestions(u.tx)).some((s) => s.printerId === p.id && s.orderId === o.id);
