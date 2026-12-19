@@ -65,6 +65,8 @@ class SafetyLimits:
     forbidden_gcodes: list[str]                          # 危险指令，固定拒收（R-SUB-03）
 ```
 
+静态命令清单（`controls`）和 `SafetyLimits` 的默认值写成适配器包里的数据文件，随适配器版本发布，不写死在代码里。daemon 配置目录（DAE-PKG-07 的 `config/`）可以放一个本地覆盖文件，按机型覆盖其中的值，用来不升级就修正默认值或适配新机型。daemon 启动或重新加载时读取覆盖文件，只在本机记一条 info 日志，面板和界面不做额外标记（Q590）。
+
 能力字段沿用[驱动接口草稿 §2](../../printer-driver-interface-draft.md)，并加上 v1 用到的：`refresh`（能不能主动要一次完整状态）、`discovery`（能不能被动发现）、`skip_parts`、`camera.stream`、`camera.snapshot`、`timelapse`、`bed_type_reported`，以及 `print_options`（打印机报告支持的开打前校准项和各自的可选值，随状态上报，R-DSP-21）。
 
 ### IF-ADP-03 运行时接口
