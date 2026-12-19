@@ -299,7 +299,7 @@ daemon                                  面板
 
 ### MSG-CFG `config.update`
 
-面板设置变了且和 daemon 有关时下发：`{ snapshot: { watchedSeconds, unwatchedSeconds, staggerSeconds, uploadKbps }, transferTimeoutSeconds, downloadConcurrency, discoveryEnabled }`。对应 CFG-CAM-02、07、09 和 CFG-CMD-02（CFG-CAM-03 删除，Q416）。`staggerSeconds`（1 秒）、`downloadConcurrency`（2）是固定值，照样在消息里下发，方便以后改成参数；`fileCacheBytes` 删除（Q388、Q391）。
+面板设置变了且和 daemon 有关时下发：`{ snapshot: { watchedSeconds, unwatchedSeconds, staggerSeconds, uploadKbps }, transferTimeoutSeconds, downloadConcurrency, discoveryEnabled }`。对应 CFG-CAM-02、07、09 和 CFG-CMD-02。`staggerSeconds`（1 秒）、`downloadConcurrency`（2）是固定值，照样在消息里下发，方便以后改成参数；`fileCacheBytes` 删除（Q388、Q391）。
 
 ### 其他
 
@@ -341,7 +341,7 @@ daemon                                  面板
 
 ### 面板备份恢复后的连接
 
-完整加密面板备份不含 daemon 程序、SQLite、私钥、访问码、本机临时文件，也不碰打印机存储（R-OPS-05）。恢复后的面板先把设备标为待重连/离线，作废全部未完成命令且不重发，不自动开打。原面板地址及快照中的注册公钥身份仍可用、daemon 本机私钥和配置仍在时，daemon 可按既有认证自动重连；地址变化须更新配置，daemon 丢失或注册晚于快照则需重新注册并按本机凭据是否仍在补填访问码。不能承诺每次无人工操作。
+完整面板备份不含 daemon 程序、SQLite、私钥、访问码、本机临时文件，也不碰打印机存储（R-OPS-05）。恢复后的面板先把设备标为待重连/离线，作废全部未完成命令且不重发，不自动开打。原面板地址及快照中的注册公钥身份仍可用、daemon 本机私钥和配置仍在时，daemon 可按既有认证自动重连；地址变化须更新配置，daemon 丢失或注册晚于快照则需重新注册并按本机凭据是否仍在补填访问码。不能承诺每次无人工操作。
 
 恢复对账仍按 MSG-RECON：先确认真实当前运行身份，不因备份较旧重建同一次运行；只接受能归属的固件结局和可证明的技术事实。历史缺结局保持未知，不能靠恢复补成功/失败或重放过期控制。命令带 `recoveryGeneration`，daemon 仅受理与当前认证会话一致的代次；发现代次改变时，先持久化作废所有旧代次未发送命令、尚未发开打的传输流水线并清理其自有临时文件，再确认恢复握手完成。已经可能发过开打的任务不重放，也不自动停止真实运行，转入对账。开打发送前须有有效的当前控制会话并复核代次；控制通道断开时不继续发新的开打，等重连确认，不能让旧下载完成后绕过恢复作废。
 

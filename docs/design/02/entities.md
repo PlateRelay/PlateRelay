@@ -37,8 +37,6 @@
 
 ### 2.2 打印机状态 `printer_state` 和异常原因 `attention_reason`
 
-第二稿（Q396）：四个状态，v1 的八个状态值和 `printer_flag` 枚举删除。
-
 | 状态值 | 文档 1 | | 原因值 | 文档 1 |
 | --- | --- | --- | --- | --- |
 | `AVAILABLE` | S-PRN-AVAILABLE | | `OFFLINE` | S-RSN-OFFLINE |
