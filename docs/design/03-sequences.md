@@ -35,7 +35,6 @@
 | SEQ-09 | 已结束未入库订单直接重打 |
 | SEQ-10 | daemon 安装注册和连接认证 |
 | SEQ-11 | 看实况 |
-| SEQ-12 | 归档本期（后续设计，非 v1） |
 | SEQ-13 | 统一直接打印、外部执行记录与补关联 |
 | SEQ-14 | 完整面板增量备份与恢复 |
 
@@ -477,33 +476,6 @@ sequenceDiagram
 JPEG 帧机型（P1、A1）把步骤 5–8 换成 daemon 的 `wss .../frames/{printerId}`，面板用 WebSocket 转给浏览器（MSG-MEDIA-03）。抓拍的频率和错峰见 MSG-SNAP。
 
 camera.open 的短期令牌不进普通持久载荷，可重新签发（Q534）。daemon 拒绝未绑定的推流主机；ffmpeg 不经 shell，使用 `-nostdin` 和协议白名单，到期强制结束（Q328）。
-
-## SEQ-12 归档本期（后续设计，非 v1）
-
-本节只保留后续设计，不是 v1 入口、验收流程或重打前提；v1 不依赖归档标记（Q531）。
-
-```mermaid
-sequenceDiagram
-  autonumber
-  actor M as 管理员
-  participant P as 面板
-  participant O as 存储
-  M->>P: 本期归档（后续设计动作，非现有 API 承诺）
-  P->>P: 有已派单或打印中的订单？（R-ARC-01、R-ARB-02）
-  P->>P: 原子执行后续归档转换（R-ARC-02）
-  P->>P: 每单记一条记录，作废取件码，建 E-ARC，记审计
-  opt 选了导出
-    P->>O: put exports/{archiveId}.zip
-  end
-  P-->>M: 201 计数 + 导出链接
-```
-
-| 步骤 | 失败 | 处理 | 依据 |
-| --- | --- | --- | --- |
-| 2 | 还有已派单或打印中的 | 422 `archive_blocked`（R-ARC-01），`params.orderIds` 列出是哪些单 | R-ARC-01 |
-| 5 | 导出失败 | 归档照常完成，导出可以单独重试 | F-OPS-04 |
-
-归档事务将待审核、排队中订单改为已取消，待入库、待取件改为已处置，失败保持失败并记 archived_at（R-ARC-02）。订单编号不重置（E-ORD），审计日志不受影响（INV-06）。
 
 ## SEQ-13 统一直接打印、外部执行记录与补关联
 

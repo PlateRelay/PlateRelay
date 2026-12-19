@@ -148,5 +148,4 @@
 - `closeUnknownJob`：`printer:operate`。按 R-JOB-05 收束未知跟踪，条件同 R-PRT-31，不变更订单。
 - 统一打印请求（`dispatchOrder`、`printFile`）、任务视图与补关联（`getJob`、`linkJobOrder`）、任务级跳过零件（`skipJobParts`）、排序政策切换（`saveSettingsSection` 的 `queue_not_empty`）、备份快照与导出（`listBackups`、`createBackup`、`downloadBackup`）已编码；恢复仅经命令行，不设接口。
 - `reprintOrder`、`dispatchOrder`、`storeOrder`、`confirmBedCleared`、`stopPrint` 已按本轮状态范围、任务与运行身份、维护例外、结果来源和安全校验更新。
-- R-ARC-01、R-ARC-02、R-ARB-01、R-ARB-02 保留为后续归档设计，不作为任何 v1 流转、重打、验收或备份恢复前提（Q531）。
 - SSE 保留详情在场提示，`command.updated` 仅推送发起会话；访问码转交与短期媒体令牌不持久化为普通命令或幂等响应（Q525、Q534）。幂等内容指纹按 API-IDEM-04；邮件验证码配置按 CFG-ACC-03，属设置定义，不在 OpenAPI 中逐项列出。
