@@ -201,6 +201,8 @@ class StorageStatus:
     writable: bool | None = None
     free_bytes: int | None = None
     total_bytes: int | None = None
+    # 下发的打印文件写到这个介质；不知道时留空
+    job_target: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -209,6 +211,8 @@ class DeviceSnapshot:
 
     connected: bool
     state: NormalizedState
+    # NOT_READY / BUSY 的具体原因（如 FIRMWARE_UPGRADING），只用于显示
+    state_reason: str | None = None
     substage: Substage | None = None
     job: DeviceJob | None = None
     temps: dict[str, Temperature] = field(default_factory=dict)
@@ -313,7 +317,7 @@ class HotendPlan:
 @dataclass(frozen=True)
 class ControlSpec:
     action: str
-    category: Literal["light", "temperature", "fan", "speed", "pause", "resume", "filament", "dry", "motion"]
+    category: Literal["light", "temperature", "fan", "speed", "pause", "resume", "dry"]
     args: dict[str, Any]
     destructive: bool = False
 

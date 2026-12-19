@@ -504,7 +504,7 @@ class ControlParams(BaseModel):
 
 class ControlCommand(BaseModel):
     """
-    设备控制：灯、温度、风扇、速度、暂停、继续、进退料等。
+    设备控制：灯、温度、风扇、速度、暂停、继续、烘干等。
     """
 
     commandId: Uuid
@@ -1294,6 +1294,14 @@ class PrinterEvent(
     ]
 
 
+class StateReason(StrEnum):
+    """
+    state 为 NOT_READY 或 BUSY 时的具体原因，只用于显示；没有具体原因时省略
+    """
+
+    FIRMWARE_UPGRADING = "FIRMWARE_UPGRADING"
+
+
 class SnapshotJob(BaseModel):
     """
     打印机正在跑或刚结束的任务，没有为 null。
@@ -1541,6 +1549,12 @@ class StorageMedium(BaseModel):
     present: bool
     writable: bool | None = None
     freeBytes: int | None = None
+    jobTarget: Annotated[
+        bool | None,
+        Field(
+            description="下发的打印文件写到这个介质。所有 jobTarget 的介质都不在位时，面板不派单给这台打印机"
+        ),
+    ] = None
 
 
 class Speed(StrEnum):
@@ -1670,6 +1684,12 @@ class PrinterSnapshot(BaseModel):
     ]
     connected: Annotated[bool, Field(description="daemon 现在连不连得上这台打印机")]
     state: NormalizedState
+    stateReason: Annotated[
+        StateReason | None,
+        Field(
+            description="state 为 NOT_READY 或 BUSY 时的具体原因，只用于显示；没有具体原因时省略"
+        ),
+    ] = None
     substage: Substage | None = None
     job: Annotated[
         SnapshotJob | None,

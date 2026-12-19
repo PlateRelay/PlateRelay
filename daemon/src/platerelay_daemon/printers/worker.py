@@ -506,6 +506,8 @@ class PrinterWorker:
             body["pendingStarts"] = pending
         if not snap.connected:
             return body
+        if snap.state_reason is not None and snap.state in (NormalizedState.NOT_READY, NormalizedState.BUSY):
+            body["stateReason"] = snap.state_reason
         if snap.substage is not None:
             body["substage"] = snap.substage.value
         known = self._known_run(snap)
@@ -556,7 +558,7 @@ class PrinterWorker:
             body["bedType"] = snap.bed_type
         if snap.storage:
             body["storage"] = [
-                {key: value for key, value in (("medium", item.medium), ("present", item.present), ("writable", item.writable), ("freeBytes", item.free_bytes)) if value is not None}
+                {key: value for key, value in (("medium", item.medium), ("present", item.present), ("writable", item.writable), ("freeBytes", item.free_bytes), ("jobTarget", item.job_target)) if value is not None}
                 for item in snap.storage
             ]
         body["activeErrors"] = [_error_body(error) for error in snap.errors]
