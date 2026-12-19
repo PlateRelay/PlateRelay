@@ -354,7 +354,7 @@ daemon                                  面板
 | MSG-HTTP-01 | `POST /daemon/v1/enroll` | 注册（MSG-ENR），用一次性令牌，不用 `httpToken` |
 | MSG-HTTP-02 | `GET /daemon/v1/files/{fileId}?jobRef=` | 下载要打印的文件。只有派给这个 daemon 的打印机、还没结束的任务能下载。daemon 下完核对 SHA-256 |
 | MSG-HTTP-03 | `PUT /daemon/v1/snapshots/{printerId}` | 上传最新一张抓拍（`image/jpeg`），请求头 `X-Captured-At`。频率和错峰见 MSG-SNAP。面板只留内存里最新一张（R-CAM-03） |
-| MSG-HTTP-04 | `PUT /daemon/v1/timelapses/{jobRef}/{part}` | 仅收集有系统所有权证据的延时摄影，外部文件不下载。请求头 `X-Content-SHA256`；面板写对象存储、核对大小和哈希后返回 `201`，daemon 收到才删对应系统自有原文件（F-PRT-10） |
+| MSG-HTTP-04 | `PUT /daemon/v1/timelapses/{jobRef}/{part}` | 仅收集有系统所有权证据的延时摄影，外部文件不下载。请求头 `X-Content-SHA256`；面板写文件存储、核对大小和哈希后返回 `201`，daemon 收到才删对应系统自有原文件（F-PRT-10） |
 | MSG-HTTP-05 | `PUT /daemon/v1/end-photos/{jobRef}` | 上传结束照片（`image/jpeg`，请求头 `X-Captured-At`）。daemon 实时观察到结束并发 `job.finished`、`job.failed`、`job.cancelled` 时自己立刻拍，不等面板命令（R-CAM-11）；不走抓拍的替换队列，失败按退避重试，直到面板返回 `201`。照片和待上传记录跟结束记录一起落盘（DAE-STO-03），收到 `201` 才删；结束事件的 `ack` 不算（Q319）。未知记录收束和订单人工处置不触发结束照片；历史补账不补拍，只继续既有照片的原上传重试，不能把新运行的现场照片充作旧任务结束照片（Q517） |
 
 ## 11. 媒体通道（MSG-MEDIA）

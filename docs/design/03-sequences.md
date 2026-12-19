@@ -17,7 +17,7 @@
 | 申请者 / 操作员 / 管理员 | 浏览器里的人 |
 | 面板 | NestJS 服务和它的数据库事务 |
 | Worker | 面板的解析 worker 线程池（IF-PARSE） |
-| 存储 | 对象存储：v1 只有本地目录；按多后端建模（IF-STO） |
+| 存储 | 文件存储：v1 只有本地目录；按多后端建模（IF-STO） |
 | daemon | 场地里的 daemon（IF-ADP 在它里面） |
 | 打印机 | 真机 |
 | 媒体 | mediamtx（MSG-MEDIA-01） |
