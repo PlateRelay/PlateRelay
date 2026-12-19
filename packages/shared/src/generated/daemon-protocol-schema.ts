@@ -772,7 +772,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               ]
             }
           },
-          "description": "设备控制：灯、温度、风扇、速度、暂停、继续、进退料等。",
+          "description": "设备控制：灯、温度、风扇、速度、暂停、继续、烘干等。",
           "required": [
             "commandId",
             "printerId",
@@ -2284,6 +2284,13 @@ export const daemonProtocolSchema: Record<string, unknown> = {
         "state": {
           "$ref": "#/$defs/NormalizedState"
         },
+        "stateReason": {
+          "type": "string",
+          "enum": [
+            "FIRMWARE_UPGRADING"
+          ],
+          "description": "state 为 NOT_READY 或 BUSY 时的具体原因，只用于显示；没有具体原因时省略"
+        },
         "substage": {
           "anyOf": [
             {
@@ -2698,6 +2705,10 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               },
               "freeBytes": {
                 "type": "integer"
+              },
+              "jobTarget": {
+                "type": "boolean",
+                "description": "下发的打印文件写到这个介质。所有 jobTarget 的介质都不在位时，面板不派单给这台打印机"
               }
             },
             "required": [
