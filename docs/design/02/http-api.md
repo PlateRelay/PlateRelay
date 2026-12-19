@@ -140,6 +140,7 @@
 | API-FILE-01 | 上传：`POST /files`，`multipart/form-data`，单个文件上限默认 200 MB，部署时可以用环境变量改（Q155）；图片（头像、入库照片、设置用图片）上限默认 15 MB，同样可用环境变量改。两项上限经公开设置 `uploadLimits` 下发，前端按此值在上传前拦截，代码中不写死上限；超限返回 413 `payload_too_large`，`params.maxBytes` 为对应上限。返回文件 ID，解析和安全校验在后台跑（F-SUB-02），完成后推 `file.checked`，也可以轮询 `GET /files/{id}/check`。 |
 | API-FILE-02 | 下载（模型文件、预览图、入库照片、延时摄影）：接口返回 `302` 跳到对象所在后端的短期签名链接，有效 5 分钟（Q154）；v1 只有本地目录后端，由面板签名并输出（IF-STO）；以后的 S3 桶不公开。 |
 | API-FILE-03 | 看延时摄影每次都记审计（F-PRT-10）。 |
+| API-FILE-04 | 资源引用的文件或对象读不到（过期、存储后端里找不到、拍照失败等）时，资源照常返回，对应字段为 `null`；只有直接请求这个文件的接口按已有错误码返回（如 `not_found`、`file_expired`）。不因引用缺失返回 500（Q593）。 |
 | API-CAM-01 | 实况：`POST /printers/{id}/camera/session` 申请观看。H.264 机型返回 WebRTC（WHEP）地址和 LL-HLS 地址（"自动"时前端先试 WebRTC，不通换 LL-HLS），带一次性令牌；JPEG 帧机型返回一个 WebSocket 地址（Q162、Q173、MSG-MEDIA）。播放器：WHEP 用 mediamtx 自带的读取脚本，LL-HLS 用 hls.js。浏览器关掉播放器或页面时连接断开，面板据此算观众数。用户被停用或改角色时，他手上的观看令牌立刻作废、连接断开（API-AUTH-04，Q235）。 |
 | API-CAM-02 | 没登录时，CFG-UI-01 或 CFG-CAM-01 有一个关着就返回 401（访客只在 CFG-UI-01 开着时存在，Q323）。拿不到实况时返回 409：`stream_unavailable`（机型不支持、断流）或 `camera_limit`（到了 CFG-CAM-05 / CFG-CAM-06 的上限，R-CAM-07），前端改看抓拍（R-CAM-02）。 |
 | API-CAM-03 | 抓拍：`GET /printers/{id}/camera/snapshot`，返回内存里最新一张 JPEG，响应头 `X-Captured-At` 和 `ETag`；带 `If-None-Match` 且没变时返回 304。前端收到 SSE 的 `snapshot.updated` 才去取，不轮询（Q166）。 |
@@ -164,6 +165,7 @@
 | API-COMPAT-02 | 破坏兼容的改动（删字段、改类型、改含义、把可选改成必填）只能放进 `/api/v2`，并且 `v1` 至少再保留一个大版本。 |
 | API-COMPAT-03 | 要废弃的接口在 openapi.yaml 里标 `deprecated: true`，响应带 `Deprecation` 头。 |
 | API-COMPAT-04 | CI 拿上一个发布版的 openapi.yaml 和当前的比较，发现破坏兼容的改动就失败。 |
+| API-COMPAT-05 | 客户端遇到不认识的枚举值按"未知"显示，不报错；服务端加枚举值属于兼容改动（API-COMPAT-01），旧前端也要能照常显示页面（Q593）。 |
 
 ## 13. 资源分组
 
