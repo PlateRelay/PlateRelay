@@ -73,8 +73,8 @@ async def test_hotend_plan_returns_the_printers_answer(panel, h2c, harness):
 
 async def test_hotend_plan_refusal_carries_the_printers_reason(panel, h2c, harness):
     printer_id, _ = await connect(panel, h2c, harness)
-    # 挂架还在读热端：打印机不回方案
-    await panel.wait_snapshot(printer_id, lambda item: item.get("hotendRack", {}).get("status") == "READING")
+    # 挂架还在读热端：打印机不回方案。开机那次读取可能在连上之前就读完了，所以这里让它重新读一遍
+    h2c.printer.operator_rack_reads()
     command_id = await panel.command(printer_id, "hotend.plan", {"groups": GROUPS, "filaments": FILAMENTS, "sequence": [1, 2, 3]})
     result = await panel.wait_result(command_id, "failed")
     assert (result["code"], result["message"]) == ("device_rejected", "The hotend rack is busy.")
