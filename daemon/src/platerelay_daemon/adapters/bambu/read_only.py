@@ -11,12 +11,13 @@ from __future__ import annotations
 
 import json
 import logging
+import ssl
 from collections.abc import Callable
 from typing import Any
 
 from platerelay_daemon.adapter_api import ControlNotAllowedError
 
-from ._vendor.pybambu.bambu_client import BambuClient, ImplicitFTP_TLS
+from ._vendor.pybambu.bambu_client import FTPS_PORT, BambuClient, ImplicitFTP_TLS
 
 LOGGER = logging.getLogger(__name__)
 
@@ -73,10 +74,10 @@ class ReadOnlyBambuClient(BambuClient):
                 merge_into(self.merged_print, body)
         return super().on_message(client, userdata, message)
 
-    def _on_disconnect(self):
+    def _on_disconnect(self, allow_grace_period: bool = True):
         # 重连后打印机会再给一份完整的，旧的不能留着冒充现状
         self.merged_print = {}
-        return super()._on_disconnect()
+        return super()._on_disconnect(allow_grace_period=allow_grace_period)
 
     def publish(self, msg):
         if not self.allow_control and not is_read_only_request(msg):
@@ -88,7 +89,13 @@ class ReadOnlyBambuClient(BambuClient):
     def ftp_connection(self) -> ImplicitFTP_TLS:
         cls = ImplicitFTP_TLS if self.allow_control else ReadOnlyFTP
         ftp = cls(context=self.local_tls_context)
-        ftp.connect(host=self._device.info.ip_address, port=990, timeout=15)
+        try:
+            ftp.connect(host=self._device.info.ip_address, port=FTPS_PORT, timeout=15)
+        except ssl.SSLError as e:
+            # 990 端口回的是明文：交给 pybambu 记一条说明打印机回了什么
+            if e.reason == "WRONG_VERSION_NUMBER":
+                self._report_ftps_cleartext_reply()
+            raise
         ftp.login(user="bblp", passwd=self._access_code)
         ftp.prot_p()
         return ftp
