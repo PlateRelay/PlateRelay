@@ -3716,7 +3716,7 @@ export interface components {
                     hint: string | null;
                 };
             };
-            /** @description 只读信息，不能通过接口修改，如对象存储的提供商、Endpoint、Bucket，外部登录的回调地址 */
+            /** @description 只读信息，不能通过接口修改，如存储后端的提供商、Endpoint、Bucket，外部登录的回调地址 */
             info: {
                 [key: string]: unknown;
             };
