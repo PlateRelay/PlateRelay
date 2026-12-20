@@ -96,10 +96,12 @@ export const opsEn: OpsMessages = {
     done: "Done",
     invalid: "The code is invalid or has expired",
     lookupFailed: "Lookup failed. Try again later.",
-    tab: { waiting: "Waiting", redeemed: "Recently collected" },
+    tab: { waiting: "Waiting", store: "To store" },
     col: { order: "Order", owner: "Applicant", slot: "Slot", waited: "Waiting", redeemedAt: "Collected", by: "Handed over by" },
     overdue: "Overdue",
     emptyWaiting: "No orders waiting",
+    cam: { start: "Turn on camera", starting: "Starting camera", denied: "No camera permission; allow it in the browser settings", nocam: "No camera found", busy: "The camera is in use by another app", insecure: "The camera needs HTTPS", unsupported: "This browser has no camera support", error: "The camera is not available" },
+    redeem: "Hand over",
     emptyRedeemed: "Nothing collected yet",
   },
   search: {

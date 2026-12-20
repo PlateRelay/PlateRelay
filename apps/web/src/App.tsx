@@ -95,7 +95,7 @@ const pages = [
       { path: "printers/models", lazy: async () => ({ Component: (await import("@/pages/console/PrinterModelsPage")).PrinterModelsPage }) },
       { path: "printers/:printerId", lazy: async () => ({ Component: (await import("@/pages/console/PrinterDetailPage")).PrinterDetailPage }) },
       { path: "printers/*", ...consolePage("printers") },
-      { path: "pickup/*", ...consolePage("pickup") },
+      { path: "pickup", lazy: async () => ({ Component: (await import("@/pages/console/PickupPage")).PickupPage }) },
       { path: "catalog", ...consolePage("catalog") },
       { path: "form", ...consolePage("form") },
       { path: "announcements", ...consolePage("announcements") },

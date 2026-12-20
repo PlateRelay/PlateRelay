@@ -95,10 +95,12 @@ export const opsZhCN = {
     done: "完成",
     invalid: "取件码无效或已过期",
     lookupFailed: "查询失败，请稍后重试",
-    tab: { waiting: "待取件", redeemed: "最近核销" },
+    tab: { waiting: "待取件", store: "待入库" },
     col: { order: "订单", owner: "申请人", slot: "暂存位", waited: "已等待", redeemedAt: "核销时间", by: "核销人" },
     overdue: "超期未取",
     emptyWaiting: "没有待取件的订单",
+    cam: { start: "开启摄像头", starting: "正在开启摄像头", denied: "没有摄像头权限，请在浏览器设置里允许", nocam: "没有找到摄像头", busy: "摄像头被其他程序占用", insecure: "需要 HTTPS 才能使用摄像头", unsupported: "此浏览器不支持摄像头", error: "摄像头无法使用" },
+    redeem: "核销",
     emptyRedeemed: "暂无核销记录",
   },
   search: {
