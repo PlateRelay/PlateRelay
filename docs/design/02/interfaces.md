@@ -5,7 +5,7 @@
 | 编号 | 接口 | 在哪 | 有几种实现 |
 | --- | --- | --- | --- |
 | IF-ADP | 打印机适配器 | daemon（Python） | v1 只有拓竹（F-PRT-01）+ 测试用的模拟适配器 |
-| IF-STO | 对象存储 | 面板 | v1 只有本地目录；按多后端建模，S3 兼容推后（F-OPS-01、E-STB、Q552） |
+| IF-STO | 文件存储 | 面板 | v1 只有本地目录；按多后端建模，S3 兼容推后（F-OPS-01、E-STB、Q552） |
 | IF-PARSE | 文件解析与安全校验 | 面板 worker | `.gcode.3mf` 一种（NG-01） |
 | IF-CAP | 人机验证 | 面板 | 内置工作量证明（默认）、Turnstile、reCAPTCHA、hCaptcha、自定义（F-ACC-02，Q506） |
 | IF-SMS | 短信 | 面板 | 只发验证码：注册、找回密码（F-NTF-01） |
@@ -142,15 +142,15 @@ class Discovery(Protocol):
 
 | 类别 | 允许的上报状态（Q185） |
 | --- | --- |
-| `light` | 联系得上就行 |
-| `temperature`、`fan` | 联系得上就行（R-ARB-08：有任务时也能调温度） |
-| `speed` | 打印中、暂停中 |
-| `stop` | 准备中、打印中、暂停中（要二次确认）；所有来源必须绑定用户所见预期运行身份，核心发送前复核，不允许无目标停止 |
-| `pause` | 打印中；准备中（打印机报了准备中之后，传文件期间不行，Q310） |
-| `resume` | 暂停中且原因是 `USER`（准备阶段的暂停也算，Q240、Q310）；恢复后准备阶段回准备中，不提前算开打；报错和断料的继续走"处理报错"（R-PRT-14） |
-| `dry` | 联系得上就行。在跑任务时的限制由适配器在参数里声明（拓竹 AMS 2 Pro：边打边烘要单独接电源，最高 45°C），面板按它限制输入；固件拒绝时原样显示原因（R-PRT-15，Q346） |
-| `tray`（改料位耗材信息，设定值） | 联系得上就行；在跑任务时，当前任务正在用的料位不行；RFID 料位和空料位不行（R-DSP-14，Q348） |
-| `auto_refill`（自动续料开关，设定值命令，R-PRT-28） | 联系得上就行；字段等驱动实测（Q408） |
+| `LIGHT` | 联系得上就行 |
+| `TEMPERATURE`、`FAN` | 联系得上就行（R-ARB-08：有任务时也能调温度） |
+| `SPEED` | 打印中、暂停中 |
+| `STOP` | 准备中、打印中、暂停中（要二次确认）；所有来源必须绑定用户所见预期运行身份，核心发送前复核，不允许无目标停止 |
+| `PAUSE` | 打印中；准备中（打印机报了准备中之后，传文件期间不行，Q310） |
+| `RESUME` | 暂停中且原因是 `USER`（准备阶段的暂停也算，Q240、Q310）；恢复后准备阶段回准备中，不提前算开打；报错和断料的继续走"处理报错"（R-PRT-14） |
+| `DRY` | 联系得上就行。在跑任务时的限制由适配器在参数里声明（拓竹 AMS 2 Pro：边打边烘要单独接电源，最高 45°C），面板按它限制输入；固件拒绝时原样显示原因（R-PRT-15，Q346） |
+| `TRAY`（改料位耗材信息，设定值） | 联系得上就行；在跑任务时，当前任务正在用的料位不行；RFID 料位和空料位不行（R-DSP-14，Q348） |
+| `AUTO_REFILL`（自动续料开关，设定值命令，R-PRT-28） | 联系得上就行；字段等驱动实测（Q408） |
 
 离线时所有命令都发不出去；维护标记不等于离线或异常，不强制断开，控制仍看真实上报状态和能力。上表不是物理完成队列：普通命令只追踪有效期内送达与设备发送结果，不等待物理完成，不用固定延时猜完成。有冲突的受理校验与记录须原子化，跳过校验须合并已确认及已受理未确认意图，停止不能排在普通动作后等它物理完成（Q522、Q524）。
 
@@ -190,11 +190,11 @@ class Discovery(Protocol):
 
 | 类 | 命令结果 | 其他 |
 | --- | --- | --- |
-| `transient` | 重试耗尽后 `failed` / `send_failed`；传文件为 `transfer_failed` | 连接持续失败按 MSG-HB-03 报 `connection.down` |
-| `needs_human` | `failed` / `device_rejected` | 打印机状态仍只按固件事件推进 |
-| `fatal_config` | 不走命令结果 | 报 `connection.down`，`reason` 取 `auth_failed`、`lan_mode_required` 等 |
-| `unsupported` | `rejected` / `unsupported_command` | — |
-| `machine_fault` | `failed` / `device_rejected` | 同 `needs_human`；不据此判任务失败或给订单归因 |
+| `transient` | 重试耗尽后 `FAILED` / `SEND_FAILED`；传文件为 `TRANSFER_FAILED` | 连接持续失败按 MSG-HB-03 报 `connection.down` |
+| `needs_human` | `FAILED` / `DEVICE_REJECTED` | 打印机状态仍只按固件事件推进 |
+| `fatal_config` | 不走命令结果 | 报 `connection.down`，`reason` 取 `AUTH_FAILED`、`LAN_MODE_REQUIRED` 等 |
+| `unsupported` | `REJECTED` / `UNSUPPORTED_COMMAND` | — |
+| `machine_fault` | `FAILED` / `DEVICE_REJECTED` | 同 `needs_human`；不据此判任务失败或给订单归因 |
 
 ### IF-ADP-08 测试
 
@@ -202,7 +202,7 @@ class Discovery(Protocol):
 - 品牌适配器另用录下来的真机消息回放，测状态换算（MSG-SCH-04、DAE-TST-02）。
 - 一致性测试套件对所有适配器（`bambu`、`sim`）跑同一组用例：状态换算、事件顺序、白名单拒绝、只读模式拒绝、文件清单只删自己的。
 
-## 2. 对象存储（IF-STO）
+## 2. 文件存储（IF-STO）
 
 ### 存储总览
 
@@ -236,7 +236,7 @@ interface ObjectStore {
   - 目录默认是数据目录下的 `objects/`。代码只经 `ObjectStore` 和签名链接访问文件，任何表都不存本机绝对路径，以后换成 S3 或多实例时只需新建后端（Q538）。
   - 落盘路径 = 目录 + `{类别}/{blob id 末两位}/{blob id 倒数三四位}/{blob id}`，按 ID 末尾的随机部分分层，避免单个目录文件过多。键写入前按格式校验，路径只由键拼出，不含用户输入；目录权限只给面板进程，不在网站根目录下。
   - 写入：先写到同一磁盘的 `.tmp/`，边写边算 SHA-256 和大小，核对一致后 fsync，再改名到正式位置；对象只新建、不覆盖。`.tmp/` 里超过一天的文件定时删除。
-  - 磁盘写满（ENOSPC）时删掉临时文件，返回 507 `storage_full`（Q544）；daemon 上传延时摄影、结束照片收到 507 时保留打印机上的原文件，稍后重试。
+  - 磁盘写满（ENOSPC）时删掉临时文件，返回 507 `STORAGE_FULL`（Q544）；daemon 上传延时摄影、结束照片收到 507 时保留打印机上的原文件，稍后重试。
   - 下载：`signedGetUrl` 返回面板自己的地址，带过期时间和用主密钥派生的 HMAC 签名，有效期同 API-FILE-02；面板校验后输出文件，支持 Range，ETag 用 SHA-256，可长期缓存。
   - 管理员在数据设置里看到本地存储的已用空间（按 E-BLOB 求和）和所在磁盘的已用、总量。普通用户看不到这些信息。
 - 对象键一律 `{类别}/{blob id}`，类别决定保留规则（Q540）：

@@ -13,7 +13,7 @@
         "errorId": "e-1",
         "vendorCode": "07008011",
         "channel": "print_error",
-        "severity": "error",
+        "severity": "ERROR",
         "module": "ams",
         "message": "AMS 耗材用尽",
         "blocksJob": true,

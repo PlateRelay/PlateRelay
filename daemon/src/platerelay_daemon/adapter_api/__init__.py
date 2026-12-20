@@ -44,20 +44,20 @@ ENDED_STATES = frozenset({NormalizedState.FINISHED, NormalizedState.FAILED, Norm
 
 
 class Substage(StrEnum):
-    HEATING_BED = "heating_bed"
-    HEATING_NOZZLE = "heating_nozzle"
-    HEATING_CHAMBER = "heating_chamber"
-    COOLING = "cooling"
-    HOMING = "homing"
-    LEVELING = "leveling"
-    CALIBRATING = "calibrating"
-    CLEANING_NOZZLE = "cleaning_nozzle"
-    INSPECTING_FIRST_LAYER = "inspecting_first_layer"
-    IDENTIFYING_PLATE = "identifying_plate"
-    CHANGING_FILAMENT = "changing_filament"
-    LOADING_FILAMENT = "loading_filament"
-    UNLOADING_FILAMENT = "unloading_filament"
-    OTHER = "other"
+    HEATING_BED = "HEATING_BED"
+    HEATING_NOZZLE = "HEATING_NOZZLE"
+    HEATING_CHAMBER = "HEATING_CHAMBER"
+    COOLING = "COOLING"
+    HOMING = "HOMING"
+    LEVELING = "LEVELING"
+    CALIBRATING = "CALIBRATING"
+    CLEANING_NOZZLE = "CLEANING_NOZZLE"
+    INSPECTING_FIRST_LAYER = "INSPECTING_FIRST_LAYER"
+    IDENTIFYING_PLATE = "IDENTIFYING_PLATE"
+    CHANGING_FILAMENT = "CHANGING_FILAMENT"
+    LOADING_FILAMENT = "LOADING_FILAMENT"
+    UNLOADING_FILAMENT = "UNLOADING_FILAMENT"
+    OTHER = "OTHER"
 
 
 @dataclass(frozen=True)
@@ -74,7 +74,7 @@ class DeviceError:
     error_id: str
     vendor_code: str
     channel: str
-    severity: Literal["fatal", "error", "warning", "info"]
+    severity: Literal["FATAL", "ERROR", "WARNING", "INFO"]
     blocks_job: bool
     raised_at: datetime
     message: str | None = None
@@ -174,9 +174,9 @@ class AmsUnit:
     temperature_c: float | None = None
 
 
-# 开打前校准项，取值同协议：auto 由打印机自己判断要不要做
+# 开打前校准项，取值同协议：AUTO 由打印机自己判断要不要做
 PRINT_OPTIONS = ("bedLeveling", "flowCalibration", "nozzleOffsetCalibration")
-PRINT_OPTION_VALUES = ("auto", "on", "off")
+PRINT_OPTION_VALUES = ("AUTO", "ON", "OFF")
 
 
 @dataclass(frozen=True)
@@ -250,7 +250,7 @@ class RemoteFile:
     name: str
     size_bytes: int | None = None
     modified_at: datetime | None = None
-    medium: str = "internal"
+    medium: str = "INTERNAL"
 
 
 @dataclass(frozen=True)

@@ -34,7 +34,7 @@ async def test_job_runs_from_start_command_to_finished(panel, sim, harness):
     job_ref, command_id = await panel.start_job(printer_id, panel.add_file(CONTENT), expected_run_seq=snapshot["runSeq"])
 
     await panel.wait_event("job.staged", jobRef=job_ref)
-    steps = [result["data"]["step"] for result in panel.results(command_id) if result["status"] == "accepted"]
+    steps = [result["data"]["step"] for result in panel.results(command_id) if result["status"] == "ACCEPTED"]
     assert steps == ["queued", "download", "upload"]
 
     preparing = await panel.wait_snapshot(printer_id, lambda item: item["state"] == "PREPARING")
@@ -46,7 +46,7 @@ async def test_job_runs_from_start_command_to_finished(panel, sim, harness):
     assert started["data"] == {"runIdentity": run_identity, "source": "PANEL"}
     finished_event = await panel.wait_event("job.finished", jobRef=job_ref)
     assert finished_event["data"] == {"runIdentity": run_identity}
-    assert panel.results(command_id)[-1]["status"] == "sent"
+    assert panel.results(command_id)[-1]["status"] == "SENT"
     finished = await panel.wait_snapshot(printer_id, lambda item: item["state"] == "FINISHED")
     assert finished["runSeq"] == snapshot["runSeq"] + 1
     assert finished["job"]["percent"] == 100

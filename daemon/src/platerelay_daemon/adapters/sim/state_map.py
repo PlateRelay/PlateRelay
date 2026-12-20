@@ -49,7 +49,7 @@ PHASES: dict[str, Sub] = {
     "purge": Sub.CLEANING_NOZZLE,
 }
 
-SEVERITY = {"fatal": "fatal", "pause": "error", "warn": "warning", "info": "info"}
+SEVERITY = {"fatal": "FATAL", "pause": "ERROR", "warn": "WARNING", "info": "INFO"}
 
 # 机器报错上的按钮 → 标准动作
 CHOICES: dict[str, tuple[str, str, bool, bool]] = {
@@ -156,7 +156,7 @@ def map_rack(rack: dict[str, Any] | None, hotends: dict[str, Any]) -> HotendRack
 
 
 def map_print_options(calibrations: dict[str, Any]) -> dict[str, tuple[str, ...]]:
-    return {CALIBRATIONS[name]: tuple(values) for name, values in calibrations.items() if name in CALIBRATIONS and values}
+    return {CALIBRATIONS[name]: tuple(value.upper() for value in values) for name, values in calibrations.items() if name in CALIBRATIONS and values}
 
 
 def map_ams_units(ams: list[dict[str, Any]]) -> tuple[AmsUnit, ...]:
@@ -196,7 +196,7 @@ def map_error(alert: dict[str, Any]) -> DeviceError:
         error_id=f"alert-{alert.get('id')}",
         vendor_code=code,
         channel="alerts",
-        severity=SEVERITY.get(level, "warning"),
+        severity=SEVERITY.get(level, "WARNING"),
         blocks_job=level == "pause",
         raised_at=datetime.fromtimestamp(alert.get("at", 0), UTC),
         message=alert.get("text"),
@@ -262,7 +262,7 @@ def map_snapshot(status: dict[str, Any], info: dict[str, Any]) -> DeviceSnapshot
     if "chamber" in raw_temps:
         temps["chamber"] = Temperature(raw_temps["chamber"]["cur"])
     storage = tuple(
-        StorageStatus(medium=medium, present=True, writable=True, free_bytes=item.get("free"), total_bytes=item.get("total"), job_target=True)
+        StorageStatus(medium=medium.upper(), present=True, writable=True, free_bytes=item.get("free"), total_bytes=item.get("total"), job_target=True)
         for medium, item in status.get("storage", {}).items()
     )
     lights = status.get("lights", {})

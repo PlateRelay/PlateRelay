@@ -29,8 +29,8 @@ export class PrintersController {
   }
 
   @Op("getTodo")
-  todo(@ReqCtx() ctx: Ctx) {
-    return this.overviewService.todo(ctx);
+  async todo(@ReqCtx() ctx: Ctx) {
+    return { items: await this.overviewService.todo(ctx) };
   }
 
   @Op("stream")
@@ -39,8 +39,8 @@ export class PrintersController {
   }
 
   @Op("listPrinters")
-  list(@ReqCtx() ctx: Ctx) {
-    return this.printers.list(ctx);
+  async list(@ReqCtx() ctx: Ctx) {
+    return { items: await this.printers.list(ctx) };
   }
 
   @Op("createPrinter", 201)

@@ -136,7 +136,7 @@ export class OrdersService {
       .innerJoin(files, eq(files.id, orderVersions.fileId))
       .where(and(eq(orderVersions.orderId, o.id), eq(orderVersions.n, n)));
     if (!v) throw notFound("version");
-    if (v.purgedAt || (o.filesExpireAt && o.filesExpireAt < new Date())) throw new Problem(410, "file_expired", "the file is no longer kept");
+    if (v.purgedAt || (o.filesExpireAt && o.filesExpireAt < new Date())) throw new Problem(410, "FILE_EXPIRED", "the file is no longer kept");
     return this.storage.signedUrl(v.objectKey, SIGNED_URL_SECONDS, v.fileName);
   }
 
@@ -164,7 +164,7 @@ export class OrdersService {
   /** Saving makes a new version; orders keep the version they were submitted with. */
   async saveForm(ctx: Ctx, basedOnVersionId: string, fields: FormField[]) {
     const current = await this.form();
-    if (current.versionId !== basedOnVersionId) throw new Problem(409, "version_conflict", "the form was changed by someone else meanwhile", { currentVersion: current.versionId });
+    if (current.versionId !== basedOnVersionId) throw new Problem(409, "VERSION_CONFLICT", "the form was changed by someone else meanwhile", { currentVersion: current.versionId });
     if (new Set(fields.map((f) => f.id)).size !== fields.length) throw ruleViolation("field ids must be unique");
     for (const f of fields) {
       const problem = formFieldProblem(f);
@@ -188,7 +188,7 @@ export class OrdersService {
       if (issue) issues.push({ path: `/answers/${f.id}`, code: issue });
       return { fieldId: f.id, label: f.label, type: f.type, value: empty ? null : value };
     });
-    if (issues.length) throw new Problem(422, "validation_failed", "form answers are incomplete", undefined, issues);
+    if (issues.length) throw new Problem(422, "VALIDATION_FAILED", "form answers are incomplete", undefined, issues);
     return out;
   }
 
@@ -295,7 +295,7 @@ export class OrdersService {
       if (b.expectedStatus !== "PENDING_REVIEW") throw stateConflict(o.status, b.expectedStatus);
       const reviewing = o.pendingVersionId ?? o.activeVersionId;
       /* The reviewer approves the version they looked at; a newer upload since then needs another look. */
-      if (b.versionId !== reviewing) throw new Problem(409, "version_conflict", "a newer version was uploaded meanwhile", { currentVersion: reviewing });
+      if (b.versionId !== reviewing) throw new Problem(409, "VERSION_CONFLICT", "a newer version was uploaded meanwhile", { currentVersion: reviewing });
       const v = await this.version(u, reviewing);
       await this.decide(u, ctx, v.id, "APPROVED");
       if (o.sortKey === null) {
@@ -328,7 +328,7 @@ export class OrdersService {
     await this.work.run(async (u) => {
       const o = await this.lock(u, orderId, "PENDING_REVIEW");
       const reviewing = o.pendingVersionId ?? o.activeVersionId;
-      if (b.versionId !== reviewing) throw new Problem(409, "version_conflict", "a newer version was uploaded meanwhile", { currentVersion: reviewing });
+      if (b.versionId !== reviewing) throw new Problem(409, "VERSION_CONFLICT", "a newer version was uploaded meanwhile", { currentVersion: reviewing });
       const v = await this.version(u, reviewing);
       await this.decide(u, ctx, v.id, "REJECTED", b.reason);
       const noteVisible = b.reasonVisible ?? true;
@@ -406,7 +406,7 @@ export class OrdersService {
     await this.work.run(async (u) => {
       const o = await this.lockMine(u, ctx, orderId, "PENDING_REVIEW");
       if (!o.pendingVersionId) throw stateConflict(o.status);
-      if (o.pendingVersionId !== b.versionId) throw new Problem(409, "version_conflict", "that is not the version awaiting review", { currentVersion: o.pendingVersionId });
+      if (o.pendingVersionId !== b.versionId) throw new Problem(409, "VERSION_CONFLICT", "that is not the version awaiting review", { currentVersion: o.pendingVersionId });
       const v = await this.version(u, o.pendingVersionId);
       await this.decide(u, ctx, v.id, "WITHDRAWN");
       await u.tx.update(orders).set({ status: "QUEUED", pendingVersionId: null }).where(eq(orders.id, o.id));
@@ -432,7 +432,7 @@ export class OrdersService {
       if (from.state !== "APPROVED") throw ruleViolation("only a version that was approved can be restored", { rule: "never_approved" });
       if (from.id === o.activeVersionId) throw ruleViolation("that is the current version", { rule: "already_current" });
       const [file] = await u.tx.select({ purgedAt: files.purgedAt }).from(files).where(eq(files.id, from.fileId));
-      if (file.purgedAt) throw new Problem(410, "file_expired", "the file of that version is no longer kept");
+      if (file.purgedAt) throw new Problem(410, "FILE_EXPIRED", "the file of that version is no longer kept");
       const active = await this.version(u, o.activeVersionId);
       const change = this.judgeRevision(o, active, { modelId: from.modelId, nozzles: from.nozzles as StoredPlate["nozzles"], printSeconds: from.printSeconds }, rules);
       const [{ last }] = await u.tx.select({ last: sql<number>`max(${orderVersions.n})::int` }).from(orderVersions).where(eq(orderVersions.orderId, o.id));

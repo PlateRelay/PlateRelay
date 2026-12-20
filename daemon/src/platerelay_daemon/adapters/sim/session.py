@@ -234,7 +234,7 @@ class SimSession:
             "timelapse": job.timelapse,
             # 这台机器按"切片里的第几个耗材用哪个料位、哪个热端"收映射
             "slots": [_slot_body(item.slice_slot, item.unit, item.slot, item.hotend) for item in job.mapping],
-            "calibrations": {raw: job.print_options[name] for raw, name in CALIBRATIONS.items() if name in job.print_options},
+            "calibrations": {raw: job.print_options[name].lower() for raw, name in CALIBRATIONS.items() if name in job.print_options},
         })
 
     async def hotend_plan(self, request: HotendPlanRequest) -> HotendPlan:

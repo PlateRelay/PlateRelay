@@ -190,7 +190,7 @@ type Substage =
 | `INIT` | — | `NOT_READY` | — |
 | `PREPARE` / `SLICING` | — | `PREPARING` | 按 `stg_cur` |
 | `RUNNING` | `0` | `PRINTING` | — |
-| `RUNNING` | 4 / 22 / 24（换料、退料、进料） | `PRINTING` | `changing_filament` 等 |
+| `RUNNING` | 4 / 22 / 24（换料、退料、进料） | `PRINTING` | `CHANGING_FILAMENT` 等 |
 | `RUNNING` | 其他准备类阶段（见下表） | `PREPARING` | 按下表 |
 | `PAUSE` | 16 / 30 / 5（人工暂停、G-code 暂停、M400 暂停） | `PAUSED` | — |
 | `PAUSE` | 报错类阶段（见下表），或 `print_error ≠ 0` | `ERROR_PAUSED` | — |
@@ -498,7 +498,7 @@ Fake driver 至少覆盖：正常完成、人工暂停与继续、报错暂停�
 ### 9.3 编写约定
 
 - **全异步**（asyncio）：MQTT、WebSocket、视频流都是长连接，同步写法会互相阻塞。
-- **基类用抽象类**：必选方法（`connect`、`snapshot`、`start` 等）是抽象方法；可选方法（`emergency_stop`、`open_camera_stream` 等）基类默认返回 `unsupported`，并且要与能力清单一致（一致性测试会检查）。
+- **基类用抽象类**：必选方法（`connect`、`snapshot`、`start` 等）是抽象方法；可选方法（`EMERGENCY_STOP`、`open_camera_stream` 等）基类默认返回 `unsupported`，并且要与能力清单一致（一致性测试会检查）。
 - **数据模型**：用 pydantic 或 dataclass 定义事件和状态。daemon 和面板之间的消息格式，建议从这些模型导出 JSON Schema，面板那边按 schema 生成类型，避免两边手写各自漂移。
 - **故障隔离**：每个打印机实例跑在自己的 asyncio 任务里，由 daemon 的监督器管理。driver 抛异常只影响那一台：记录、退避、重连，不拖垮整个 daemon。真需要更强的隔离（比如某个 driver 有内存泄漏），以后再改成子进程，接口不变。
 - **一致性测试**：`driver-api` 自带一套 pytest 测试，每个 driver 包在自己的 CI 里对 fake 环境或录制的流量跑一遍。社区以后贡献新品牌 driver，也是过这套测试才能合并。

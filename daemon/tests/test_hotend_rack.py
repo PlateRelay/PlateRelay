@@ -57,7 +57,7 @@ async def test_snapshot_reports_rack_switch_and_print_options(panel, h2c, harnes
     assert rack["hotends"][6] == {"label": "5", "place": "RACK", "extruder": 2, "empty": True}
     assert rack["hotends"][1]["residuePresetId"] == "GFA00" and rack["hotends"][1]["residueColour"] == "#FFFFFF"
     assert idle["filamentSwitch"] == {"installed": False, "ready": False}
-    assert idle["printOptions"] == {"bedLeveling": ["auto", "on", "off"], "flowCalibration": ["auto", "on", "off"], "nozzleOffsetCalibration": ["auto", "on", "off"]}
+    assert idle["printOptions"] == {"bedLeveling": ["AUTO", "ON", "OFF"], "flowCalibration": ["AUTO", "ON", "OFF"], "nozzleOffsetCalibration": ["AUTO", "ON", "OFF"]}
     assert [(unit["unit"], unit["kind"], unit["extruders"]) for unit in idle["amsUnits"]] == [(0, "AMS 2 Pro", [1]), (1, "AMS 2 Pro", [2])]
     tray = next(item for item in idle["trays"] if (item["unit"], item["slot"]) == (0, 0))
     assert (tray["presetId"], tray["settingId"]) == ("GFA00", "GFSA00_02")
@@ -66,8 +66,8 @@ async def test_snapshot_reports_rack_switch_and_print_options(panel, h2c, harnes
 async def test_hotend_plan_returns_the_printers_answer(panel, h2c, harness):
     printer_id, _ = await connect(panel, h2c, harness)
     await panel.wait_snapshot(printer_id, lambda item: item.get("hotendRack", {}).get("status") == "IDLE")
-    command_id = await panel.command(printer_id, "hotend.plan", {"groups": GROUPS, "filaments": FILAMENTS, "sequence": [1, 2, 3], "flowCalibration": "auto"})
-    result = await panel.wait_result(command_id, "done")
+    command_id = await panel.command(printer_id, "hotend.plan", {"groups": GROUPS, "filaments": FILAMENTS, "sequence": [1, 2, 3], "flowCalibration": "AUTO"})
+    result = await panel.wait_result(command_id, "DONE")
     assert result["data"] == {"version": 1, "mapping": {"0": "R", "1": "2", "2": "L"}}
 
 
@@ -76,15 +76,15 @@ async def test_hotend_plan_refusal_carries_the_printers_reason(panel, h2c, harne
     # 挂架还在读热端：打印机不回方案。开机那次读取可能在连上之前就读完了，所以这里让它重新读一遍
     h2c.printer.operator_rack_reads()
     command_id = await panel.command(printer_id, "hotend.plan", {"groups": GROUPS, "filaments": FILAMENTS, "sequence": [1, 2, 3]})
-    result = await panel.wait_result(command_id, "failed")
-    assert (result["code"], result["message"]) == ("device_rejected", "The hotend rack is busy.")
+    result = await panel.wait_result(command_id, "FAILED")
+    assert (result["code"], result["message"]) == ("DEVICE_REJECTED", "The hotend rack is busy.")
 
 
 async def test_printer_without_a_rack_is_not_asked(panel, sim, harness):
     printer_id, _ = await connect(panel, sim, harness)
     command_id = await panel.command(printer_id, "hotend.plan", {"groups": GROUPS, "filaments": FILAMENTS, "sequence": [1, 2, 3]})
-    result = await panel.wait_result(command_id, "rejected")
-    assert result["code"] == "unsupported_command"
+    result = await panel.wait_result(command_id, "REJECTED")
+    assert result["code"] == "UNSUPPORTED_COMMAND"
 
 
 async def test_start_sends_hotends_and_print_options(panel, h2c, harness):
@@ -97,7 +97,7 @@ async def test_start_sends_hotends_and_print_options(panel, h2c, harness):
             {"sliceSlot": 2, "extruder": 2, "unit": 1, "slot": 1, "hotend": "2"},
             {"sliceSlot": 3, "extruder": 1, "unit": 0, "slot": 0, "hotend": "L"},
         ],
-        print_options={"bedLeveling": "auto", "flowCalibration": "off"},
+        print_options={"bedLeveling": "AUTO", "flowCalibration": "OFF"},
     )
     run = await panel.wait_for(lambda: h2c.printer._run)
     assert run.task.startswith("pr-")

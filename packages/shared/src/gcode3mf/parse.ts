@@ -43,7 +43,7 @@ export class Gcode3mfError extends Error {
   }
 }
 
-export type NozzleSide = "left" | "right";
+export type NozzleSide = "LEFT" | "RIGHT";
 
 export interface NozzleInfo {
   /** 1-based extruder number as Bambu Studio counts them. */
@@ -250,7 +250,7 @@ export function parseGcode3mf(data: Uint8Array, opts: ParseOptions = {}): Gcode3
 
     const nozzleTags = tags(b, "nozzle");
     const twoNozzles = nozzleTags.length === 2 || list(m.nozzle_diameters).length === 2;
-    const sideOf = (extruder: number): NozzleSide | null => (twoNozzles ? (extruder === 1 ? "left" : extruder === 2 ? "right" : null) : null);
+    const sideOf = (extruder: number): NozzleSide | null => (twoNozzles ? (extruder === 1 ? "LEFT" : extruder === 2 ? "RIGHT" : null) : null);
 
     const nozzles: NozzleInfo[] = nozzleTags.map(({ attrs: a }) => {
       const extruder = num(a.extruder_id);

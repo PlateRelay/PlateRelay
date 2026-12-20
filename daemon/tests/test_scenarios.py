@@ -53,7 +53,7 @@ async def test_stop_while_printing_is_sent_to_the_printer(panel, sim, harness):
     identity = await running_identity(panel, printer_id, job_ref)
 
     stop_id = await panel.command(printer_id, "job.stop", {"jobRef": job_ref, "expectedRunIdentity": identity})
-    await panel.wait_result(stop_id, "sent")
+    await panel.wait_result(stop_id, "SENT")
     cancelled = await panel.wait_event("job.cancelled", jobRef=job_ref)
     assert cancelled["data"] == {"commandId": stop_id, "beforeStart": False, "runIdentity": identity}
     assert sim.printer.state == "stopped"
@@ -65,8 +65,8 @@ async def test_stop_aimed_at_another_run_is_not_sent(panel, sim, harness):
     await panel.wait_event("job.started", jobRef=job_ref)
 
     stop_id = await panel.command(printer_id, "job.stop", {"jobRef": job_ref, "expectedRunIdentity": new_id()})
-    result = await panel.wait_result(stop_id, "rejected")
-    assert result["code"] == "run_mismatch"
+    result = await panel.wait_result(stop_id, "REJECTED")
+    assert result["code"] == "RUN_MISMATCH"
     assert sim.printer.state in ("preparing", "printing")
     await panel.wait_event("job.finished", jobRef=job_ref)
 
@@ -78,8 +78,8 @@ async def test_stop_for_a_job_that_is_not_running_never_touches_the_printer(pane
     assert started["data"]["source"] == "EXTERNAL"
 
     stop_id = await panel.command(printer_id, "job.stop", {"jobRef": new_id()})
-    result = await panel.wait_result(stop_id, "done")
-    assert result["code"] == "not_running"
+    result = await panel.wait_result(stop_id, "DONE")
+    assert result["code"] == "NOT_RUNNING"
     assert sim.printer.state in ("preparing", "printing")  # 别人的任务没被停掉
 
 
@@ -92,8 +92,8 @@ async def test_late_start_after_a_stop_is_still_counted_as_the_original_job(pane
     store.start_mark_issued(job_ref)
     store.file_add(printer_id, file_name(job_ref), job_ref)
     stop_id = await panel.command(printer_id, "job.stop", {"jobRef": job_ref})
-    result = await panel.wait_result(stop_id, "done")
-    assert result["code"] == "not_running"
+    result = await panel.wait_result(stop_id, "DONE")
+    assert result["code"] == "NOT_RUNNING"
     assert not panel.events("job.cancelled")
 
     # 之后打印机迟到开打：算回原任务，不另建一个外部任务
@@ -145,12 +145,12 @@ async def test_filament_runout_pauses_until_someone_reloads_and_confirms(panel, 
 
     # 没装料就点继续：打印机拒绝，原话带回面板
     refused = await panel.command(printer_id, "error.resolve", {"errorId": error["errorId"], "action": "RESUME_PROBLEM_SOLVED"})
-    result = await panel.wait_result(refused, "failed")
+    result = await panel.wait_result(refused, "FAILED")
     assert result["message"] == "Filament has not been loaded."
 
     sim.printer.operator_loads_filament(unit=0, slot=0, color="00FF00FF")
     resolved = await panel.command(printer_id, "error.resolve", {"errorId": error["errorId"], "action": "RESUME_PROBLEM_SOLVED"})
-    await panel.wait_result(resolved, "sent")
+    await panel.wait_result(resolved, "SENT")
     await panel.wait_event("job.resumed", jobRef=job_ref)
     cleared = await panel.wait_event("error.cleared")
     assert cleared["data"] == {"errorId": error["errorId"], "clearedBy": "PANEL"}
@@ -173,8 +173,8 @@ async def test_firmware_rejecting_the_start_fails_the_command_with_its_words(pan
     await sim.operate("reject_next_print", text="Nozzle type does not match the sliced file.")
     job_ref, command_id = await start(panel, printer_id, snapshot)
 
-    result = await panel.wait_result(command_id, "failed")
-    assert result["code"] == "device_rejected"
+    result = await panel.wait_result(command_id, "FAILED")
+    assert result["code"] == "DEVICE_REJECTED"
     assert result["message"] == "Nozzle type does not match the sliced file."
     await panel.wait_for(lambda: file_name(job_ref) not in sim.printer.files)
     assert sim.printer.state == "idle"
@@ -198,8 +198,8 @@ async def test_download_that_keeps_failing_gives_up_without_touching_the_printer
     panel.download_failures = 99
     job_ref, command_id = await start(panel, printer_id, snapshot)
 
-    result = await panel.wait_result(command_id, "failed")
-    assert result["code"] == "transfer_failed"
+    result = await panel.wait_result(command_id, "FAILED")
+    assert result["code"] == "TRANSFER_FAILED"
     assert len(result["data"]["attempts"]) == 4  # 第一次加三次重试
     assert sim.printer.files == {} and sim.printer.state == "idle"
 
@@ -210,8 +210,8 @@ async def test_corrupted_download_is_not_sent_to_the_printer(panel, sim, harness
     file["sha256"] = "0" * 64
     _, command_id = await panel.start_job(printer_id, file, expected_run_seq=snapshot["runSeq"])
 
-    result = await panel.wait_result(command_id, "failed")
-    assert result["code"] == "transfer_failed"
+    result = await panel.wait_result(command_id, "FAILED")
+    assert result["code"] == "TRANSFER_FAILED"
     assert sim.printer.files == {}
 
 
@@ -229,9 +229,9 @@ async def test_start_is_refused_when_the_printer_ran_something_since_dispatch(pa
     assert ended["data"] == {"runIdentity": started["data"]["runIdentity"], "beforeStart": False}
 
     job_ref, command_id = await start(panel, printer_id, snapshot)
-    result = await panel.wait_result(command_id, "rejected")
-    assert result["code"] == "not_allowed_in_state"
-    assert result["message"] == "printer_used"
+    result = await panel.wait_result(command_id, "REJECTED")
+    assert result["code"] == "NOT_ALLOWED_IN_STATE"
+    assert result["message"] == "PRINTER_USED"
     await panel.wait_for(lambda: file_name(job_ref) not in sim.printer.files)
     assert sim.printer.state == "stopped"
 
@@ -244,9 +244,9 @@ async def test_start_is_refused_while_the_printer_is_running(panel, sim, harness
     assert running["job"] == {**running["job"], "source": "EXTERNAL", "name": "benchy.gcode.3mf"}
 
     _, command_id = await start(panel, printer_id, running)
-    result = await panel.wait_result(command_id, "rejected")
-    assert result["code"] == "not_allowed_in_state"
-    assert result["message"] == "printer_busy"
+    result = await panel.wait_result(command_id, "REJECTED")
+    assert result["code"] == "NOT_ALLOWED_IN_STATE"
+    assert result["message"] == "PRINTER_BUSY"
 
 
 # 面板从备份恢复
@@ -257,8 +257,8 @@ async def test_command_from_before_a_panel_restore_is_rejected(panel, sim, harne
     current = panel.recovery_generation
     panel.recovery_generation = new_id()  # 只换命令里的代次，daemon 还记着旧的
     command_id = await panel.command(printer_id, "control", {"action": "light.set", "args": {"on": False}})
-    result = await panel.wait_result(command_id, "rejected")
-    assert result["code"] == "stale_generation"
+    result = await panel.wait_result(command_id, "REJECTED")
+    assert result["code"] == "STALE_GENERATION"
     panel.recovery_generation = current
 
 
@@ -270,8 +270,8 @@ async def test_panel_restore_voids_transfers_that_have_not_started(panel, sim, h
 
     panel.recovery_generation = new_id()
     await panel.drop_connection()
-    result = await panel.wait_result(command_id, "rejected")
-    assert result["code"] == "stale_generation"
+    result = await panel.wait_result(command_id, "REJECTED")
+    assert result["code"] == "STALE_GENERATION"
 
     await settle(2.0)
     assert sim.printer.state == "idle" and sim.printer.history == []
@@ -294,7 +294,7 @@ async def test_start_waits_for_the_panel_while_the_control_link_is_down(panel, s
     panel.refusing = False
     await panel.wait_event("job.staged", jobRef=job_ref, timeout=30)
     await panel.wait_event("job.finished", jobRef=job_ref, timeout=30)
-    assert panel.results(command_id)[-1]["status"] == "sent"
+    assert panel.results(command_id)[-1]["status"] == "SENT"
 
 
 # 命令的过期和去重
@@ -303,7 +303,7 @@ async def test_start_waits_for_the_panel_while_the_control_link_is_down(panel, s
 async def test_expired_command_is_never_executed(panel, sim, harness):
     printer_id, _ = await connect(panel, sim, harness)
     command_id = await panel.command(printer_id, "control", {"action": "light.set", "args": {"on": False}}, expires_in=-5)
-    await panel.wait_result(command_id, "expired")
+    await panel.wait_result(command_id, "EXPIRED")
     assert sim.printer.light is True
 
 
@@ -322,11 +322,11 @@ async def test_same_command_delivered_twice_runs_once(panel, sim, harness):
 async def test_control_outside_the_model_list_is_rejected(panel, sim, harness):
     printer_id, _ = await connect(panel, sim, harness)
     command_id = await panel.command(printer_id, "control", {"action": "axis.home", "args": {}})
-    result = await panel.wait_result(command_id, "rejected")
-    assert result["code"] == "unsupported_command"
+    result = await panel.wait_result(command_id, "REJECTED")
+    assert result["code"] == "UNSUPPORTED_COMMAND"
 
     light = await panel.command(printer_id, "control", {"action": "light.set", "args": {"on": False}})
-    await panel.wait_result(light, "sent")
+    await panel.wait_result(light, "SENT")
     await panel.wait_snapshot(printer_id, lambda item: item.get("controls") == {"light": "off"})
 
 
@@ -338,7 +338,7 @@ async def test_storage_list_marks_which_files_are_ours(panel, sim, harness):
     await panel.wait_event("job.staged", jobRef=job_ref)
 
     command_id = await panel.command(printer_id, "storage.list", {})
-    result = await panel.wait_result(command_id, "done")
+    result = await panel.wait_result(command_id, "DONE")
     files = {item["name"]: item["system"] for item in result["data"]["files"]}
     assert files == {"left-by-someone.gcode.3mf": False, file_name(job_ref): True}
 
@@ -414,8 +414,8 @@ async def test_daemon_killed_before_issuing_start_fails_the_command_cleanly(pane
     panel.download_delay = 0.0
     await harness.start()
 
-    result = await panel.wait_result(command_id, "failed")
-    assert result["code"] == "transfer_failed"
+    result = await panel.wait_result(command_id, "FAILED")
+    assert result["code"] == "TRANSFER_FAILED"
     await settle(1.0)
     assert sim.printer.state == "idle" and sim.printer.history == []
 
@@ -436,5 +436,5 @@ async def test_daemon_killed_right_after_committing_to_start_does_not_send_it_ag
     await settle(1.5)
     # 说不清指令发没发出去：不重发，也不替打印机下结论
     assert sim.printer.state == "idle" and sim.printer.history == []
-    assert not [item for item in panel.results(command_id) if item["status"] in ("failed", "rejected")]
+    assert not [item for item in panel.results(command_id) if item["status"] in ("FAILED", "REJECTED")]
     assert not [event for event in panel.events() if event["kind"].startswith("job.") and event["kind"] != "job.staged"]
