@@ -3,17 +3,18 @@ import type { components } from "@platerelay/shared/api";
 import type { ApiClient } from "@platerelay/shared/api";
 import { setUploader } from "@/lib/upload";
 import { getPrefs, listNotifications, loginMethods, markRead, profile, setPrefs, unlink } from "./me";
-import { ANNOUNCEMENT, MY_ORDERS, TODO } from "./overview";
+import { MY_ORDERS, TODO } from "./overview";
 import { clearBed, link, release, resolveUnknown, setControl, setGrams, SLOTS, stop, storeFor } from "./actions";
 import { addNote, declineReprint, orderDetail, orderRecords, reprint } from "./orderDetail";
 import { addPrinter, DAEMONS, discovered } from "./daemons";
 import { dispatch, dispatchOptions, printUpload, suggestions } from "./dispatch";
 import { fileCheck, mockUpload } from "./files";
+import { addRow, addType, announcement, createInvite, deleteRow, editAnnouncement, editRow, INVITES, listUsers, publish, revokeInvite, saveForm, form, updateUser } from "./admin";
 import { CATALOG, colourName, FILAMENT_TYPES } from "./filaments";
 import { models, updateModel } from "./models";
 import { cancelMine, myDetail, myRecords, PARTS } from "./myOrders";
 import { decide, listOrders, lookupPickup, ORDERS, redeemPickup } from "./orders";
-import { FORM, resources, submit } from "./submit";
+import { resources, submit } from "./submit";
 import { cardsOf, eventsOf, jobById, jobsOf, PRINTERS } from "./printers";
 
 /*
@@ -119,9 +120,31 @@ const HANDLERS: Record<string, Handler> = {
     };
     return json(overview);
   },
-  "GET /announcement": () => json(dismissed ? { ...ANNOUNCEMENT, dismissed: true } : ANNOUNCEMENT),
-  [`PUT /announcement/${ANNOUNCEMENT.id}/dismiss`]: () => {
+  "GET /announcement": () => {
+    const a = announcement.current;
+    if (!a) return json(null);
+    const { bodyMd, ...shown } = a;
+    return json({ ...shown, ...(who() === "ADMIN" ? { bodyMd } : {}), dismissed });
+  },
+  "PUT /announcement/:announcementId/dismiss": () => {
     dismissed = true;
+    return new Response(null, { status: 204 });
+  },
+  "POST /announcement": async (req) => {
+    dismissed = false;
+    return adminOnly() ?? json(publish(await req.json()), 201);
+  },
+  "PATCH /announcement/:announcementId": async (req, _url, { announcementId }) => {
+    const denied = adminOnly();
+    if (denied) return denied;
+    const a = editAnnouncement(announcementId, await req.json());
+    return a ? json(a) : problem(409, "STATE_CONFLICT");
+  },
+  "DELETE /announcement/:announcementId": (_req, _url, { announcementId }) => {
+    const denied = adminOnly();
+    if (denied) return denied;
+    if (announcement.current?.id !== announcementId) return problem(409, "STATE_CONFLICT");
+    announcement.current = null;
     return new Response(null, { status: 204 });
   },
   "GET /orders/mine": (_req, url) => {
@@ -240,7 +263,13 @@ const HANDLERS: Record<string, Handler> = {
   "GET /queue/suggestions": () => staffOnly() ?? json({ items: suggestions() }),
   "GET /settings/public": () => json({ uploadLimits: { modelFileBytes: 200 * 1024 * 1024, imageBytes: 10 * 1024 * 1024 } }),
   "GET /resources": () => json(resources()),
-  "GET /form": () => (who() ? json(FORM) : problem(401, "UNAUTHENTICATED")),
+  "GET /form": () => (who() ? json(form) : problem(401, "UNAUTHENTICATED")),
+  "PUT /form": async (req) => {
+    const denied = adminOnly();
+    if (denied) return denied;
+    const saved = saveForm(await req.json());
+    return saved ? json(saved) : problem(409, "VERSION_CONFLICT");
+  },
   "POST /orders": async (req) => {
     const orders = submit(await req.json());
     return orders ? json({ orders }, 201) : problem(422, "FILE_EXPIRED");
@@ -299,7 +328,36 @@ const HANDLERS: Record<string, Handler> = {
     return result ? json(result) : problem(404, "NOT_FOUND");
   },
   "GET /filament-types": () => staffOnly() ?? json({ items: FILAMENT_TYPES }),
-  "GET /catalog": () => staffOnly() ?? json(CATALOG),
+  "GET /catalog": () => staffOnly() ?? json({ items: CATALOG }),
+  "POST /catalog": async (req) => {
+    const denied = staffOnly();
+    if (denied) return denied;
+    const row = addRow(await req.json());
+    return row ? json(row, 201) : problem(409, "STATE_CONFLICT");
+  },
+  "PATCH /catalog/:rowId": async (req, _url, { rowId }) => {
+    const denied = staffOnly();
+    if (denied) return denied;
+    const row = editRow(rowId, await req.json());
+    return row === "missing" ? problem(404, "NOT_FOUND") : row === "conflict" ? problem(409, "VERSION_CONFLICT") : json(row);
+  },
+  "DELETE /catalog/:rowId": (_req, _url, { rowId }) => staffOnly() ?? (deleteRow(rowId) ? new Response(null, { status: 204 }) : problem(404, "NOT_FOUND")),
+  "POST /filament-types": async (req) => staffOnly() ?? json(addType(await req.json()), 201),
+  "GET /users": (_req, url) => adminOnly() ?? json(listUsers(url)),
+  "PATCH /users/:userId": async (req, _url, { userId }) => {
+    const denied = adminOnly();
+    if (denied) return denied;
+    const u = updateUser(userId, await req.json());
+    return u === "missing" ? problem(404, "NOT_FOUND") : u === "conflict" ? problem(409, "VERSION_CONFLICT") : json(u);
+  },
+  "GET /invites": () => adminOnly() ?? json({ items: INVITES }),
+  "POST /invites": async (req) => {
+    const denied = adminOnly();
+    if (denied) return denied;
+    const made = createInvite(await req.json());
+    return made ? json(made, 201) : problem(409, "STATE_CONFLICT");
+  },
+  "DELETE /invites/:inviteId": (_req, _url, { inviteId }) => adminOnly() ?? (revokeInvite(inviteId) ? new Response(null, { status: 204 }) : problem(409, "STATE_CONFLICT")),
   "PUT /printers/:printerId/trays/:unit/:slot/filament": async (req, _url, { printerId, unit, slot }) =>
     staffOnly() ??
     withPrinter(printerId, async (p) => {

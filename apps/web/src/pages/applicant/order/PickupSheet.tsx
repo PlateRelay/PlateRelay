@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { useApplicantT } from "@/i18n/applicant";
 import { api, idempotencyKey } from "@/lib/api";
+import { copyText } from "@/lib/clipboard";
 import { onLive } from "@/lib/live";
 import { attempt } from "@/lib/problem";
 import { cn } from "@/lib/utils";
@@ -153,27 +154,6 @@ export function PickupSheet({ order: o, open, sheet, onClose, onRedeemed }: { or
   );
 }
 
-/** Copies with the clipboard API where the page may use it, otherwise through a hidden field (plain http on a LAN address). */
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    /* Fall through to the old way. */
-  }
-  const field = document.createElement("textarea");
-  field.value = text;
-  field.setAttribute("readonly", "");
-  field.style.position = "fixed";
-  field.style.opacity = "0";
-  document.body.appendChild(field);
-  field.select();
-  const done = document.execCommand("copy");
-  field.remove();
-  return done;
-}
 
 /** The code as a QR code: error correction Q, small rounded modules, round-cornered finder squares. */
 function QrCode({ text, className }: { text: string; className?: string }) {

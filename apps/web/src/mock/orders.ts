@@ -11,8 +11,8 @@ type Status = Order["status"];
 
 const id = (n: number) => `0193a000-0000-7000-8000-${String(n).padStart(12, "0")}`;
 const person = (n: number, name: string) => ({ id: id(900 + n), name, avatarUrl: null });
-const PEOPLE = [person(1, "陈一帆"), person(2, "赵乐"), person(3, "李想"), person(4, "孙一鸣"), person(5, "周岚"), person(7, "吴桐")];
-const [FAN, LE, XIANG, MING, LAN, TONG] = PEOPLE;
+export const OWNERS = [person(1, "陈一帆"), person(2, "赵乐"), person(3, "李想"), person(4, "孙一鸣"), person(5, "周岚"), person(7, "吴桐")];
+const [FAN, LE, XIANG, MING, LAN, TONG] = OWNERS;
 
 /* Today at hh:mm, or so many days back. */
 function at(hhmm: string, daysAgo = 0): string {
@@ -121,7 +121,7 @@ const OLDER: Order[] = Array.from({ length: 24 }, (_, i) => {
   const n = 24 - i;
   const status: Status = n % 9 === 0 ? "CANCELLED" : n % 11 === 0 ? "DISPOSED" : "COMPLETED";
   const minutes = 30 + ((n * 37) % 150);
-  return order(n, status, `${FILES[n % FILES.length]}_${n}.gcode.3mf`, PEOPLE[n % PEOPLE.length], at(`${10 + (n % 9)}:${String((n * 13) % 60).padStart(2, "0")}`, 2 + Math.floor(i / 3)), n % 2 ? "P1S" : "X2D", minutes, Math.round(minutes / 3), COLOURS[n % COLOURS.length]);
+  return order(n, status, `${FILES[n % FILES.length]}_${n}.gcode.3mf`, OWNERS[n % OWNERS.length], at(`${10 + (n % 9)}:${String((n * 13) % 60).padStart(2, "0")}`, 2 + Math.floor(i / 3)), n % 2 ? "P1S" : "X2D", minutes, Math.round(minutes / 3), COLOURS[n % COLOURS.length]);
 });
 
 export const ORDERS: Order[] = [...DRAWN, ...MORE, ...OLDER];
@@ -134,7 +134,9 @@ export function listOrders(url: URL) {
   const q = url.searchParams.get("q")?.trim().toLowerCase().replace(/^#0*/, "");
   const limit = Math.min(200, Number(url.searchParams.get("limit") ?? 50));
   const page = Math.max(1, Number(url.searchParams.get("page") ?? 1));
+  const owner = url.searchParams.get("ownerId");
   const matching = ORDERS.filter((o) => !statuses || statuses.includes(o.status))
+    .filter((o) => !owner || o.owner.id === owner)
     .filter((o) => !q || String(o.number) === q || o.fileName?.toLowerCase().includes(q) || o.owner.name.toLowerCase().includes(q))
     .sort((a, b) => b.submittedAt.localeCompare(a.submittedAt));
   const counts = Object.fromEntries(OPEN.map((s) => [s, ORDERS.filter((o) => o.status === s).length])) as Record<(typeof OPEN)[number], number>;

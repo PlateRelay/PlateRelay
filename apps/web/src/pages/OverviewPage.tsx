@@ -11,6 +11,7 @@ import { can, useSession } from "@/lib/session";
 import { formatDayTime, formatDuration } from "@/lib/time";
 import { ok, useLoad } from "@/lib/useLoad";
 import { useMedia } from "@/lib/useMedia";
+import { Markdown, plainText } from "@/components/Markdown";
 import { cn } from "@/lib/utils";
 import { DESKTOP } from "@/shells/ApplicantShell";
 
@@ -98,7 +99,7 @@ function AnnouncementBanner({ member }: { member: boolean }) {
     <aside aria-label={t("overview.announcement")} className="flex items-start gap-3 rounded-2xl bg-card py-3.5 pr-2 pl-4 shadow-[inset_0_0_0_1px_var(--border)]">
       <Megaphone className="mt-px size-5 flex-none" aria-hidden />
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex min-w-0 flex-1 flex-col gap-1 text-left">
-        <span className={cn("text-sm/[21px] font-medium whitespace-pre-line", !open && "line-clamp-2")}>{data.body}</span>
+        <span className={cn("text-sm/[21px] font-medium", !open && "line-clamp-2")}>{open ? <Markdown text={data.body} /> : plainText(data.body)}</span>
         <span className="text-xs/[18px] text-muted-foreground">{t("overview.publishedAt", { time: formatDayTime(data.updatedAt) })}</span>
       </button>
       <button
