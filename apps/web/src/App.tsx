@@ -7,6 +7,7 @@ import { ForgotPasswordPage } from "@/pages/auth/ForgotPasswordPage";
 import { LoginPage } from "@/pages/auth/LoginPage";
 import { RegisterPage } from "@/pages/auth/RegisterPage";
 import { SetupPage } from "@/pages/auth/SetupPage";
+import { MyOrdersPage } from "@/pages/applicant/MyOrdersPage";
 import { SubmitPage } from "@/pages/applicant/SubmitPage";
 import { ErrorPage } from "@/pages/ErrorPage";
 import { NotBuilt } from "@/pages/NotBuilt";
@@ -54,11 +55,11 @@ const pages = [
     element: <ApplicantShell />,
     children: [
       { index: true, element: <OverviewPage /> },
+      { path: "orders", element: <MyOrdersPage /> },
       {
         element: <RequireSignIn />,
         children: [
           { path: "submit", element: <SubmitPage /> },
-          { path: "orders", element: <NotBuilt page="orders" /> },
           { path: "orders/:orderId", element: <NotBuilt page="orders" /> },
           { path: "notifications", element: <NotBuilt page="notifications" /> },
           { path: "me/*", element: <NotBuilt page="me" /> },

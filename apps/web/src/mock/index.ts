@@ -10,7 +10,7 @@ import { dispatch, dispatchOptions, printUpload, suggestions } from "./dispatch"
 import { fileCheck, mockUpload } from "./files";
 import { CATALOG, colourName, FILAMENT_TYPES } from "./filaments";
 import { models, updateModel } from "./models";
-import { listOrders } from "./orders";
+import { listOrders, ORDERS } from "./orders";
 import { FORM, IDENTITIES, resources, submit } from "./submit";
 import { cardsOf, eventsOf, jobById, jobsOf, PRINTERS } from "./printers";
 
@@ -125,8 +125,12 @@ const HANDLERS: Record<string, Handler> = {
   "GET /orders/mine": (_req, url) => {
     if (!who()) return problem(401, "UNAUTHENTICATED");
     const statuses = url.searchParams.get("status")?.split(",");
-    const items = statuses ? MY_ORDERS.filter((o) => statuses.includes(o.status)) : MY_ORDERS;
-    return json({ items, nextCursor: null });
+    /* The overview's orders, then older ended ones borrowed from the console list, a page at a time. */
+    const ended = ORDERS.filter((o) => ["COMPLETED", "CANCELLED", "REJECTED", "DISPOSED"].includes(o.status)).map((o) => ({ ...o, isMine: true }));
+    const all = [...MY_ORDERS, ...ended].filter((o) => !statuses || statuses.includes(o.status));
+    const from = Number(url.searchParams.get("cursor") ?? 0);
+    const limit = Number(url.searchParams.get("limit") ?? 20);
+    return json({ items: all.slice(from, from + limit), nextCursor: from + limit < all.length ? String(from + limit) : null });
   },
   "GET /todo": () => {
     const role = who();
