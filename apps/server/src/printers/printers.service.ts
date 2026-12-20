@@ -358,7 +358,7 @@ export class PrintersService {
           .select({ id: orders.id })
           .from(orders)
           .where(and(eq(orders.currentJobId, p.currentJobId), eq(orders.status, "PRINTED")));
-        if (waiting) throw ruleViolation("the finished print is still to be stored; store the order instead", { rule: "store_first", orderId: waiting.id });
+        if (waiting) throw new Problem(422, "ORDER_NOT_STORED", "the finished print is still to be stored; store the order instead", { orderId: waiting.id });
       }
       await u.tx.update(printers).set({ state: "AVAILABLE", stateSince: new Date(), currentJobId: null }).where(eq(printers.id, p.id));
       await u.tx.insert(printerEvents).values({ printerId: p.id, kind: "BED_CLEARED", actorId: userIdOf(ctx), jobId: expectedJobId, data: {} });

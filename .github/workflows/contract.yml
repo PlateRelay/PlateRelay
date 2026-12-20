@@ -31,6 +31,10 @@ jobs:
       - run: pnpm --filter @platerelay/shared typecheck
       - name: 前端界面文字都从文案文件取
         run: pnpm --filter @platerelay/web lint
+      - name: 服务端类型检查
+        run: pnpm --filter @platerelay/server typecheck
+      - name: 服务端测试（每个响应都按契约校验）
+        run: pnpm --filter @platerelay/server test
       - name: 面板这边的契约测试
         run: pnpm --filter @platerelay/shared exec vitest run test/contract
       - name: daemon 测试（含协议样例）

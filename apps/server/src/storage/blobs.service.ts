@@ -55,8 +55,8 @@ export class BlobStore implements OnModuleInit {
     });
     this.activeId = id;
     for (const r of await this.db.select().from(storageBackends)) {
-      if (r.id === id) this.backends.set(r.id, c.kind === "s3" ? new S3Storage(c) : new LocalDiskStorage((location as { directory: string }).directory, this.config.secret, `${BLOB_ROUTE}/${r.id}`));
-      else if (r.kind === "LOCAL") this.backends.set(r.id, new LocalDiskStorage((r.location as { directory: string }).directory, this.config.secret, `${BLOB_ROUTE}/${r.id}`));
+      if (r.id === id) this.backends.set(r.id, c.kind === "s3" ? new S3Storage(c) : new LocalDiskStorage((location as { directory: string }).directory, this.config.secret, `${this.config.publicOrigin}${BLOB_ROUTE}/${r.id}`));
+      else if (r.kind === "LOCAL") this.backends.set(r.id, new LocalDiskStorage((r.location as { directory: string }).directory, this.config.secret, `${this.config.publicOrigin}${BLOB_ROUTE}/${r.id}`));
       /* An S3 backend that is no longer the configured one has no credentials here: its objects cannot be read until it is configured again. */
     }
     this.log.log(`file storage: ${kind === "LOCAL" ? (location as { directory: string }).directory : c.kind === "s3" ? `${c.endpoint}/${c.bucket}` : ""}`);

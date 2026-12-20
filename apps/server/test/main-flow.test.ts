@@ -53,13 +53,23 @@ describe("an order from submission to pickup, with a daemon on the other end", (
     await request(t.app.getHttpServer()).get("/api/v1/me").expect(401);
   });
 
+  it("hands a printer's access code to its daemon, and registers nothing when the daemon cannot keep it", async () => {
+    daemon.refuseAccessCodes = true;
+    const refused = await admin.post("/printers", { daemonId: daemon.daemonId, brand: "sim", serial: "SIM-0009", host: "127.0.0.1:7139", name: "Sim 9", accessCode: "12345678" }).expect(409);
+    assert.equal(refused.body.code, "PRINTER_UNREACHABLE");
+    daemon.refuseAccessCodes = false;
+    assert.equal((await admin.get("/printers").expect(200)).body.items.length, 0);
+  });
+
   it("registers a printer, which stays unreachable until its daemon reports it, and then needs its bed confirmed", async () => {
-    const key = (await admin.get(`/daemons/${daemon.daemonId}/public-key`).expect(200)).body;
-    const created = await admin.post("/printers", { daemonId: daemon.daemonId, brand: "sim", serial: "SIM-0001", host: "127.0.0.1:7130", name: "Sim 1", accessCodeCipher: "cipher", keyFingerprint: key.keyFingerprint }).expect(201);
+    const created = await admin.post("/printers", { daemonId: daemon.daemonId, brand: "sim", serial: "SIM-0001", host: "127.0.0.1:7130", name: "Sim 1", accessCode: "12345678" }).expect(201);
     printerId = created.body.id;
     assert.equal(created.body.state, "ATTENTION");
     assert.deepEqual(created.body.reasons, ["OFFLINE"]);
-    const assign = (await until("printers.assign", () => daemon.received.find((f) => f.type === "printers.assign"))) as { body: { printers: { printerId: string; accessCodeCipher: string }[] } };
+    const code = daemon.received.filter((f) => f.type === "printer.access_code").at(-1);
+    assert.deepEqual(code?.body, { printerId, accessCode: "12345678" });
+    assert.ok(!JSON.stringify(created.body).includes("12345678"), "the access code never comes back");
+    const assign = (await until("printers.assign", () => daemon.received.find((f) => f.type === "printers.assign" && (f.body.printers as unknown[]).length))) as { body: { printers: { printerId: string }[] } };
     assert.equal(assign.body.printers[0].printerId, printerId);
 
     await daemon.snapshot(printerId, { ...IDLE, trays: TRAYS });
@@ -68,14 +78,14 @@ describe("an order from submission to pickup, with a daemon on the other end", (
     assert.equal(p.modelId, "N6");
     assert.equal(p.trays.length, 2);
 
-    await staff.post(`/printers/${printerId}/clear-bed`, { expectedState: "CLEARING_REQUIRED" }).expect(200);
+    await staff.post(`/printers/${printerId}/clear-bed`, { expectedState: "CLEARING_REQUIRED", expectedJobId: null }).expect(200);
     p = (await admin.put(`/printers/${printerId}/open`, { version: p.version, open: true }).expect(200)).body;
     assert.equal(p.state, "AVAILABLE");
     assert.equal(p.openToApplicants, true);
   });
 
   it("takes an upload, a submission and a review", async () => {
-    const check = (await applicant.agent.post("/api/v1/files").set("Idempotency-Key", "upload-000001").attach("file", x2dTwoPlates(), "two plates.gcode.3mf").expect(202)).body;
+    const check = (await applicant.upload("/files", {}, { field: "file", data: x2dTwoPlates(), name: "two plates.gcode.3mf" }).expect(202)).body;
     assert.equal(check.verdict, "PASS");
     assert.equal(check.plates.length, 2);
     assert.equal(check.plates[0].submittable, true);
@@ -91,7 +101,10 @@ describe("an order from submission to pickup, with a daemon on the other end", (
     assert.ok(pending.actions.includes("approveOrder"));
     const approved = (await admin.post(`/orders/${orderId}/approve`, { expectedStatus: "PENDING_REVIEW", versionId: pending.activeVersion.id }).expect(200)).body;
     assert.equal(approved.status, "QUEUED");
-    assert.deepEqual(approved.queue, { position: 1, ahead: 0, wait: null });
+    assert.equal(approved.queue.position, 1);
+    assert.equal(approved.queue.ahead, 0);
+    assert.equal(approved.queue.bypassCount, 0);
+    assert.deepEqual((await applicant.get(`/orders/by-number/${approved.number}`).expect(200)).body.id, orderId);
     await admin.post(`/orders/${orderId}/approve`, { expectedStatus: "PENDING_REVIEW", versionId: pending.activeVersion.id }).expect(409);
   });
 
@@ -109,10 +122,10 @@ describe("an order from submission to pickup, with a daemon on the other end", (
     const mapping = options.proposal.map((x: { entry: object }) => x.entry);
 
     /* Two filaments on one tray is a physical impossibility: refused, whatever reason is given. */
-    const bad = await staff.post(`/printers/${printerId}/dispatch`, { orderId, expectedStatus: "QUEUED", expectedState: "AVAILABLE", bedType: "textured_plate", bedTypeMismatchConfirmed: true, mapping: mapping.map((m: object) => ({ ...m, tray: { unit: 0, slot: 0 }, mismatchReason: "x" })) }).expect(422);
+    const bad = await staff.post(`/printers/${printerId}/dispatch`, { orderId, expectedStatus: "QUEUED", expectedState: "AVAILABLE", bedType: "Textured PEI Plate", bedTypeMismatchConfirmed: true, mapping: mapping.map((m: object) => ({ ...m, tray: { unit: 0, slot: 0 }, mismatchReason: "x" })) }).expect(422);
     assert.equal(bad.body.code, "MAPPING_BLOCKED");
 
-    const accepted = await staff.post(`/printers/${printerId}/dispatch`, { orderId, expectedStatus: "QUEUED", expectedState: "AVAILABLE", bedType: "textured_plate", bedTypeMismatchConfirmed: true, mapping }).expect(202);
+    const accepted = await staff.post(`/printers/${printerId}/dispatch`, { orderId, expectedStatus: "QUEUED", expectedState: "AVAILABLE", bedType: "Textured PEI Plate", bedTypeMismatchConfirmed: true, mapping }).expect(202);
     const start = await daemon.command("job.start");
     assert.equal(start.commandId, accepted.body.commandId);
     jobRef = String(start.params.jobRef);
@@ -126,7 +139,7 @@ describe("an order from submission to pickup, with a daemon on the other end", (
     assert.equal(p.job.phase, "TRANSFERRING");
 
     /* The applicant can no longer cancel; the printer cannot take a second order. */
-    assert.equal((await applicant.post(`/orders/${orderId}/cancel`, { expectedStatus: "DISPATCHED", reason: "changed my mind" }).expect(422)).body.params.rule, "dispatched");
+    assert.equal((await applicant.post(`/orders/${orderId}/cancel`, { expectedStatus: "DISPATCHED", reason: "changed my mind" }).expect(422)).body.code, "ORDER_DISPATCHED");
     await staff.post(`/printers/${printerId}/dispatch`, { orderId, expectedStatus: "QUEUED", expectedState: "AVAILABLE", mapping }).expect(409);
   });
 
@@ -150,8 +163,8 @@ describe("an order from submission to pickup, with a daemon on the other end", (
     assert.equal((await printer()).job.phase, "PREPARING");
     assert.equal((await order()).status, "DISPATCHED", "only the printer's own report of the start makes it printing");
 
-    await daemon.snapshot(printerId, { ...IDLE, trays: TRAYS, state: "PREPARING", job: { jobRef, external: false, percent: 0 } });
-    await daemon.event(printerId, "job.started", { jobRef });
+    await daemon.snapshot(printerId, { ...IDLE, trays: TRAYS, state: "PREPARING", job: { jobRef, runIdentity: "run-1", source: "PANEL", percent: 0 } });
+    await daemon.event(printerId, "job.started", { jobRef, data: { runIdentity: "run-1", source: "PANEL" } });
     assert.equal((await order()).status, "PRINTING");
 
     await daemon.event(printerId, "job.paused", { jobRef, data: { reason: "ERROR" } });
@@ -162,12 +175,14 @@ describe("an order from submission to pickup, with a daemon on the other end", (
     await daemon.event(printerId, "job.resumed", { jobRef });
     assert.equal((await printer()).state, "WORKING");
 
-    await daemon.snapshot(printerId, { ...IDLE, trays: TRAYS, state: "PRINTING", job: { jobRef, external: false, percent: 80, remainingSeconds: 600 } });
+    await daemon.snapshot(printerId, { ...IDLE, trays: TRAYS, state: "PRINTING", job: { jobRef, runIdentity: "run-1", source: "PANEL", percent: 80, remainingSeconds: 600 } });
     assert.deepEqual((await order(applicant)).progress, { percent: 80, remainingSeconds: 600 });
+    const running = await order();
+    assert.equal(running.parts?.jobId, jobRef);
 
-    await daemon.event(printerId, "job.finished", { jobRef });
+    await daemon.event(printerId, "job.finished", { jobRef, data: { runIdentity: "run-1" } });
     /* The same report again, as after a reconnect: applied once. */
-    await daemon.event(printerId, "job.finished", { jobRef });
+    await daemon.event(printerId, "job.finished", { jobRef, data: { runIdentity: "run-1" } });
     assert.equal((await order()).status, "PRINTED");
     p = await printer();
     assert.equal(p.state, "CLEARING_REQUIRED");
@@ -175,11 +190,14 @@ describe("an order from submission to pickup, with a daemon on the other end", (
   });
 
   it("stores the print, which frees the printer in the same step", async () => {
-    await http(staff).post(`/api/v1/printers/${printerId}/clear-bed`).set("Idempotency-Key", "clear-bed-0001").send({ expectedState: "CLEARING_REQUIRED" }).expect(422);
-    const stored = await staff.agent.post(`/api/v1/orders/${orderId}/store`).set("Idempotency-Key", "store-00000001").field("expectedStatus", "PRINTED").field("slot", "A-12").field("bedCleared", "true").attach("photo", JPEG, { filename: "shelf.jpg", contentType: "image/jpeg" }).expect(200);
+    const photo = { field: "photo", data: JPEG, name: "shelf.jpg", contentType: "image/jpeg" };
+    assert.equal((await staff.upload(`/orders/${orderId}/store`, { expectedStatus: "PRINTED", expectedJobId: jobRef, slot: "Z-1-1", bedCleared: "true" }, photo).expect(422)).body.code, "SLOT_UNKNOWN");
+    const stored = await staff.upload(`/orders/${orderId}/store`, { expectedStatus: "PRINTED", expectedJobId: jobRef, slot: "A-1-2", bedCleared: "true" }, photo).expect(200);
     assert.equal(stored.body.status, "READY");
-    assert.equal(stored.body.storage.slot, "A-12");
+    assert.equal(stored.body.storage.slot, "A-1-2");
+    assert.ok(stored.body.storage.photoUrl);
     assert.equal((await printer()).state, "AVAILABLE");
+    assert.deepEqual((await staff.get("/pickup/slots").expect(200)).body.occupied, [{ slot: "A-1-2", orderId, orderNumber: stored.body.number }]);
   });
 
   it("hands the print out against a pickup code, once", async () => {
@@ -189,12 +207,16 @@ describe("an order from submission to pickup, with a daemon on the other end", (
     assert.match(second.code, /^PR1-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/);
     await staff.get(`/pickup/${first.code}`).expect(404);
     const found = (await staff.get(`/pickup/${second.code.toLowerCase().replaceAll("-", "")}`).expect(200)).body;
-    assert.equal(found.storageSlot, "A-12");
+    assert.equal(found.storageSlot, "A-1-2");
     assert.equal((await staff.post(`/pickup/${second.code}/redeem`, { expectedStatus: "READY" }).expect(200)).body.status, "COMPLETED");
     await staff.post(`/pickup/${second.code}/redeem`, { expectedStatus: "READY" }).expect(404);
 
     const kinds = (await applicant.get(`/orders/${orderId}/records`).expect(200)).body.items.map((r: { kind: string }) => r.kind);
     assert.deepEqual(kinds, ["order.submitted", "order.approved", "dispatch.created", "print.started", "print.paused", "print.resumed", "print.finished", "order.stored", "pickup.code_issued", "pickup.code_issued", "order.redeemed"]);
+    await applicant.get(`/jobs/${jobRef}`).expect(403);
+    const job = (await staff.get(`/jobs/${jobRef}`).expect(200)).body;
+    assert.equal(job.outcome, "FINISHED");
+    assert.equal(job.source, "PANEL");
   });
 
   it("marks the printers unreachable when the daemon goes away, and refuses commands meanwhile", async () => {
@@ -206,6 +228,10 @@ describe("an order from submission to pickup, with a daemon on the other end", (
     assert.equal((await printer()).state, "CLEARING_REQUIRED", "after losing contact nobody knows what is on the bed");
   });
 
+  it("answers the health check at the site root", async () => {
+    await request(t.app.getHttpServer()).get("/healthz").expect(200);
+  });
+
   it("refuses a daemon that signs for another panel", async () => {
     const stranger = await new FakeDaemon(t).enroll("stranger");
     await stranger.connect({ origin: "http://other-panel.test" });
@@ -214,4 +240,3 @@ describe("an order from submission to pickup, with a daemon on the other end", (
   });
 });
 
-const http = (c: Client) => c.agent;

@@ -80,6 +80,8 @@ export class JobsService {
   /** A start command for the job that the daemon has not settled: it might still reach the printer. */
   private async startPending(job: JobRow, tx: Tx): Promise<boolean> {
     if (!job.startCommandId) return false;
+    /* Once the printer reported the run as started, the start command has done its work. */
+    if (job.phase === "PRINTING" || job.phase === "PAUSED") return false;
     const [c] = await tx.select({ status: daemonCommands.status, result: daemonCommands.result }).from(daemonCommands).where(eq(daemonCommands.id, job.startCommandId));
     if (!c) return false;
     if (c.status === "QUEUED") return true;

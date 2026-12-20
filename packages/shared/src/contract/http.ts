@@ -62,3 +62,33 @@ export function validateRequestBody(operationId: OperationId, body: unknown): Co
   if (!validate || validate(body)) return { ok: true };
   return { ok: false, issues: toIssues(validate.errors) };
 }
+
+const responseValidators = new Map<string, ValidateFunction | null>();
+
+/**
+ * 按契约校验一个接口的响应体：按状态码找响应（没有就用 default），再按内容类型取 schema。
+ * 契约没给这个状态码和内容类型声明 schema 时一律通过（重定向、图片、事件流、204）。
+ * 给测试和调试用，确认服务端的回答和契约对得上。
+ */
+export function validateResponseBody(operationId: OperationId, status: number, contentType: string, body: unknown): ContractResult {
+  const operation = operations[operationId];
+  const responses = (openapiDocument as { paths: Record<string, Record<string, { responses?: Record<string, unknown> }>> }).paths[operation.path]?.[operation.method.toLowerCase()]?.responses ?? {};
+  const code = String(status) in responses ? String(status) : "default";
+  const type = contentType.split(";")[0].trim();
+  const key = `${operationId} ${code} ${type}`;
+  let validate = responseValidators.get(key);
+  if (validate === undefined) {
+    const response = responses[code] as { $ref?: string; content?: Record<string, unknown> } | undefined;
+    const base = response?.$ref ? response.$ref.replace(/^#/, "") : `/paths/${pointerSegment(operation.path)}/${operation.method.toLowerCase()}/responses/${code}`;
+    const resolved = response?.$ref
+      ? (response.$ref
+          .replace(/^#\//, "")
+          .split("/")
+          .reduce<unknown>((node, part) => (node as Record<string, unknown>)?.[part.replaceAll("~1", "/").replaceAll("~0", "~")], openapiDocument) as { content?: Record<string, unknown> } | undefined)
+      : response;
+    validate = resolved?.content?.[type] ? getAjv().compile({ $ref: `${DOCUMENT_ID}#${base}/content/${pointerSegment(type)}/schema` }) : null;
+    responseValidators.set(key, validate);
+  }
+  if (!validate || validate(body)) return { ok: true };
+  return { ok: false, issues: toIssues(validate.errors) };
+}

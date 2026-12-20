@@ -29,11 +29,12 @@ export const printerUnreachable = () => new Problem(409, "PRINTER_UNREACHABLE", 
 export const ruleViolation = (detail: string, params?: Record<string, unknown>) => new Problem(422, "RULE_VIOLATION", detail, params);
 export const validationFailed = (errors: { path: string; code: string; params?: Record<string, unknown> }[]) => new Problem(422, "VALIDATION_FAILED", "request does not match the contract", undefined, errors);
 
-const TYPE_BASE = "https://platerelay.dev/errors/";
+/* The code says what went wrong; there is no page per problem type. */
+const TYPE = "about:blank";
 
 export function problemBody(status: number, code: string, requestId: string, p?: Pick<Problem, "detail" | "params" | "errors">) {
   return {
-    type: TYPE_BASE + code,
+    type: TYPE,
     title: code,
     status,
     code,

@@ -132,7 +132,7 @@ export class FactsService {
   private async progress(u: Uow, job: JobRow, r: NonNullable<PrinterSnapshot["job"]>, at: Date): Promise<JobRow> {
     const set: Partial<JobRow> = {};
     if (r.runIdentity && !job.runIdentity) set.runIdentity = r.runIdentity;
-    if (typeof r.percent === "number") set.lastProgress = { percent: Math.round(r.percent), layer: r.layer ?? null, totalLayers: r.totalLayers ?? null, reportedAt: at.toISOString() };
+    if (typeof r.percent === "number") set.lastProgress = { percent: Math.round(r.percent), layer: r.layer ?? null, totalLayers: r.totalLayers ?? null, remainingSeconds: r.remainingSeconds ?? null, reportedAt: at.toISOString() };
     if (r.skippedParts) set.skippedParts = r.skippedParts;
     if (job.source === "EXTERNAL" && r.name && r.name !== job.deviceName) set.deviceName = r.name;
     if (!Object.keys(set).length) return job;

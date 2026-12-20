@@ -1,6 +1,6 @@
 import { Inject, Injectable } from "@nestjs/common";
 import type { PrinterSnapshot } from "@platerelay/shared/contract/daemon";
-import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { can, type Ctx, userIdOf } from "../common/ctx.js";
 import type { Schemas } from "../common/contract.js";
 import { DaemonHub } from "../daemons/hub.js";
@@ -99,7 +99,8 @@ export class PrinterViews {
           .leftJoin(orders, eq(orders.id, printJobs.orderId))
           .leftJoin(users, eq(users.id, orders.ownerId))
           .leftJoin(files, eq(files.id, printJobs.fileId))
-          .where(and(inArray(printJobs.id, jobIds), ne(printJobs.phase, "ENDED")))
+          /* The printer's current job, also once ended: while the bed waits to be cleared it is the print on it. */
+          .where(inArray(printJobs.id, jobIds))
       : [];
     const errors = await tx
       .select()
