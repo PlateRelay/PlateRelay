@@ -26,7 +26,7 @@ FALLBACK_LANGUAGE = "en"
 WIKI = "https://wiki.bambulab.com"
 
 # HMS code 高 16 位：1 致命、2 严重、3 一般、4 提示（Studio 的 HMS 等级）
-HMS_SEVERITY = {1: "fatal", 2: "error", 3: "warning", 4: "info"}
+HMS_SEVERITY = {1: "FATAL", 2: "ERROR", 3: "WARNING", 4: "INFO"}
 # 报错码第一个字节是出错的部件；这里只标能确定的
 MODULES = {0x07: "ams", 0x12: "ams", 0x18: "ams", 0x08: "toolhead"}
 # 断料：AMS 和外挂料盘的「耗材用尽」都以 8011 结尾，另有两条老机型的写法
@@ -102,7 +102,7 @@ class ErrorTracker:
             error_id=error_id,
             vendor_code=code,
             channel="print_error",
-            severity="error",
+            severity="ERROR",
             blocks_job=True,
             raised_at=self._seen(error_id, now),
             message=describe("device_error", code, model),
@@ -115,7 +115,7 @@ class ErrorTracker:
     def _hms(self, attr: int, value: int, model: str | None, now: datetime) -> DeviceError:
         code = hms_code(attr, value)
         error_id = f"hms:{code}"
-        severity = HMS_SEVERITY.get(value >> 16 & 0xFFFF, "warning")
+        severity = HMS_SEVERITY.get(value >> 16 & 0xFFFF, "WARNING")
         return DeviceError(
             error_id=error_id,
             vendor_code=code,

@@ -20,7 +20,7 @@ function result(name: string, size: number): FileCheck {
   ];
   const base: FileCheck = { fileId: crypto.randomUUID(), fileName: name, sizeBytes: size, status: "QUEUED", verdict: null, plates: [], findings: [] };
   if (name.includes("损坏")) return { ...base, status: "ERROR" };
-  if (name.includes("拒收")) return { ...base, status: "DONE", verdict: "REJECT", findings: [{ check: "bounds", code: "temperature_out_of_range", severity: "REJECT", plate: 1, detail: {} }] };
+  if (name.includes("拒收")) return { ...base, status: "DONE", verdict: "REJECT", findings: [{ check: "BOUNDS", code: "temperature_out_of_range", severity: "REJECT", plate: 1, detail: {} }] };
   return { ...base, status: "DONE", verdict: "PASS", plates };
 }
 

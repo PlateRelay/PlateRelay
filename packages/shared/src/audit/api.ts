@@ -1,7 +1,7 @@
-export const AUDIT_ACTOR_TYPES = ["user", "system", "daemon", "printer"] as const;
+export const AUDIT_ACTOR_TYPES = ["USER", "SYSTEM", "DAEMON", "PRINTER"] as const;
 export type AuditActorType = (typeof AUDIT_ACTOR_TYPES)[number];
 
-export const AUDIT_RESULTS = ["ok", "failed", "denied"] as const;
+export const AUDIT_RESULTS = ["OK", "FAILED", "DENIED"] as const;
 export type AuditResult = (typeof AUDIT_RESULTS)[number];
 
 export interface AuditLogView {

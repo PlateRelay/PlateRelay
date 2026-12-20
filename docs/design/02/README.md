@@ -60,16 +60,16 @@
 | `releasePrinter` 带人工 `outcome` | R-PRT-27 | `releasePrinter` 仅 `expectedState`、`reason` |
 | 无普通打印请求的无订单分支 | R-JOB-02 | `printFile`；`getDispatchOptions` 增加 `fileId`、`plate` |
 | 无任务视图、补关联、任务级零件 | R-JOB-01、R-JOB-03、R-JOB-06 | `Job` schema；`getJob`、`linkJobOrder`、`skipJobParts`；`listPrinterJobs`、`OrderDetail.printJobs` 改用 `Job`；删除订单级 `skipParts` |
-| 订单任务视图 `offline`、`storeFailed`、归档阻止原因；打印机 `takenOver`、`maintenanceReason`、`currentDispatchId` | 删除 | 已删除；`reprintBlockedReason` 为 `file_expired`、`declined`、`job_active` |
+| 订单任务视图 `offline`、`storeFailed`、归档阻止原因；打印机 `takenOver`、`maintenanceReason`、`currentDispatchId` | 删除 | 已删除；`reprintBlockedReason` 为 `FILE_EXPIRED`、`declined`、`job_active` |
 | `reprintOrder` 仅 `FAILED` | R-PRT-09 | `expectedStatus` 为 `FAILED` 或 `PRINTED` |
 | `stopPrint` 外部任务无目标 | R-PRT-04、API-CONC-02 | 必带 `expectedJobId`、`expectedRunIdentity`；`resolveError` 终止类动作同 |
 | `storeOrder`、`confirmBedCleared` 不核对目标任务 | INV-12、R-PCK-01、R-PCK-02 | 必带 `expectedJobId` |
 | 无备份接口 | R-OPS-05 | `listBackups`、`createBackup`、`downloadBackup`（导出一份快照）；`Backup` schema；不加密、无备份密码；恢复仅经命令行 |
-| 无排序政策切换约束 | R-QUE-06 | `saveSettingsSection` orders 分区：`queue_not_empty` |
+| 无排序政策切换约束 | R-QUE-06 | `saveSettingsSection` orders 分区：`QUEUE_NOT_EMPTY` |
 | SSE 命令广播 | API-RT-04 | `stream` 说明：`command.updated` 仅推送发起会话 |
 | daemon 快照 `job.external`；`external.started`、`external.ended` | R-JOB-01、MSG-SNAPSHOT | `job.source`、`job.runIdentity`；外部运行使用 `job.*` 事件 |
 | `job.stop` 的 `{ external: true }` | MSG-CMD | `job.stop` 为 `{ jobRef, expectedRunIdentity? }`；`job.skip_parts`、`error.resolve` 带目标运行 |
-| 无 `recoveryGeneration`、`sent` | MSG-AUTH-04、MSG-CMD-RESULT | `welcome` 与全部命令带 `recoveryGeneration`；`command.result` 增加 `sent` |
+| 无 `recoveryGeneration`、`SENT` | MSG-AUTH-04、MSG-CMD-RESULT | `welcome` 与全部命令带 `recoveryGeneration`；`command.result` 增加 `SENT` |
 | 分配列表带访问码密文 | MSG-ACCESS | 新增 `printer.access_code`；`AssignedPrinter` 去掉 `accessCodeCipher`、`keyFingerprint` |
 | 任务无最后进度 | 未知结局页显示最后一次上报的进度和时间（画布） | `Job.lastProgress` |
 | 密钥只有 `set`、`fromEnv` | 设置页显示密钥更新时间和末 4 位（画布） | `SettingsSection.secrets.*.updatedAt`、`hint` |
@@ -90,11 +90,11 @@
 | 入库、清板和停止请求尚未覆盖修订后的全部身份约束 | 固定格位布局、一格一单及 E-ORD 的占格唯一约束按已确认设计保留。入库登记照片和清板，只联动当前最近待清板任务；停止含外部运行都绑定预期运行身份，面板与 daemon 发送前复核（Q523、Q527）。现有操作的存在不表示本轮扩展约束已编码 |
 | main 已有密码重置、个人外部身份列表及解绑、存放格位列表和五个公告操作 | 已按最新 main 契约核对，保留 api-rules 中对应九项映射。`listStorageSlots` 已提供布局与占用读取；这不表示本轮新增的任务身份、安全校验或未知订单人工处置已经编码，不能沿用旧基线的缺失结论 |
 | daemon 快照仍将外部运行与系统 `jobRef` 分开，停止示例 `command.job.stop.external.json` 仅有 `external: true`；`runSeq` 不是稳定运行身份 | 新 `runIdentity` 支持外部普通任务归并、跨重连去重和停止目标校验；具体消息字段及事件需同步 JSON Schema，不能把旧序号当作完整保证 |
-| daemon 普通动作结果与恢复握手尚未同步 | 普通 `command.result: sent` 仅表示发送成功，开打 `accepted` 仅受理传输；恢复握手需让 daemon 旧未发开打流水线作废，已发送指令不重放、不自动停止真实运行（Q522、Q529） |
+| daemon 普通动作结果与恢复握手尚未同步 | 普通 `command.result: SENT` 仅表示发送成功，开打 `ACCEPTED` 仅受理传输；恢复握手需让 daemon 旧未发开打流水线作废，已发送指令不重放、不自动停止真实运行（Q522、Q529） |
 | 尚未定义完整备份导出 HTTP 契约与产物格式 | 本机增量备份库：每份快照含一致性 DB、配置（不含密钥）、清单和哈希，对象按 ID 原样复制、已有的跳过；备份和导出不加密、不含主密钥，恢复时没有原主密钥则清空第三方凭据待重填（Q553、Q554）；备份目录与数据同盘时提示（Q550）；失败不可报成功（Q547）。不含 daemon 私钥和访问码；恢复不依赖原桶，未完成命令作废、先离线对账、不自动开打（Q529） |
 | `archivePeriod` 仍在 OpenAPI；部分旧设计依赖归档标记 | 归档仅保留后续设计，非 v1；v1 重打与流转不得依赖归档字段或操作（Q531） |
 | 对象存储只有一个后端，由环境变量选定；业务表直接存对象键 | 存储后端登记在 E-STB（活跃 / 只读 / 退役），每个对象在 E-BLOB 登记所在后端，业务表存 `*_blob_id`；v1 只实现本地后端，部署时自动登记；设置的“数据”分区只读显示本地存储的目录、已用和磁盘占用；存储后端的增改查、切换活跃、退役和连接测试接口随 S3 实现推后（Q536–Q540、Q552） |
-| 没有 `storage_full` 错误码；daemon 不上报主机状态 | 存储写满返回 507 `storage_full`（Q544）；daemon 发 `host.stats`，管理员在守护进程详情看最新值（Q546） |
+| 没有 `STORAGE_FULL` 错误码；daemon 不上报主机状态 | 存储写满返回 507 `STORAGE_FULL`（Q544）；daemon 发 `host.stats`，管理员在守护进程详情看最新值（Q546） |
 | `X-Request-Id`、SSE 事件 ID、daemon 注册令牌的格式未约束 | 请求 ID 只沿用安全字符，SSE 事件 ID 带面板启动标识，注册令牌带 `pre_` 前缀（Q541–Q543） |
 | 幂等、验证码、SSE 和秘密投递的旧文字与实现仍需对齐 | 指纹含真实目标、语义查询及 multipart 文件内容；邮件验证码按配置、短信必做人机验证；保留详情在场但移除命令点击广播；访问码和短期令牌不进入一般持久发件箱，访问码只由 daemon 持久保存（Q525、Q534） |
 | 报错与日志（Q560–Q579）：契约已同步全局错误码枚举 `ProblemCode`、`type: about:blank`、版本头说明、`healthCheck`、`listSystemLogs`、`listServiceStatus`、`testService`，daemon Schema 的命令结果码和 `connection.down` 原因枚举 | 尚未做：各操作列出自己可能返回的错误码；服务端实现这些接口、运行日志和系统日志表 |

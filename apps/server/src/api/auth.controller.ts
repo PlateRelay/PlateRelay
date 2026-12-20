@@ -72,7 +72,7 @@ export class AuthController {
   @Op("register", 201)
   async register(@ReqCtx() ctx: Ctx, @Body() b: { method: string; username: string; password?: string; displayName: string; email?: string }, @Res({ passthrough: true }) res: Response) {
     if (b.method !== "OPEN" || !(await this.settings.get("accounts")).openRegistration) throw forbidden("this way of registering is not open");
-    if (!b.password || b.password.length < 8) throw new Problem(422, "validation_failed", "password too short", undefined, [{ path: "/password", code: "minLength", params: { limit: 8 } }]);
+    if (!b.password || b.password.length < 8) throw new Problem(422, "VALIDATION_FAILED", "password too short", undefined, [{ path: "/password", code: "minLength", params: { limit: 8 } }]);
     const user = await this.auth.createUser(ctx, { username: b.username, displayName: b.displayName, password: b.password, role: "APPLICANT", email: b.email });
     this.setCookie(res, await this.auth.openSession(ctx, user.id));
     return this.me(user.id);
@@ -99,7 +99,7 @@ export class AuthController {
   async changePassword(@ReqCtx() ctx: Ctx, @Body() b: { current: string; next: string }) {
     const id = userIdOf(ctx)!;
     const [u] = await this.db.select().from(users).where(eq(users.id, id));
-    if (!u?.passwordHash || !(await verifyPassword(b.current, u.passwordHash))) throw new Problem(422, "bad_credentials", "the current password is wrong");
+    if (!u?.passwordHash || !(await verifyPassword(b.current, u.passwordHash))) throw new Problem(422, "BAD_CREDENTIALS", "the current password is wrong");
     await this.db
       .update(users)
       .set({ passwordHash: await hashPassword(b.next) })

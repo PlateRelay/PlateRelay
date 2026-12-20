@@ -6,7 +6,7 @@ import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { api, idempotencyKey } from "@/lib/api";
-import { ok, useLoad } from "@/lib/useLoad";
+import { items, useLoad } from "@/lib/useLoad";
 import { cn } from "@/lib/utils";
 
 type Daemon = components["schemas"]["Daemon"];
@@ -27,7 +27,7 @@ type Step = { kind: "pick" } | { kind: "found"; printer: Discovered } | { kind: 
 
 export function AddPrinterDialog({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: (printerId: string) => void }) {
   const { t } = useTranslation();
-  const daemons = useLoad(() => (open ? ok(api.GET("/daemons")) : Promise.resolve(undefined)), [open]);
+  const daemons = useLoad(() => (open ? items(api.GET("/daemons")) : Promise.resolve(undefined)), [open]);
   const [daemonId, setDaemonId] = useState("");
   const [step, setStep] = useState<Step>({ kind: "pick" });
   useEffect(() => {
@@ -124,7 +124,7 @@ function Labelled({ label, aside, children }: { label: string; aside?: ReactNode
 /** What the daemon hears on the network; printers another daemon holds, or already added, cannot be picked. */
 function DiscoveredList({ daemon, onPick }: { daemon: Daemon; onPick: (p: Discovered) => void }) {
   const { t } = useTranslation();
-  const { data, failed, reload } = useLoad(() => ok(api.GET("/daemons/{daemonId}/discovered", { params: { path: { daemonId: daemon.id } } })), [daemon.id]);
+  const { data, failed, reload } = useLoad(() => items(api.GET("/daemons/{daemonId}/discovered", { params: { path: { daemonId: daemon.id } } })), [daemon.id]);
   const rescan = (
     <button type="button" aria-label={t("addPrinter.rescan")} onClick={reload} className="grid size-7 place-items-center rounded-full text-foreground-2 hover:bg-muted">
       <RotateCw className="size-4" aria-hidden />
@@ -271,7 +271,7 @@ function PrinterForm({ daemon, found, title, onClose, onAdded }: { daemon: Daemo
         {!found && !brand && <p className="m-0 text-[13px] text-muted-foreground">{t("addPrinter.noAdapter")}</p>}
         {failed && (
           <p role="alert" className="m-0 text-[13px] text-status-alert">
-            {failed === "printer_unreachable" ? t("addPrinter.unreachable") : failed === "state_conflict" ? t("addPrinter.taken") : t("addPrinter.failed")}
+            {failed === "PRINTER_UNREACHABLE" ? t("addPrinter.unreachable") : failed === "STATE_CONFLICT" ? t("addPrinter.taken") : t("addPrinter.failed")}
           </p>
         )}
       </div>

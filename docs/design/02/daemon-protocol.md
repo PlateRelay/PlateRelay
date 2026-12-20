@@ -17,6 +17,7 @@
 | MSG-GEN-03 | 大的东西不走控制通道：模型文件、抓拍、延时摄影走 HTTPS（MSG-HTTP），实况走单独的媒体通道（MSG-MEDIA），免得把控制消息堵住（F-PRT-09）。 |
 | MSG-GEN-04 | 只能用 TLS。开发时允许连 `localhost` 的明文 `ws://`，靠一个只在开发构建里存在的开关。 |
 | MSG-GEN-05 | 时间是 RFC 3339 UTC 字符串；ID 是 UUIDv7。 |
+| MSG-GEN-06 | 命名同 HTTP 接口（API-BASE-09）：字段 camelCase，取值和原因码 UPPER_SNAKE_CASE；消息类型名（`printer.event`、`job.start`）用点分小写。协议另以 AsyncAPI 3 描述，由消息 Schema 生成。 |
 
 ## 2. 注册（MSG-ENR）
 
@@ -29,7 +30,7 @@
 | 5 | 面板校验令牌，作废它，新建 E-DMN（更换密钥时令牌绑着已有的守护进程，只替换它的公钥，R-OPS-04），返回 `{ daemonId }`。daemon 把面板地址和 `daemonId` 写进自己的配置文件（不含任何秘密）。 |
 | 6 | 安装脚本在终端显示公钥指纹（SHA-256，分组显示）；面板 daemon 卡片显示同一个指纹。管理员给这个 daemon 绑打印机（填访问码）之前先核对两边一致，防止令牌被人抢先用掉、骗走访问码。不加"待放行"状态（Q330）。 |
 
-更换密钥（R-OPS-04，Q510）走同一套步骤：面板作废旧公钥，给出和添加时同一条安装命令，令牌绑在原来的守护进程上；在原机或新机器上跑完，新公钥替换旧公钥，打印机和记录都不变。在原机上换，本地的访问码还在，不用重填；换到新机器，本地没有访问码，按 MSG-ASSIGN 的 `access_code_missing` 提示管理员重填（MSG-ACCESS）。
+更换密钥（R-OPS-04，Q510）走同一套步骤：面板作废旧公钥，给出和添加时同一条安装命令，令牌绑在原来的守护进程上；在原机或新机器上跑完，新公钥替换旧公钥，打印机和记录都不变。在原机上换，本地的访问码还在，不用重填；换到新机器，本地没有访问码，按 MSG-ASSIGN 的 `ACCESS_CODE_MISSING` 提示管理员重填（MSG-ACCESS）。
 
 一次性令牌出现在安装命令里，是 F-DMN-01 明确允许的唯一例外：它 15 分钟过期、用一次就作废，daemon 不把它写进配置或日志。真正的保护靠这几点，而不是传法：只能用一次、15 分钟过期、安装成功即作废；注册时如果报"令牌已被使用"，安装脚本明确提示管理员去 daemon 列表里查有没有陌生的注册。
 
@@ -78,7 +79,7 @@ daemon                                  面板
 | MSG-ENV-01 | 每条消息都有唯一 `id`（F-DMN-03）。 |
 | MSG-ENV-02 | 需要确认的消息：除了 `ack`、`ping`、`pong`、`printer.snapshot`、`host.stats` 以外的全部。接收方处理完（面板是提交数据库事务）才回 `ack { id }`。访问码必须由 daemon 成功保存到专用凭据存储后才 ACK（MSG-ACCESS），不能收到消息就确认。ACK 只确认消息处理，不确认设备物理动作完成。 |
 | MSG-ENV-03 | 普通消息：发送方把没收到 `ack` 的消息留在发件箱，重连后按原顺序重发。daemon 的普通发件箱落盘，最多留 24 小时或 10000 条，超了丢最老的并记日志（Q176）；面板的普通命令发件箱是 E-CMD。**秘密载荷例外**：`printer.access_code`、带令牌的 `welcome` / `token.renew` / `camera.open` 等不进普通持久载荷、E-CMD、发件箱或日志；必要的消息 ID、状态等非秘密元数据可持久化。访问码仅在当前认证会话内存中等 ACK、重试；会话结束未确认则提示管理员重新填写，不能从普通发件箱恢复秘密。短期 HTTP / 摄像头令牌重连后重新签发，不补投旧令牌。 |
-| MSG-ENV-04 | 接收方按 `id` 去重：面板记 24 小时内处理过的 ID（E-IDEM 的 daemon 部分）。daemon 收到命令后、**发送给设备之前**，先把命令 ID 及必要的受理记录写盘，留到 `expiresAt` 过去为止（之后再来只会回 `expired`），同一命令只调用一次设备发送；重启后即使不确定是否已发送也不重发（Q206、R-CMD-08）。重复消息回 ACK 和已有结果，不重复处理。`job.start` 的传输流水线另按 MSG-CMD-START，不把下载重试误算成再次开打。 |
+| MSG-ENV-04 | 接收方按 `id` 去重：面板记 24 小时内处理过的 ID（E-IDEM 的 daemon 部分）。daemon 收到命令后、**发送给设备之前**，先把命令 ID 及必要的受理记录写盘，留到 `expiresAt` 过去为止（之后再来只会回 `EXPIRED`），同一命令只调用一次设备发送；重启后即使不确定是否已发送也不重发（Q206、R-CMD-08）。重复消息回 ACK 和已有结果，不重复处理。`job.start` 的传输流水线另按 MSG-CMD-START，不把下载重试误算成再次开打。 |
 | MSG-ENV-05 | `printer.snapshot` 不确认、不重发，因为下一份会覆盖它；断线期间只发最新一份。 |
 | MSG-ENV-06 | 同一台打印机的消息带 `bootId` 和 `seq`（这台打印机在这次启动里单调递增）。面板丢掉 `seq` 比已处理的还小的快照；事件按 `seq` 顺序处理，中间有缺口时等重发，等 10 秒还没到就要一份快照对账（Q177）。 |
 
@@ -167,13 +168,13 @@ daemon                                  面板
 
 | `reason` | 意思 | 人要做什么 |
 | --- | --- | --- |
-| `access_code_missing` | daemon 本机没有这台的访问码（MSG-ASSIGN） | 重填访问码 |
-| `auth_failed` | 打印机拒绝了访问码 | 核对或重填访问码 |
-| `unreachable` | 连不上：端口被拒、建连超时，或连上后超过适配器声明的时限没收到任何报文（MSG-HB-03）。具体是哪一种只写 daemon 本机日志 | 去打印机跟前查电源、网络、IP 和屏幕 |
-| `tls_failed` | 加密连接建立失败 | 查固件版本 |
-| `lan_mode_required` | 打印机没开局域网模式或开发者模式 | 在打印机上打开 |
-| `disabled` | 打印机已停用（R-PRT-20） | — |
-| `unknown` | 其他 | 看 daemon 本机日志 |
+| `ACCESS_CODE_MISSING` | daemon 本机没有这台的访问码（MSG-ASSIGN） | 重填访问码 |
+| `AUTH_FAILED` | 打印机拒绝了访问码 | 核对或重填访问码 |
+| `UNREACHABLE` | 连不上：端口被拒、建连超时，或连上后超过适配器声明的时限没收到任何报文（MSG-HB-03）。具体是哪一种只写 daemon 本机日志 | 去打印机跟前查电源、网络、IP 和屏幕 |
+| `TLS_FAILED` | 加密连接建立失败 | 查固件版本 |
+| `LAN_MODE_REQUIRED` | 打印机没开局域网模式或开发者模式 | 在打印机上打开 |
+| `DISABLED` | 打印机已停用（R-PRT-20） | — |
+| `UNKNOWN` | 其他 | 看 daemon 本机日志 |
 
 `ActiveError` 的结构见[驱动接口草稿 §6.2](../../printer-driver-interface-draft.md)，`actions` 只能是标准动作（R-PRT-14）。
 
@@ -185,28 +186,28 @@ daemon                                  面板
 
 | `status` | 含义 |
 | --- | --- |
-| `accepted` | daemon 已受理 `job.start` 传输流水线；不代表已向打印机开打，更不代表物理完成 |
-| `sent` | 普通设备动作已调用一次设备发送且本地发送成功；不保证固件接受或物理执行，不能据此推进任务阶段 |
-| `done` | 只读查询或 daemon 技术工作已完成（如列目录、文件上传）；不表示设备物理动作完成 |
-| `rejected` | daemon 没发送：不在白名单（INV-14）、状态不允许、目标运行已变化或参数不对，`code` 说明原因 |
-| `expired` | 受理时已经过期（MSG-CMD-TTL），没发送 |
-| `failed` | 发送调用或技术流水线失败；可用的固件错误原文照传（R-PRT-15），但不能把命令失败当成打印任务失败 |
+| `ACCEPTED` | daemon 已受理 `job.start` 传输流水线；不代表已向打印机开打，更不代表物理完成 |
+| `SENT` | 普通设备动作已调用一次设备发送且本地发送成功；不保证固件接受或物理执行，不能据此推进任务阶段 |
+| `DONE` | 只读查询或 daemon 技术工作已完成（如列目录、文件上传）；不表示设备物理动作完成 |
+| `REJECTED` | daemon 没发送：不在白名单（INV-14）、状态不允许、目标运行已变化或参数不对，`code` 说明原因 |
+| `EXPIRED` | 受理时已经过期（MSG-CMD-TTL），没发送 |
+| `FAILED` | 发送调用或技术流水线失败；可用的固件错误原文照传（R-PRT-15），但不能把命令失败当成打印任务失败 |
 
-`code`（Q563）。除下表 `done` / `not_running` 外，`accepted`、`sent`、`done` 时为 null；新增值先加进本表：
+`code`（Q563）。除下表 `DONE` / `NOT_RUNNING` 外，`ACCEPTED`、`SENT`、`DONE` 时为 null；新增值先加进本表：
 
 | `status` | `code` | 意思 |
 | --- | --- | --- |
-| `rejected` | `unsupported_command` | 不认识的命令类型或不在白名单（MSG-VER-04、INV-14） |
-| `rejected` | `not_allowed_in_state` | 打印机当前状态或模式不允许（IF-ADP-05）；`message` 写具体哪种，如 `printer_busy`、`printer_used` |
-| `rejected` | `run_mismatch` | 目标运行已变化（API-CONC-02） |
-| `rejected` | `invalid_params` | 参数不对、超过设备限值，或这台打印机不归这个 daemon |
-| `expired` | `expired` | 受理时已经过期（MSG-CMD-TTL） |
-| `failed` | `device_rejected` | 固件拒绝；厂商错误码放 `data.vendorCode`，原文放 `message`（R-PRT-15） |
-| `failed` | `send_failed` | 发送调用失败：连接断开、超时 |
-| `failed` | `transfer_failed` | 传文件重试耗尽，或 daemon 在发起打印前重启（DAE-XFER、Q422） |
-| `failed` | `stream_unavailable` | 机型不支持实况或拉流失败（MSG-MEDIA-07） |
-| `failed` | `internal` | daemon 自身出错 |
-| `done` | `not_running` | 停止的目标没在打印机上跑：只记下不再开打，什么都没发给打印机 |
+| `REJECTED` | `UNSUPPORTED_COMMAND` | 不认识的命令类型或不在白名单（MSG-VER-04、INV-14） |
+| `REJECTED` | `NOT_ALLOWED_IN_STATE` | 打印机当前状态或模式不允许（IF-ADP-05）；`message` 写具体哪种，如 `PRINTER_BUSY`、`PRINTER_USED` |
+| `REJECTED` | `RUN_MISMATCH` | 目标运行已变化（API-CONC-02） |
+| `REJECTED` | `INVALID_PARAMS` | 参数不对、超过设备限值，或这台打印机不归这个 daemon |
+| `EXPIRED` | `EXPIRED` | 受理时已经过期（MSG-CMD-TTL） |
+| `FAILED` | `DEVICE_REJECTED` | 固件拒绝；厂商错误码放 `data.vendorCode`，原文放 `message`（R-PRT-15） |
+| `FAILED` | `SEND_FAILED` | 发送调用失败：连接断开、超时 |
+| `FAILED` | `TRANSFER_FAILED` | 传文件重试耗尽，或 daemon 在发起打印前重启（DAE-XFER、Q422） |
+| `FAILED` | `STREAM_UNAVAILABLE` | 机型不支持实况或拉流失败（MSG-MEDIA-07） |
+| `FAILED` | `INTERNAL` | daemon 自身出错 |
+| `DONE` | `NOT_RUNNING` | 停止的目标没在打印机上跑：只记下不再开打，什么都没发给打印机 |
 
 普通设备动作只返回一次发送结果，不等物理完成，也不等待上一条动作完成才发送下一条。`job.start` 可先报受理及传输进度、再报发送或技术失败；任务的准备、打印、暂停、成功和失败另看固件事件。
 
@@ -255,12 +256,12 @@ daemon                                  面板
 | --- | --- | --- | --- | --- | --- |
 | `job.start` | `{ jobRef, expectedRunSeq, file: { fileId, sha256, sizeBytes }, plateIndex, bedType, mapping: [{ sliceSlot, extruder, unit, slot }], timelapse, printOptions? }`（`printOptions` 只带打印机支持的校准项，R-DSP-21） | 60 秒 | 控制 | 打印机进入准备中、开始打印或报开打前失败；传文件见 MSG-CMD-START | S-ORD-T08 |
 | `job.stop` | 已观察运行：`{ jobRef, expectedRunIdentity }`；尚未开打：`{ jobRef }` | 60 秒 | 控制 | 面板先核对用户所见任务及运行，daemon 发送前再次核对 `jobRef` 和 `expectedRunIdentity`；外部任务也必须携带预期运行身份，不再允许无目标的 `{ external: true }`。目标已变化或不能确认时拒绝。设备结束只看固件事件；传输中停止见 MSG-CMD-START | R-PRT-04、R-PRT-05 |
-| `job.skip_parts` | `{ jobRef, expectedRunIdentity, partIds }` | 60 秒 | 控制 | daemon 发送前核对目标运行，不一致回 `rejected`（`run_mismatch`）；发送不等于已跳过；仅固件确认后更新任务跳过列表 | F-SUB-07、R-SKP-02、R-JOB-06 |
+| `job.skip_parts` | `{ jobRef, expectedRunIdentity, partIds }` | 60 秒 | 控制 | daemon 发送前核对目标运行，不一致回 `REJECTED`（`RUN_MISMATCH`）；发送不等于已跳过；仅固件确认后更新任务跳过列表 | F-SUB-07、R-SKP-02、R-JOB-06 |
 | `error.resolve` | `{ errorId, action, jobRef?, expectedRunIdentity? }` | 60 秒 | 控制；动作是“停止”时必须按 `job.stop` 携带和复核目标运行 | 报错消失或状态改变仍看固件，不等其物理完成才回发送结果 | R-PRT-14 |
-| `control` | `{ action, args }`，`action` 必须在静态命令清单（IF-ADP-02）；若动作是停止，必须改走带目标运行的 `job.stop` | 30 秒 | 按动作的 `category`：`light` `temperature` `fan` `speed` 是设定值，其余（`pause` `resume` `filament` `dry` `motion`）是控制 | 只追踪送达和一次发送，不等物理完成；设定值短暂保持用户目标值后显示真实上报（R-CMD-06） | R-PRT-15 |
-| `tray.set` | `{ unit, slot, filament: { brand, material, subType, colour, nozzleTempMin, nozzleTempMax } }`，耗材描述与品牌无关 | 30 秒 | 设定值 | 驱动换成本品牌耗材编号后一次发送；RFID 料位、空料位、在跑任务正在用的料位回 `rejected`（`not_allowed_in_state`）（IF-ADP-05、IF-ADP-09） | R-DSP-14 |
+| `control` | `{ action, args }`，`action` 必须在静态命令清单（IF-ADP-02）；若动作是停止，必须改走带目标运行的 `job.stop` | 30 秒 | 按动作的 `category`：`LIGHT` `TEMPERATURE` `FAN` `SPEED` 是设定值，其余（`PAUSE` `RESUME` `FILAMENT` `DRY` `MOTION`）是控制 | 只追踪送达和一次发送，不等物理完成；设定值短暂保持用户目标值后显示真实上报（R-CMD-06） | R-PRT-15 |
+| `tray.set` | `{ unit, slot, filament: { brand, material, subType, colour, nozzleTempMin, nozzleTempMax } }`，耗材描述与品牌无关 | 30 秒 | 设定值 | 驱动换成本品牌耗材编号后一次发送；RFID 料位、空料位、在跑任务正在用的料位回 `REJECTED`（`NOT_ALLOWED_IN_STATE`）（IF-ADP-05、IF-ADP-09） | R-DSP-14 |
 | `refresh` | `{}` | 10 秒 | 只读 | — | R-PRT-12（拓竹 = 一次 `pushall`，只读） |
-| `storage.list` | `{}` | 10 秒 | 只读 | — | R-PRT-22、F-PRT-11。回 `done`，`data = { media: [{ medium, present, freeBytes, totalBytes }], files: [{ medium, name, sizeBytes, modifiedAt, system }] }`；`system` 按 MSG-JOBREF-02 判断。只列，不删不下载 |
+| `storage.list` | `{}` | 10 秒 | 只读 | — | R-PRT-22、F-PRT-11。回 `DONE`，`data = { media: [{ medium, present, freeBytes, totalBytes }], files: [{ medium, name, sizeBytes, modifiedAt, system }] }`；`system` 按 MSG-JOBREF-02 判断。只列，不删不下载 |
 | `camera.open` | H.264 机型：`{ srtUrl, rtspsUrl, publishToken, latencyMs, expiresAt }`；JPEG 帧机型：`{ framesUrl }` | 30 秒 | 只读 | — | MSG-MEDIA、R-CAM-06 |
 | `camera.close` | `{}` | 30 秒 | 只读 | — | R-CAM-06 |
 | `snapshot.mode` | `{ watched: bool }`：这台打印机现在有没有人在看 | 30 秒 | 只读 | — | R-CAM-08 |
@@ -270,8 +271,8 @@ daemon                                  面板
 **MSG-CMD-TTL**（Q143）：
 
 - 有效期是可靠投递至 daemon 并受理的截止时间，不是设备物理动作完成期限。`job.start` 在有效期内受理进入下载队列后，传输仍属本次任务，不因排队过期（DAE-XFER-02）。
-- daemon 按 `welcome.serverTime` 计算时钟差，以面板时间判断过期；已过期的命令不受理、不发送，回 `expired`，避免断线后执行积压旧命令。
-- daemon 明确回 `expired` 才能确认该命令没发送：`job.start` 记录技术终止、`outcome` 留空，有关联订单时回原位（R-DSP-08）；`job.stop` 只说明此次停止没发送，不能结束任务。
+- daemon 按 `welcome.serverTime` 计算时钟差，以面板时间判断过期；已过期的命令不受理、不发送，回 `EXPIRED`，避免断线后执行积压旧命令。
+- daemon 明确回 `EXPIRED` 才能确认该命令没发送：`job.start` 记录技术终止、`outcome` 留空，有关联订单时回原位（R-DSP-08）；`job.stop` 只说明此次停止没发送，不能结束任务。
 - 面板自行发现超过 `expiresAt` 而未收到回复，不证明命令没发送或任务结束；可记录送达超时用于排查，业务仍等事实。恢复备份时所有未完成命令另按恢复规则作废，不重发。
 
 **MSG-CMD-STATE**（R-CMD-01–08、Q215、Q243、Q522、Q523；替代已删除的 MSG-CMD-LOCK）：
@@ -281,21 +282,21 @@ daemon                                  面板
 - 有冲突的受理校验和记录应原子化。跳过请求同时校验固件确认列表与已受理未确认意图，并持久化命令记录，避免并发绕过申请者不能停止或全跳的边界；意图不冒充已跳过。
 - 重复暂停、继续、交叉运动等固件如何处理仍待真机验证，不能宣称固件必然忽略或安全串行。本轮没有执行控制试验，不把未实测能力写成保证。
 - 设定值命令用目标值而非切换/加减；设备最终值看真实上报，不保证固件按送达顺序完成。温度、坐标超过适配器设备硬限必须拒绝，组织配置只能收紧，不能改成警告或忽略。
-- 相同命令 ID 的可靠补投不重复发送给设备；面板不自动发反向命令。`failed` / `rejected` 原因反馈给操作人，并保留审计，不广播“某人刚点了命令”。
+- 相同命令 ID 的可靠补投不重复发送给设备；面板不自动发反向命令。`FAILED` / `REJECTED` 原因反馈给操作人，并保留审计，不广播“某人刚点了命令”。
 - 所有停止（含报错动作）都核对预期任务与运行身份。面板、daemon 的两次校验能拒绝已知过时目标，但若固件只有无条件停止，校验后到固件执行间仍有竞态；不得宣称固件支持原子目标停止。
 
 **MSG-CMD-START**（传文件，Q205、Q515、Q517）：
 
-- 面板发起普通执行并受理时建立任务；可选订单关联由面板保存，daemon 不要求存在订单。daemon 收到 `job.start` 后持久化命令和流水线参数、进入下载队列，再回 `accepted`。同时最多下载 2 个文件，不做本机缓存；本次下载和上传均属于同一任务。只接收本轮支持的 `.gcode.3mf`。
+- 面板发起普通执行并受理时建立任务；可选订单关联由面板保存，daemon 不要求存在订单。daemon 收到 `job.start` 后持久化命令和流水线参数、进入下载队列，再回 `ACCEPTED`。同时最多下载 2 个文件，不做本机缓存；本次下载和上传均属于同一任务。只接收本轮支持的 `.gcode.3mf`。
 - 下载（MSG-HTTP-02）与 FTPS 上传按既有重试预算进行（各自最多 3 次、间隔 5 秒、15 秒、45 秒；单次超时 CFG-CMD-02，从真正传输开始计）。只覆盖本次本系统拥有的半成品，传完核对大小和 SHA-256。
 - 传输重试不产生新任务或新命令；开打指令最多发送一次，发送之后不再重试传输或开打。文件已放到打印机且开打发送调用成功后报 `job.staged` 和发送结果，不代表固件已开始打印。
-- 开打前检查真实状态、清板和安全条件，并复核 `expectedRunSeq`：正在准备、打印、暂停则 `printer_busy`；运行序号变更或传输期间失去视线则 `printer_used`，不发送开打。任务记录技术结束，`outcome` 留空；有关联订单才回原位。当前设备仍在其他运行就保持工作，否则待清板，不自动回可用；`printer_busy` / `printer_used` 不挂传输异常，其他传输失败挂 `SEND_FAILED`。
+- 开打前检查真实状态、清板和安全条件，并复核 `expectedRunSeq`：正在准备、打印、暂停则 `PRINTER_BUSY`；运行序号变更或传输期间失去视线则 `PRINTER_USED`，不发送开打。任务记录技术结束，`outcome` 留空；有关联订单才回原位。当前设备仍在其他运行就保持工作，否则待清板，不自动回可用；`PRINTER_BUSY` / `PRINTER_USED` 不挂传输异常，其他传输失败挂 `SEND_FAILED`。
 - 尚未发开打指令时收到匹配 `jobRef` 的停止：中止下载和上传、持久化“不再开打”及命令 ID，再报 `job.cancelled { commandId, beforeStart: true }`。这是 daemon 能证明的技术结束 `STOPPED_BEFORE_START`，不是打印失败；只清理本系统拥有的临时文件，有关联订单才回原位。
 - 开打指令可能已发送后，目标正在运行时必须按预期运行身份复核才发送停止；目标已改变或无法确认时不向设备发送无目标停止，只持久化不再开打。仅当适配器能提供明确、经验证的未开打及不会迟到开打证据时才记录开打前技术结束；删除文件本身不能当成固件不会迟到开打的保证。否则继续等固件事实，缺结局保持未知（R-JOB-05）。不提供人工填任务成功、失败或“没开打”的入口；订单可在满足 MSG-RECON-03 安全条件后按 R-PRT-31 处置。
 - 发送开打前先持久化 `startIssuedAt`（仅表示指令可能已发送，不是物理开打时间）。传输期间 daemon 重启：没该记录则确认未发送，清理自有半成品并记录 `daemon_restarted` 技术终止；有记录则不重发、不猜结局，等固件和对账（DAE-JOB-03）。
-- 重试耗尽回 `failed`，只记录传输技术失败，任务 `outcome` 留空，有关联订单按 R-DSP-08 回原位；绝不合成 `job.failed`。`command.result.data.attempts` 保存 `{ step: download | upload, error, at }`，`data.step` 报 `queued` → `download` → `upload`。
+- 重试耗尽回 `FAILED`，只记录传输技术失败，任务 `outcome` 留空，有关联订单按 R-DSP-08 回原位；绝不合成 `job.failed`。`command.result.data.attempts` 保存 `{ step: download | upload, error, at }`，`data.step` 报 `queued` → `download` → `upload`。
 
-**MSG-CMD-WL**（INV-14）：daemon 只执行上表里的命令类型，`control` 只执行适配器静态清单里的动作。别的一律 `rejected`。
+**MSG-CMD-WL**（INV-14）：daemon 只执行上表里的命令类型，`control` 只执行适配器静态清单里的动作。别的一律 `REJECTED`。
 
 ### MSG-CFG `config.update`
 
@@ -364,7 +365,7 @@ daemon                                  面板
 | 编号 | 约定 |
 | --- | --- |
 | MSG-MEDIA-01 | 媒体服务用 mediamtx（MIT），在官方 docker compose 里单独一个容器，由面板管理：配置由面板生成，健康状态显示在系统设置·运维，管理接口不对外，WHEP 和 LL-HLS 地址经面板的域名反代（Q172）。对外开放 UDP + TCP 8189（WebRTC）和 UDP 8890（SRT）。v1 不上 CDN（Q171）。 |
-| MSG-MEDIA-02 | **H.264 机型**（X1、X2D、H2 等，打印机本身出 RTSP）：面板发 `camera.open`，带一次性的推流地址和令牌；daemon 从打印机拉 RTSP，**原样**（不解码、不转码）推到媒体服务（Q163）。默认用 SRT（UDP，延迟上限 `latencyMs` = 200 毫秒（固定值，Q391），超时的包直接丢）；连不上 SRT 时自动退到 RTSPS（TCP），并在 `command.result.data.transport` 里报实际用的是哪种，界面上标出来（Q170）。仍然是 daemon 往外连（NG-08）。daemon 只往注册时绑定的那个面板的媒体主机推：`camera.open` 里地址的主机名必须和面板地址配置的媒体主机一致，否则回 `rejected`（Q328）。不拦内网地址：面板和 daemon 常在同一个局域网。 |
+| MSG-MEDIA-02 | **H.264 机型**（X1、X2D、H2 等，打印机本身出 RTSP）：面板发 `camera.open`，带一次性的推流地址和令牌；daemon 从打印机拉 RTSP，**原样**（不解码、不转码）推到媒体服务（Q163）。默认用 SRT（UDP，延迟上限 `latencyMs` = 200 毫秒（固定值，Q391），超时的包直接丢）；连不上 SRT 时自动退到 RTSPS（TCP），并在 `command.result.data.transport` 里报实际用的是哪种，界面上标出来（Q170）。仍然是 daemon 往外连（NG-08）。daemon 只往注册时绑定的那个面板的媒体主机推：`camera.open` 里地址的主机名必须和面板地址配置的媒体主机一致，否则回 `REJECTED`（Q328）。不拦内网地址：面板和 daemon 常在同一个局域网。 |
 | MSG-MEDIA-03 | **JPEG 帧机型**（P1、A1，打印机只给一帧帧 JPEG）：daemon 开一条 `wss://<面板>/daemon/v1/frames/{printerId}`，每个二进制帧是一张 JPEG，原样转发；面板再用 WebSocket 发给浏览器。帧率本来就低，带宽不是问题。 |
 | MSG-MEDIA-04 | 推流令牌由面板签发，只对这台打印机、这一次推流有效，到期或 `camera.close` 后作废。媒体服务向面板校验令牌（HTTP 鉴权回调），浏览器拉流用的令牌同理。用户被停用或改角色时，面板作废他的观看令牌，并经媒体服务的管理接口踢掉他正在看的会话（API-AUTH-04，Q235）。 |
 | MSG-MEDIA-05 | 按需（R-CAM-06）：第一个观众点播放时面板发 `camera.open`；面板从媒体服务查观众数，最后一个离开超过 30 秒（固定值，Q391）后发 `camera.close`。 |

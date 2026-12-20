@@ -21,12 +21,12 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "ORIGIN_REJECTED"
     ]
   },
   "login": {
@@ -38,11 +38,11 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "captcha_required",
-      "bad_credentials",
-      "origin_rejected",
-      "rate_limited"
+      "VALIDATION_FAILED",
+      "CAPTCHA_REQUIRED",
+      "BAD_CREDENTIALS",
+      "ORIGIN_REJECTED",
+      "RATE_LIMITED"
     ]
   },
   "logout": {
@@ -54,8 +54,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "origin_rejected"
+      "UNAUTHENTICATED",
+      "ORIGIN_REJECTED"
     ]
   },
   "issueCaptcha": {
@@ -67,12 +67,12 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "origin_rejected",
-      "rate_limited"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "ORIGIN_REJECTED",
+      "RATE_LIMITED"
     ]
   },
   "sendOtp": {
@@ -84,14 +84,14 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "captcha_required",
-      "idempotency_key_required",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "origin_rejected",
-      "rate_limited",
-      "upstream_unavailable"
+      "VALIDATION_FAILED",
+      "CAPTCHA_REQUIRED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "ORIGIN_REJECTED",
+      "RATE_LIMITED",
+      "UPSTREAM_UNAVAILABLE"
     ]
   },
   "register": {
@@ -103,15 +103,15 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "captcha_required",
-      "idempotency_key_required",
-      "username_taken",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "rule_violation",
-      "origin_rejected",
-      "rate_limited"
+      "VALIDATION_FAILED",
+      "CAPTCHA_REQUIRED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "USERNAME_TAKEN",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "RULE_VIOLATION",
+      "ORIGIN_REJECTED",
+      "RATE_LIMITED"
     ]
   },
   "resetPassword": {
@@ -123,13 +123,14 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "captcha_required",
-      "idempotency_key_required",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "origin_rejected",
-      "rate_limited"
+      "VALIDATION_FAILED",
+      "CAPTCHA_REQUIRED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "ORIGIN_REJECTED",
+      "RATE_LIMITED",
+      "OTP_INVALID"
     ]
   },
   "oidcStart": {
@@ -141,8 +142,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "not_found",
-      "upstream_unavailable"
+      "NOT_FOUND",
+      "UPSTREAM_UNAVAILABLE"
     ]
   },
   "oidcCallback": {
@@ -154,8 +155,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "not_found",
-      "upstream_unavailable"
+      "NOT_FOUND",
+      "UPSTREAM_UNAVAILABLE"
     ]
   },
   "getMe": {
@@ -167,7 +168,7 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated"
+      "UNAUTHENTICATED"
     ]
   },
   "updateMe": {
@@ -179,12 +180,12 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "ORIGIN_REJECTED"
     ]
   },
   "changePassword": {
@@ -196,13 +197,13 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "bad_credentials",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "BAD_CREDENTIALS",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "ORIGIN_REJECTED"
     ]
   },
   "setAvatar": {
@@ -214,15 +215,15 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "validation_failed",
-      "unsupported_file",
-      "payload_too_large",
-      "idempotency_key_required",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "origin_rejected",
-      "storage_full"
+      "VALIDATION_FAILED",
+      "UNSUPPORTED_FILE",
+      "PAYLOAD_TOO_LARGE",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "ORIGIN_REJECTED",
+      "STORAGE_FULL"
     ]
   },
   "listMyIdentities": {
@@ -234,7 +235,7 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated"
+      "UNAUTHENTICATED"
     ]
   },
   "unlinkIdentity": {
@@ -246,13 +247,15 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "idempotency_key_required",
-      "not_found",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "rule_violation",
-      "unauthenticated",
-      "origin_rejected"
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "RULE_VIOLATION",
+      "UNAUTHENTICATED",
+      "ORIGIN_REJECTED",
+      "LAST_LOGIN_METHOD",
+      "BINDING_REQUIRED"
     ]
   },
   "getNotificationPrefs": {
@@ -264,7 +267,7 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated"
+      "UNAUTHENTICATED"
     ]
   },
   "setNotificationPrefs": {
@@ -276,12 +279,12 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "ORIGIN_REJECTED"
     ]
   },
   "uploadFile": {
@@ -293,19 +296,19 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "validation_failed",
-      "unsupported_file",
-      "payload_too_large",
-      "captcha_required",
-      "idempotency_key_required",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected",
-      "rate_limited",
-      "storage_full",
-      "parse_busy"
+      "VALIDATION_FAILED",
+      "UNSUPPORTED_FILE",
+      "PAYLOAD_TOO_LARGE",
+      "CAPTCHA_REQUIRED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED",
+      "RATE_LIMITED",
+      "STORAGE_FULL",
+      "PARSE_BUSY"
     ]
   },
   "getFileCheck": {
@@ -317,10 +320,10 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "not_found",
-      "file_expired",
-      "unauthenticated",
-      "forbidden"
+      "NOT_FOUND",
+      "FILE_EXPIRED",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "listOrders": {
@@ -332,8 +335,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "submitOrders": {
@@ -345,18 +348,18 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "version_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "file_expired",
-      "model_not_supported",
-      "queue_limit_reached",
-      "rule_violation",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "VERSION_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "FILE_EXPIRED",
+      "MODEL_NOT_SUPPORTED",
+      "QUEUE_LIMIT_REACHED",
+      "RULE_VIOLATION",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "listMyOrders": {
@@ -368,8 +371,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "getOrder": {
@@ -382,9 +385,9 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "not_found",
-      "unauthenticated",
-      "forbidden"
+      "NOT_FOUND",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "getOrderByNumber": {
@@ -397,9 +400,9 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "not_found",
-      "unauthenticated",
-      "forbidden"
+      "NOT_FOUND",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "addOrderNote": {
@@ -411,14 +414,14 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "listOrderRecords": {
@@ -431,9 +434,9 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "not_found",
-      "unauthenticated",
-      "forbidden"
+      "NOT_FOUND",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "addDeviceStopNote": {
@@ -445,16 +448,16 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "job_mismatch",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "JOB_MISMATCH",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "downloadVersionFile": {
@@ -467,10 +470,10 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "not_found",
-      "file_expired",
-      "unauthenticated",
-      "forbidden"
+      "NOT_FOUND",
+      "FILE_EXPIRED",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "getOrderParts": {
@@ -483,9 +486,9 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "not_found",
-      "unauthenticated",
-      "forbidden"
+      "NOT_FOUND",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "approveOrder": {
@@ -497,16 +500,16 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "version_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "VERSION_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "rejectOrder": {
@@ -518,16 +521,16 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "version_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "VERSION_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "reviseOrder": {
@@ -539,21 +542,21 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "version_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "file_expired",
-      "model_not_supported",
-      "revision_limit_reached",
-      "order_dispatched",
-      "order_started",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "VERSION_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "FILE_EXPIRED",
+      "MODEL_NOT_SUPPORTED",
+      "REVISION_LIMIT_REACHED",
+      "ORDER_DISPATCHED",
+      "ORDER_STARTED",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "withdrawRevision": {
@@ -565,16 +568,16 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "version_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "VERSION_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "restoreVersion": {
@@ -586,19 +589,19 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "file_expired",
-      "revision_limit_reached",
-      "order_dispatched",
-      "order_started",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "FILE_EXPIRED",
+      "REVISION_LIMIT_REACHED",
+      "ORDER_DISPATCHED",
+      "ORDER_STARTED",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "cancelOrder": {
@@ -611,17 +614,17 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "order_dispatched",
-      "order_started",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "ORDER_DISPATCHED",
+      "ORDER_STARTED",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "reprintOrder": {
@@ -633,17 +636,17 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "file_expired",
-      "reprint_not_allowed",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "FILE_EXPIRED",
+      "REPRINT_NOT_ALLOWED",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "declineReprint": {
@@ -655,15 +658,15 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "revokeReprintDecline": {
@@ -675,14 +678,14 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "resolveUnknownOrder": {
@@ -694,20 +697,20 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "origin_rejected",
-      "not_found",
-      "state_conflict",
-      "job_mismatch",
-      "still_running",
-      "status_unclear",
-      "site_confirmation_required",
-      "pending_start_not_voided",
-      "unauthenticated",
-      "forbidden"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "ORIGIN_REJECTED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "JOB_MISMATCH",
+      "STILL_RUNNING",
+      "STATUS_UNCLEAR",
+      "SITE_CONFIRMATION_REQUIRED",
+      "PENDING_START_NOT_VOIDED",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "storeOrder": {
@@ -719,16 +722,18 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "job_mismatch",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "JOB_MISMATCH",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED",
+      "SLOT_UNKNOWN",
+      "SLOT_OCCUPIED"
     ]
   },
   "disposeOrder": {
@@ -740,15 +745,15 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "issuePickupCode": {
@@ -760,16 +765,16 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected",
-      "rate_limited"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED",
+      "RATE_LIMITED"
     ]
   },
   "listTimelapses": {
@@ -782,9 +787,9 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "not_found",
-      "unauthenticated",
-      "forbidden"
+      "NOT_FOUND",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "viewTimelapse": {
@@ -797,10 +802,10 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "not_found",
-      "file_expired",
-      "unauthenticated",
-      "forbidden"
+      "NOT_FOUND",
+      "FILE_EXPIRED",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "getQueue": {
@@ -812,8 +817,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "reorderQueue": {
@@ -825,15 +830,15 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "state_conflict",
-      "version_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "STATE_CONFLICT",
+      "VERSION_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "getDispatchSuggestions": {
@@ -845,8 +850,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "getDispatchOptions": {
@@ -858,11 +863,11 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "not_found",
-      "state_conflict",
-      "printer_not_available",
-      "unauthenticated",
-      "forbidden"
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "PRINTER_NOT_AVAILABLE",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "dispatchOrder": {
@@ -874,24 +879,24 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "version_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "printer_not_available",
-      "file_expired",
-      "model_not_supported",
-      "bed_type_mismatch",
-      "mapping_blocked",
-      "mapping_reason_required",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected",
-      "printer_unreachable",
-      "printer_in_maintenance"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "VERSION_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "PRINTER_NOT_AVAILABLE",
+      "FILE_EXPIRED",
+      "MODEL_NOT_SUPPORTED",
+      "BED_TYPE_MISMATCH",
+      "MAPPING_BLOCKED",
+      "MAPPING_REASON_REQUIRED",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED",
+      "PRINTER_UNREACHABLE",
+      "PRINTER_IN_MAINTENANCE"
     ]
   },
   "printFile": {
@@ -903,25 +908,25 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "origin_rejected",
-      "not_found",
-      "state_conflict",
-      "printer_not_available",
-      "printer_in_maintenance",
-      "file_not_ready",
-      "file_rejected",
-      "file_expired",
-      "model_not_supported",
-      "bed_type_mismatch",
-      "mapping_blocked",
-      "mapping_reason_required",
-      "printer_unreachable",
-      "unauthenticated",
-      "forbidden"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "ORIGIN_REJECTED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "PRINTER_NOT_AVAILABLE",
+      "PRINTER_IN_MAINTENANCE",
+      "FILE_NOT_READY",
+      "FILE_REJECTED",
+      "FILE_EXPIRED",
+      "MODEL_NOT_SUPPORTED",
+      "BED_TYPE_MISMATCH",
+      "MAPPING_BLOCKED",
+      "MAPPING_REASON_REQUIRED",
+      "PRINTER_UNREACHABLE",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "listPrinters": {
@@ -933,8 +938,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "createPrinter": {
@@ -946,16 +951,16 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "rule_violation",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected",
-      "printer_unreachable"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "RULE_VIOLATION",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED",
+      "PRINTER_UNREACHABLE"
     ]
   },
   "getPrinter": {
@@ -967,9 +972,9 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "not_found",
-      "unauthenticated",
-      "forbidden"
+      "NOT_FOUND",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "updatePrinter": {
@@ -981,15 +986,15 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "deletePrinter": {
@@ -1001,15 +1006,15 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "setPrinterOpen": {
@@ -1021,14 +1026,14 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "setTrayGrams": {
@@ -1040,15 +1045,15 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "setTrayFilament": {
@@ -1060,16 +1065,16 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected",
-      "printer_unreachable"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED",
+      "PRINTER_UNREACHABLE"
     ]
   },
   "setPrinterStar": {
@@ -1081,14 +1086,14 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "setMaintenance": {
@@ -1100,15 +1105,15 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "origin_rejected",
-      "not_found",
-      "state_conflict",
-      "unauthenticated",
-      "forbidden"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "ORIGIN_REJECTED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "clearMaintenance": {
@@ -1120,14 +1125,14 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "idempotency_key_required",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "origin_rejected",
-      "not_found",
-      "state_conflict",
-      "unauthenticated",
-      "forbidden"
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "ORIGIN_REJECTED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "setPrinterAccessCode": {
@@ -1139,15 +1144,15 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected",
-      "printer_unreachable"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED",
+      "PRINTER_UNREACHABLE"
     ]
   },
   "stopPrint": {
@@ -1159,17 +1164,17 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "job_mismatch",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected",
-      "printer_unreachable"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "JOB_MISMATCH",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED",
+      "PRINTER_UNREACHABLE"
     ]
   },
   "resolveError": {
@@ -1181,16 +1186,16 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected",
-      "printer_unreachable"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED",
+      "PRINTER_UNREACHABLE"
     ]
   },
   "controlPrinter": {
@@ -1202,16 +1207,16 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected",
-      "printer_unreachable"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED",
+      "PRINTER_UNREACHABLE"
     ]
   },
   "refreshPrinter": {
@@ -1223,15 +1228,15 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected",
-      "printer_unreachable"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED",
+      "PRINTER_UNREACHABLE"
     ]
   },
   "getPrinterStorage": {
@@ -1243,10 +1248,10 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "not_found",
-      "unauthenticated",
-      "forbidden",
-      "printer_unreachable"
+      "NOT_FOUND",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "PRINTER_UNREACHABLE"
     ]
   },
   "releasePrinter": {
@@ -1258,15 +1263,15 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "listPrinterEvents": {
@@ -1278,9 +1283,9 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "not_found",
-      "unauthenticated",
-      "forbidden"
+      "NOT_FOUND",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "confirmBedCleared": {
@@ -1292,17 +1297,17 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "job_mismatch",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected",
-      "order_not_stored"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "JOB_MISMATCH",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED",
+      "ORDER_NOT_STORED"
     ]
   },
   "listPrinterErrors": {
@@ -1314,9 +1319,9 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "not_found",
-      "unauthenticated",
-      "forbidden"
+      "NOT_FOUND",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "putPrinterPresence": {
@@ -1328,11 +1333,11 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "not_found",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "NOT_FOUND",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "deletePrinterPresence": {
@@ -1344,10 +1349,10 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "not_found",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "NOT_FOUND",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "listPrinterJobs": {
@@ -1359,9 +1364,9 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "not_found",
-      "unauthenticated",
-      "forbidden"
+      "NOT_FOUND",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "openCameraSession": {
@@ -1374,17 +1379,17 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "camera_limit",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected",
-      "printer_unreachable",
-      "stream_unavailable"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "CAMERA_LIMIT",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED",
+      "PRINTER_UNREACHABLE",
+      "STREAM_UNAVAILABLE"
     ]
   },
   "cameraSnapshot": {
@@ -1397,10 +1402,10 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "not_found",
-      "unauthenticated",
-      "forbidden",
-      "stream_unavailable"
+      "NOT_FOUND",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "STREAM_UNAVAILABLE"
     ]
   },
   "getJob": {
@@ -1412,9 +1417,9 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "not_found",
-      "unauthenticated",
-      "forbidden"
+      "NOT_FOUND",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "linkJobOrder": {
@@ -1426,18 +1431,18 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "origin_rejected",
-      "not_found",
-      "state_conflict",
-      "job_already_linked",
-      "file_mismatch",
-      "match_unconfirmed",
-      "unauthenticated",
-      "forbidden"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "ORIGIN_REJECTED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "JOB_ALREADY_LINKED",
+      "FILE_MISMATCH",
+      "MATCH_UNCONFIRMED",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "skipJobParts": {
@@ -1450,19 +1455,19 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "origin_rejected",
-      "not_found",
-      "state_conflict",
-      "job_mismatch",
-      "parts_unknown",
-      "skip_all_parts",
-      "printer_unreachable",
-      "unauthenticated",
-      "forbidden"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "ORIGIN_REJECTED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "JOB_MISMATCH",
+      "PARTS_UNKNOWN",
+      "SKIP_ALL_PARTS",
+      "PRINTER_UNREACHABLE",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "closeUnknownJob": {
@@ -1474,19 +1479,19 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "origin_rejected",
-      "not_found",
-      "state_conflict",
-      "still_running",
-      "status_unclear",
-      "site_confirmation_required",
-      "pending_start_not_voided",
-      "unauthenticated",
-      "forbidden"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "ORIGIN_REJECTED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "STILL_RUNNING",
+      "STATUS_UNCLEAR",
+      "SITE_CONFIRMATION_REQUIRED",
+      "PENDING_START_NOT_VOIDED",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "listRedemptions": {
@@ -1498,8 +1503,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "listStorageSlots": {
@@ -1511,8 +1516,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "lookupPickup": {
@@ -1524,10 +1529,10 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "pickup_code_invalid",
-      "not_found",
-      "unauthenticated",
-      "forbidden"
+      "PICKUP_CODE_INVALID",
+      "NOT_FOUND",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "redeemPickup": {
@@ -1539,16 +1544,16 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "pickup_code_invalid",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "PICKUP_CODE_INVALID",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "getOverview": {
@@ -1561,8 +1566,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "getResources": {
@@ -1574,8 +1579,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "getTodo": {
@@ -1587,8 +1592,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "getCatalog": {
@@ -1600,8 +1605,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "createCatalogRow": {
@@ -1613,14 +1618,14 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "listFilamentTypes": {
@@ -1633,8 +1638,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "createFilamentType": {
@@ -1646,14 +1651,14 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "importFilamentColours": {
@@ -1665,15 +1670,15 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "validation_failed",
-      "unsupported_file",
-      "payload_too_large",
-      "idempotency_key_required",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "UNSUPPORTED_FILE",
+      "PAYLOAD_TOO_LARGE",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "updateFilamentType": {
@@ -1685,16 +1690,16 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "version_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "VERSION_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "deleteFilamentType": {
@@ -1706,15 +1711,15 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "updateCatalogRow": {
@@ -1726,15 +1731,15 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "deleteCatalogRow": {
@@ -1746,15 +1751,15 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "listPrinterModels": {
@@ -1766,8 +1771,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "updatePrinterModel": {
@@ -1779,15 +1784,15 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "version_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "VERSION_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "listUsers": {
@@ -1799,8 +1804,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "updateUser": {
@@ -1812,15 +1817,15 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "rule_violation",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "RULE_VIOLATION",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "listInvites": {
@@ -1832,8 +1837,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "createInvite": {
@@ -1845,13 +1850,13 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "revokeInvite": {
@@ -1863,14 +1868,14 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "listDaemons": {
@@ -1883,8 +1888,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "createEnrollment": {
@@ -1896,13 +1901,13 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "updateDaemon": {
@@ -1914,14 +1919,14 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "deleteDaemon": {
@@ -1933,15 +1938,15 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "rekeyDaemon": {
@@ -1953,15 +1958,15 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "listDiscovered": {
@@ -1973,10 +1978,10 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "not_found",
-      "unauthenticated",
-      "forbidden",
-      "printer_unreachable"
+      "NOT_FOUND",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "PRINTER_UNREACHABLE"
     ]
   },
   "getForm": {
@@ -1989,8 +1994,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "saveForm": {
@@ -2002,14 +2007,14 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "version_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "VERSION_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "getPublicSettings": {
@@ -2032,8 +2037,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "saveSettingsSection": {
@@ -2046,17 +2051,17 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "rule_violation",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected",
-      "queue_not_empty",
-      "version_conflict"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "RULE_VIOLATION",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED",
+      "QUEUE_NOT_EMPTY",
+      "VERSION_CONFLICT"
     ]
   },
   "listServiceStatus": {
@@ -2068,8 +2073,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "testService": {
@@ -2081,13 +2086,13 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "idempotency_key_required",
-      "not_found",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "testNotificationEvent": {
@@ -2099,15 +2104,15 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "origin_rejected",
-      "not_found",
-      "rate_limited",
-      "unauthenticated",
-      "forbidden"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "ORIGIN_REJECTED",
+      "NOT_FOUND",
+      "RATE_LIMITED",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "uploadSettingsImage": {
@@ -2119,16 +2124,16 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "origin_rejected",
-      "unsupported_file",
-      "payload_too_large",
-      "storage_full",
-      "unauthenticated",
-      "forbidden"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "ORIGIN_REJECTED",
+      "UNSUPPORTED_FILE",
+      "PAYLOAD_TOO_LARGE",
+      "STORAGE_FULL",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "getStorageUsage": {
@@ -2140,8 +2145,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "listAudit": {
@@ -2153,8 +2158,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "listSystemLogs": {
@@ -2166,8 +2171,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "healthCheck": {
@@ -2189,8 +2194,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "createBackup": {
@@ -2202,14 +2207,14 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "idempotency_key_required",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "origin_rejected",
-      "backup_in_progress",
-      "storage_full",
-      "unauthenticated",
-      "forbidden"
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "ORIGIN_REJECTED",
+      "BACKUP_IN_PROGRESS",
+      "STORAGE_FULL",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "downloadBackup": {
@@ -2221,10 +2226,10 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "not_found",
-      "state_conflict",
-      "unauthenticated",
-      "forbidden"
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "getAnnouncement": {
@@ -2237,8 +2242,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   },
   "publishAnnouncement": {
@@ -2250,13 +2255,13 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "updateAnnouncement": {
@@ -2268,15 +2273,15 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "withdrawAnnouncement": {
@@ -2288,14 +2293,14 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "idempotency_key_required",
-      "not_found",
-      "state_conflict",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "forbidden",
-      "origin_rejected"
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "NOT_FOUND",
+      "STATE_CONFLICT",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "FORBIDDEN",
+      "ORIGIN_REJECTED"
     ]
   },
   "dismissAnnouncement": {
@@ -2307,9 +2312,9 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "not_found",
-      "unauthenticated",
-      "origin_rejected"
+      "NOT_FOUND",
+      "UNAUTHENTICATED",
+      "ORIGIN_REJECTED"
     ]
   },
   "listNotifications": {
@@ -2321,7 +2326,7 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated"
+      "UNAUTHENTICATED"
     ]
   },
   "markNotificationsRead": {
@@ -2333,12 +2338,12 @@ export const operations = {
     ],
     "hasJsonBody": true,
     "errorCodes": [
-      "validation_failed",
-      "idempotency_key_required",
-      "idempotency_key_reused",
-      "idempotency_in_progress",
-      "unauthenticated",
-      "origin_rejected"
+      "VALIDATION_FAILED",
+      "IDEMPOTENCY_KEY_REQUIRED",
+      "IDEMPOTENCY_KEY_REUSED",
+      "IDEMPOTENCY_IN_PROGRESS",
+      "UNAUTHENTICATED",
+      "ORIGIN_REJECTED"
     ]
   },
   "stream": {
@@ -2351,8 +2356,8 @@ export const operations = {
     ],
     "hasJsonBody": false,
     "errorCodes": [
-      "unauthenticated",
-      "forbidden"
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
     ]
   }
 } as const;

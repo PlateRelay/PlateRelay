@@ -96,7 +96,7 @@ async def test_save_failure_is_rejected_not_acked(panel, sim, harness):
     path.with_name(path.name + ".tmp").mkdir()
 
     ack = await panel.send_access_code(printer_id, CODE)
-    assert ack["rejected"]["reason"] == "store_failed"
+    assert ack["rejected"]["reason"] == "STORE_FAILED"
     # 管理员能看出是哪个文件、什么错误，但看不到访问码
     assert "IsADirectoryError" in ack["rejected"]["detail"] or "FileExistsError" in ack["rejected"]["detail"]
     assert "access-codes.json.tmp" in ack["rejected"]["detail"]
@@ -111,7 +111,7 @@ async def test_invalid_access_code_message_is_rejected(panel, sim, harness, capl
     too_long = "S3CRET" * 20
     message_id = await panel.send("printer.access_code", {"printerId": printer_id, "accessCode": too_long})
     ack = await panel.wait_for(lambda: next((item for item in panel.acks if item["id"] == message_id), None))
-    assert ack["rejected"]["reason"] == "invalid"
+    assert ack["rejected"]["reason"] == "INVALID"
     assert ack["rejected"]["detail"].startswith("accessCode: ")
     assert "64" in ack["rejected"]["detail"]
     assert "S3CRET" not in ack["rejected"]["detail"]
@@ -133,7 +133,7 @@ async def test_missing_access_code_is_reported_until_provided(panel, locked_sim,
     monkeypatch.setitem(ADAPTERS, "locked", ADAPTERS["sim"])
     printer_id = panel.add_printer(locked_sim.address, locked_sim.printer.config.serial, brand="locked")
     await harness.start()
-    await panel.wait_event("connection.down", printerId=printer_id, data={"reason": "access_code_missing"})
+    await panel.wait_event("connection.down", printerId=printer_id, data={"reason": "ACCESS_CODE_MISSING"})
 
     assert "rejected" not in await panel.send_access_code(printer_id, CODE)
     await panel.wait_snapshot(printer_id, lambda item: item["connected"])

@@ -74,7 +74,7 @@ def test_print_command_carries_the_hotends_in_the_printers_order() -> None:
 
 
 def test_print_options_become_print_command_fields() -> None:
-    assert plan.print_option_fields({"bedLeveling": "auto", "flowCalibration": "on", "nozzleOffsetCalibration": "off"}) == {
+    assert plan.print_option_fields({"bedLeveling": "AUTO", "flowCalibration": "ON", "nozzleOffsetCalibration": "OFF"}) == {
         "auto_bed_leveling": 2,
         "auto_flow_cali": 1,
         "auto_offset_cali": 0,

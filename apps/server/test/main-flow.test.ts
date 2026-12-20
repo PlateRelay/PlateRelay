@@ -48,7 +48,7 @@ describe("an order from submission to pickup, with a daemon on the other end", (
   it("answers refusals as problem documents and hides what the caller may not see", async () => {
     const res = await applicant.get("/printers").expect(403);
     assert.match(res.headers["content-type"], /application\/problem\+json/);
-    assert.equal(res.body.code, "forbidden");
+    assert.equal(res.body.code, "FORBIDDEN");
     assert.equal(res.body.requestId, res.headers["x-request-id"]);
     await request(t.app.getHttpServer()).get("/api/v1/me").expect(401);
   });
@@ -96,7 +96,7 @@ describe("an order from submission to pickup, with a daemon on the other end", (
   });
 
   it("dispatches with a mapping the system proposes, and moves order and printer together", async () => {
-    assert.deepEqual((await staff.get("/queue/suggestions").expect(200)).body, [{ printerId, orderId }]);
+    assert.deepEqual((await staff.get("/queue/suggestions").expect(200)).body.items, [{ printerId, orderId }]);
     const options = (await staff.get(`/printers/${printerId}/dispatch-options?orderId=${orderId}`).expect(200)).body;
     assert.equal(options.feasible, true);
     assert.deepEqual(
@@ -110,7 +110,7 @@ describe("an order from submission to pickup, with a daemon on the other end", (
 
     /* Two filaments on one tray is a physical impossibility: refused, whatever reason is given. */
     const bad = await staff.post(`/printers/${printerId}/dispatch`, { orderId, expectedStatus: "QUEUED", expectedState: "AVAILABLE", bedType: "textured_plate", bedTypeMismatchConfirmed: true, mapping: mapping.map((m: object) => ({ ...m, tray: { unit: 0, slot: 0 }, mismatchReason: "x" })) }).expect(422);
-    assert.equal(bad.body.code, "mapping_blocked");
+    assert.equal(bad.body.code, "MAPPING_BLOCKED");
 
     const accepted = await staff.post(`/printers/${printerId}/dispatch`, { orderId, expectedStatus: "QUEUED", expectedState: "AVAILABLE", bedType: "textured_plate", bedTypeMismatchConfirmed: true, mapping }).expect(202);
     const start = await daemon.command("job.start");
@@ -145,7 +145,7 @@ describe("an order from submission to pickup, with a daemon on the other end", (
   });
 
   it("follows what the printer reports: preparing, printing, paused by an error, resumed, finished", async () => {
-    await daemon.result(daemon.commands("job.start")[0].commandId, "accepted", { data: { step: "upload" } });
+    await daemon.result(daemon.commands("job.start")[0].commandId, "ACCEPTED", { data: { step: "upload" } });
     await daemon.event(printerId, "job.staged", { jobRef });
     assert.equal((await printer()).job.phase, "PREPARING");
     assert.equal((await order()).status, "DISPATCHED", "only the printer's own report of the start makes it printing");
@@ -193,14 +193,14 @@ describe("an order from submission to pickup, with a daemon on the other end", (
     assert.equal((await staff.post(`/pickup/${second.code}/redeem`, { expectedStatus: "READY" }).expect(200)).body.status, "COMPLETED");
     await staff.post(`/pickup/${second.code}/redeem`, { expectedStatus: "READY" }).expect(404);
 
-    const kinds = (await applicant.get(`/orders/${orderId}/records`).expect(200)).body.map((r: { kind: string }) => r.kind);
+    const kinds = (await applicant.get(`/orders/${orderId}/records`).expect(200)).body.items.map((r: { kind: string }) => r.kind);
     assert.deepEqual(kinds, ["order.submitted", "order.approved", "dispatch.created", "print.started", "print.paused", "print.resumed", "print.finished", "order.stored", "pickup.code_issued", "pickup.code_issued", "order.redeemed"]);
   });
 
   it("marks the printers unreachable when the daemon goes away, and refuses commands meanwhile", async () => {
     await daemon.close();
     await until("printer unreachable", async () => (await printer()).reasons.includes("OFFLINE"));
-    assert.equal((await staff.post(`/printers/${printerId}/refresh`, {}).expect(409)).body.code, "printer_unreachable");
+    assert.equal((await staff.post(`/printers/${printerId}/refresh`, {}).expect(409)).body.code, "PRINTER_UNREACHABLE");
     await daemon.connect();
     await daemon.snapshot(printerId, { ...IDLE, trays: TRAYS });
     assert.equal((await printer()).state, "CLEARING_REQUIRED", "after losing contact nobody knows what is on the bed");

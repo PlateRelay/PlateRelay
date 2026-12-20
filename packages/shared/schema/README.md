@@ -16,6 +16,7 @@
 | `src/generated/api.ts` | 接口的 TypeScript 类型。前端通过 `@platerelay/shared/api` 的 `createApiClient()` 用它 |
 | `src/generated/operations.ts`、`openapi-document.ts` | 接口的操作表和整份契约。服务端通过 `@platerelay/shared/contract/http` 的 `validateRequestBody()` 校验请求 |
 | `src/generated/daemon-protocol*.ts` | daemon 消息的 TypeScript 类型和 Schema。面板通过 `@platerelay/shared/contract/daemon` 的 `parseDaemonMessage()` 校验消息 |
+| `src/generated/daemon-asyncapi.yaml` | 同一份 daemon 协议的 AsyncAPI 3 描述，给人和工具读，站在 daemon 一侧（发给面板是 send，面板发来是 receive） |
 | `daemon/src/platerelay_daemon/protocol/v1.py` | daemon 消息的 pydantic 模型。daemon 通过 `platerelay_daemon.protocol.parse_message()` 校验消息 |
 
 生成的文件提交进仓库。
@@ -35,6 +36,13 @@
 ## 约定
 
 - 字段名、枚举值、错误码用英文，说明用中文。
+- 命名以 Zalando RESTful API 规范为底，HTTP 和 daemon 协议用同一套：
+  - 字段名、查询参数：camelCase。
+  - 枚举值、错误码（`ProblemCode`）、原因码（如 `command.result` 的 `code`、`ack` 的 `reason`）：UPPER_SNAKE_CASE。
+  - 路径段：小写加连字符；改状态的操作写成 `POST /对象/{id}/动作`。
+  - 列表响应一律是对象，数组放在 `items` 里；能无限增长的列表再带分页（`nextCursor`，或控制台表格用的页码和 `total`）。
+  - 自定义响应头不加 `X-` 前缀（`X-Request-Id` 是通行名字，保留）。
+  - daemon 消息类型名（`printer.event`、`job.start` 这种）不是取值，用点分小写。
 - 说明直接写行为和规则本身，不写设计文档的编号或章节号。契约是代码的一部分，要能脱离设计文档读懂；`check:contract` 会拦下编号。
 - daemon 协议的次版本只加东西（可选字段、消息类型、命令类型）。双方都忽略不认识的字段，所以 daemon 消息的对象不封闭；不认识的消息类型回 `ack` 后忽略。
 - HTTP 接口的请求和响应是封闭的（`additionalProperties: false`），多传字段会被拒绝。

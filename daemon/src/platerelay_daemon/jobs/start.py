@@ -59,7 +59,7 @@ class StartPipeline:
         store = self._daemon.store
         if store.no_start_has(self.job_ref) or store.job_end_kind(self.job_ref):
             self.worker.pipelines.pop(self.job_ref, None)
-            self.worker.result(self.command_id, "rejected", code="run_mismatch")
+            self.worker.result(self.command_id, "REJECTED", code="RUN_MISMATCH")
             return
         store.start_add(self.job_ref, self.worker.printer_id, self.command_id, self.params.model_dump(mode="json"))
         # 进了队列就算开始执行，之后不会因为排队而过期
@@ -75,7 +75,7 @@ class StartPipeline:
         data: dict[str, Any] = {"step": step}
         if self.attempts:
             data["attempts"] = self.attempts
-        self.worker.result(self.command_id, "accepted", data=data)
+        self.worker.result(self.command_id, "ACCEPTED", data=data)
         self.worker.request_snapshot()
 
     # 主流程
@@ -92,13 +92,13 @@ class StartPipeline:
             await self._with_retries("upload", lambda: self._upload(local))
             await self._issue_start()
         except _StepFailed:
-            await self._give_up("failed", "transfer_failed")
+            await self._give_up("FAILED", "TRANSFER_FAILED")
         except asyncio.CancelledError:
             raise
         except Exception:
             LOGGER.exception("开打流程出错：%s", self.job_ref)
             if not self.start_issued:
-                await self._give_up("failed", "internal")
+                await self._give_up("FAILED", "INTERNAL")
         finally:
             with contextlib.suppress(OSError):
                 local.unlink()
@@ -158,17 +158,17 @@ class StartPipeline:
         if store.no_start_has(self.job_ref):
             return
         if self._daemon.recovery_generation != self.generation:
-            await self._give_up("rejected", "stale_generation")
+            await self._give_up("REJECTED", "STALE_GENERATION")
             return
         if worker.snap.state in RUNNING_STATES:
             # 打印机正在跑别的任务：什么都不发
-            await self._give_up("rejected", "not_allowed_in_state", message="printer_busy")
+            await self._give_up("REJECTED", "NOT_ALLOWED_IN_STATE", message="PRINTER_BUSY")
             return
         seen_all_along = worker.sight.connected and worker.sight.epoch == self._sight_epoch
         if worker.run_seq != self.params.expectedRunSeq or not seen_all_along:
             # 派单之后打印机跑过东西，或者传文件期间有一段时间看不到它：
             # 板子可能没清，不能开打
-            await self._give_up("rejected", "not_allowed_in_state", message="printer_used")
+            await self._give_up("REJECTED", "NOT_ALLOWED_IN_STATE", message="PRINTER_USED")
             return
         mapping = tuple(SlotMapping(item.sliceSlot, item.extruder, item.unit, item.slot, item.hotend) for item in self.params.mapping)
         options = self.params.printOptions.model_dump(exclude_none=True, mode="json") if self.params.printOptions else {}
@@ -195,10 +195,10 @@ class StartPipeline:
                 LOGGER.warning("开打指令的结果不明：%s", self.job_ref)
             else:
                 # 打印机明确拒绝了，任务没有开始
-                await self._give_up("failed", "device_rejected", message=str(error))
+                await self._give_up("FAILED", "DEVICE_REJECTED", message=str(error))
                 return
         else:
-            self.worker.result(self.command_id, "sent", data={"attempts": self.attempts} if self.attempts else None)
+            self.worker.result(self.command_id, "SENT", data={"attempts": self.attempts} if self.attempts else None)
         worker.emit_job_event("job.staged", self.job_ref)
         worker.request_snapshot()
 
@@ -237,7 +237,7 @@ class StartPipeline:
             store.file_mark_delete(self.worker.printer_id, self.job_ref)
             store.start_remove(self.job_ref)
         self.worker.pipelines.pop(self.job_ref, None)
-        self.worker.result(self.command_id, "rejected", code="stale_generation")
+        self.worker.result(self.command_id, "REJECTED", code="STALE_GENERATION")
         self.worker._schedule_cleanup()
 
 

@@ -5,7 +5,7 @@
   "body": {
     "id": "0192f3c1-7b2e-7c4a-9d1e-3f5a6b7c8da1",
     "rejected": {
-      "reason": "store_failed",
+      "reason": "STORE_FAILED",
       "detail": "PermissionError: [Errno 13] Permission denied: '/var/lib/platerelay/access-codes.json.tmp'"
     }
   }

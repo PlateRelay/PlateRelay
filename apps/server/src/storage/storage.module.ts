@@ -17,7 +17,7 @@ class BlobsController {
   @Get()
   async download(@Query("k") key: string, @Query("e") e: string, @Query("s") sig: string, @Query("n") name: string | undefined, @Res() res: Response) {
     if (!(this.storage instanceof LocalDiskStorage) || typeof key !== "string" || typeof sig !== "string" || !this.storage.verify(key, Number(e), sig, name ?? "")) {
-      throw new Problem(403, "forbidden", "the link is wrong or has expired");
+      throw new Problem(403, "FORBIDDEN", "the link is wrong or has expired");
     }
     let stream;
     try {

@@ -1,4 +1,5 @@
 import type { ParsedPlate, ParsedUpload } from "../gcode3mf/api.js";
+import type { NozzleSide } from "../gcode3mf/parse.js";
 import type { AccessCodeState } from "../printers/access-code.js";
 import type { ColourPref, PlateCheck, QueueRules } from "../rules/rules.js";
 import type { OrderStatus, PrinterState } from "./status.js";
@@ -12,7 +13,7 @@ import type { OrderStatus, PrinterState } from "./status.js";
 
 export interface OrderNozzle {
   extruder: number;
-  side: "left" | "right" | null;
+  side: NozzleSide | null;
   diameter: number;
 }
 
@@ -30,7 +31,7 @@ export interface OrderPart {
   name: string;
 }
 
-export type FormFieldType = "text" | "textarea" | "single" | "multi" | "number";
+export type FormFieldType = "TEXT" | "TEXTAREA" | "SINGLE" | "MULTI" | "NUMBER";
 
 export interface FormField {
   id: string;
@@ -56,15 +57,15 @@ export function formAnswerIssue(f: FormField, value: unknown): FormAnswerIssue |
   const text = typeof value === "string" ? value.trim() : value;
   const empty = text === null || text === undefined || text === "" || (Array.isArray(text) && !text.length);
   if (empty) return f.required ? "required" : null;
-  if (f.type === "number") {
+  if (f.type === "NUMBER") {
     if (typeof text !== "number" || !Number.isFinite(text)) return "type";
     if (f.min !== undefined && text < f.min) return "too_small";
     if (f.max !== undefined && text > f.max) return "too_large";
     return null;
   }
-  if (f.type === "multi") return Array.isArray(text) && text.every((x) => typeof x === "string" && !!f.options?.includes(x)) ? null : "type";
+  if (f.type === "MULTI") return Array.isArray(text) && text.every((x) => typeof x === "string" && !!f.options?.includes(x)) ? null : "type";
   if (typeof text !== "string") return "type";
-  if (f.type === "single") return f.options?.includes(text) ? null : "type";
+  if (f.type === "SINGLE") return f.options?.includes(text) ? null : "type";
   const n = [...text].length;
   if (f.minLength !== undefined && n < f.minLength) return "too_short";
   if (f.maxLength !== undefined && n > f.maxLength) return "too_long";
@@ -74,7 +75,7 @@ export function formAnswerIssue(f: FormField, value: unknown): FormAnswerIssue |
 /** What is wrong with a field's own settings, or null. */
 export function formFieldProblem(f: FormField): string | null {
   if (!f.label.trim()) return "a field needs a label";
-  if ((f.type === "single" || f.type === "multi") && !f.options?.length) return "a choice field needs options";
+  if ((f.type === "SINGLE" || f.type === "MULTI") && !f.options?.length) return "a choice field needs options";
   if (f.minLength !== undefined && f.maxLength !== undefined && f.minLength > f.maxLength) return "minLength is above maxLength";
   if (f.min !== undefined && f.max !== undefined && f.min > f.max) return "min is above max";
   return null;
@@ -94,7 +95,7 @@ export interface ReportedNozzle {
 }
 
 export interface ReportedStorage {
-  medium: "internal" | "sd" | "usb";
+  medium: "INTERNAL" | "SD" | "USB";
   present: boolean;
   writable: boolean;
   freeBytes?: number;

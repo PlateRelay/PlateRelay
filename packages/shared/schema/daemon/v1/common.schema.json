@@ -56,20 +56,20 @@
       "type": "string",
       "description": "标准子阶段，只用于展示。",
       "enum": [
-        "heating_bed",
-        "heating_nozzle",
-        "heating_chamber",
-        "cooling",
-        "homing",
-        "leveling",
-        "calibrating",
-        "cleaning_nozzle",
-        "inspecting_first_layer",
-        "identifying_plate",
-        "changing_filament",
-        "loading_filament",
-        "unloading_filament",
-        "other"
+        "HEATING_BED",
+        "HEATING_NOZZLE",
+        "HEATING_CHAMBER",
+        "COOLING",
+        "HOMING",
+        "LEVELING",
+        "CALIBRATING",
+        "CLEANING_NOZZLE",
+        "INSPECTING_FIRST_LAYER",
+        "IDENTIFYING_PLATE",
+        "CHANGING_FILAMENT",
+        "LOADING_FILAMENT",
+        "UNLOADING_FILAMENT",
+        "OTHER"
       ]
     },
     "StandardErrorAction": {
@@ -145,10 +145,10 @@
           "title": "ErrorSeverity",
           "type": "string",
           "enum": [
-            "fatal",
-            "error",
-            "warning",
-            "info"
+            "FATAL",
+            "ERROR",
+            "WARNING",
+            "INFO"
           ]
         },
         "module": {

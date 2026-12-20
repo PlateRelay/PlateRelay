@@ -49,7 +49,7 @@ export function CameraPanel({ printer }: { printer: Printer }) {
   const { t } = useTranslation();
   const [loaded, setLoaded] = useState<string | null>(null);
   const shotAt = printer.camera.snapshotAt;
-  const src = shotAt && printer.camera.stream !== "none" ? `${API_PREFIX}/printers/${printer.id}/camera/snapshot?at=${encodeURIComponent(shotAt)}` : null;
+  const src = shotAt && printer.camera.stream !== "NONE" ? `${API_PREFIX}/printers/${printer.id}/camera/snapshot?at=${encodeURIComponent(shotAt)}` : null;
   return (
     <div role="img" aria-label={t("printer.camera", { name: printer.name })} className="relative aspect-video overflow-hidden rounded-2xl bg-black">
       {src && <img src={src} alt="" className={cn("absolute inset-0 size-full object-cover", loaded !== src && "invisible")} onLoad={() => setLoaded(src)} />}
@@ -456,7 +456,7 @@ export function StateCard({
   const Icon = { nozzle: NozzleIcon, bed: BedIcon, chamber: ChamberIcon };
   const cs = printer.controlState;
   const dash = <span className="ml-auto text-sm text-muted-foreground">—</span>;
-  const tempEditable = can("temperature");
+  const tempEditable = can("TEMPERATURE");
   return (
     <Section title={t("printerDetail.state")}>
       <div className="-mt-1.5 flex flex-col">
@@ -533,7 +533,7 @@ export function StateCard({
             </StateRow>
           );
         })}
-        {editing === "speed" ? (
+        {editing === "SPEED" ? (
           <div className="flex min-h-[52px] items-center gap-3 shadow-[0_-1px_0_var(--border)]">
             <span className="w-[72px] flex-none text-sm">{t("printerDetail.speed")}</span>
             <span role="radiogroup" aria-label={t("printerDetail.speed")} className="ml-auto inline-flex gap-0.5 rounded-full bg-muted p-[3px]">
@@ -555,7 +555,7 @@ export function StateCard({
             </span>
           </div>
         ) : (
-          <StateRow onClick={can("speed") && onSpeed && cs.speed ? () => setEditing("speed") : undefined}>
+          <StateRow onClick={can("SPEED") && onSpeed && cs.speed ? () => setEditing("SPEED") : undefined}>
             <span className="w-[72px] flex-none text-sm">{t("printerDetail.speed")}</span>
             {offline || !cs.speed ? dash : <span className="ml-auto text-sm text-foreground-2">{t(`printerDetail.speedLevel.${cs.speed}`)}</span>}
           </StateRow>
@@ -570,7 +570,7 @@ export function StateCard({
               role="switch"
               aria-checked={cs.light}
               aria-label={t("printerDetail.light")}
-              disabled={!can("light")}
+              disabled={!can("LIGHT")}
               onClick={() => onLight?.(!cs.light)}
               className={cn("ml-auto inline-flex h-6 w-10 items-center rounded-full p-0.5 disabled:opacity-50", cs.light ? "justify-end bg-primary" : "justify-start bg-track")}
             >
@@ -578,7 +578,7 @@ export function StateCard({
             </button>
           )}
         </StateRow>
-        <StateRow onClick={can("fan") ? () => onEdit?.("fan") : undefined}>
+        <StateRow onClick={can("FAN") ? () => onEdit?.("FAN") : undefined}>
           <span className="w-[72px] flex-none text-sm">{t("printerDetail.fans")}</span>
           {offline ? (
             dash

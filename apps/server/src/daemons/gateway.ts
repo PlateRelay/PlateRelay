@@ -301,6 +301,6 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
       .select({ id: daemonCommands.id, daemonId: daemonCommands.daemonId })
       .from(daemonCommands)
       .where(and(eq(daemonCommands.status, "QUEUED"), lt(daemonCommands.expiresAt, new Date())));
-    for (const c of stale) await this.facts.commandResult(c.daemonId, { commandId: c.id, status: "expired", code: "expired", message: "never delivered" });
+    for (const c of stale) await this.facts.commandResult(c.daemonId, { commandId: c.id, status: "EXPIRED", code: "EXPIRED", message: "never delivered" });
   }
 }
