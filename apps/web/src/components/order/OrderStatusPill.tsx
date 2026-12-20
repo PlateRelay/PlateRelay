@@ -21,11 +21,11 @@ const CONSOLE_TONE: Record<Status, keyof typeof TONE> = {
 };
 const APPLICANT_TONE: Partial<Record<Status, keyof typeof TONE>> = { DISPATCHED: "busy", PRINTING: "busy", READY: "ok" };
 
-export function OrderStatusPill({ status, applicant = false }: { status: Status; applicant?: boolean }) {
+export function OrderStatusPill({ status, applicant = false, label: override }: { status: Status; applicant?: boolean; label?: string }) {
   const { t } = useTranslation();
   const tone = TONE[applicant ? (APPLICANT_TONE[status] ?? "idle") : CONSOLE_TONE[status]];
   /* Applicants see a print that waits for the shelf as finished: storing it is the operators' step. */
-  const label = applicant && status === "PRINTED" ? t("orders.applicantPrinted") : t(`orders.status.${status}`);
+  const label = override ?? (applicant && status === "PRINTED" ? t("orders.applicantPrinted") : t(`orders.status.${status}`));
   return (
     <span className={cn("inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold whitespace-nowrap", tone.pill)}>
       <i className={cn("size-[7px] rounded-full border", tone.dot)} />

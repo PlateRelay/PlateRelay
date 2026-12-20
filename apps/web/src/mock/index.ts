@@ -10,6 +10,7 @@ import { dispatch, dispatchOptions, printUpload, suggestions } from "./dispatch"
 import { fileCheck, mockUpload } from "./files";
 import { CATALOG, colourName, FILAMENT_TYPES } from "./filaments";
 import { models, updateModel } from "./models";
+import { cancelMine, myDetail, myRecords, PARTS } from "./myOrders";
 import { listOrders, ORDERS } from "./orders";
 import { FORM, IDENTITIES, resources, submit } from "./submit";
 import { cardsOf, eventsOf, jobById, jobsOf, PRINTERS } from "./printers";
@@ -164,8 +165,15 @@ const HANDLERS: Record<string, Handler> = {
   "POST /orders/:orderId/store": (_req, _url, { orderId }) => staffOnly() ?? (storeFor(orderId) ? json({ id: orderId, status: "READY" }) : problem(409, "STATE_CONFLICT")),
   "POST /orders/:orderId/resolve-unknown": (_req, _url, { orderId }) => staffOnly() ?? (resolveUnknown(orderId) ? json({ id: orderId }) : problem(409, "STATE_CONFLICT")),
   "GET /orders/:orderId": (_req, _url, { orderId }) => staffOnly() ?? (orderDetail({ id: orderId }) ? json(orderDetail({ id: orderId })) : problem(404, "NOT_FOUND")),
-  "GET /orders/by-number/:number": (_req, _url, { number }) => staffOnly() ?? (orderDetail({ number: Number(number) }) ? json(orderDetail({ number: Number(number) })) : problem(404, "NOT_FOUND")),
-  "GET /orders/:orderId/records": (_req, _url, { orderId }) => staffOnly() ?? (orderRecords(orderId) ? json({ items: orderRecords(orderId) }) : problem(404, "NOT_FOUND")),
+  "GET /orders/by-number/:number": (_req, _url, { number }) => {
+    if (who() === "APPLICANT") return myDetail({ number: Number(number) }) ? json(myDetail({ number: Number(number) })) : problem(404, "NOT_FOUND");
+    return staffOnly() ?? (orderDetail({ number: Number(number) }) ? json(orderDetail({ number: Number(number) })) : problem(404, "NOT_FOUND"));
+  },
+  "GET /orders/:orderId/records": (_req, _url, { orderId }) => (who() === "APPLICANT" ? json({ items: myRecords(orderId) }) : (staffOnly() ?? (orderRecords(orderId) ? json({ items: orderRecords(orderId) }) : problem(404, "NOT_FOUND")))),
+  "GET /orders/:orderId/timelapses": () => json({ items: [] }),
+  "GET /orders/:orderId/parts": () => json(PARTS),
+  "POST /orders/:orderId/cancel": (_req, _url, { orderId }) => (cancelMine(orderId) ? json(cancelMine(orderId)) : problem(422, "ORDER_DISPATCHED")),
+  "POST /jobs/:jobId/skip-parts": () => json({ commandId: crypto.randomUUID() }, 202),
   "POST /orders/:orderId/notes": async (req, _url, { orderId }) => {
     const body = (await req.json()) as { note: string; noteVisible?: boolean };
     const r = addNote(orderId, body.note, body.noteVisible ?? false);

@@ -189,7 +189,11 @@ function actions(o: Order): string[] {
 /** GET /orders/:id and /orders/by-number/:n. */
 export function orderDetail(key: { id: string } | { number: number }): Detail | null {
   const o = ORDERS.find((x) => ("id" in key ? x.id === key.id : x.number === key.number));
-  if (!o) return null;
+  return o ? detailOf(o) : null;
+}
+
+/** The detail of any order in the contract's shape, also ones only the applicant pages list. */
+export function detailOf(o: Order): Detail {
   const version = { id: id(700 + o.number), n: 1, kind: "SUBMIT" as const, state: (o.status === "PENDING_REVIEW" ? "PENDING" : o.status === "REJECTED" ? "REJECTED" : "APPROVED") as "APPROVED", restoredFromN: null, plate: o.plate, fileName: o.fileName ?? "", deltaSeconds: null, placesBack: null, counted: false, modelSwitch: false, createdAt: o.submittedAt, decidedAt: o.status === "PENDING_REVIEW" ? null : minutesAfter(o.submittedAt, 4), decidedBy: o.status === "PENDING_REVIEW" ? null : STAFF.reviewer, reason: o.status === "REJECTED" ? "悬空部分没有开启支撑，请开启树状支撑后重新提交。" : null, fileAvailable: true };
   const j = job(o);
   const lost = unknownJob(o);

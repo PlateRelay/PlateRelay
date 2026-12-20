@@ -7,6 +7,7 @@ import { ForgotPasswordPage } from "@/pages/auth/ForgotPasswordPage";
 import { LoginPage } from "@/pages/auth/LoginPage";
 import { RegisterPage } from "@/pages/auth/RegisterPage";
 import { SetupPage } from "@/pages/auth/SetupPage";
+import { MyOrderPage } from "@/pages/applicant/MyOrderPage";
 import { MyOrdersPage } from "@/pages/applicant/MyOrdersPage";
 import { SubmitPage } from "@/pages/applicant/SubmitPage";
 import { ErrorPage } from "@/pages/ErrorPage";
@@ -60,7 +61,7 @@ const pages = [
         element: <RequireSignIn />,
         children: [
           { path: "submit", element: <SubmitPage /> },
-          { path: "orders/:orderId", element: <NotBuilt page="orders" /> },
+          { path: "orders/:orderId", element: <MyOrderPage /> },
           { path: "notifications", element: <NotBuilt page="notifications" /> },
           { path: "me/*", element: <NotBuilt page="me" /> },
         ],
