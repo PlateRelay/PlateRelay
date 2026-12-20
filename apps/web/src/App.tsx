@@ -1,3 +1,5 @@
+import { LanguagePage, LoginMethodsPage, MePage, NicknamePage, NotifyPage, PasswordPage, ProfilePage } from "@/pages/me/MePages";
+import { AnnouncementPage, NotificationsPage } from "@/pages/me/Notifications";
 import { useEffect } from "react";
 import { createBrowserRouter, Outlet, RouterProvider, useRouteError } from "react-router";
 import { ConsolePage } from "@/components/ConsolePage";
@@ -57,13 +59,20 @@ const pages = [
     children: [
       { index: true, element: <OverviewPage /> },
       { path: "orders", element: <MyOrdersPage /> },
+      { path: "announcement", element: <AnnouncementPage /> },
       {
         element: <RequireSignIn />,
         children: [
           { path: "submit", element: <SubmitPage /> },
           { path: "orders/:orderId", element: <MyOrderPage /> },
-          { path: "notifications", element: <NotBuilt page="notifications" /> },
-          { path: "me/*", element: <NotBuilt page="me" /> },
+          { path: "notifications", element: <NotificationsPage /> },
+          { path: "me", element: <MePage /> },
+          { path: "me/profile", element: <ProfilePage /> },
+          { path: "me/nickname", element: <NicknamePage /> },
+          { path: "me/password", element: <PasswordPage /> },
+          { path: "me/language", element: <LanguagePage /> },
+          { path: "me/login-methods", element: <LoginMethodsPage /> },
+          { path: "me/notify", element: <NotifyPage /> },
         ],
       },
     ],

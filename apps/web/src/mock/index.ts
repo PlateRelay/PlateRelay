@@ -2,6 +2,7 @@ import { ROLE_PERMISSIONS, type Role } from "@platerelay/shared";
 import type { components } from "@platerelay/shared/api";
 import type { ApiClient } from "@platerelay/shared/api";
 import { setUploader } from "@/lib/upload";
+import { getPrefs, listNotifications, loginMethods, markRead, profile, setPrefs, unlink } from "./me";
 import { ANNOUNCEMENT, MY_ORDERS, TODO } from "./overview";
 import { clearBed, link, release, resolveUnknown, setControl, setGrams, SLOTS, stop, storeFor } from "./actions";
 import { addNote, declineReprint, orderDetail, orderRecords, reprint } from "./orderDetail";
@@ -12,7 +13,7 @@ import { CATALOG, colourName, FILAMENT_TYPES } from "./filaments";
 import { models, updateModel } from "./models";
 import { cancelMine, myDetail, myRecords, PARTS } from "./myOrders";
 import { listOrders, ORDERS } from "./orders";
-import { FORM, IDENTITIES, resources, submit } from "./submit";
+import { FORM, resources, submit } from "./submit";
 import { cardsOf, eventsOf, jobById, jobsOf, PRINTERS } from "./printers";
 
 /*
@@ -41,8 +42,8 @@ function who(): Role | null {
 function me(role: Role): Me {
   const p = PEOPLE[role];
   return {
-    user: { id: p.id, username: p.username, displayName: p.displayName, email: `${p.username}@example.com`, phone: null, role, avatarUrl: null, disabled: false, createdAt: "2026-11-08T08:00:00Z", version: 1 },
-    locale: "zh-CN",
+    user: { id: p.id, username: p.username, displayName: profile.displayName ?? p.displayName, email: `${p.username}@example.com`, phone: null, role, avatarUrl: profile.avatarUrl, disabled: false, createdAt: "2026-11-08T08:00:00Z", version: profile.version },
+    locale: profile.locale ?? (navigator.language.toLowerCase().startsWith("en") ? "en" : "zh-CN"),
     /* The contract adds announcement:manage for administrators; the shared role table does not have it yet. */
     permissions: [...ROLE_PERMISSIONS[role], ...(role === "ADMIN" ? ["announcement:manage"] : [])],
   };
@@ -137,7 +138,45 @@ const HANDLERS: Record<string, Handler> = {
     const role = who();
     return role === "STAFF" || role === "ADMIN" ? json({ items: TODO }) : problem(403, "FORBIDDEN");
   },
-  "GET /notifications": () => (who() ? json({ items: [], nextCursor: null }) : problem(401, "UNAUTHENTICATED")),
+  "GET /notifications": (_req, url) => (who() ? json(listNotifications(url)) : problem(401, "UNAUTHENTICATED")),
+  "POST /notifications/read": async (req) => {
+    markRead((await req.json()) as { ids?: string[]; all?: boolean });
+    return new Response(null, { status: 204 });
+  },
+  /* Name and language; a stale version is refused like the panel does. */
+  "PATCH /me": async (req) => {
+    const role = who();
+    if (!role) return problem(401, "UNAUTHENTICATED");
+    const body = (await req.json()) as { version: number; displayName?: string; locale?: "zh-CN" | "en" };
+    if (body.displayName !== undefined && !body.displayName.trim()) return problem(422, "VALIDATION_FAILED", [{ path: "/displayName", code: "REQUIRED" }]);
+    if (body.displayName !== undefined) profile.displayName = body.displayName.trim();
+    if (body.locale) profile.locale = body.locale;
+    profile.version++;
+    return json(me(role));
+  },
+  /* The current password "wrong" is refused. */
+  "PUT /me/password": async (req) => {
+    const body = (await req.json()) as { current?: string; next: string };
+    if (body.current === "wrong") return problem(401, "BAD_CREDENTIALS");
+    loginMethods.hasPassword = true;
+    return new Response(null, { status: 204 });
+  },
+  "PUT /me/avatar": async (req) => {
+    const role = who();
+    if (!role) return problem(401, "UNAUTHENTICATED");
+    const file = (await req.formData()).get("file");
+    if (!(file instanceof Blob)) return problem(422, "VALIDATION_FAILED");
+    profile.avatarUrl = URL.createObjectURL(file);
+    profile.version++;
+    return json(me(role));
+  },
+  "GET /me/identities": () => (who() ? json(loginMethods) : problem(401, "UNAUTHENTICATED")),
+  "DELETE /me/identities/:providerId": (_req, _url, { providerId }) => {
+    const r = unlink(providerId);
+    return r === "ok" ? json(loginMethods) : r === "missing" ? problem(404, "NOT_FOUND") : problem(409, r);
+  },
+  "GET /me/notification-prefs": () => (who() ? json({ items: getPrefs() }) : problem(401, "UNAUTHENTICATED")),
+  "PUT /me/notification-prefs": async (req) => json({ items: setPrefs(((await req.json()) as { prefs: components["schemas"]["NotificationPref"][] }).prefs) }),
   "GET /printers": () => (staffOnly() ?? json({ items: PRINTERS })),
   "GET /printers/:printerId": (_req, _url, { printerId }) => staffOnly() ?? withPrinter(printerId, (p) => json(p)),
   "GET /printers/:printerId/jobs": (_req, _url, { printerId }) => staffOnly() ?? withPrinter(printerId, (p) => json({ items: jobsOf(p), nextCursor: null })),
@@ -199,7 +238,6 @@ const HANDLERS: Record<string, Handler> = {
   "GET /settings/public": () => json({ uploadLimits: { modelFileBytes: 200 * 1024 * 1024, imageBytes: 10 * 1024 * 1024 } }),
   "GET /resources": () => json(resources()),
   "GET /form": () => (who() ? json(FORM) : problem(401, "UNAUTHENTICATED")),
-  "GET /me/identities": () => (who() ? json(IDENTITIES) : problem(401, "UNAUTHENTICATED")),
   "POST /orders": async (req) => {
     const orders = submit(await req.json());
     return orders ? json({ orders }, 201) : problem(422, "FILE_EXPIRED");

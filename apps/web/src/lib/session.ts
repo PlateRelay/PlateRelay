@@ -1,4 +1,5 @@
 import type { components } from "@platerelay/shared/api";
+import { setLocale } from "@/i18n";
 import { api } from "./api";
 import { createStore } from "./store";
 
@@ -14,7 +15,10 @@ let loading: Promise<void> | null = null;
 export function loadSession(): Promise<void> {
   loading ??= api
     .GET("/me")
-    .then(({ data }) => store.set(data ?? null))
+    .then(({ data }) => {
+      if (data && (data.locale === "zh-CN" || data.locale === "en")) setLocale(data.locale);
+      store.set(data ?? null);
+    })
     .catch(() => store.set(null))
     .finally(() => {
       loading = null;
@@ -24,6 +28,7 @@ export function loadSession(): Promise<void> {
 
 /** After signing in, registering or resetting a password: the answer already says who is signed in. */
 export function setSession(me: Me | null) {
+  if (me && (me.locale === "zh-CN" || me.locale === "en")) setLocale(me.locale);
   store.set(me);
 }
 
