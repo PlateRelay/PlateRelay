@@ -6,9 +6,11 @@ import { API_PREFIX } from "@platerelay/shared/api";
  */
 
 export type UploadResult = { status: number; body: unknown };
-export type Uploader = (file: File, idempotencyKey: string, onProgress: (sent: number, total: number) => void, signal: AbortSignal) => Promise<UploadResult>;
+/** Extra form fields sent with the file, such as a captcha answer. */
+export type UploadFields = Record<string, string>;
+export type Uploader = (file: File, idempotencyKey: string, onProgress: (sent: number, total: number) => void, signal: AbortSignal, fields?: UploadFields) => Promise<UploadResult>;
 
-const xhrUpload: Uploader = (file, key, onProgress, signal) =>
+const xhrUpload: Uploader = (file, key, onProgress, signal, fields) =>
   new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `${API_PREFIX}/files`);
@@ -28,6 +30,7 @@ const xhrUpload: Uploader = (file, key, onProgress, signal) =>
     xhr.onabort = () => reject(new DOMException("aborted", "AbortError"));
     signal.addEventListener("abort", () => xhr.abort());
     const form = new FormData();
+    for (const [k, v] of Object.entries(fields ?? {})) form.append(k, v);
     form.append("file", file);
     xhr.send(form);
   });

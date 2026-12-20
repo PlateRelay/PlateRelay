@@ -192,6 +192,17 @@
       opacity: 0.3;
     }
   }
+
+  /* A bar for work whose length is not known, such as parsing a file. */
+  --animate-indeterminate: indeterminate 1.4s ease-in-out infinite;
+  @keyframes indeterminate {
+    from {
+      left: -35%;
+    }
+    to {
+      left: 100%;
+    }
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

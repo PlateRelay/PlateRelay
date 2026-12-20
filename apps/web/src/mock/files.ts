@@ -55,3 +55,6 @@ export function fileCheck(fileId: string): FileCheck | null {
 export function uploadedPlate(fileId: string, index: number) {
   return FILES.get(fileId)?.check.plates.find((p) => p.index === index) ?? null;
 }
+
+/** The name a checked upload was sent with. */
+export const uploadedName = (fileId: string) => FILES.get(fileId)?.check.fileName ?? null;

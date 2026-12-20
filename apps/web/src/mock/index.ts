@@ -11,6 +11,7 @@ import { fileCheck, mockUpload } from "./files";
 import { CATALOG, colourName, FILAMENT_TYPES } from "./filaments";
 import { models, updateModel } from "./models";
 import { listOrders } from "./orders";
+import { FORM, IDENTITIES, resources, submit } from "./submit";
 import { cardsOf, eventsOf, jobById, jobsOf, PRINTERS } from "./printers";
 
 /*
@@ -177,6 +178,13 @@ const HANDLERS: Record<string, Handler> = {
   "GET /orders": (_req, url) => staffOnly() ?? json(listOrders(url)),
   "GET /queue/suggestions": () => staffOnly() ?? json({ items: suggestions() }),
   "GET /settings/public": () => json({ uploadLimits: { modelFileBytes: 200 * 1024 * 1024, imageBytes: 10 * 1024 * 1024 } }),
+  "GET /resources": () => json(resources()),
+  "GET /form": () => (who() ? json(FORM) : problem(401, "UNAUTHENTICATED")),
+  "GET /me/identities": () => (who() ? json(IDENTITIES) : problem(401, "UNAUTHENTICATED")),
+  "POST /orders": async (req) => {
+    const orders = submit(await req.json());
+    return orders ? json({ orders }, 201) : problem(422, "FILE_EXPIRED");
+  },
   "GET /files/:fileId/check": (_req, _url, { fileId }) => {
     const check = fileCheck(fileId);
     return check ? json(check) : problem(404, "NOT_FOUND");

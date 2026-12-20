@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 
 /*
  * The design's pill buttons. ink: the main action; outline: secondary; quiet: on a tinted bar;
- * danger: destructive; ghost: text only. Disabled ones turn grey whatever their variant; one being
+ * soft: grey, beside content on a card; danger: destructive; ghost: text only. Disabled ones turn grey whatever their variant; one being
  * submitted keeps its colour and words, dims, and spins.
  */
 export const buttonVariants = cva(
@@ -16,6 +16,7 @@ export const buttonVariants = cva(
         ink: "bg-primary text-primary-foreground hover:bg-primary/90",
         outline: "bg-card text-foreground shadow-[inset_0_0_0_1px_var(--input)] hover:bg-muted/60",
         quiet: "bg-card text-foreground hover:bg-muted/60",
+        soft: "bg-muted text-foreground hover:bg-track",
         danger: "bg-status-alert-surface text-status-alert hover:brightness-95",
         ghost: "bg-transparent text-muted-foreground hover:text-foreground",
       },
