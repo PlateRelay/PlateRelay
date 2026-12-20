@@ -19,6 +19,7 @@ const daemon = (id: string, name: string, printerCount: number): Daemon => ({
   platform: "linux",
   lastSeenAt: new Date().toISOString(),
   connectedIp: "192.168.1.20",
+  latencyMs: 12,
   keyFingerprint: "SHA256:3q2+7w",
   keyReplacedAt: null,
   printerCount,

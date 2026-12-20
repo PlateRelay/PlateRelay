@@ -22,6 +22,11 @@ export function loadSession(): Promise<void> {
   return loading;
 }
 
+/** After signing in, registering or resetting a password: the answer already says who is signed in. */
+export function setSession(me: Me | null) {
+  store.set(me);
+}
+
 export async function signOut(): Promise<void> {
   await api.POST("/auth/logout").catch(() => undefined);
   store.set(null);

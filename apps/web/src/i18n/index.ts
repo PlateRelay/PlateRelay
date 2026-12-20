@@ -1,5 +1,7 @@
 import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
+import { baseEn } from "./base.en";
+import { baseZhCN } from "./base.zh-CN";
 import { en } from "./en";
 import { orderEn } from "./order.en";
 import { orderZhCN } from "./order.zh-CN";
@@ -14,7 +16,7 @@ function initialLocale(): Locale {
 
 /* Keys are grouped by nesting (nav.overview, theme.dark); the order pages have a namespace of their own. */
 void i18n.use(initReactI18next).init({
-  resources: { "zh-CN": { translation: zhCN, order: orderZhCN }, en: { translation: en, order: orderEn } },
+  resources: { "zh-CN": { translation: zhCN, order: orderZhCN, base: baseZhCN }, en: { translation: en, order: orderEn, base: baseEn } },
   lng: initialLocale(),
   fallbackLng: "zh-CN",
   interpolation: { escapeValue: false },

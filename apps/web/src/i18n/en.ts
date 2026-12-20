@@ -668,4 +668,5 @@ export const en: Messages = {
       DAEMON_UPGRADE: "Daemon is being upgraded",
     },
   },
+
 };
