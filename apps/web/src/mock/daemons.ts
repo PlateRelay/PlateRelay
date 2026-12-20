@@ -30,7 +30,51 @@ const daemon = (id: string, name: string, printerCount: number): Daemon => ({
   version: 1,
 });
 
-export const DAEMONS: Daemon[] = [daemon(MAIN, PRINTERS[0].daemon!.name, PRINTERS.length), daemon(FRONT, "前台电脑", 1)];
+const GB = 1024 ** 3;
+export const DAEMONS: Daemon[] = [
+  {
+    ...daemon(MAIN, PRINTERS[0].daemon!.name, PRINTERS.length),
+    daemonVersion: "0.3.2",
+    keyFingerprint: "7F3A9C215B0ED4480A6CE9132F7D41B8",
+    printerCounts: { available: 3, working: 4, attention: 1, clearingRequired: 1, offline: 0 },
+    hostStats: { reportedAt: new Date().toISOString(), cpuPercent: 12, load1: 0.4, load5: 0.3, load15: 0.2, memUsedBytes: 1.2 * GB, memTotalBytes: 3.8 * GB, diskFreeBytes: 18 * GB, diskTotalBytes: 32 * GB, uptimeSeconds: 86_400, os: "Linux", arch: "arm64" },
+  },
+  {
+    ...daemon(FRONT, "前台电脑", 1),
+    platform: "windows",
+    daemonVersion: "0.3.1",
+    needsUpgrade: true,
+    connectedIp: "192.168.1.41",
+    latencyMs: 8,
+    keyFingerprint: "19D0C4A7E2B36F58A1C0D9E4B7F26A3C",
+    printerCounts: { available: 1, working: 0, attention: 0, clearingRequired: 0, offline: 0 },
+  },
+  {
+    ...daemon("0193a000-0000-7000-8000-000000000a03", "备用机", 1),
+    platform: "docker",
+    daemonVersion: "0.3.2",
+    online: false,
+    connectedIp: null,
+    latencyMs: null,
+    lastSeenAt: new Date(Date.now() - 20 * 3600_000).toISOString(),
+    keyFingerprint: "C2E8A5F1047B9D36E0A4C7B1F95D28E6",
+    printerCounts: { available: 0, working: 0, attention: 0, clearingRequired: 0, offline: 1 },
+  },
+];
+
+export function enrollment() {
+  const token = `pre_${Math.random().toString(36).slice(2, 18)}`;
+  const panel = location.origin;
+  return {
+    id: crypto.randomUUID(),
+    expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+    commands: {
+      linux: `curl -fsSL https://install.platerelay.app/v0.3.2/install.sh | sudo PLATERELAY_PANEL=${panel} PLATERELAY_TOKEN=${token} bash`,
+      windows: `$env:PLATERELAY_PANEL="${panel}"; $env:PLATERELAY_TOKEN="${token}"; iwr https://install.platerelay.app/v0.3.2/install.ps1 -UseBasicParsing | iex`,
+      docker: `docker run -d --name platerelay-daemon --network host -e PLATERELAY_PANEL=${panel} -e PLATERELAY_TOKEN=${token} -v platerelay-daemon:/data ghcr.io/platerelay/daemon:0.3.2`,
+    },
+  };
+}
 
 const seen = new Date(Date.now() - 20_000).toISOString();
 const heard = (serial: string, host: string, modelId: string, name: string, more: Partial<Discovered> = {}): Discovered => ({

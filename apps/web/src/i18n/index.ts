@@ -8,6 +8,8 @@ import { meZhCN } from "./me.zh-CN";
 import { adminEn } from "./admin.en";
 import { adminZhCN } from "./admin.zh-CN";
 import { opsEn } from "./ops.en";
+import { systemEn } from "./system.en";
+import { systemZhCN } from "./system.zh-CN";
 import { opsZhCN } from "./ops.zh-CN";
 import { baseZhCN } from "./base.zh-CN";
 import { en } from "./en";
@@ -24,7 +26,7 @@ function initialLocale(): Locale {
 
 /* Keys are grouped by nesting (nav.overview, theme.dark); the order pages have a namespace of their own. */
 void i18n.use(initReactI18next).init({
-  resources: { "zh-CN": { translation: zhCN, order: orderZhCN, base: baseZhCN, applicant: applicantZhCN, me: meZhCN, ops: opsZhCN, admin: adminZhCN }, en: { translation: en, order: orderEn, base: baseEn, applicant: applicantEn, me: meEn, ops: opsEn, admin: adminEn } },
+  resources: { "zh-CN": { translation: zhCN, order: orderZhCN, base: baseZhCN, applicant: applicantZhCN, me: meZhCN, ops: opsZhCN, admin: adminZhCN, system: systemZhCN }, en: { translation: en, order: orderEn, base: baseEn, applicant: applicantEn, me: meEn, ops: opsEn, admin: adminEn, system: systemEn } },
   lng: initialLocale(),
   fallbackLng: "zh-CN",
   interpolation: { escapeValue: false },
