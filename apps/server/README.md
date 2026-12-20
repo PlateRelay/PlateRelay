@@ -15,7 +15,7 @@ pnpm dev:server          # 在仓库根执行，监听 :3000
 pnpm --filter @platerelay/server user:create admin 管理员 ADMIN < password.txt
 ```
 
-不设 `DATABASE_URL` 时用内嵌的 PGlite（数据在 `PLATERELAY_DATA_DIR/pglite-v2`），只用于开发。表结构和旧版本不兼容，旧的开发库（`pglite` 目录）不会被打开，也不会被删。
+不设 `DATABASE_URL` 时用内嵌的 PGlite（数据在 `PLATERELAY_DATA_DIR/pglite-v3`），只用于开发。表结构和旧版本不兼容，旧的开发库（`pglite`、`pglite-v2` 目录）不会被打开，也不会被删。
 
 | 环境变量 | 说明 |
 | --- | --- |

@@ -3,14 +3,15 @@ import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
 import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleDestroy } from "@nestjs/common";
 import { HttpAdapterHost } from "@nestjs/core";
-import { type DaemonMessage, daemonProtocolVersion, needsAck, parseDaemonMessage } from "@platerelay/shared/contract/daemon";
+import { type AssignedPrinter, type DaemonMessage, type DaemonMessageBodies, daemonProtocolVersion, needsAck, parseDaemonMessage } from "@platerelay/shared/contract/daemon";
 import { and, eq, inArray, isNull, lt, ne } from "drizzle-orm";
 import { type WebSocket, WebSocketServer } from "ws";
 import { newToken } from "../auth/tokens.js";
 import { APP_CONFIG, type AppConfig } from "../config/config.js";
 import { type Uow, Work } from "../core/uow.js";
 import { DB, type Db } from "../db/db.js";
-import { daemonCommands, daemonInbox, printerLive, printers, printJobs } from "../db/schema.js";
+import { daemonCommands, daemonInbox, panelState, printerLive, printers, printJobs } from "../db/schema.js";
+import { Problem, printerUnreachable } from "../common/problem.js";
 import { FactsService } from "../printers/facts.service.js";
 import { SettingsService } from "../settings/settings.service.js";
 import { type DaemonRow, DaemonsService } from "./daemons.service.js";
@@ -31,7 +32,14 @@ interface Conn extends DaemonLink {
   ws: WebSocket;
   lastHeard: number;
   httpToken: string;
+  /** When the panel's last ping went out, to time the pong. */
+  pingSentAt: number | null;
+  /** Messages waiting for the daemon's acknowledgement, by message id. */
+  awaiting: Map<string, { resolve: (rejected: { reason: string; detail: string } | null) => void }>;
 }
+
+const ACCESS_CODE_WAIT_MS = 15_000;
+const GENERATION_KEY = "recovery_generation";
 
 /**
  * The control channel: one WebSocket per daemon, JSON text frames. A daemon says who it is, signs
@@ -45,6 +53,7 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly conns = new Set<Conn>();
   private readonly httpTokens = new Map<string, string>();
   private sweep: NodeJS.Timeout | null = null;
+  private generation: string | null = null;
   private server: Server | null = null;
   private readonly onUpgrade = (req: IncomingMessage, socket: Duplex, head: Buffer) => {
     if (new URL(req.url ?? "/", "http://x").pathname !== DAEMON_WS_PATH) return;
@@ -65,6 +74,7 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   async onApplicationBootstrap() {
+    this.generation = await this.recoveryGeneration();
     /* No daemon is connected when the panel starts, so nothing stored about reachability holds. */
     await this.facts.allUnreachable();
     this.server = this.host.httpAdapter.getHttpServer() as Server;
@@ -78,6 +88,46 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
     this.server?.off("upgrade", this.onUpgrade);
     for (const c of this.conns) c.ws.terminate();
     this.wss.close();
+  }
+
+  /**
+   * The recovery generation: an id the panel keeps for good, and replaces only when its database is
+   * restored from a backup. Daemons refuse commands of another generation and drop transfers that
+   * belong to the old one, so a restored panel cannot make a printer start something twice.
+   */
+  private async recoveryGeneration(): Promise<string> {
+    await this.db.insert(panelState).values({ key: GENERATION_KEY, value: randomUUID() }).onConflictDoNothing();
+    const [row] = await this.db.select().from(panelState).where(eq(panelState.key, GENERATION_KEY));
+    return row.value;
+  }
+
+  /**
+   * Hands a printer's access code to its daemon over the authenticated connection and waits until the
+   * daemon has stored it. The code is never written anywhere on the panel's side.
+   */
+  async relayAccessCode(daemonId: string, printerId: string, accessCode: string): Promise<void> {
+    const link = this.hub.get(daemonId) as Conn | undefined;
+    if (!link) throw printerUnreachable();
+    const id = randomUUID();
+    const rejected = await new Promise<{ reason: string; detail: string } | null | "timeout">((resolve) => {
+      const timer = setTimeout(() => {
+        link.awaiting.delete(id);
+        resolve("timeout");
+      }, ACCESS_CODE_WAIT_MS);
+      link.awaiting.set(id, {
+        resolve: (r) => {
+          clearTimeout(timer);
+          resolve(r);
+        },
+      });
+      if (!link.send("printer.access_code", { printerId, accessCode } satisfies DaemonMessageBodies["printer.access_code"], id)) {
+        link.awaiting.delete(id);
+        clearTimeout(timer);
+        resolve("timeout");
+      }
+    });
+    if (rejected === "timeout") throw new Problem(409, "PRINTER_UNREACHABLE", "the daemon did not confirm it stored the access code");
+    if (rejected) throw new Problem(409, "PRINTER_UNREACHABLE", `the daemon could not store the access code: ${rejected.reason} ${rejected.detail}`);
   }
 
   /** The daemon a bearer token of the file and photo endpoints belongs to; the token dies with its connection. */
@@ -157,32 +207,64 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
     return out;
   }
 
-  private async open(ws: WebSocket, d: DaemonRow, hello: { protocolVersion: string; daemonVersion: string; platform: string }, raw: (type: string, body: unknown, id?: string) => boolean, ip: string | null): Promise<Conn> {
-    const conn: Conn = { daemonId: d.id, sessionId: randomUUID(), ip, ws, lastHeard: Date.now(), httpToken: newToken(), send: raw, close: (code, reason) => ws.close(code, reason) };
+  private async open(ws: WebSocket, d: DaemonRow, hello: DaemonMessageBodies["hello"], raw: (type: string, body: unknown, id?: string) => boolean, ip: string | null): Promise<Conn> {
+    const conn: Conn = {
+      daemonId: d.id,
+      sessionId: randomUUID(),
+      ip,
+      ws,
+      lastHeard: Date.now(),
+      httpToken: newToken(),
+      pingSentAt: null,
+      latencyMs: null,
+      hostStats: null,
+      discovered: [],
+      awaiting: new Map(),
+      send: raw,
+      close: (code, reason) => ws.close(code, reason),
+    };
     /* The newer connection of a daemon wins. */
     const old = this.hub.attach(conn);
     old?.close(4409, "replaced by a newer connection");
     this.conns.add(conn);
     this.httpTokens.set(conn.httpToken, d.id);
     await this.daemons.seen(d.id, hello);
-    const camera = await this.settings.get("camera");
-    const printing = await this.settings.get("printing");
     conn.send("welcome", {
       sessionId: conn.sessionId,
       protocolVersion: daemonProtocolVersion,
+      recoveryGeneration: this.generation!,
       serverTime: new Date().toISOString(),
       heartbeatSeconds: this.config.daemonHeartbeatSeconds,
       httpToken: conn.httpToken,
       httpTokenExpiresAt: new Date(Date.now() + HTTP_TOKEN_MS).toISOString(),
       printers: await this.assigned(d.id),
-      config: { snapshot: { watchedSeconds: camera.watchedSnapshotSeconds, unwatchedSeconds: camera.unwatchedSnapshotMinutes * 60, staggerSeconds: 1, uploadKbps: Math.round(camera.snapshotUploadMbps * 1000) }, transferTimeoutSeconds: printing.transferTimeoutSeconds, downloadConcurrency: 2, discoveryEnabled: true },
-    });
+      config: await this.daemonConfig(),
+    } satisfies DaemonMessageBodies["welcome"]);
     this.log.log(`daemon ${d.name} (${d.id}) connected`);
     await this.deliver(d.id, true);
     return conn;
   }
 
+  /** Settings a daemon works with; sent again whenever the devices section of the settings changes. */
+  async daemonConfig(): Promise<DaemonMessageBodies["config.update"]> {
+    const d = await this.settings.get("devices");
+    return {
+      snapshot: { watchedSeconds: d.watchedSnapshotSeconds, unwatchedSeconds: d.unwatchedSnapshotMinutes * 60, staggerSeconds: 1, uploadKbps: Math.round(d.snapshotUploadMbps * 1000) },
+      transferTimeoutSeconds: d.transferTimeoutSeconds,
+      downloadConcurrency: 2,
+      discoveryEnabled: true,
+    };
+  }
+
+  /** Tells every connected daemon the current settings. */
+  async broadcastConfig() {
+    const config = await this.daemonConfig();
+    for (const link of this.hub.all()) link.send("config.update", config);
+  }
+
   private async closed(conn: Conn) {
+    for (const w of conn.awaiting.values()) w.resolve({ reason: "DISCONNECTED", detail: "the daemon disconnected before confirming" });
+    conn.awaiting.clear();
     this.conns.delete(conn);
     this.httpTokens.delete(conn.httpToken);
     /* Replaced by a newer connection: the daemon is still there. */
@@ -212,17 +294,17 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
             ),
           )
       : [];
-    return rows.map(({ p, runSeq }) => ({
-      printerId: p.id,
-      brand: p.brand,
-      serial: p.serial,
-      host: p.host,
-      accessCodeCipher: p.accessCodeCipher ?? "",
-      keyFingerprint: p.accessCodeKeyFingerprint ?? "",
-      currentJobRef: active.find((j) => j.printerId === p.id)?.id ?? null,
-      cleanupJobRefs: [],
-      ...(runSeq ? { knownRunSeq: runSeq } : {}),
-    }));
+    return rows.map(
+      ({ p, runSeq }): AssignedPrinter => ({
+        printerId: p.id,
+        brand: p.brand,
+        serial: p.serial,
+        host: p.host,
+        currentJobRef: active.find((j) => j.printerId === p.id)?.id ?? null,
+        cleanupJobRefs: [],
+        ...(runSeq ? { knownRunSeq: runSeq } : {}),
+      }),
+    );
   }
 
   /* ───────── messages ───────── */
@@ -234,7 +316,19 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
         conn.send("pong", {});
         return;
       case "pong":
-      case "ack":
+        if (conn.pingSentAt !== null) conn.latencyMs = Date.now() - conn.pingSentAt;
+        conn.pingSentAt = null;
+        return;
+      case "ack": {
+        const w = conn.awaiting.get(m.body.id);
+        if (w) {
+          conn.awaiting.delete(m.body.id);
+          w.resolve(m.body.rejected ?? null);
+        }
+        return;
+      }
+      case "host.stats":
+        conn.hostStats = { ...m.body, reportedAt: new Date().toISOString() };
         return;
       case "printer.snapshot":
         await this.facts.snapshot(conn.daemonId, m.body);
@@ -247,6 +341,7 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
         if (!seen) {
           if (m.type === "printer.event") await this.facts.event(conn.daemonId, m.body);
           else if (m.type === "command.result") await this.facts.commandResult(conn.daemonId, m.body);
+          else await this.discovery(conn, m.body);
           await this.db.insert(daemonInbox).values({ messageId: m.id, daemonId: conn.daemonId }).onConflictDoNothing();
         }
         if (needsAck(m.type)) conn.send("ack", { id: m.id });
@@ -255,6 +350,28 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
       default:
         return;
     }
+  }
+
+  /**
+   * What the daemon found on its network. Kept in memory for the "add printer" list. A printer of
+   * this daemon found under a new address is followed there: printers are known by serial number,
+   * and DHCP moves them around.
+   */
+  private async discovery(conn: Conn, body: DaemonMessageBodies["discovery.report"]) {
+    conn.discovered = body.printers;
+    const mine = await this.db
+      .select({ id: printers.id, brand: printers.brand, serial: printers.serial, host: printers.host })
+      .from(printers)
+      .where(and(eq(printers.daemonId, conn.daemonId), isNull(printers.disabledAt)));
+    let moved = false;
+    for (const f of body.printers) {
+      const p = mine.find((x) => x.brand === f.brand && x.serial === f.serial);
+      if (!p || p.host === f.host) continue;
+      await this.db.update(printers).set({ host: f.host }).where(eq(printers.id, p.id));
+      this.log.log(`printer ${p.id} moved from ${p.host} to ${f.host}`);
+      moved = true;
+    }
+    if (moved) conn.send("printers.assign", { printers: await this.assigned(conn.daemonId) });
   }
 
   /* ───────── sending ───────── */
@@ -283,7 +400,8 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
       .where(and(eq(daemonCommands.daemonId, daemonId), inArray(daemonCommands.status, redeliver ? ["QUEUED", "SENT"] : ["QUEUED"])))
       .orderBy(daemonCommands.id);
     for (const c of rows) {
-      if (!link.send("command", { commandId: c.id, printerId: c.printerId, kind: c.kind, expiresAt: c.expiresAt.toISOString(), params: c.payload }, c.id)) return;
+      const command = { commandId: c.id, printerId: c.printerId, kind: c.kind, recoveryGeneration: this.generation!, expiresAt: c.expiresAt.toISOString(), params: c.payload } as DaemonMessageBodies["command"];
+      if (!link.send("command", command, c.id)) return;
       if (c.status === "QUEUED") await this.db.update(daemonCommands).set({ status: "SENT" }).where(and(eq(daemonCommands.id, c.id), eq(daemonCommands.status, "QUEUED")));
     }
   }
@@ -295,6 +413,11 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
     for (const c of this.conns) {
       /* Three heartbeats missed: the daemon is gone, whatever the socket says. */
       if (Date.now() - c.lastHeard > silentFor) c.ws.terminate();
+      else if (c.pingSentAt === null || Date.now() - c.pingSentAt > silentFor) {
+        /* Times the round trip shown on the daemon list. */
+        c.pingSentAt = Date.now();
+        c.send("ping", {});
+      }
     }
     /* A command that could never be handed over (its daemon went away first) is over once its time is up; the daemon answers for the ones it did receive. */
     const stale = await this.db

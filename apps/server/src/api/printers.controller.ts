@@ -1,6 +1,7 @@
 import { Body, Controller, Headers, Param, Query, Req, Res } from "@nestjs/common";
 import type { Response } from "express";
 import { type Ctx, type PanelRequest, ReqCtx } from "../common/ctx.js";
+import type { BodyOf, ReplyOf } from "../common/contract.js";
 import { Op } from "../common/op.js";
 import { notFound } from "../common/problem.js";
 import { SnapshotStore } from "../daemons/snapshot-store.js";
@@ -19,17 +20,17 @@ export class PrintersController {
   ) {}
 
   @Op("getOverview")
-  overview(@ReqCtx() ctx: Ctx) {
+  overview(@ReqCtx() ctx: Ctx): Promise<ReplyOf<"getOverview">> {
     return this.overviewService.overview(ctx);
   }
 
   @Op("getResources")
-  resources() {
+  resources(): Promise<ReplyOf<"getResources">> {
     return this.overviewService.resources();
   }
 
   @Op("getTodo")
-  async todo(@ReqCtx() ctx: Ctx) {
+  async todo(@ReqCtx() ctx: Ctx): Promise<ReplyOf<"getTodo">> {
     return { items: await this.overviewService.todo(ctx) };
   }
 
@@ -39,111 +40,111 @@ export class PrintersController {
   }
 
   @Op("listPrinters")
-  async list(@ReqCtx() ctx: Ctx) {
+  async list(@ReqCtx() ctx: Ctx): Promise<ReplyOf<"listPrinters">> {
     return { items: await this.printers.list(ctx) };
   }
 
   @Op("createPrinter", 201)
-  create(@ReqCtx() ctx: Ctx, @Body() b: Parameters<PrintersService["create"]>[1]) {
+  create(@ReqCtx() ctx: Ctx, @Body() b: BodyOf<"createPrinter">): Promise<ReplyOf<"createPrinter">> {
     return this.printers.create(ctx, b);
   }
 
   @Op("getPrinter")
-  get(@ReqCtx() ctx: Ctx, @Param("printerId") id: string) {
+  get(@ReqCtx() ctx: Ctx, @Param("printerId") id: string): Promise<ReplyOf<"getPrinter">> {
     return this.printers.detail(ctx, id);
   }
 
   @Op("updatePrinter")
-  update(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Body() b: Parameters<PrintersService["update"]>[2]) {
+  update(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Body() b: BodyOf<"updatePrinter">): Promise<ReplyOf<"updatePrinter">> {
     return this.printers.update(ctx, id, b);
   }
 
   @Op("deletePrinter", 204)
-  async remove(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Body() b: { version: number }) {
+  async remove(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Body() b: BodyOf<"deletePrinter">): Promise<ReplyOf<"deletePrinter">> {
     await this.printers.remove(ctx, id, b.version);
   }
 
   @Op("setPrinterOpen")
-  setOpen(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Body() b: { version: number; open: boolean }) {
+  setOpen(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Body() b: BodyOf<"setPrinterOpen">): Promise<ReplyOf<"setPrinterOpen">> {
     return this.printers.setOpen(ctx, id, b);
   }
 
   @Op("setTrayGrams")
-  trayGrams(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Param("unit") unit: string, @Param("slot") slot: string, @Body() b: { grams: number }) {
+  trayGrams(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Param("unit") unit: string, @Param("slot") slot: string, @Body() b: BodyOf<"setTrayGrams">): Promise<ReplyOf<"setTrayGrams">> {
     return this.printers.setTrayGrams(ctx, id, Number(unit), Number(slot), b.grams);
   }
 
   @Op("setPrinterStar")
-  star(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Body() b: { starred: boolean }) {
+  star(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Body() b: BodyOf<"setPrinterStar">): Promise<ReplyOf<"setPrinterStar">> {
     return this.printers.setStar(ctx, id, b.starred);
   }
 
   @Op("enterMaintenance")
-  enterMaintenance(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Body() b: { expectedState: PrinterState; reason: string }) {
+  enterMaintenance(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Body() b: BodyOf<"enterMaintenance">): Promise<ReplyOf<"enterMaintenance">> {
     return this.printers.enterMaintenance(ctx, id, b);
   }
 
   @Op("exitMaintenance")
-  exitMaintenance(@ReqCtx() ctx: Ctx, @Param("printerId") id: string) {
+  exitMaintenance(@ReqCtx() ctx: Ctx, @Param("printerId") id: string): Promise<ReplyOf<"exitMaintenance">> {
     return this.printers.exitMaintenance(ctx, id);
   }
 
   @Op("stopPrint", 202)
-  async stop(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Body() b: { expectedState: PrinterState; expectedJobId?: string; reason: string; reasonVisible?: boolean }) {
+  async stop(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Body() b: BodyOf<"stopPrint">): Promise<ReplyOf<"stopPrint">> {
     const out = await this.printers.stop(ctx, id, b);
     void this.realtime.commandSent(ctx, id, out.commandId, "job.stop");
     return out;
   }
 
   @Op("resolveError", 202)
-  resolveError(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Param("errorId") errorId: string, @Body() b: { action: string }) {
+  resolveError(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Param("errorId") errorId: string, @Body() b: BodyOf<"resolveError">): Promise<ReplyOf<"resolveError">> {
     return this.printers.command(ctx, id, "error.resolve", { errorId, action: b.action });
   }
 
   @Op("controlPrinter", 202)
-  async control(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Body() b: { action: string; args: Record<string, unknown> }) {
+  async control(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Body() b: BodyOf<"controlPrinter">): Promise<ReplyOf<"controlPrinter">> {
     const out = await this.printers.command(ctx, id, "control", { action: b.action, args: b.args ?? {} });
     void this.realtime.commandSent(ctx, id, out.commandId, b.action);
     return out;
   }
 
   @Op("refreshPrinter", 202)
-  refresh(@ReqCtx() ctx: Ctx, @Param("printerId") id: string) {
+  refresh(@ReqCtx() ctx: Ctx, @Param("printerId") id: string): Promise<ReplyOf<"refreshPrinter">> {
     return this.printers.command(ctx, id, "refresh", {});
   }
 
   @Op("releasePrinter")
-  release(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Body() b: { expectedJobId?: string | null; outcome?: Judgement | null; reason: string }) {
+  release(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Body() b: BodyOf<"releasePrinter">): Promise<ReplyOf<"releasePrinter">> {
     return this.printers.release(ctx, id, b);
   }
 
   @Op("confirmBedCleared")
-  clearBed(@ReqCtx() ctx: Ctx, @Param("printerId") id: string) {
+  clearBed(@ReqCtx() ctx: Ctx, @Param("printerId") id: string): Promise<ReplyOf<"confirmBedCleared">> {
     return this.printers.confirmBedCleared(ctx, id);
   }
 
   @Op("listPrinterEvents")
-  events(@Param("printerId") id: string, @Query("cursor") cursor?: string) {
+  events(@Param("printerId") id: string, @Query("cursor") cursor?: string): Promise<ReplyOf<"listPrinterEvents">> {
     return this.printers.events(id, cursor);
   }
 
   @Op("listPrinterErrors")
-  errors(@Param("printerId") id: string, @Query() q: Record<string, string>) {
+  errors(@Param("printerId") id: string, @Query() q: Record<string, string>): Promise<ReplyOf<"listPrinterErrors">> {
     return this.printers.errors(id, q);
   }
 
   @Op("listPrinterJobs")
-  jobs(@Param("printerId") id: string, @Query() q: Record<string, string>) {
+  jobs(@Param("printerId") id: string, @Query() q: Record<string, string>): Promise<ReplyOf<"listPrinterJobs">> {
     return this.printers.jobs(id, q);
   }
 
   @Op("putPrinterPresence", 204)
-  async presence(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Body() b: { streamId: string }) {
+  async presence(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Body() b: BodyOf<"putPrinterPresence">): Promise<ReplyOf<"putPrinterPresence">> {
     await this.realtime.setPresence(ctx, id, b.streamId, true);
   }
 
   @Op("deletePrinterPresence", 204)
-  async leave(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Query("streamId") streamId: string) {
+  async leave(@ReqCtx() ctx: Ctx, @Param("printerId") id: string, @Query("streamId") streamId: string): Promise<ReplyOf<"deletePrinterPresence">> {
     await this.realtime.setPresence(ctx, id, streamId, false);
   }
 

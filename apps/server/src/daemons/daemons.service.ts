@@ -8,7 +8,9 @@ import { notFound, Problem, versionConflict } from "../common/problem.js";
 import { APP_CONFIG, type AppConfig } from "../config/config.js";
 import { Work } from "../core/uow.js";
 import { DB, type Db } from "../db/db.js";
-import { daemonEnrollments, daemons, printers } from "../db/schema.js";
+import { daemonEnrollments, daemons, printerReasons, printers } from "../db/schema.js";
+import type { Schemas } from "../common/contract.js";
+import { daemonProtocolVersion } from "@platerelay/shared/contract/daemon";
 import { addReason, settlePrinter } from "../jobs/printer-state.js";
 import { DaemonHub } from "./hub.js";
 
@@ -37,23 +39,83 @@ export class DaemonsService {
     private readonly audit: AuditService,
   ) {}
 
-  private async view(d: DaemonRow) {
-    const [{ n }] = await this.db.select({ n: sql<number>`count(*)::int` }).from(printers).where(eq(printers.daemonId, d.id));
+  private async view(d: DaemonRow): Promise<Schemas["Daemon"]> {
+    const rows = await this.db
+      .select({ state: printers.state, disabledAt: printers.disabledAt, offline: sql<boolean>`exists (select 1 from ${printerReasons} r where r.printer_id = ${printers.id} and r.reason = 'OFFLINE')` })
+      .from(printers)
+      .where(eq(printers.daemonId, d.id));
+    const count = (f: (r: (typeof rows)[number]) => boolean) => rows.filter((r) => !r.disabledAt && f(r)).length;
+    const link = this.hub.get(d.id);
+    const stats = link?.hostStats;
+    const num = (k: string) => (typeof stats?.[k] === "number" ? (stats[k] as number) : null);
+    const str = (k: string) => (typeof stats?.[k] === "string" ? (stats[k] as string) : null);
     return {
       id: d.id,
       name: d.name,
-      online: this.hub.isOnline(d.id),
+      online: !!link,
       daemonVersion: d.daemonVersion,
       protocolVersion: d.protocolVersion,
       platform: d.platform,
       lastSeenAt: d.lastSeenAt?.toISOString() ?? null,
-      connectedIp: this.hub.ipOf(d.id),
+      connectedIp: link?.ip ?? null,
+      latencyMs: link?.latencyMs ?? null,
       keyFingerprint: d.keyFingerprint,
       keyReplacedAt: d.keyReplacedAt?.toISOString() ?? null,
-      printerCount: n,
-      needsUpgrade: false,
+      printerCount: rows.length,
+      printerCounts: {
+        available: count((r) => r.state === "AVAILABLE"),
+        working: count((r) => r.state === "WORKING"),
+        attention: count((r) => r.state === "ATTENTION" && !r.offline),
+        clearingRequired: count((r) => r.state === "CLEARING_REQUIRED"),
+        offline: count((r) => r.offline),
+      },
+      hostStats: stats
+        ? {
+            reportedAt: stats.reportedAt,
+            cpuPercent: num("cpuPercent"),
+            load1: num("load1"),
+            load5: num("load5"),
+            load15: num("load15"),
+            memUsedBytes: num("memUsedBytes"),
+            memTotalBytes: num("memTotalBytes"),
+            diskFreeBytes: num("diskFreeBytes"),
+            diskTotalBytes: num("diskTotalBytes"),
+            uptimeSeconds: num("uptimeSeconds"),
+            os: str("os"),
+            arch: str("arch"),
+          }
+        : null,
+      needsUpgrade: d.protocolVersion.split(".")[0] !== daemonProtocolVersion.split(".")[0],
+      adapters: (d.adapters as { brand: string; version: string }[]).map((a) => ({ brand: a.brand, version: a.version })),
       version: d.version,
     };
+  }
+
+  /** Printers the daemon found on its network, marked with what the panel already knows about each. */
+  async discovered(daemonId: string): Promise<Schemas["DiscoveredPrinter"][]> {
+    await this.live(daemonId);
+    const found = this.hub.get(daemonId)?.discovered ?? [];
+    if (!found.length) return [];
+    const known = await this.db
+      .select({ id: printers.id, name: printers.name, brand: printers.brand, serial: printers.serial, note: printers.note, daemonId: daemons.id, daemonName: daemons.name, deletedAt: daemons.deletedAt })
+      .from(printers)
+      .innerJoin(daemons, eq(daemons.id, printers.daemonId));
+    const adapters = (await this.get(daemonId)).adapters as { models?: { modelId: string; modelName: string }[] }[];
+    const models = new Map<string, string>(adapters.flatMap((a) => (a.models ?? []).map((m) => [m.modelId, m.modelName] as [string, string])));
+    return found.map((f) => {
+      const k = known.find((x) => x.brand === f.brand && x.serial === f.serial);
+      return {
+        brand: f.brand,
+        serial: f.serial,
+        host: f.host,
+        modelId: f.modelId ?? null,
+        modelName: f.modelId ? (models.get(f.modelId) ?? null) : null,
+        name: f.name ?? null,
+        lastSeenAt: f.lastSeenAt,
+        claimedBy: k && !k.deletedAt ? { daemonId: k.daemonId, daemonName: k.daemonName, printerId: k.id, printerName: k.name } : null,
+        rebind: k && k.deletedAt ? { printerId: k.id, name: k.name, daemonName: k.daemonName, note: k.note } : null,
+      };
+    });
   }
 
   async get(daemonId: string): Promise<DaemonRow> {
@@ -119,7 +181,7 @@ export class DaemonsService {
         .set({ deletedAt: new Date(), version: d.version + 1 })
         .where(eq(daemons.id, d.id));
       for (const { id } of await u.tx.select({ id: printers.id }).from(printers).where(eq(printers.daemonId, d.id)).for("update")) {
-        await addReason(u, id, "OFFLINE", { data: { why: "daemon_deleted" } });
+        await addReason(u, id, "OFFLINE", { data: { why: "DAEMON_DELETED" } });
         await settlePrinter(u, id);
       }
       await this.audit.record(ctx, { action: "daemon.delete", targetType: "daemon", targetId: d.id, reason: b.reason }, u.tx);
@@ -215,7 +277,10 @@ export class DaemonsService {
     return origins.some((origin) => verify("sha256", Buffer.from(`${AUTH_CONTEXT}\n${d.id}\n${nonce}\n${origin}`), { key, padding: constants.RSA_PKCS1_PSS_PADDING, saltLength: 32 }, signature));
   }
 
-  async seen(daemonId: string, hello: { protocolVersion: string; daemonVersion: string; platform: string }) {
-    await this.db.update(daemons).set({ lastSeenAt: new Date(), protocolVersion: hello.protocolVersion, daemonVersion: hello.daemonVersion, platform: hello.platform }).where(eq(daemons.id, daemonId));
+  async seen(daemonId: string, hello: { protocolVersion: string; daemonVersion: string; platform: string; adapters?: unknown[] }) {
+    await this.db
+      .update(daemons)
+      .set({ lastSeenAt: new Date(), protocolVersion: hello.protocolVersion, daemonVersion: hello.daemonVersion, platform: hello.platform, ...(hello.adapters ? { adapters: hello.adapters } : {}) })
+      .where(eq(daemons.id, daemonId));
   }
 }

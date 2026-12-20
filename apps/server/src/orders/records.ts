@@ -36,7 +36,9 @@ export const RECORD_NODE = {
   "print.stopped_on_device": "PRINT",
   "print.failed": "PRINT",
   "print.finished": "PRINT",
-  "print.judged": "PRINT",
+  "print.unknown_printed": "PRINT",
+  "print.unknown_requeued": "QUEUE",
+  "dispatch.linked": "QUEUE",
   "parts.skipped": "PRINT",
   "reprint.declined": "PRINT",
   "reprint.decline_revoked": "PRINT",
@@ -52,7 +54,8 @@ export const RECORD_NODE = {
 export type RecordKind = keyof typeof RECORD_NODE;
 
 export interface RecordInput {
-  orderId: string;
+  /** Null for a job without an order: nothing is recorded. */
+  orderId: string | null;
   kind: RecordKind;
   node?: Node;
   from?: OrderStatus | null;
@@ -66,6 +69,7 @@ export interface RecordInput {
 
 /** Appends one line to an order's timeline. */
 export async function record(u: Uow, ctx: Ctx, r: RecordInput) {
+  if (!r.orderId) return;
   await u.tx.insert(orderRecords).values({
     orderId: r.orderId,
     node: r.node ?? RECORD_NODE[r.kind],

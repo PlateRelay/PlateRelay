@@ -39,7 +39,7 @@ const DB_HANDLE = Symbol("DB_HANDLE");
  * The embedded development database lives in its own directory per incompatible schema generation,
  * so a database left by an older version of the panel is never opened with the wrong tables.
  */
-const EMBEDDED_DB_DIR = "pglite-v2";
+const EMBEDDED_DB_DIR = "pglite-v3";
 
 @Module({})
 export class AppModule implements OnApplicationShutdown {

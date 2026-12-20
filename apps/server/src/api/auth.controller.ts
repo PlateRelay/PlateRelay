@@ -3,6 +3,7 @@ import type { Response } from "express";
 import { AuthService, SESSION_COOKIE, SESSION_TTL_MS, type UserRow } from "../auth/auth.service.js";
 import { hashPassword, verifyPassword } from "../auth/password.js";
 import { type Ctx, type PanelRequest, ReqCtx, userIdOf } from "../common/ctx.js";
+import type { BodyOf, ReplyOf } from "../common/contract.js";
 import { Op } from "../common/op.js";
 import { forbidden, notFound, Problem, stateConflict, versionConflict } from "../common/problem.js";
 import { APP_CONFIG, type AppConfig } from "../config/config.js";
@@ -35,14 +36,14 @@ export class AuthController {
   }
 
   @Op("getAuthMethods")
-  async methods() {
+  async methods(): Promise<ReplyOf<"getAuthMethods">> {
     const open = (await this.settings.get("accounts")).openRegistration;
     return { register: open ? ["OPEN"] : [], oidc: [], emailDomains: [], setupRequired: !(await this.auth.hasUsers()) };
   }
 
   /** First start only: creates the first administrator. Refused as soon as any account exists. */
   @Op("setup", 201)
-  async setup(@ReqCtx() ctx: Ctx, @Body() b: { username: string; password: string; displayName: string; orgName: string; timezone: string }, @Res({ passthrough: true }) res: Response) {
+  async setup(@ReqCtx() ctx: Ctx, @Body() b: BodyOf<"setup">, @Res({ passthrough: true }) res: Response): Promise<ReplyOf<"setup">> {
     const { user, token } = await this.db.transaction(async (tx) => {
       await tx.execute(sql`select pg_advisory_xact_lock(7003)`);
       if (await this.auth.hasUsers(tx)) throw stateConflict("SET_UP");
@@ -56,21 +57,21 @@ export class AuthController {
   }
 
   @Op("login")
-  async login(@ReqCtx() ctx: Ctx, @Body() b: { username: string; password: string }, @Res({ passthrough: true }) res: Response) {
+  async login(@ReqCtx() ctx: Ctx, @Body() b: BodyOf<"login">, @Res({ passthrough: true }) res: Response): Promise<ReplyOf<"login">> {
     const { token, actor } = await this.auth.login(ctx, b.username, b.password);
     this.setCookie(res, token);
     return this.me(actor.id);
   }
 
   @Op("logout", 204)
-  async logout(@ReqCtx() ctx: Ctx, @Req() req: PanelRequest, @Res({ passthrough: true }) res: Response) {
+  async logout(@ReqCtx() ctx: Ctx, @Req() req: PanelRequest, @Res({ passthrough: true }) res: Response): Promise<ReplyOf<"logout">> {
     if (req.sessionToken) await this.auth.logout(ctx, req.sessionToken);
     res.clearCookie(SESSION_COOKIE, { path: "/" });
   }
 
   /** Self-registration, only while an administrator has opened it; new accounts are applicants. */
   @Op("register", 201)
-  async register(@ReqCtx() ctx: Ctx, @Body() b: { method: string; username: string; password?: string; displayName: string; email?: string }, @Res({ passthrough: true }) res: Response) {
+  async register(@ReqCtx() ctx: Ctx, @Body() b: BodyOf<"register">, @Res({ passthrough: true }) res: Response): Promise<ReplyOf<"register">> {
     if (b.method !== "OPEN" || !(await this.settings.get("accounts")).openRegistration) throw forbidden("this way of registering is not open");
     if (!b.password || b.password.length < 8) throw new Problem(422, "VALIDATION_FAILED", "password too short", undefined, [{ path: "/password", code: "minLength", params: { limit: 8 } }]);
     const user = await this.auth.createUser(ctx, { username: b.username, displayName: b.displayName, password: b.password, role: "APPLICANT", email: b.email });
@@ -79,12 +80,12 @@ export class AuthController {
   }
 
   @Op("getMe")
-  getMe(@ReqCtx() ctx: Ctx) {
+  getMe(@ReqCtx() ctx: Ctx): Promise<ReplyOf<"getMe">> {
     return this.me(userIdOf(ctx)!);
   }
 
   @Op("updateMe")
-  async updateMe(@ReqCtx() ctx: Ctx, @Body() b: { version: number; displayName?: string; locale?: string }) {
+  async updateMe(@ReqCtx() ctx: Ctx, @Body() b: BodyOf<"updateMe">): Promise<ReplyOf<"updateMe">> {
     const id = userIdOf(ctx)!;
     const changed = await this.db
       .update(users)
@@ -96,7 +97,7 @@ export class AuthController {
   }
 
   @Op("changePassword", 204)
-  async changePassword(@ReqCtx() ctx: Ctx, @Body() b: { current: string; next: string }) {
+  async changePassword(@ReqCtx() ctx: Ctx, @Body() b: BodyOf<"changePassword">): Promise<ReplyOf<"changePassword">> {
     const id = userIdOf(ctx)!;
     const [u] = await this.db.select().from(users).where(eq(users.id, id));
     if (!u?.passwordHash || !(await verifyPassword(b.current, u.passwordHash))) throw new Problem(422, "BAD_CREDENTIALS", "the current password is wrong");

@@ -5,22 +5,15 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1794408846706,
+      "when": 1797762704091,
       "tag": "0000_init",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1794408864144,
+      "when": 1797762718479,
       "tag": "0001_constraints_and_triggers",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1796137374534,
-      "tag": "0002_daemon_delete_and_rekey",
       "breakpoints": true
     }
   ]

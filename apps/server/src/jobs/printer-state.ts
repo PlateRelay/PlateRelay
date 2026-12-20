@@ -7,7 +7,8 @@ export type AttentionReason = (typeof printerReasons.$inferSelect)["reason"];
 export type PrinterRow = typeof printers.$inferSelect;
 
 /**
- * The printer's state follows from three facts. A printer is AVAILABLE only if it already was:
+ * The printer's state follows from three facts: its attention reasons, whether a job (from the panel
+ * or started at the printer) is running on it, and the state it was in. A printer is AVAILABLE only if it already was:
  * whenever it stops working or stops needing attention it lands in CLEARING_REQUIRED, and the only
  * way from there to AVAILABLE is a person confirming the bed is clear. That is what keeps a print
  * from ever starting on a bed nobody checked.
@@ -33,7 +34,7 @@ export async function settlePrinter(u: Uow, printerId: string): Promise<PrinterS
         .from(printJobs)
         .where(and(eq(printJobs.id, p.currentJobId), ne(printJobs.phase, "ENDED")))
     : [];
-  const next = nextPrinterState(p.state, n > 0, !!job || p.externalRunning);
+  const next = nextPrinterState(p.state, n > 0, !!job);
   if (next !== p.state) await u.tx.update(printers).set({ state: next, stateSince: new Date() }).where(eq(printers.id, printerId));
   u.printers.add(printerId);
   u.todo = true;

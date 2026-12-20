@@ -1,14 +1,18 @@
--- phase: expand
 -- Rules the tables cannot express on their own: version pointers that stay inside their order,
--- records that are append-only, versions that are immutable once decided.
+-- records that are append-only, versions that are immutable once decided, job records that only
+-- end with a known outcome or a recorded closure.
 
 ALTER TABLE "orders" ADD CONSTRAINT "orders_active_version_in_order" FOREIGN KEY ("active_version_id", "id") REFERENCES "order_versions" ("id", "order_id") DEFERRABLE INITIALLY DEFERRED;
 --> statement-breakpoint
 ALTER TABLE "orders" ADD CONSTRAINT "orders_pending_version_in_order" FOREIGN KEY ("pending_version_id", "id") REFERENCES "order_versions" ("id", "order_id") DEFERRABLE INITIALLY DEFERRED;
 --> statement-breakpoint
-ALTER TABLE "orders" ADD CONSTRAINT "orders_pending_only_in_review" CHECK ("pending_version_id" IS NULL OR ("status" = 'PENDING_REVIEW' AND "sort_key" IS NOT NULL));
+ALTER TABLE "orders" ADD CONSTRAINT "orders_pending_only_in_review" CHECK ("pending_version_id" IS NULL OR "status" = 'PENDING_REVIEW');
 --> statement-breakpoint
-ALTER TABLE "print_jobs" ADD CONSTRAINT "print_jobs_outcome_when_ended" CHECK (("phase" = 'ENDED') = ("outcome" IS NOT NULL));
+ALTER TABLE "print_jobs" ADD CONSTRAINT "print_jobs_outcome_only_when_ended" CHECK ("phase" = 'ENDED' OR "outcome" IS NULL);
+--> statement-breakpoint
+ALTER TABLE "print_jobs" ADD CONSTRAINT "print_jobs_ended_is_settled" CHECK ("phase" <> 'ENDED' OR "outcome" IS NOT NULL OR "closed_at" IS NOT NULL);
+--> statement-breakpoint
+ALTER TABLE "print_jobs" ADD CONSTRAINT "print_jobs_order_and_version" CHECK (("order_id" IS NULL) = ("version_id" IS NULL));
 --> statement-breakpoint
 ALTER TABLE "print_jobs" ADD CONSTRAINT "print_jobs_paused_from" CHECK (("phase" = 'PAUSED') = ("paused_from" IS NOT NULL));
 --> statement-breakpoint
@@ -41,3 +45,13 @@ BEGIN
 END $$;
 --> statement-breakpoint
 CREATE TRIGGER order_versions_immutable BEFORE UPDATE OR DELETE ON "order_versions" FOR EACH ROW EXECUTE FUNCTION order_version_immutable();
+--> statement-breakpoint
+CREATE FUNCTION storage_location_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW.kind IS DISTINCT FROM OLD.kind OR NEW.location IS DISTINCT FROM OLD.location THEN
+    RAISE EXCEPTION 'the location of storage backend % cannot change', OLD.id USING ERRCODE = 'restrict_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+--> statement-breakpoint
+CREATE TRIGGER storage_backends_location_immutable BEFORE UPDATE ON "storage_backends" FOR EACH ROW EXECUTE FUNCTION storage_location_immutable();

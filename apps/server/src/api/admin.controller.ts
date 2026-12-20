@@ -3,6 +3,7 @@ import { and, desc, eq, gte, ilike, isNotNull, isNull, lt, lte, or, sql } from "
 import { AuditService } from "../audit/audit.service.js";
 import { AuthService } from "../auth/auth.service.js";
 import { can, type Ctx, ReqCtx, userIdOf } from "../common/ctx.js";
+import type { BodyOf, ReplyOf } from "../common/contract.js";
 import { Op } from "../common/op.js";
 import { forbidden, notFound, ruleViolation, versionConflict } from "../common/problem.js";
 import { APP_CONFIG, type AppConfig } from "../config/config.js";
@@ -33,7 +34,7 @@ export class AdminController {
   /* ───────── users ───────── */
 
   @Op("listUsers")
-  async listUsers(@Query() q: { limit?: string; cursor?: string; q?: string; role?: "APPLICANT" | "STAFF" | "ADMIN"; disabled?: string }) {
+  async listUsers(@Query() q: { limit?: string; cursor?: string; q?: string; role?: "APPLICANT" | "STAFF" | "ADMIN"; disabled?: string }): Promise<ReplyOf<"listUsers">> {
     const limit = Math.min(100, Math.max(1, Number(q.limit) || 50));
     const like = q.q ? `%${q.q.replace(/[%_\\]/g, "\\$&")}%` : null;
     const rows = await this.db
@@ -48,7 +49,7 @@ export class AdminController {
 
   /** Changing a role or disabling an account takes effect at once: sessions of a disabled user end, open streams are cut so they reconnect with the new permissions. */
   @Op("updateUser")
-  async updateUser(@ReqCtx() ctx: Ctx, @Param("userId") id: string, @Body() b: { version: number; role?: "APPLICANT" | "STAFF" | "ADMIN"; disabled?: boolean; reason?: string | null }) {
+  async updateUser(@ReqCtx() ctx: Ctx, @Param("userId") id: string, @Body() b: BodyOf<"updateUser">): Promise<ReplyOf<"updateUser">> {
     const out = await this.db.transaction(async (tx) => {
       const [u] = await tx.select().from(users).where(eq(users.id, id)).for("update");
       if (!u) throw notFound("user");
@@ -79,44 +80,44 @@ export class AdminController {
   /* ───────── daemons ───────── */
 
   @Op("listDaemons")
-  async listDaemons() {
+  async listDaemons(): Promise<ReplyOf<"listDaemons">> {
     return { items: await this.daemons.list() };
   }
 
   @Op("createEnrollment", 201)
-  createEnrollment(@ReqCtx() ctx: Ctx, @Body() b: { name: string }) {
+  createEnrollment(@ReqCtx() ctx: Ctx, @Body() b: BodyOf<"createEnrollment">): Promise<ReplyOf<"createEnrollment">> {
     return this.daemons.createEnrollment(ctx, b.name);
   }
 
   @Op("updateDaemon")
-  updateDaemon(@ReqCtx() ctx: Ctx, @Param("daemonId") id: string, @Body() b: { version: number; name: string }) {
+  updateDaemon(@ReqCtx() ctx: Ctx, @Param("daemonId") id: string, @Body() b: BodyOf<"updateDaemon">): Promise<ReplyOf<"updateDaemon">> {
     return this.daemons.rename(ctx, id, b);
   }
 
   @Op("deleteDaemon", 204)
-  deleteDaemon(@ReqCtx() ctx: Ctx, @Param("daemonId") id: string, @Body() b: { version: number; reason: string }) {
+  deleteDaemon(@ReqCtx() ctx: Ctx, @Param("daemonId") id: string, @Body() b: BodyOf<"deleteDaemon">): Promise<ReplyOf<"deleteDaemon">> {
     return this.daemons.remove(ctx, id, b);
   }
 
   @Op("rekeyDaemon", 201)
-  rekeyDaemon(@ReqCtx() ctx: Ctx, @Param("daemonId") id: string, @Body() b: { version: number; reason: string }) {
+  rekeyDaemon(@ReqCtx() ctx: Ctx, @Param("daemonId") id: string, @Body() b: BodyOf<"rekeyDaemon">): Promise<ReplyOf<"rekeyDaemon">> {
     return this.daemons.rekey(ctx, id, b);
   }
 
   /* ───────── form and settings ───────── */
 
   @Op("getForm")
-  form() {
+  form(): Promise<ReplyOf<"getForm">> {
     return this.orders.form();
   }
 
   @Op("saveForm")
-  saveForm(@ReqCtx() ctx: Ctx, @Body() b: { basedOnVersionId: string; fields: FormField[] }) {
+  saveForm(@ReqCtx() ctx: Ctx, @Body() b: BodyOf<"saveForm">): Promise<ReplyOf<"saveForm">> {
     return this.orders.saveForm(ctx, b.basedOnVersionId, b.fields);
   }
 
   @Op("getPublicSettings")
-  async publicSettings() {
+  async publicSettings(): Promise<ReplyOf<"getPublicSettings">> {
     const [general, ui, camera] = await Promise.all([this.settings.get("general"), this.settings.get("ui"), this.settings.get("camera")]);
     return {
       orgName: general.orgName,
@@ -135,13 +136,13 @@ export class AdminController {
   }
 
   @Op("getSettings")
-  async getSettings(@ReqCtx() ctx: Ctx) {
+  async getSettings(@ReqCtx() ctx: Ctx): Promise<ReplyOf<"getSettings">> {
     const rows = (await this.settings.all()).filter((r) => can(ctx, "settings:manage") || RESOURCE_SECTIONS.has(r.section));
     return { items: await Promise.all(rows.map((r) => this.sectionView(r))) };
   }
 
   @Op("saveSettingsSection")
-  async saveSettings(@ReqCtx() ctx: Ctx, @Param("section") section: string, @Body() b: { version: number; values: Record<string, unknown> }) {
+  async saveSettings(@ReqCtx() ctx: Ctx, @Param("section") section: string, @Body() b: BodyOf<"saveSettingsSection">): Promise<ReplyOf<"saveSettingsSection">> {
     if (!can(ctx, "settings:manage") && !RESOURCE_SECTIONS.has(section)) throw forbidden();
     return this.sectionView(await this.settings.save(ctx, section, b.version, b.values));
   }
@@ -149,7 +150,7 @@ export class AdminController {
   /* ───────── audit ───────── */
 
   @Op("listAudit")
-  async listAudit(@Query() q: { limit?: string; cursor?: string; action?: string; actorId?: string; targetType?: string; targetId?: string; from?: string; to?: string }) {
+  async listAudit(@Query() q: { limit?: string; cursor?: string; action?: string; actorId?: string; targetType?: string; targetId?: string; from?: string; to?: string }): Promise<ReplyOf<"listAudit">> {
     const limit = Math.min(200, Math.max(1, Number(q.limit) || 50));
     const rows = await this.db
       .select({ a: auditLog, name: users.displayName })

@@ -1,6 +1,7 @@
 import { Body, Controller, Param, Query, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
 import type { Response } from "express";
 import { type Ctx, ReqCtx } from "../common/ctx.js";
+import type { BodyOf, ReplyOf } from "../common/contract.js";
 import { Op } from "../common/op.js";
 import { validationFailed } from "../common/problem.js";
 import { UploadInterceptor } from "../common/upload.js";
@@ -30,45 +31,45 @@ export class OrdersController {
 
   @Op("uploadFile", 202)
   @UseInterceptors(UploadInterceptor("file", "modelFileBytes"))
-  upload(@ReqCtx() ctx: Ctx, @UploadedFile() file: Upload) {
+  upload(@ReqCtx() ctx: Ctx, @UploadedFile() file: Upload): Promise<ReplyOf<"uploadFile">> {
     if (!file) throw validationFailed([{ path: "/file", code: "required" }]);
     return this.files.upload(ctx, fileNameOf(file), file.buffer);
   }
 
   @Op("getFileCheck")
-  fileCheck(@ReqCtx() ctx: Ctx, @Param("fileId") fileId: string) {
+  fileCheck(@ReqCtx() ctx: Ctx, @Param("fileId") fileId: string): Promise<ReplyOf<"getFileCheck">> {
     return this.files.check(ctx, fileId);
   }
 
   /* ───────── orders ───────── */
 
   @Op("submitOrders", 201)
-  submit(@ReqCtx() ctx: Ctx, @Body() b: Parameters<OrdersService["submit"]>[1]) {
+  submit(@ReqCtx() ctx: Ctx, @Body() b: BodyOf<"submitOrders">): Promise<ReplyOf<"submitOrders">> {
     return this.orders.submit(ctx, b);
   }
 
   @Op("listOrders")
-  list(@ReqCtx() ctx: Ctx, @Query() q: Record<string, string>) {
+  list(@ReqCtx() ctx: Ctx, @Query() q: Record<string, string>): Promise<ReplyOf<"listOrders">> {
     return this.orders.list(ctx, { ...q, mine: false });
   }
 
   @Op("listMyOrders")
-  mine(@ReqCtx() ctx: Ctx, @Query() q: Record<string, string>) {
+  mine(@ReqCtx() ctx: Ctx, @Query() q: Record<string, string>): Promise<ReplyOf<"listMyOrders">> {
     return this.orders.list(ctx, { ...q, mine: true });
   }
 
   @Op("getOrder")
-  get(@ReqCtx() ctx: Ctx, @Param("orderId") id: string) {
+  get(@ReqCtx() ctx: Ctx, @Param("orderId") id: string): Promise<ReplyOf<"getOrder">> {
     return this.orders.detail(ctx, id);
   }
 
   @Op("listOrderRecords")
-  async records(@ReqCtx() ctx: Ctx, @Param("orderId") id: string) {
+  async records(@ReqCtx() ctx: Ctx, @Param("orderId") id: string): Promise<ReplyOf<"listOrderRecords">> {
     return { items: await this.orders.records(ctx, id) };
   }
 
   @Op("addDeviceStopNote", 201)
-  addNote(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: { refRecordId: string; note: string; noteVisible?: boolean }) {
+  addNote(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: BodyOf<"addDeviceStopNote">): Promise<ReplyOf<"addDeviceStopNote">> {
     return this.orders.addDeviceStopNote(ctx, id, b);
   }
 
@@ -78,70 +79,70 @@ export class OrdersController {
   }
 
   @Op("getOrderParts")
-  parts(@ReqCtx() ctx: Ctx, @Param("orderId") id: string) {
+  parts(@ReqCtx() ctx: Ctx, @Param("orderId") id: string): Promise<ReplyOf<"getOrderParts">> {
     return this.orders.parts(ctx, id);
   }
 
   @Op("approveOrder")
-  approve(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: { expectedStatus: OrderStatus; versionId: string; note?: string | null }) {
+  approve(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: BodyOf<"approveOrder">): Promise<ReplyOf<"approveOrder">> {
     return this.orders.approve(ctx, id, b);
   }
 
   @Op("rejectOrder")
-  reject(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: { expectedStatus: OrderStatus; versionId: string; reason: string; reasonVisible?: boolean }) {
+  reject(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: BodyOf<"rejectOrder">): Promise<ReplyOf<"rejectOrder">> {
     return this.orders.reject(ctx, id, b);
   }
 
   @Op("reviseOrder", 201)
-  revise(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: { expectedStatus: OrderStatus; fileId: string; plate: number }) {
+  revise(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: BodyOf<"reviseOrder">): Promise<ReplyOf<"reviseOrder">> {
     return this.orders.revise(ctx, id, b);
   }
 
   @Op("withdrawRevision")
-  withdraw(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: { expectedStatus: OrderStatus; versionId: string }) {
+  withdraw(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: BodyOf<"withdrawRevision">): Promise<ReplyOf<"withdrawRevision">> {
     return this.orders.withdraw(ctx, id, b);
   }
 
   @Op("restoreVersion", 201)
-  restore(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Param("n") n: string, @Body() b: { expectedStatus: OrderStatus }) {
+  restore(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Param("n") n: string, @Body() b: BodyOf<"restoreVersion">): Promise<ReplyOf<"restoreVersion">> {
     return this.orders.restore(ctx, id, Number(n), b);
   }
 
   @Op("cancelOrder")
-  cancel(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: { expectedStatus: OrderStatus; reason: string; reasonVisible?: boolean }) {
+  cancel(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: BodyOf<"cancelOrder">): Promise<ReplyOf<"cancelOrder">> {
     return this.orders.cancel(ctx, id, b);
   }
 
   @Op("reprintOrder")
-  reprint(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: { note?: string | null }) {
+  reprint(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: BodyOf<"reprintOrder">): Promise<ReplyOf<"reprintOrder">> {
     return this.orders.reprint(ctx, id, b);
   }
 
   @Op("declineReprint")
-  declineReprint(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: { reason: string; reasonVisible?: boolean }) {
+  declineReprint(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: BodyOf<"declineReprint">): Promise<ReplyOf<"declineReprint">> {
     return this.orders.declineReprint(ctx, id, b);
   }
 
   @Op("revokeReprintDecline")
-  revokeDecline(@ReqCtx() ctx: Ctx, @Param("orderId") id: string) {
+  revokeDecline(@ReqCtx() ctx: Ctx, @Param("orderId") id: string): Promise<ReplyOf<"revokeReprintDecline">> {
     return this.orders.revokeReprintDecline(ctx, id);
   }
 
   @Op("reconcileOrder")
-  async reconcile(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: { expectedStatus: "DISPATCHED" | "PRINTING"; outcome: Judgement; note: string }) {
+  async reconcile(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: BodyOf<"reconcileOrder">): Promise<ReplyOf<"reconcileOrder">> {
     await this.printers.judgeOrder(ctx, id, b);
     return this.orders.detail(ctx, id);
   }
 
   @Op("skipParts", 202)
-  skipParts(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: { expectedJobId: string; partIds: number[] }) {
+  skipParts(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: BodyOf<"skipParts">): Promise<ReplyOf<"skipParts">> {
     return this.printers.skipParts(ctx, id, b);
   }
 
   /** Storing needs all three: where it was put, a photo of it, and the tick that the bed is clear. */
   @Op("storeOrder")
   @UseInterceptors(UploadInterceptor("photo", "imageBytes"))
-  store(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: { expectedStatus?: string; slot?: string; bedCleared?: string }, @UploadedFile() photo: Upload) {
+  store(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: BodyOf<"storeOrder">, @UploadedFile() photo: Upload): Promise<ReplyOf<"storeOrder">> {
     const errors = [];
     if (b.expectedStatus !== "PRINTED") errors.push({ path: "/expectedStatus", code: "const" });
     if (!b.slot?.trim() || b.slot.length > 50) errors.push({ path: "/slot", code: "required" });
@@ -153,56 +154,56 @@ export class OrdersController {
   }
 
   @Op("disposeOrder")
-  dispose(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: { expectedStatus: OrderStatus; reason: string; reasonVisible?: boolean }) {
+  dispose(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: BodyOf<"disposeOrder">): Promise<ReplyOf<"disposeOrder">> {
     return this.orders.dispose(ctx, id, b);
   }
 
   /* ───────── pickup ───────── */
 
   @Op("issuePickupCode", 201)
-  issueCode(@ReqCtx() ctx: Ctx, @Param("orderId") id: string) {
+  issueCode(@ReqCtx() ctx: Ctx, @Param("orderId") id: string): Promise<ReplyOf<"issuePickupCode">> {
     return this.pickup.issue(ctx, id);
   }
 
   @Op("listRedemptions")
-  redemptions(@ReqCtx() ctx: Ctx, @Query() q: Record<string, string>) {
+  redemptions(@ReqCtx() ctx: Ctx, @Query() q: Record<string, string>): Promise<ReplyOf<"listRedemptions">> {
     return this.pickup.redemptions(ctx, q);
   }
 
   @Op("lookupPickup")
-  lookup(@ReqCtx() ctx: Ctx, @Param("code") code: string) {
+  lookup(@ReqCtx() ctx: Ctx, @Param("code") code: string): Promise<ReplyOf<"lookupPickup">> {
     return this.pickup.lookup(ctx, code);
   }
 
   @Op("redeemPickup")
-  redeem(@ReqCtx() ctx: Ctx, @Param("code") code: string) {
+  redeem(@ReqCtx() ctx: Ctx, @Param("code") code: string): Promise<ReplyOf<"redeemPickup">> {
     return this.pickup.redeem(ctx, code);
   }
 
   /* ───────── queue and dispatch ───────── */
 
   @Op("getQueue")
-  async queue(@ReqCtx() ctx: Ctx) {
+  async queue(@ReqCtx() ctx: Ctx): Promise<ReplyOf<"getQueue">> {
     return { items: await this.orders.queue(ctx) };
   }
 
   @Op("reorderQueue")
-  async reorder(@ReqCtx() ctx: Ctx, @Body() b: { orderId: string; afterOrderId: string | null; expectedStatus: OrderStatus }) {
+  async reorder(@ReqCtx() ctx: Ctx, @Body() b: BodyOf<"reorderQueue">): Promise<ReplyOf<"reorderQueue">> {
     return { items: await this.orders.reorder(ctx, b) };
   }
 
   @Op("getDispatchSuggestions")
-  async suggestions() {
+  async suggestions(): Promise<ReplyOf<"getDispatchSuggestions">> {
     return { items: await this.dispatcher.suggestions() };
   }
 
   @Op("getDispatchOptions")
-  options(@Param("printerId") printerId: string, @Query("orderId") orderId?: string) {
+  options(@Param("printerId") printerId: string, @Query("orderId") orderId?: string): Promise<ReplyOf<"getDispatchOptions">> {
     return this.dispatcher.options(printerId, orderId);
   }
 
   @Op("dispatchOrder", 202)
-  dispatch(@ReqCtx() ctx: Ctx, @Param("printerId") printerId: string, @Body() b: Parameters<DispatchService["dispatch"]>[2]) {
+  dispatch(@ReqCtx() ctx: Ctx, @Param("printerId") printerId: string, @Body() b: BodyOf<"dispatchOrder">): Promise<ReplyOf<"dispatchOrder">> {
     return this.dispatcher.dispatch(ctx, printerId, b);
   }
 }
