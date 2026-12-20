@@ -15,6 +15,7 @@ import { CATALOG, colourName, FILAMENT_TYPES } from "./filaments";
 import { models, updateModel } from "./models";
 import { cancelMine, myDetail, myRecords, PARTS } from "./myOrders";
 import { decide, listOrders, lookupPickup, ORDERS, redeemPickup } from "./orders";
+import { BACKUPS, SERVICES, settings, startBackup, STORAGE } from "./settings";
 import { resources, submit } from "./submit";
 import { cardsOf, eventsOf, jobById, jobsOf, PRINTERS } from "./printers";
 
@@ -263,6 +264,29 @@ const HANDLERS: Record<string, Handler> = {
   "POST /orders/:orderId/dispose": () => staffOnly() ?? problem(409, "STATE_CONFLICT"),
   "GET /queue/suggestions": () => staffOnly() ?? json({ items: suggestions() }),
   "GET /settings/public": () => json({ uploadLimits: { modelFileBytes: 200 * 1024 * 1024, imageBytes: 10 * 1024 * 1024 } }),
+  "GET /settings": () => adminOnly() ?? json(settings.list()),
+  "PUT /settings/:section": async (req, _url, { section }) => {
+    const denied = adminOnly();
+    if (denied) return denied;
+    const body = await req.json();
+    if (section === "orders" && body.values.queueOrder && body.values.queueOrder !== settings.list().items.find((x) => x.section === "orders")?.values.queueOrder) return problem(409, "QUEUE_NOT_EMPTY");
+    const r = settings.save(section!, body);
+    return r.status === 200 ? json(r.data) : problem(r.status, r.status === 404 ? "NOT_FOUND" : "VERSION_CONFLICT");
+  },
+  "GET /settings/services": () => adminOnly() ?? json({ items: SERVICES }),
+  "POST /settings/services/:service/test": (_req, _url, { service }) =>
+    adminOnly() ?? json(service === "smtp" ? { ok: false, detail: "535 5.7.8 Authentication failed (smtp.example.org:465)" } : { ok: true, detail: null }),
+  "POST /settings/notifications/events/:event/test": () =>
+    adminOnly() ?? json({ items: [{ channel: "mail", ok: true, detail: null }, { channel: "feishu", ok: false, detail: "当前用户没有绑定飞书" }] }),
+  "POST /settings/images": () => adminOnly() ?? json({ imageId: "00000000-0000-4000-8000-00000000a1c0", url: "/favicon.svg" }, 201),
+  "GET /settings/data/storage": () => adminOnly() ?? json(STORAGE),
+  "GET /backups": (_req, url) => adminOnly() ?? json(page(BACKUPS, url)),
+  "POST /backups": () => {
+    const denied = adminOnly();
+    if (denied) return denied;
+    if (BACKUPS[0]?.status === "RUNNING") return problem(409, "BACKUP_IN_PROGRESS");
+    return json(startBackup(), 202);
+  },
   "GET /resources": () => json(resources()),
   "GET /form": () => (who() ? json(form) : problem(401, "UNAUTHENTICATED")),
   "PUT /form": async (req) => {
