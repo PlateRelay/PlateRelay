@@ -208,15 +208,15 @@ class Daemon:
         if not self.store.command_claim(command_id, command.expiresAt.root):
             return
         if worker is None:
-            self.link.send("command.result", {"commandId": command_id, "status": "rejected", "code": "invalid_params", "message": "unknown_printer"})
+            self.link.send("command.result", {"commandId": command_id, "status": "REJECTED", "code": "INVALID_PARAMS", "message": "UNKNOWN_PRINTER"})
             return
         if str(command.recoveryGeneration.root) != self.recovery_generation:
             # 面板恢复备份之前发的命令：不执行
-            worker.result(command_id, "rejected", code="stale_generation")
+            worker.result(command_id, "REJECTED", code="STALE_GENERATION")
             return
         if self.link.panel_now() > command.expiresAt.root:
             # 过期的命令永远不再执行：断线很久之后，积压的旧"开打"不会突然被执行
-            worker.result(command_id, "expired")
+            worker.result(command_id, "EXPIRED")
             return
         task = asyncio.create_task(worker.handle_command(command), name=f"command-{command_id}")
         self._commands.add(task)

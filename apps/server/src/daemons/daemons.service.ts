@@ -163,7 +163,7 @@ export class DaemonsService {
       const key = createPublicKey({ key: Buffer.from(b.publicKey, "base64"), format: "der", type: "spki" });
       if (key.asymmetricKeyType !== "rsa" || (key.asymmetricKeyDetails?.modulusLength ?? 0) < 2048) throw new Error("not an RSA key of at least 2048 bits");
     } catch {
-      throw new Problem(422, "bad_public_key", "publicKey must be an RSA public key (2048 bits or more), SPKI DER as base64");
+      throw new Problem(422, "BAD_PUBLIC_KEY", "publicKey must be an RSA public key (2048 bits or more), SPKI DER as base64");
     }
     const fingerprint = keyFingerprint(b.publicKey);
     /* Development only: a fixed token from the environment that can be used again, so a daemon started from scratch enrolls without the admin page. */
@@ -176,13 +176,13 @@ export class DaemonsService {
             .from(daemonEnrollments)
             .where(and(eq(daemonEnrollments.tokenHash, sha256(b.token)), isNull(daemonEnrollments.usedAt), gt(daemonEnrollments.expiresAt, new Date())))
             .for("update");
-      if (!dev && !enrollment) throw new Problem(401, "bad_enrollment_token", "the enrollment token is wrong, used or expired");
+      if (!dev && !enrollment) throw new Problem(401, "BAD_ENROLLMENT_TOKEN", "the enrollment token is wrong, used or expired");
       const [known] = await tx.select().from(daemons).where(eq(daemons.keyFingerprint, fingerprint));
-      if (known && !dev) throw new Problem(409, "already_enrolled", "a daemon with this key is already enrolled");
+      if (known && !dev) throw new Problem(409, "ALREADY_ENROLLED", "a daemon with this key is already enrolled");
       /* A token made by replacing a key gives the new key to the daemon it was made for. */
       if (enrollment?.daemonId) {
         const [target] = await tx.select().from(daemons).where(eq(daemons.id, enrollment.daemonId)).for("update");
-        if (!target || target.deletedAt) throw new Problem(401, "bad_enrollment_token", "the daemon this token was made for has been deleted");
+        if (!target || target.deletedAt) throw new Problem(401, "BAD_ENROLLMENT_TOKEN", "the daemon this token was made for has been deleted");
         await tx
           .update(daemons)
           .set({ publicKey: b.publicKey, keyFingerprint: fingerprint, protocolVersion: b.protocolVersion, daemonVersion: b.daemonVersion, platform: b.platform, version: target.version + 1 })

@@ -4,7 +4,7 @@ import { catchError, from, mergeMap, type Observable } from "rxjs";
 import { APP_CONFIG, type AppConfig } from "../config/config.js";
 import { Problem } from "./problem.js";
 
-export const payloadTooLarge = (maxBytes: number) => new Problem(413, "payload_too_large", `upload exceeds ${maxBytes} bytes`, { maxBytes });
+export const payloadTooLarge = (maxBytes: number) => new Problem(413, "PAYLOAD_TOO_LARGE", `upload exceeds ${maxBytes} bytes`, { maxBytes });
 
 /** Takes one multipart file field, capped at the deployment's limit for that kind of upload. */
 export function UploadInterceptor(field: string, kind: keyof AppConfig["uploadLimits"]): Type<NestInterceptor> {

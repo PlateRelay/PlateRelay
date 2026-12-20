@@ -77,7 +77,7 @@ function CameraTile({ printer, offline, onWatchLive }: { printer: PrinterCardDat
   /* The snapshot URL that has loaded; until then (or if it fails) the dark tile shows through. */
   const [loaded, setLoaded] = useState<string | null>(null);
   const shotAt = printer.camera.snapshotAt;
-  const hasCamera = printer.camera.stream !== "none" && !offline;
+  const hasCamera = printer.camera.stream !== "NONE" && !offline;
 
   if (!hasCamera) {
     const open = /\bA1\b/.test(printer.modelName ?? "");

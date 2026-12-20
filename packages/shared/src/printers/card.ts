@@ -73,7 +73,7 @@ export function cardAlert(card: Pick<Card, "reasons" | "pauseReason" | "trays" |
   if (reasons.includes("OFFLINE")) return null;
   const empty = (card.trays ?? []).filter((t: Tray) => t.runout).map((t) => t.label);
   if (card.pauseReason === "RUNOUT" && empty.length > 0) return { kind: "runout", trays: empty };
-  const error = (card.activeErrors ?? []).find((e) => e.severity === "fatal" || e.severity === "error");
+  const error = (card.activeErrors ?? []).find((e) => e.severity === "FATAL" || e.severity === "ERROR");
   if (error) return { kind: "error", message: error.message ?? null, vendorCode: error.vendorCode };
   const reason = reasons.find((r): r is Exclude<AttentionReason, "OFFLINE"> => r !== "OFFLINE");
   return reason ? { kind: "attention", reason } : null;

@@ -544,9 +544,9 @@ export const zhCN = {
     notePlaceholder: "如：现场查看，零件已完整打完",
     siteConfirm: "已到现场确认，打印机没有在打这个任务",
     blocked: {
-      still_running: "打印机还在报告这次打印，等它结束后再处理",
-      status_unclear: "还没有打印机的最新报告，等重新连接后再处理",
-      pending_start_not_voided: "还有没作废的开打请求，稍后再试",
+      STILL_RUNNING: "打印机还在报告这次打印，等它结束后再处理",
+      STATUS_UNCLEAR: "还没有打印机的最新报告，等重新连接后再处理",
+      PENDING_START_NOT_VOIDED: "还有没作废的开打请求，稍后再试",
     },
     releaseTitle: "解除 {{name}} 的异常？",
     releaseHint: "解除后打印机进入待清板",

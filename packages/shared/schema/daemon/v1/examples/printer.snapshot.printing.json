@@ -66,7 +66,7 @@
     "bedType": "textured_pei",
     "storage": [
       {
-        "medium": "internal",
+        "medium": "INTERNAL",
         "present": true,
         "writable": true,
         "freeBytes": 1234567890
