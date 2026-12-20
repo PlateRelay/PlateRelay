@@ -39,7 +39,7 @@ describe("the ways an order leaves the straight path", () => {
   const order = async (id: string, as: Client = admin) => (await as.get(`/orders/${id}`).expect(200)).body;
   const idle = (extra: object = {}) => daemon.snapshot(printerId, { ...IDLE, trays: TRAYS, ...extra });
   const clearBed = () => staff.post(`/printers/${printerId}/clear-bed`, { expectedState: "CLEARING_REQUIRED" }).expect(200);
-  const queue = async () => (await admin.get("/queue").expect(200)).body.map((e: { order: { id: string } }) => e.order.id);
+  const queue = async () => (await admin.get("/queue").expect(200)).body.items.map((e: { order: { id: string } }) => e.order.id);
 
   async function upload(file: Buffer, as: Client = applicant) {
     return (await as.agent.post("/api/v1/files").set("Idempotency-Key", `upload-${++uploads}-00000`).attach("file", file, "part.gcode.3mf").expect(202)).body.fileId as string;
@@ -69,7 +69,7 @@ describe("the ways an order leaves the straight path", () => {
     const second = await queued(2);
     const { commandId } = await dispatch(first);
     assert.deepEqual(await queue(), [second]);
-    await daemon.result(commandId, "failed", { code: "transfer_failed", message: "upload broke" });
+    await daemon.result(commandId, "FAILED", { code: "TRANSFER_FAILED", message: "upload broke" });
     assert.equal((await order(first)).status, "QUEUED");
     assert.deepEqual(await queue(), [first, second], "back to the place it had, not to the end");
     let p = await printer();
@@ -130,7 +130,7 @@ describe("the ways an order leaves the straight path", () => {
     assert.equal(o.frozen, true);
     assert.equal(o.pendingVersion.placesBack, 3);
     assert.deepEqual(await queue(), [first, second, third], "holds its place while the revision waits");
-    assert.deepEqual((await staff.get("/queue/suggestions").expect(200)).body, [{ printerId, orderId: second }], "but cannot be dispatched");
+    assert.deepEqual((await staff.get("/queue/suggestions").expect(200)).body.items, [{ printerId, orderId: second }], "but cannot be dispatched");
 
     o = (await admin.post(`/orders/${first}/approve`, { expectedStatus: "PENDING_REVIEW", versionId: o.pendingVersion.id }).expect(200)).body;
     assert.equal(o.activeVersion.n, 2);
@@ -172,7 +172,7 @@ describe("the ways an order leaves the straight path", () => {
 
   it("a print someone started at the machine is shown, touches no order, and still ends with clearing the bed", async () => {
     /* The previous test left a finished print to store; dispose of it the long way round is not needed here: the bed is confirmed after storing. */
-    const todo = (await staff.get("/todo").expect(200)).body;
+    const todo = (await staff.get("/todo").expect(200)).body.items;
     assert.ok(todo.some((x: { kind: string }) => x.kind === "STORE"));
     await daemon.event(printerId, "external.started", { data: { name: "benchy.gcode" } });
     let p = await printer();

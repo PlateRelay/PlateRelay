@@ -24,6 +24,13 @@
     "state": {
       "$ref": "common.schema.json#/$defs/NormalizedState"
     },
+    "stateReason": {
+      "type": "string",
+      "enum": [
+        "FIRMWARE_UPGRADING"
+      ],
+      "description": "state 为 NOT_READY 或 BUSY 时的具体原因，只用于显示；没有具体原因时省略"
+    },
     "substage": {
       "anyOf": [
         {
@@ -415,7 +422,7 @@
         "properties": {
           "medium": {
             "type": "string",
-            "description": "internal / usb / sdcard 等"
+            "description": "存储介质：INTERNAL / SD / USB"
           },
           "present": {
             "type": "boolean"
@@ -425,6 +432,10 @@
           },
           "freeBytes": {
             "type": "integer"
+          },
+          "jobTarget": {
+            "type": "boolean",
+            "description": "下发的打印文件写到这个介质。所有 jobTarget 的介质都不在位时，面板不派单给这台打印机"
           }
         },
         "required": [
@@ -572,9 +583,9 @@
       "type": "object",
       "description": "打印机报告支持的开打前校准选项，每项列出可选值；不支持的项省略。随固件上报变化",
       "properties": {
-        "bedLeveling": { "title": "PrintOptionValues", "type": "array", "items": { "type": "string", "enum": ["auto", "on", "off"] } },
-        "flowCalibration": { "title": "PrintOptionValues", "type": "array", "items": { "type": "string", "enum": ["auto", "on", "off"] } },
-        "nozzleOffsetCalibration": { "title": "PrintOptionValues", "type": "array", "items": { "type": "string", "enum": ["auto", "on", "off"] } }
+        "bedLeveling": { "title": "PrintOptionValues", "type": "array", "items": { "type": "string", "enum": ["AUTO", "ON", "OFF"] } },
+        "flowCalibration": { "title": "PrintOptionValues", "type": "array", "items": { "type": "string", "enum": ["AUTO", "ON", "OFF"] } },
+        "nozzleOffsetCalibration": { "title": "PrintOptionValues", "type": "array", "items": { "type": "string", "enum": ["AUTO", "ON", "OFF"] } }
       },
       "additionalProperties": false
     },

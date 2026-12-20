@@ -9,7 +9,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog } from "@/components/ui/dialog";
 import { api, idempotencyKey } from "@/lib/api";
 import { formatDuration } from "@/lib/time";
-import { ok, useLoad } from "@/lib/useLoad";
+import { items, useLoad } from "@/lib/useLoad";
 import { cn } from "@/lib/utils";
 import type { Printer } from "./sections";
 
@@ -62,7 +62,7 @@ function Section({ label, aside, children }: { label: string; aside?: ReactNode;
  */
 export function TrayDialog({ printer, tray, open, onClose, onDone }: { printer: Printer; tray: Tray | null; open: boolean; onClose: () => void; onDone: () => void }) {
   const { t, i18n } = useTranslation();
-  const types = useLoad(() => (open ? ok(api.GET("/filament-types")) : Promise.resolve(undefined)), [open]);
+  const types = useLoad(() => (open ? items(api.GET("/filament-types")) : Promise.resolve(undefined)), [open]);
 
   const [grams, setGrams] = useState("");
   const [brand, setBrand] = useState<string | null>(null);
@@ -309,7 +309,7 @@ export function DryDialog({ printer, unit, open, onClose, onDone }: { printer: P
   const max = printing ? Math.min(PRINTING_MAX, maxFor(unit.kind)) : maxFor(unit.kind);
   const name = printer.trays.find((x) => x.unit === unit.unit)?.label.replace(/\d+$/, "") ?? String(unit.unit);
   const title = t("trayDialog.dryTitle", { unit: `AMS ${name}` });
-  const spec = printer.controls.find((c) => c.category === "dry" && c.enabled) ?? printer.controls.find((c) => c.category === "dry");
+  const spec = printer.controls.find((c) => c.category === "DRY" && c.enabled) ?? printer.controls.find((c) => c.category === "DRY");
 
   const send = async (args: Record<string, unknown>) => {
     if (!spec) return;

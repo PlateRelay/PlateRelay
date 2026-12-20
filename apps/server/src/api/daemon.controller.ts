@@ -30,7 +30,7 @@ export class DaemonController {
 
   private daemonId(authorization: string | undefined): string {
     const id = authorization?.startsWith("Bearer ") ? this.gateway.daemonForToken(authorization.slice(7)) : undefined;
-    if (!id) throw new Problem(401, "unauthenticated", "bearer token missing, wrong, or from a closed connection");
+    if (!id) throw new Problem(401, "UNAUTHENTICATED", "bearer token missing, wrong, or from a closed connection");
     return id;
   }
 

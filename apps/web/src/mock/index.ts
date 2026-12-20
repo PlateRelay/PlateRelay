@@ -53,7 +53,7 @@ const problem = (status: number, code: string) =>
 const HANDLERS: Record<string, Handler> = {
   "GET /me": () => {
     const role = who();
-    return role ? json(me(role)) : problem(401, "unauthenticated");
+    return role ? json(me(role)) : problem(401, "UNAUTHENTICATED");
   },
   "POST /auth/logout": () => {
     localStorage.setItem(AS_KEY, "guest");
@@ -79,23 +79,23 @@ const HANDLERS: Record<string, Handler> = {
     return new Response(null, { status: 204 });
   },
   "GET /orders/mine": (_req, url) => {
-    if (!who()) return problem(401, "unauthenticated");
+    if (!who()) return problem(401, "UNAUTHENTICATED");
     const statuses = url.searchParams.get("status")?.split(",");
     const items = statuses ? MY_ORDERS.filter((o) => statuses.includes(o.status)) : MY_ORDERS;
     return json({ items, nextCursor: null });
   },
   "GET /todo": () => {
     const role = who();
-    return role === "STAFF" || role === "ADMIN" ? json(TODO) : problem(403, "forbidden");
+    return role === "STAFF" || role === "ADMIN" ? json({ items: TODO }) : problem(403, "FORBIDDEN");
   },
-  "GET /notifications": () => (who() ? json({ items: [], nextCursor: null }) : problem(401, "unauthenticated")),
-  "GET /printers": () => (staffOnly() ?? json(PRINTERS)),
+  "GET /notifications": () => (who() ? json({ items: [], nextCursor: null }) : problem(401, "UNAUTHENTICATED")),
+  "GET /printers": () => (staffOnly() ?? json({ items: PRINTERS })),
   "GET /printers/:printerId": (_req, _url, { printerId }) => staffOnly() ?? withPrinter(printerId, (p) => json(p)),
   "GET /printers/:printerId/jobs": (_req, _url, { printerId }) => staffOnly() ?? withPrinter(printerId, (p) => json({ items: jobsOf(p), nextCursor: null })),
   "GET /printers/:printerId/events": (_req, _url, { printerId }) => staffOnly() ?? withPrinter(printerId, (p) => json({ items: eventsOf(p), nextCursor: null })),
   "GET /jobs/:jobId": (_req, _url, { jobId }) => {
     const job = jobById(jobId);
-    return staffOnly() ?? (job ? json(job) : problem(404, "not_found"));
+    return staffOnly() ?? (job ? json(job) : problem(404, "NOT_FOUND"));
   },
   "POST /printers/:printerId/control": async (req, _url, { printerId }) =>
     staffOnly() ??
@@ -110,47 +110,47 @@ const HANDLERS: Record<string, Handler> = {
       return json({ commandId: crypto.randomUUID(), printerId: p.id }, 202);
     }),
   "POST /printers/:printerId/stop": (_req, _url, { printerId }) =>
-    staffOnly() ?? withPrinter(printerId, (p) => (stop(p) ? json({ commandId: crypto.randomUUID(), printerId: p.id }, 202) : problem(409, "state_conflict"))),
-  "POST /printers/:printerId/clear-bed": (_req, _url, { printerId }) => staffOnly() ?? withPrinter(printerId, (p) => (clearBed(p) ? json(p) : problem(409, "state_conflict"))),
-  "POST /printers/:printerId/release": (_req, _url, { printerId }) => staffOnly() ?? withPrinter(printerId, (p) => (release(p) ? json(p) : problem(409, "state_conflict"))),
-  "POST /orders/:orderId/store": (_req, _url, { orderId }) => staffOnly() ?? (storeFor(orderId) ? json({ id: orderId, status: "READY" }) : problem(409, "state_conflict")),
-  "POST /orders/:orderId/resolve-unknown": (_req, _url, { orderId }) => staffOnly() ?? (resolveUnknown(orderId) ? json({ id: orderId }) : problem(409, "state_conflict")),
-  "GET /orders/:orderId": (_req, _url, { orderId }) => staffOnly() ?? (orderDetail({ id: orderId }) ? json(orderDetail({ id: orderId })) : problem(404, "not_found")),
-  "GET /orders/by-number/:number": (_req, _url, { number }) => staffOnly() ?? (orderDetail({ number: Number(number) }) ? json(orderDetail({ number: Number(number) })) : problem(404, "not_found")),
-  "GET /orders/:orderId/records": (_req, _url, { orderId }) => staffOnly() ?? (orderRecords(orderId) ? json(orderRecords(orderId)) : problem(404, "not_found")),
+    staffOnly() ?? withPrinter(printerId, (p) => (stop(p) ? json({ commandId: crypto.randomUUID(), printerId: p.id }, 202) : problem(409, "STATE_CONFLICT"))),
+  "POST /printers/:printerId/clear-bed": (_req, _url, { printerId }) => staffOnly() ?? withPrinter(printerId, (p) => (clearBed(p) ? json(p) : problem(409, "STATE_CONFLICT"))),
+  "POST /printers/:printerId/release": (_req, _url, { printerId }) => staffOnly() ?? withPrinter(printerId, (p) => (release(p) ? json(p) : problem(409, "STATE_CONFLICT"))),
+  "POST /orders/:orderId/store": (_req, _url, { orderId }) => staffOnly() ?? (storeFor(orderId) ? json({ id: orderId, status: "READY" }) : problem(409, "STATE_CONFLICT")),
+  "POST /orders/:orderId/resolve-unknown": (_req, _url, { orderId }) => staffOnly() ?? (resolveUnknown(orderId) ? json({ id: orderId }) : problem(409, "STATE_CONFLICT")),
+  "GET /orders/:orderId": (_req, _url, { orderId }) => staffOnly() ?? (orderDetail({ id: orderId }) ? json(orderDetail({ id: orderId })) : problem(404, "NOT_FOUND")),
+  "GET /orders/by-number/:number": (_req, _url, { number }) => staffOnly() ?? (orderDetail({ number: Number(number) }) ? json(orderDetail({ number: Number(number) })) : problem(404, "NOT_FOUND")),
+  "GET /orders/:orderId/records": (_req, _url, { orderId }) => staffOnly() ?? (orderRecords(orderId) ? json({ items: orderRecords(orderId) }) : problem(404, "NOT_FOUND")),
   "POST /orders/:orderId/notes": async (req, _url, { orderId }) => {
     const body = (await req.json()) as { note: string; noteVisible?: boolean };
     const r = addNote(orderId, body.note, body.noteVisible ?? false);
-    return staffOnly() ?? (r ? json(r, 201) : problem(404, "not_found"));
+    return staffOnly() ?? (r ? json(r, 201) : problem(404, "NOT_FOUND"));
   },
   "POST /orders/:orderId/reprint": async (req, _url, { orderId }) => {
     const body = (await req.json()) as { note?: string | null };
-    return staffOnly() ?? (reprint(orderId, body.note ?? null) ? json({ id: orderId, status: "QUEUED" }) : problem(409, "state_conflict"));
+    return staffOnly() ?? (reprint(orderId, body.note ?? null) ? json({ id: orderId, status: "QUEUED" }) : problem(409, "STATE_CONFLICT"));
   },
   "POST /orders/:orderId/decline-reprint": async (req, _url, { orderId }) => {
     const body = (await req.json()) as { reason: string };
-    return staffOnly() ?? (declineReprint(orderId, body.reason) ? json({ id: orderId, status: "FAILED" }) : problem(409, "state_conflict"));
+    return staffOnly() ?? (declineReprint(orderId, body.reason) ? json({ id: orderId, status: "FAILED" }) : problem(409, "STATE_CONFLICT"));
   },
   "GET /orders": (_req, url) => staffOnly() ?? json(listOrders(url)),
-  "GET /queue/suggestions": () => staffOnly() ?? json(suggestions()),
+  "GET /queue/suggestions": () => staffOnly() ?? json({ items: suggestions() }),
   "GET /settings/public": () => json({ uploadLimits: { modelFileBytes: 200 * 1024 * 1024, imageBytes: 10 * 1024 * 1024 } }),
   "GET /files/:fileId/check": (_req, _url, { fileId }) => {
     const check = fileCheck(fileId);
-    return check ? json(check) : problem(404, "not_found");
+    return check ? json(check) : problem(404, "NOT_FOUND");
   },
   "POST /printers/:printerId/print-file": async (req, _url, { printerId }) => {
     const denied = staffOnly();
     if (denied) return denied;
     const { fileId, plate } = (await req.json()) as { fileId: string; plate: number };
     const sent = printUpload(printerId, fileId, plate);
-    return sent === "conflict" ? problem(409, "state_conflict") : json(sent, 202);
+    return sent === "conflict" ? problem(409, "STATE_CONFLICT") : json(sent, 202);
   },
   "GET /printers/:printerId/dispatch-options": (_req, url, { printerId }) => {
     const fileId = url.searchParams.get("fileId");
     const source = fileId ? { fileId, plate: Number(url.searchParams.get("plate") ?? 1) } : { orderId: url.searchParams.get("orderId") ?? "" };
     const options = dispatchOptions(printerId, source, url.searchParams.get("flowCalibration"));
-    if (options === "not_found") return problem(404, "not_found");
-    if (options === "not_available") return problem(409, "printer_not_available");
+    if (options === "not_found") return problem(404, "NOT_FOUND");
+    if (options === "not_available") return problem(409, "PRINTER_NOT_AVAILABLE");
     return staffOnly() ?? json(options);
   },
   "POST /printers/:printerId/dispatch": async (req, _url, { printerId }) => {
@@ -158,34 +158,34 @@ const HANDLERS: Record<string, Handler> = {
     if (denied) return denied;
     const { orderId } = (await req.json()) as { orderId: string };
     const sent = dispatch(printerId, orderId);
-    return sent === "conflict" ? problem(409, "state_conflict") : json(sent, 202);
+    return sent === "conflict" ? problem(409, "STATE_CONFLICT") : json(sent, 202);
   },
   "POST /jobs/:jobId/link": async (req, _url, { jobId }) => {
     const { orderId } = (await req.json()) as { orderId: string };
-    return staffOnly() ?? (link(jobId, orderId) ? json(jobById(jobId) ?? { id: jobId }) : problem(409, "state_conflict"));
+    return staffOnly() ?? (link(jobId, orderId) ? json(jobById(jobId) ?? { id: jobId }) : problem(409, "STATE_CONFLICT"));
   },
   "GET /pickup/slots": () => staffOnly() ?? json(SLOTS),
-  "GET /daemons": () => adminOnly() ?? json(DAEMONS),
+  "GET /daemons": () => adminOnly() ?? json({ items: DAEMONS }),
   "GET /daemons/:daemonId/discovered": (_req, _url, { daemonId }) => {
     const found = discovered(daemonId);
-    return adminOnly() ?? (found ? json(found) : problem(404, "not_found"));
+    return adminOnly() ?? (found ? json({ items: found }) : problem(404, "NOT_FOUND"));
   },
   "POST /printers": async (req) => {
     const denied = adminOnly();
     if (denied) return denied;
     const added = addPrinter(await req.json());
-    return added === "taken" ? problem(409, "state_conflict") : json(added, 201);
+    return added === "taken" ? problem(409, "STATE_CONFLICT") : json(added, 201);
   },
-  "GET /printer-models": () => staffOnly() ?? json(models()),
+  "GET /printer-models": () => staffOnly() ?? json({ items: models() }),
   "PATCH /printer-models/:modelId": async (req, _url, { modelId }) => {
     const denied = staffOnly();
     if (denied) return denied;
     const result = updateModel(modelId, await req.json());
-    if (result === "conflict") return problem(409, "version_conflict");
-    if (result === "invalid") return problem(422, "validation_failed");
-    return result ? json(result) : problem(404, "not_found");
+    if (result === "conflict") return problem(409, "VERSION_CONFLICT");
+    if (result === "invalid") return problem(422, "VALIDATION_FAILED");
+    return result ? json(result) : problem(404, "NOT_FOUND");
   },
-  "GET /filament-types": () => staffOnly() ?? json(FILAMENT_TYPES),
+  "GET /filament-types": () => staffOnly() ?? json({ items: FILAMENT_TYPES }),
   "GET /catalog": () => staffOnly() ?? json(CATALOG),
   "PUT /printers/:printerId/trays/:unit/:slot/filament": async (req, _url, { printerId, unit, slot }) =>
     staffOnly() ??
@@ -193,8 +193,8 @@ const HANDLERS: Record<string, Handler> = {
       const { typeId, colour } = (await req.json()) as { typeId: string; colour: string };
       const tray = p.trays.find((x) => x.unit === Number(unit) && x.slot === Number(slot));
       const type = FILAMENT_TYPES.find((x) => x.id === typeId);
-      if (!tray || !type) return problem(404, "not_found");
-      if (tray.rfid || !tray.material) return problem(409, "state_conflict");
+      if (!tray || !type) return problem(404, "NOT_FOUND");
+      if (tray.rfid || !tray.material) return problem(409, "STATE_CONFLICT");
       Object.assign(tray, { typeId, material: type.material, subType: type.subType, colour, colourName: colourName(typeId, colour) });
       return json({ commandId: crypto.randomUUID(), printerId: p.id }, 202);
     }),
@@ -203,13 +203,13 @@ const HANDLERS: Record<string, Handler> = {
     withPrinter(printerId, async (p) => {
       const { grams } = (await req.json()) as { grams: number };
       const tray = setGrams(p, Number(unit), Number(slot), grams);
-      return tray ? json(tray) : problem(404, "not_found");
+      return tray ? json(tray) : problem(404, "NOT_FOUND");
     }),
   "PATCH /printers/:printerId": async (req, _url, { printerId }) =>
     staffOnly() ??
     withPrinter(printerId, async (p) => {
       const body = (await req.json()) as { version: number; note?: string | null; name?: string };
-      if (body.version !== p.version) return problem(409, "version_conflict");
+      if (body.version !== p.version) return problem(409, "VERSION_CONFLICT");
       if (body.note !== undefined) p.note = body.note || null;
       if (body.name !== undefined) p.name = body.name;
       p.version += 1;
@@ -218,7 +218,7 @@ const HANDLERS: Record<string, Handler> = {
   "DELETE /printers/:printerId": (_req, _url, { printerId }) =>
     staffOnly() ??
     withPrinter(printerId, (p) => {
-      if (p.job) return problem(422, "rule_violation");
+      if (p.job) return problem(422, "RULE_VIOLATION");
       PRINTERS.splice(PRINTERS.indexOf(p), 1);
       return new Response(null, { status: 204 });
     }),
@@ -233,7 +233,7 @@ const HANDLERS: Record<string, Handler> = {
   "DELETE /printers/:printerId/maintenance": (_req, _url, { printerId }) =>
     staffOnly() ??
     withPrinter(printerId, (p) => {
-      if (!p.maintenance) return problem(409, "state_conflict");
+      if (!p.maintenance) return problem(409, "STATE_CONFLICT");
       p.maintenance = null;
       p.version += 1;
       return json(p);
@@ -242,19 +242,19 @@ const HANDLERS: Record<string, Handler> = {
 
 function staffOnly(): Response | null {
   const role = who();
-  if (!role) return problem(401, "unauthenticated");
-  return role === "APPLICANT" ? problem(403, "forbidden") : null;
+  if (!role) return problem(401, "UNAUTHENTICATED");
+  return role === "APPLICANT" ? problem(403, "FORBIDDEN") : null;
 }
 
 function adminOnly(): Response | null {
   const role = who();
-  if (!role) return problem(401, "unauthenticated");
-  return role === "ADMIN" ? null : problem(403, "forbidden");
+  if (!role) return problem(401, "UNAUTHENTICATED");
+  return role === "ADMIN" ? null : problem(403, "FORBIDDEN");
 }
 
 function withPrinter(id: string, f: (p: (typeof PRINTERS)[number]) => Response | Promise<Response>) {
   const p = PRINTERS.find((x) => x.id === id);
-  return p ? f(p) : problem(404, "not_found");
+  return p ? f(p) : problem(404, "NOT_FOUND");
 }
 
 /* "GET /printers/:printerId" matches GET /printers/123 with { printerId: "123" }. */
@@ -286,7 +286,7 @@ export function installMock(api: ApiClient, prefix: string) {
       const url = new URL(request.url);
       const found = route(request.method, url.pathname.slice(prefix.length));
       if (found && delay > 0 && !url.pathname.endsWith("/me")) await new Promise((r) => setTimeout(r, delay));
-      if (found && fail && request.method === "GET" && !url.pathname.endsWith("/me")) return problem(503, "upstream_unavailable");
+      if (found && fail && request.method === "GET" && !url.pathname.endsWith("/me")) return problem(503, "UPSTREAM_UNAVAILABLE");
       return found?.[0](request, url, found[1]);
     },
   });

@@ -14,7 +14,7 @@
 | E-GEN-06 | 不做软删除列。会被引用的东西（用户、打印机、daemon）用"停用 / 删除时间"表示不再使用，不真删；只有从没被引用过的才能真删（Q158）。 |
 | E-GEN-07 | 枚举用 PostgreSQL enum，值用英文大写（F-UI-02），和文档 1 的 `S-` 编号一一对应（§2）。 |
 | E-GEN-08 | 凭据（令牌、验证码、外部服务密钥）只存哈希或密文，不存明文；任何接口都不返回（INV-07）。打印机访问码面板不存，只在守护进程本机（Q510）。邀请码不是凭据，明文存（R-ACC-13）。 |
-| E-GEN-09 | 文件内容放对象存储（F-OPS-01）。每个对象在 E-BLOB 登记一行，业务表只存 `blob_id`，列名以 `_blob_id` 结尾，不直接存对象键（Q536）。 |
+| E-GEN-09 | 文件内容放文件存储（F-OPS-01）。每个对象在 E-BLOB 登记一行，业务表只存 `blob_id`，列名以 `_blob_id` 结尾，不直接存对象键（Q536）。 |
 | E-GEN-10 | 只追加的表（审计日志、订单记录）用数据库触发器拒绝 UPDATE 和 DELETE（INV-06）。 |
 
 ## 2. 枚举
@@ -192,7 +192,7 @@
 | `brand` | text | `bambu` |
 | `serial` | text | `brand + serial` 唯一（INV-08） |
 | `name` | text | 唯一 |
-| `daemon_id` | uuid | 唯一认领它的 daemon（INV-09） |
+| `daemon_id` | uuid | 它所属的 daemon，只由面板记录和分派（INV-09） |
 | `host` | text | IP 或主机名；同序列号换了 IP 自动更新并记审计（F-PRT-12） |
 | `model_id` | text? | 打印机上报，不手填 |
 | `model_name` | text? | 打印机上报 |
@@ -212,7 +212,7 @@
 约束：
 
 - `state = 'ATTENTION'` ⇔ 这台打印机在 E-PRSN 里至少有一行。暂停原因记在 E-JOB 上（`pause_reason`），不在打印机上。
-- 移到别的 daemon 只能由管理员显式操作（INV-09、F-PRT-12）。
+- 换到别的 daemon 只能在原 daemon 删除后，由管理员在新 daemon 上重新绑定（INV-09、R-OPS-04）；daemon 之间不交互。
 - 维护只退出公共推荐和普通接单；操作员、管理员仍可明确选择打印，须检查真实异常、当前执行、清板与安全条件。维护不取消已有任务；移除标记且无运行任务时，需清板确认后放行。
 
 ### E-PRSN `printer_reasons`
@@ -452,7 +452,7 @@
 | `payload` | jsonb，不含任何凭据 |
 | `requested_by?` | 用户；系统发起的为空 |
 | `created_at`、`expires_at` | 有效期见 MSG-CMD-TTL |
-| `status` | `QUEUED` 为待投递，`SENT` 为面板已投递；`ACCEPTED` 仅开打流水线受理传输，拒绝/过期/失败记对应值；普通动作返回发送结果 `sent` 后记 `DONE`，不表示物理完成 |
+| `status` | `QUEUED` 为待投递，`SENT` 为面板已投递；`ACCEPTED` 仅开打流水线受理传输，拒绝/过期/失败记对应值；普通动作返回发送结果 `SENT` 后记 `DONE`，不表示物理完成 |
 | `result` | jsonb，daemon 回报的原样结果（含固件拒绝原因，R-PRT-15） |
 | `finished_at?` | |
 

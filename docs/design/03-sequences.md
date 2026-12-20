@@ -17,7 +17,7 @@
 | 申请者 / 操作员 / 管理员 | 浏览器里的人 |
 | 面板 | NestJS 服务和它的数据库事务 |
 | Worker | 面板的解析 worker 线程池（IF-PARSE） |
-| 存储 | 对象存储：v1 只有本地目录；按多后端建模（IF-STO） |
+| 存储 | 文件存储：v1 只有本地目录；按多后端建模（IF-STO） |
 | daemon | 场地里的 daemon（IF-ADP 在它里面） |
 | 打印机 | 真机 |
 | 媒体 | mediamtx（MSG-MEDIA-01） |
@@ -69,15 +69,15 @@ sequenceDiagram
 
 | 步骤 | 失败 | 处理 | 依据 |
 | --- | --- | --- | --- |
-| 1 | 不是 `.gcode.3mf` / 太大 | 415 `unsupported_file` / 413 | R-SUB-01、API-FILE-01 |
+| 1 | 不是 `.gcode.3mf` / 太大 | 415 `UNSUPPORTED_FILE` / 413 | R-SUB-01、API-FILE-01 |
 | 5 | 结构损坏、危险指令 | verdict=REJECT，不能提交 | R-SUB-03 |
 | 5 | 越界 / 元数据不一致 | 按 CFG-SUB-01、CFG-SUB-06 拒收或警告 | R-SUB-04 |
-| 9 | 机型或喷嘴和开放的打印机都对不上 | 422 `model_not_supported`（R-SUB-05） | R-SUB-05 |
-| 9 | 超过排队上限 | 整次拒绝，422 `queue_limit_reached`（R-SUB-08） | R-ARB-05 |
-| 9 | 表单已被管理员改过 | 409 `version_conflict`，前端重新拉表单 | E-FORM |
-| 1 | 手上已有 CFG-SUB-08 − 1 个没提交的文件（默认从第 3 个起） | 422 `captcha_required`，前端弹人机验证后重传 | R-SUB-13、Q236 |
+| 9 | 机型或喷嘴和开放的打印机都对不上 | 422 `MODEL_NOT_SUPPORTED`（R-SUB-05） | R-SUB-05 |
+| 9 | 超过排队上限 | 整次拒绝，422 `QUEUE_LIMIT_REACHED`（R-SUB-08） | R-ARB-05 |
+| 9 | 表单已被管理员改过 | 409 `VERSION_CONFLICT`，前端重新拉表单 | E-FORM |
+| 1 | 手上已有 CFG-SUB-08 − 1 个没提交的文件（默认从第 3 个起） | 422 `CAPTCHA_REQUIRED`，前端弹人机验证后重传 | R-SUB-13、Q236 |
 | 8 之前 | 过了 CFG-SUB-07（默认 2 小时）没提交 | 删文件 | R-SUB-10 |
-| 15 | 另一个管理员已经审过 | 409 `state_conflict` | API-CONC-02 |
+| 15 | 另一个管理员已经审过 | 409 `STATE_CONFLICT` | API-CONC-02 |
 | 15 | 驳回 | rejectOrder，必须填原因 → 已驳回（S-ORD-T03） | R-REV-02 |
 
 审核列表始终最早提交在前。两种排序政策见 R-QUE-06，默认 CFG-QUE-10 按提交顺序：待审不阻塞已通过后单；先提交的单后来通过可以排到仍未派出的后单前，不撤回已派任务。参考顺位分别说明前方待审和已通过数量；通过顺序政策下未通过不取得打印排位。排序值持久保存，不按时间重算覆盖人工调序；仅无待审和排队订单时可切换政策（Q521）。等待按兼容资源和已通过工作负载模拟粗区间，不用不兼容设备均摊；资料不足显示无法估计，不预测审核、清板、换料或插队耗时（Q535）。
@@ -111,7 +111,7 @@ sequenceDiagram
 
 | 步骤 | 失败 | 处理 | 依据 |
 | --- | --- | --- | --- |
-| 3 | 次数用完 | 422 `revision_limit_reached`（R-VER-09） | R-VER-09 |
+| 3 | 次数用完 | 422 `REVISION_LIMIT_REACHED`（R-VER-09） | R-VER-09 |
 | 3 | 已派单、打印中或之后 | 已派单须操作员停止且确认未开打、回排队后才可改；已开始打印后不能修改原订单模型，需要新订单 | R-VER-04、R-VER-08、Q207 |
 
 换机型按 R-VER-10 单独算次数和位置。
@@ -154,11 +154,11 @@ sequenceDiagram
 
 | 阶段 | 失败 | 处理 | 依据 |
 | --- | --- | --- | --- |
-| 受理派单 | 别人已经派走，或打印机已不可用 | 409 `state_conflict` | API-CONC-02 |
+| 受理派单 | 别人已经派走，或打印机已不可用 | 409 `STATE_CONFLICT` | API-CONC-02 |
 | 受理派单 | 打印机在工作、真实异常、待清板或已停用 | 不受理；公共推荐也排除维护设备。详情主动打印只可越过维护标记，不越过其余条件 | R-DSP-15、Q524 |
 | 安全校验 | 映射违反硬约束或配置拦截，或警告未明确确认并填原因 | 不派；人工映射只改建议，不能绕过拦截 | R-DSP-06、R-DSP-07、Q526 |
 | 安全校验 | 板型和要求不一致没二次确认 | 422 | R-DSP-09 |
-| 受理派单 | daemon 不在线 | 409 `printer_unreachable`，不建派单 | API-ASYNC-03 |
+| 受理派单 | daemon 不在线 | 409 `PRINTER_UNREACHABLE`，不建派单 | API-ASYNC-03 |
 | 传输 | 传文件期间有人点停止 | daemon 中止传输、删掉传了一半的文件、记下这个 jobRef 不再发开打，回 job.cancelled beforeStart=true → 任务结局 STOPPED_BEFORE_START，订单回原位（SEQ-04） | MSG-CMD-START、Q223 |
 | 传输 | 下载或上传失败、哈希不对 | daemon 在同一条命令里自动重试，各最多 3 次，每次超时 CFG-CMD-02；用完回 failed → 文件下发失败，订单回排队中原位（S-ORD-T09、R-DSP-08），任务结局 SEND_FAILED。开打指令发出后不再重试 | MSG-CMD-START |
 | 命令受理 | 命令过期 | daemon 回 expired → 文件下发失败处理 | MSG-CMD-TTL |
@@ -198,8 +198,8 @@ sequenceDiagram
 
 | 步骤 | 失败 | 处理 | 依据 |
 | --- | --- | --- | --- |
-| 1 | 状态已经变了 | 409 `state_conflict` | API-CONC-02 |
-| 3 | daemon 不在线 | 409 `printer_unreachable`，不挂标记 | API-ASYNC-03 |
+| 1 | 状态已经变了 | 409 `STATE_CONFLICT` | API-CONC-02 |
+| 3 | daemon 不在线 | 409 `PRINTER_UNREACHABLE`，不挂标记 | API-ASYNC-03 |
 | 7 | daemon 回 expired / rejected / failed，或打印机还报打印中 / 暂停中这个任务 | 不挂标记、不进待办；停止按钮照常可点，操作员看摄像头决定要不要再点（新命令）；固件给的失败原因原样显示 | R-CMD-05、Q243 |
 | 6 前 | 操作员改主意 | 停止不能撤销，没有对应接口 | R-PRT-04 |
 | 7 | 有人在打印机屏幕上停的（job.cancelled 不带 commandId） | 同样按 beforeStart 走；时间线记"在设备端停止"，操作员可以用 addDeviceStopNote 补一条备注；照样拍结束照片 | R-CAM-11、Q217 |
@@ -214,9 +214,9 @@ sequenceDiagram
 
 | 失败 | 处理 | 依据 |
 | --- | --- | --- |
-| 已派单 | 422 `order_dispatched`，请操作员先停止（SEQ-04），回到排队中后再取消 | R-CAN-03、Q207 |
-| 打印中、失败、待入库、待取件 | 422 `order_started`；失败只能重打，打完的单长期没取走按 R-PCK-05 | R-CAN-04、Q210 |
-| 状态已经变了 | 409 `state_conflict` | API-CONC-02 |
+| 已派单 | 422 `ORDER_DISPATCHED`，请操作员先停止（SEQ-04），回到排队中后再取消 | R-CAN-03、Q207 |
+| 打印中、失败、待入库、待取件 | 422 `ORDER_STARTED`；失败只能重打，打完的单长期没取走按 R-PCK-05 | R-CAN-04、Q210 |
+| 状态已经变了 | 409 `STATE_CONFLICT` | API-CONC-02 |
 
 ## SEQ-06 报错和处理报错
 
@@ -362,7 +362,7 @@ sequenceDiagram
 | 待清板 | 打印机进待清板超过 CFG-PRT-04（默认 10 分钟）还没入库或清板 | 提醒操作员，之后每隔 CFG-PRT-04 再提醒，直到清板 | R-PRT-21、Q241 |
 | 入库放行 | 订单不是打印机当前最近结束任务、打印机已开始另一任务，或已不在待清板 | 只登记本订单位置和照片，不释放另一任务或改变其占用；清板确认不匹配则拒绝其放行效果 | R-PCK-01、INV-12 |
 | 查验取件码 | 码过期、作废、不存在 | 404，申请者重新签发 | R-PCK-03 |
-| 核销 | 两个操作员同时扫 | 后到的 409 `state_conflict` | INV-05 |
+| 核销 | 两个操作员同时扫 | 后到的 409 `STATE_CONFLICT` | INV-05 |
 | 待取件 | 长期没人取 | 每 CFG-PCK-02 提醒；管理员可以 disposeOrder（S-ORD-T21） | R-PCK-05 |
 | 入库 | 固定格位已占或已满 | 一格一单；满格先扩真实布局，不能手填虚拟位置绕过 | R-PCK-01、Q527 |
 | 入库放行 | 入库事务失败，或打印机真实离线、异常 | 失败不放行任何任务；异常时可只入库订单，不移除异常；维护不会随入库自动清除 | INV-12、Q527 |
@@ -388,8 +388,8 @@ sequenceDiagram
 
 | 步骤 | 失败 | 处理 | 依据 |
 | --- | --- | --- | --- |
-| 1 | 文件已过保留期 | 410 `file_expired`；请申请者重新提交 | R-PRT-10、R-ARB-03 |
-| 1 | 已被标为不重打 | 重打按钮隐藏，422 `reprint_not_allowed`（`DECLINED`）；管理员 revokeReprintDecline 后恢复 | R-PRT-18、R-PRT-19 |
+| 1 | 文件已过保留期 | 410 `FILE_EXPIRED`；请申请者重新提交 | R-PRT-10、R-ARB-03 |
+| 1 | 已被标为不重打 | 重打按钮隐藏，422 `REPRINT_NOT_ALLOWED`（`DECLINED`）；管理员 revokeReprintDecline 后恢复 | R-PRT-18、R-PRT-19 |
 | 1 | 原执行未结束，或已待取件、已完成 | 不受理；未知结局先按 SEQ-07 自动对账，满足条件时可直接选择人工重新排队（S-ORD-T25），不人工改任务为失败来满足重打条件 | R-PRT-31、API-CONC-02、Q517 |
 
 版本、文件、修改次数都不变（R-VER-11）。仅操作员、管理员可重打，申请者没有此入口（F-PRT-07）；回队列清空文件到期时间，不检查提交上限，但如实计入未打完数量，可暂超限。下次受理执行创建新任务，旧任务零件清单和跳过记录不覆盖。
@@ -468,9 +468,9 @@ sequenceDiagram
 | 步骤 | 失败 | 处理 | 依据 |
 | --- | --- | --- | --- |
 | 2 | 没登录且 CFG-UI-01 或 CFG-CAM-01 关 | 401（Q323） | R-VIS-03、API-CAM-02 |
-| 2 | 机型不支持 / 断流 | 409 `stream_unavailable`，看抓拍 | R-CAM-02 |
-| 2 | 到上限 | 409 `camera_limit`，看抓拍 | R-CAM-07 |
-| 7 | 拉流失败 | command.result failed `stream_unavailable` → 观众看抓拍 | MSG-MEDIA-07 |
+| 2 | 机型不支持 / 断流 | 409 `STREAM_UNAVAILABLE`，看抓拍 | R-CAM-02 |
+| 2 | 到上限 | 409 `CAMERA_LIMIT`，看抓拍 | R-CAM-07 |
+| 7 | 拉流失败 | command.result failed `STREAM_UNAVAILABLE` → 观众看抓拍 | MSG-MEDIA-07 |
 | 10 | 浏览器 WebRTC 不通 | 换 LL-HLS | R-CAM-01 |
 
 JPEG 帧机型（P1、A1）把步骤 5–8 换成 daemon 的 `wss .../frames/{printerId}`，面板用 WebSocket 转给浏览器（MSG-MEDIA-03）。抓拍的频率和错峰见 MSG-SNAP。

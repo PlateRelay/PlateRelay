@@ -16,7 +16,7 @@ import { api, idempotencyKey } from "@/lib/api";
 import { printerPath } from "@/lib/paths";
 import { can, useSession } from "@/lib/session";
 import { formatClock, useNow } from "@/lib/time";
-import { ok, useLoad } from "@/lib/useLoad";
+import { items, useLoad } from "@/lib/useLoad";
 import { useMedia } from "@/lib/useMedia";
 import { cn } from "@/lib/utils";
 import { DESKTOP } from "@/shells/ApplicantShell";
@@ -45,7 +45,7 @@ export function PrintersPage() {
   const me = useSession();
   const [params, setParams] = useSearchParams();
   const filter = (params.get("state") as State | null) ?? null;
-  const { data, failed, error, reload } = useLoad(() => ok(api.GET("/printers")), [], REFRESH_MS);
+  const { data, failed, error, reload } = useLoad(() => items(api.GET("/printers")), [], REFRESH_MS);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const selectable = can(me, MANAGE) || can(me, MAINTAIN);
   const adding = !!useMatch("/console/printers/add");

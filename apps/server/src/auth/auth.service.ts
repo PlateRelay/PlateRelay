@@ -39,7 +39,7 @@ export class AuthService {
   async createUser(ctx: Ctx, input: { username: string; displayName: string; password: string; role: Role; email?: string | null }, tx: Tx = this.db): Promise<UserRow> {
     const passwordHash = await hashPassword(input.password);
     const [taken] = await tx.select({ id: users.id }).from(users).where(sql`lower(${users.username}) = lower(${input.username})`);
-    if (taken) throw new Problem(422, "username_taken", "that username is in use");
+    if (taken) throw new Problem(422, "USERNAME_TAKEN", "that username is in use");
     const [u] = await tx.insert(users).values({ username: input.username, displayName: input.displayName, passwordHash, role: input.role, email: input.email ?? null }).returning();
     await this.audit.record(ctx, { action: "user.create", targetType: "user", targetId: u.id, after: { role: input.role } }, tx);
     return u;
@@ -57,7 +57,7 @@ export class AuthService {
     const f = this.failures.get(key);
     if (f && now - f.since < LOGIN_WINDOW_MS && f.n >= LOGIN_MAX_FAILURES) {
       await this.audit.record(ctx, { action: "auth.login", targetType: "user", result: "DENIED", reason: "throttled" });
-      throw new Problem(429, "rate_limited", "too many failed sign-ins", { retryAfterSeconds: Math.ceil((f.since + LOGIN_WINDOW_MS - now) / 1000) });
+      throw new Problem(429, "RATE_LIMITED", "too many failed sign-ins", { retryAfterSeconds: Math.ceil((f.since + LOGIN_WINDOW_MS - now) / 1000) });
     }
     const [u] = await this.db.select().from(users).where(sql`lower(${users.username}) = lower(${username})`);
     const ok = u?.passwordHash ? await verifyPassword(password, u.passwordHash) : (await DUMMY_HASH, false);
@@ -66,7 +66,7 @@ export class AuthService {
       else f.n++;
       if (this.failures.size > 10_000) for (const [k, v] of this.failures) if (now - v.since >= LOGIN_WINDOW_MS) this.failures.delete(k);
       await this.audit.record(ctx, { action: "auth.login", targetType: "user", targetId: u?.id ?? null, result: "FAILED" });
-      throw new Problem(401, "bad_credentials", "wrong username or password");
+      throw new Problem(401, "BAD_CREDENTIALS", "wrong username or password");
     }
     this.failures.delete(key);
     return { token: await this.openSession(ctx, u.id), actor: await this.toActor(u) };

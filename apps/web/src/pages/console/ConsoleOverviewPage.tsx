@@ -11,7 +11,7 @@ import { shortAlert } from "@/components/printer/status";
 import { api } from "@/lib/api";
 import { can, useSession } from "@/lib/session";
 import { useNow } from "@/lib/time";
-import { ok, useLoad } from "@/lib/useLoad";
+import { items, ok, useLoad } from "@/lib/useLoad";
 import { useMedia } from "@/lib/useMedia";
 import { cn } from "@/lib/utils";
 import { DESKTOP } from "@/shells/ApplicantShell";
@@ -47,7 +47,7 @@ export function ConsoleOverviewPage() {
   const desktop = useMedia(DESKTOP);
   const me = useSession();
   const overview = useLoad(() => ok(api.GET("/overview")), [], REFRESH_MS);
-  const todo = useLoad(() => ok(api.GET("/todo")), [], REFRESH_MS);
+  const todo = useLoad(() => items(api.GET("/todo")), [], REFRESH_MS);
   const reviewer = can(me, REVIEW);
 
   return (

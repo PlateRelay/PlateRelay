@@ -78,7 +78,7 @@ export function useUpload(open: boolean) {
       const check = body as FileCheck | null;
       if (status >= 300 || !check?.fileId) {
         const code = (body as { code?: string } | null)?.code;
-        return setState({ kind: "none", error: code === "unsupported_file" ? t("dispatch.file.wrongType", { name: file.name }) : t("dispatch.file.uploadFailed") });
+        return setState({ kind: "none", error: code === "UNSUPPORTED_FILE" ? t("dispatch.file.wrongType", { name: file.name }) : t("dispatch.file.uploadFailed") });
       }
       setState({ kind: "checking", name: file.name, fileId: check.fileId });
     } catch (e) {

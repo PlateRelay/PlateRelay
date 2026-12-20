@@ -59,20 +59,20 @@ export const daemonProtocolSchema: Record<string, unknown> = {
       "type": "string",
       "description": "标准子阶段，只用于展示。",
       "enum": [
-        "heating_bed",
-        "heating_nozzle",
-        "heating_chamber",
-        "cooling",
-        "homing",
-        "leveling",
-        "calibrating",
-        "cleaning_nozzle",
-        "inspecting_first_layer",
-        "identifying_plate",
-        "changing_filament",
-        "loading_filament",
-        "unloading_filament",
-        "other"
+        "HEATING_BED",
+        "HEATING_NOZZLE",
+        "HEATING_CHAMBER",
+        "COOLING",
+        "HOMING",
+        "LEVELING",
+        "CALIBRATING",
+        "CLEANING_NOZZLE",
+        "INSPECTING_FIRST_LAYER",
+        "IDENTIFYING_PLATE",
+        "CHANGING_FILAMENT",
+        "LOADING_FILAMENT",
+        "UNLOADING_FILAMENT",
+        "OTHER"
       ]
     },
     "StandardErrorAction": {
@@ -148,10 +148,10 @@ export const daemonProtocolSchema: Record<string, unknown> = {
           "title": "ErrorSeverity",
           "type": "string",
           "enum": [
-            "fatal",
-            "error",
-            "warning",
-            "info"
+            "FATAL",
+            "ERROR",
+            "WARNING",
+            "INFO"
           ]
         },
         "module": {
@@ -295,7 +295,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
     },
     "Ack": {
       "title": "Ack",
-      "description": "接收方处理完一条需要确认的消息后回。重复收到的消息也直接回 ack，不再处理。带 rejected 的 ack 表示没有处理成功，目前只用于 printer.access_code。",
+      "description": "接收方处理完一条需要确认的消息后回。重复收到的消息也直接回 ack，不再处理。带 REJECTED 的 ack 表示没有处理成功，目前只用于 printer.access_code。",
       "type": "object",
       "properties": {
         "id": {
@@ -309,10 +309,10 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             "reason": {
               "type": "string",
               "enum": [
-                "invalid",
-                "store_failed"
+                "INVALID",
+                "STORE_FAILED"
               ],
-              "description": "invalid：消息不合契约；store_failed：daemon 没能把访问码写进本机凭据存储"
+              "description": "INVALID：消息不合契约；STORE_FAILED：daemon 没能把访问码写进本机凭据存储"
             },
             "detail": {
               "type": "string",
@@ -374,14 +374,14 @@ export const daemonProtocolSchema: Record<string, unknown> = {
           "title": "CommandStatus",
           "type": "string",
           "enum": [
-            "accepted",
-            "sent",
-            "done",
-            "rejected",
-            "expired",
-            "failed"
+            "ACCEPTED",
+            "SENT",
+            "DONE",
+            "REJECTED",
+            "EXPIRED",
+            "FAILED"
           ],
-          "description": "accepted：job.start 的传输流水线已受理，未开打。sent：设备动作已调用一次发送且本地发送成功；不保证固件接受或执行，不推进任务阶段。done：只读查询或 daemon 技术工作已完成（如列目录）；不表示设备动作完成。rejected：未发送（不在白名单、状态不允许、目标运行已变、参数无效）。expired：受理时已过期，未发送，且此后不再发送。failed：发送调用或传输流水线失败；不等于打印失败。同一命令可先回 accepted 再回 sent 或 failed，以最后一次为准。任务开始与结束仅依据固件事件。"
+          "description": "ACCEPTED：job.start 的传输流水线已受理，未开打。SENT：设备动作已调用一次发送且本地发送成功；不保证固件接受或执行，不推进任务阶段。DONE：只读查询或 daemon 技术工作已完成（如列目录）；不表示设备动作完成。REJECTED：未发送（不在白名单、状态不允许、目标运行已变、参数无效）。EXPIRED：受理时已过期，未发送，且此后不再发送。FAILED：发送调用或传输流水线失败；不等于打印失败。同一命令可先回 ACCEPTED 再回 SENT 或 FAILED，以最后一次为准。任务开始与结束仅依据固件事件。"
         },
         "code": {
           "title": "CommandResultCode",
@@ -390,21 +390,21 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             "null"
           ],
           "enum": [
-            "unsupported_command",
-            "not_allowed_in_state",
-            "run_mismatch",
-            "invalid_params",
-            "expired",
-            "device_rejected",
-            "send_failed",
-            "transfer_failed",
-            "stream_unavailable",
-            "internal",
-            "not_running",
-            "stale_generation",
+            "UNSUPPORTED_COMMAND",
+            "NOT_ALLOWED_IN_STATE",
+            "RUN_MISMATCH",
+            "INVALID_PARAMS",
+            "EXPIRED",
+            "DEVICE_REJECTED",
+            "SEND_FAILED",
+            "TRANSFER_FAILED",
+            "STREAM_UNAVAILABLE",
+            "INTERNAL",
+            "NOT_RUNNING",
+            "STALE_GENERATION",
             null
           ],
-          "description": "机器可读的原因。rejected：unsupported_command 不认识或不在白名单；not_allowed_in_state 打印机当前状态或模式不允许（message 写具体哪种，如 printer_busy、printer_used）；run_mismatch 目标运行已变化；invalid_params 参数不对、超设备限值或这台打印机不归这个 daemon；stale_generation 命令的 recoveryGeneration 不是 daemon 当前记录的恢复代次。expired：expired。failed：device_rejected 固件拒绝，message 照传原文；send_failed 发送调用失败；transfer_failed 传文件重试耗尽或 daemon 在发起打印前重启；stream_unavailable 拉不到实况；internal daemon 自身出错。done：not_running 停止的目标没在打印机上跑，只记下不再开打，什么都没发给打印机。其余情况为 null。"
+          "description": "机器可读的原因。REJECTED：UNSUPPORTED_COMMAND 不认识或不在白名单；NOT_ALLOWED_IN_STATE 打印机当前状态或模式不允许（message 写具体哪种，如 PRINTER_BUSY、PRINTER_USED）；RUN_MISMATCH 目标运行已变化；INVALID_PARAMS 参数不对、超设备限值或这台打印机不归这个 daemon；STALE_GENERATION 命令的 recoveryGeneration 不是 daemon 当前记录的恢复代次。EXPIRED：EXPIRED。FAILED：DEVICE_REJECTED 固件拒绝，message 照传原文；SEND_FAILED 发送调用失败；TRANSFER_FAILED 传文件重试耗尽或 daemon 在发起打印前重启；STREAM_UNAVAILABLE 拉不到实况；INTERNAL daemon 自身出错。DONE：NOT_RUNNING 停止的目标没在打印机上跑，只记下不再开打，什么都没发给打印机。其余情况为 null。"
         },
         "message": {
           "type": [
@@ -425,7 +425,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
     },
     "Command": {
       "title": "Command",
-      "description": "面板发给 daemon 的命令。仅执行此处列出的类型，其他回 rejected（unsupported_command）。同一 commandId 至多向设备发送一次：发送前持久化受理记录；重启后无法确认是否已发送时不重发。recoveryGeneration 与当前会话不一致时回 rejected（stale_generation）。camera.open 含短期推流令牌，不进入持久发件箱或日志，断线后重新签发，不补投；其他命令不含秘密。",
+      "description": "面板发给 daemon 的命令。仅执行此处列出的类型，其他回 REJECTED（UNSUPPORTED_COMMAND）。同一 commandId 至多向设备发送一次：发送前持久化受理记录；重启后无法确认是否已发送时不重发。recoveryGeneration 与当前会话不一致时回 REJECTED（STALE_GENERATION）。camera.open 含短期推流令牌，不进入持久发件箱或日志，断线后重新签发，不补投；其他命令不含秘密。",
       "oneOf": [
         {
           "title": "JobStartCommand",
@@ -445,7 +445,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
+              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 EXPIRED，不发送。不是设备动作完成期限"
             },
             "params": {
               "title": "JobStartParams",
@@ -522,33 +522,33 @@ export const daemonProtocolSchema: Record<string, unknown> = {
                 "printOptions": {
                   "title": "PrintOptions",
                   "type": "object",
-                  "description": "开打前的校准选项，面板已按打印机能力和系统设置补齐；只带打印机支持的项。auto 由打印机判断是否需要",
+                  "description": "开打前的校准选项，面板已按打印机能力和系统设置补齐；只带打印机支持的项。AUTO 由打印机判断是否需要",
                   "properties": {
                     "bedLeveling": {
                       "title": "PrintOption",
                       "type": "string",
                       "enum": [
-                        "auto",
-                        "on",
-                        "off"
+                        "AUTO",
+                        "ON",
+                        "OFF"
                       ]
                     },
                     "flowCalibration": {
                       "title": "PrintOption",
                       "type": "string",
                       "enum": [
-                        "auto",
-                        "on",
-                        "off"
+                        "AUTO",
+                        "ON",
+                        "OFF"
                       ]
                     },
                     "nozzleOffsetCalibration": {
                       "title": "PrintOption",
                       "type": "string",
                       "enum": [
-                        "auto",
-                        "on",
-                        "off"
+                        "AUTO",
+                        "ON",
+                        "OFF"
                       ]
                     }
                   },
@@ -566,7 +566,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               ]
             }
           },
-          "description": "下载文件、上传至打印机并开打，均属同一任务；不要求关联订单。仅接受 .gcode.3mf。进入下载队列即回 accepted。下载与上传各自最多尝试 3 次；开打指令至多发送一次，发送后不再重试任何步骤。",
+          "description": "下载文件、上传至打印机并开打，均属同一任务；不要求关联订单。仅接受 .gcode.3mf。进入下载队列即回 ACCEPTED。下载与上传各自最多尝试 3 次；开打指令至多发送一次，发送后不再重试任何步骤。",
           "required": [
             "commandId",
             "printerId",
@@ -594,7 +594,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
+              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 EXPIRED，不发送。不是设备动作完成期限"
             },
             "params": {
               "title": "JobStopParams",
@@ -613,7 +613,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               ]
             }
           },
-          "description": "停止任务；适用于传输、准备、打印、暂停。未发送开打：中止传输，持久化不再开打，报 job.cancelled（beforeStart = true）。已在运行：发送前核对 jobRef 与 expectedRunIdentity，不一致或无法确认时回 rejected（run_mismatch），不发送无目标停止。固件仅支持无条件停止时，核对与执行之间不保证原子。",
+          "description": "停止任务；适用于传输、准备、打印、暂停。未发送开打：中止传输，持久化不再开打，报 job.cancelled（beforeStart = true）。已在运行：发送前核对 jobRef 与 expectedRunIdentity，不一致或无法确认时回 REJECTED（RUN_MISMATCH），不发送无目标停止。固件仅支持无条件停止时，核对与执行之间不保证原子。",
           "required": [
             "commandId",
             "printerId",
@@ -641,7 +641,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
+              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 EXPIRED，不发送。不是设备动作完成期限"
             },
             "params": {
               "title": "JobSkipPartsParams",
@@ -652,7 +652,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
                 },
                 "expectedRunIdentity": {
                   "$ref": "#/$defs/RunIdentity",
-                  "description": "目标运行；与当前运行不一致时回 rejected（run_mismatch）"
+                  "description": "目标运行；与当前运行不一致时回 REJECTED（RUN_MISMATCH）"
                 },
                 "partIds": {
                   "type": "array",
@@ -696,7 +696,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
+              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 EXPIRED，不发送。不是设备动作完成期限"
             },
             "params": {
               "title": "ErrorResolveParams",
@@ -751,7 +751,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
+              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 EXPIRED，不发送。不是设备动作完成期限"
             },
             "params": {
               "title": "ControlParams",
@@ -772,7 +772,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               ]
             }
           },
-          "description": "设备控制：灯、温度、风扇、速度、暂停、继续、进退料等。",
+          "description": "设备控制：灯、温度、风扇、速度、暂停、继续、烘干等。",
           "required": [
             "commandId",
             "printerId",
@@ -800,7 +800,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
+              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 EXPIRED，不发送。不是设备动作完成期限"
             },
             "params": {
               "title": "TraySetParams",
@@ -870,7 +870,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               ]
             }
           },
-          "description": "设置料位耗材（设定值命令）。RFID 料位或打印中正在使用的料位回 rejected（not_allowed_in_state）。",
+          "description": "设置料位耗材（设定值命令）。RFID 料位或打印中正在使用的料位回 REJECTED（NOT_ALLOWED_IN_STATE）。",
           "required": [
             "commandId",
             "printerId",
@@ -898,7 +898,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
+              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 EXPIRED，不发送。不是设备动作完成期限"
             },
             "params": {
               "type": "object",
@@ -934,7 +934,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
+              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 EXPIRED，不发送。不是设备动作完成期限"
             },
             "params": {
               "title": "HotendPlanParams",
@@ -1023,9 +1023,9 @@ export const daemonProtocolSchema: Record<string, unknown> = {
                 "flowCalibration": {
                   "type": "string",
                   "enum": [
-                    "auto",
-                    "on",
-                    "off"
+                    "AUTO",
+                    "ON",
+                    "OFF"
                   ],
                   "description": "这次打印选的动态流量校准；打印机按它分配热端，和开打时发的一致"
                 }
@@ -1037,7 +1037,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               ]
             }
           },
-          "description": "向打印机查自动热端方案（拓竹 get_auto_nozzle_mapping，只读）。带 AB 热端挂架的机型才用。结果在 CommandResult.data：status 为 done 时 data.mapping 为「分组（version 1）或耗材槽（version 0）→ 热端」，失败时 code 为 device_rejected，message 为打印机给的原因。",
+          "description": "向打印机查自动热端方案（拓竹 get_auto_nozzle_mapping，只读）。带 AB 热端挂架的机型才用。结果在 CommandResult.data：status 为 DONE 时 data.mapping 为「分组（version 1）或耗材槽（version 0）→ 热端」，失败时 code 为 DEVICE_REJECTED，message 为打印机给的原因。",
           "required": [
             "commandId",
             "printerId",
@@ -1065,7 +1065,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
+              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 EXPIRED，不发送。不是设备动作完成期限"
             },
             "params": {
               "type": "object",
@@ -1101,7 +1101,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
+              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 EXPIRED，不发送。不是设备动作完成期限"
             },
             "params": {
               "oneOf": [
@@ -1176,7 +1176,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
+              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 EXPIRED，不发送。不是设备动作完成期限"
             },
             "params": {
               "type": "object",
@@ -1212,7 +1212,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
+              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 EXPIRED，不发送。不是设备动作完成期限"
             },
             "params": {
               "title": "SnapshotModeParams",
@@ -1256,7 +1256,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
+              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 EXPIRED，不发送。不是设备动作完成期限"
             },
             "params": {
               "title": "SnapshotNowParams",
@@ -1304,7 +1304,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             },
             "expiresAt": {
               "$ref": "#/$defs/Timestamp",
-              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 expired，不发送。不是设备动作完成期限"
+              "description": "送达并受理的截止时间（按面板时间）。受理时已过期回 EXPIRED，不发送。不是设备动作完成期限"
             },
             "params": {
               "title": "TimelapseCollectParams",
@@ -1610,7 +1610,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
     },
     "PrinterAccessCode": {
       "title": "PrinterAccessCode",
-      "description": "管理员添加打印机或重填访问码时，面板经已认证的连接把访问码交给 daemon。daemon 写进本机凭据存储成功后才回 ack，失败回带 rejected 的 ack。面板只在内存里经手、等确认，不落库、不进发件箱和日志；连接断了没确认就要管理员重填。",
+      "description": "管理员添加打印机或重填访问码时，面板经已认证的连接把访问码交给 daemon。daemon 写进本机凭据存储成功后才回 ack，失败回带 REJECTED 的 ack。面板只在内存里经手、等确认，不落库、不进发件箱和日志；连接断了没确认就要管理员重填。",
       "type": "object",
       "properties": {
         "printerId": {
@@ -1686,15 +1686,15 @@ export const daemonProtocolSchema: Record<string, unknown> = {
                   "title": "ConnectionDownReason",
                   "type": "string",
                   "enum": [
-                    "access_code_missing",
-                    "auth_failed",
-                    "unreachable",
-                    "tls_failed",
-                    "lan_mode_required",
-                    "disabled",
-                    "unknown"
+                    "ACCESS_CODE_MISSING",
+                    "AUTH_FAILED",
+                    "UNREACHABLE",
+                    "TLS_FAILED",
+                    "LAN_MODE_REQUIRED",
+                    "DISABLED",
+                    "UNKNOWN"
                   ],
-                  "description": "access_code_missing 本机没有能用的访问码，要人重填；auth_failed 打印机拒绝了访问码；unreachable 连不上（端口被拒、建连超时、连上后太久没有报文）；tls_failed 加密连接建立失败；lan_mode_required 打印机没开局域网或开发者模式；disabled 打印机已停用；unknown 其他。具体原因只写 daemon 本机日志。"
+                  "description": "ACCESS_CODE_MISSING 本机没有能用的访问码，要人重填；AUTH_FAILED 打印机拒绝了访问码；UNREACHABLE 连不上（端口被拒、建连超时、连上后太久没有报文）；TLS_FAILED 加密连接建立失败；LAN_MODE_REQUIRED 打印机没开局域网或开发者模式；DISABLED 打印机已停用；UNKNOWN 其他。具体原因只写 daemon 本机日志。"
                 }
               },
               "required": [
@@ -2284,6 +2284,13 @@ export const daemonProtocolSchema: Record<string, unknown> = {
         "state": {
           "$ref": "#/$defs/NormalizedState"
         },
+        "stateReason": {
+          "type": "string",
+          "enum": [
+            "FIRMWARE_UPGRADING"
+          ],
+          "description": "state 为 NOT_READY 或 BUSY 时的具体原因，只用于显示；没有具体原因时省略"
+        },
         "substage": {
           "anyOf": [
             {
@@ -2688,7 +2695,7 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             "properties": {
               "medium": {
                 "type": "string",
-                "description": "internal / usb / sdcard 等"
+                "description": "存储介质：INTERNAL / SD / USB"
               },
               "present": {
                 "type": "boolean"
@@ -2698,6 +2705,10 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               },
               "freeBytes": {
                 "type": "integer"
+              },
+              "jobTarget": {
+                "type": "boolean",
+                "description": "下发的打印文件写到这个介质。所有 jobTarget 的介质都不在位时，面板不派单给这台打印机"
               }
             },
             "required": [
@@ -2851,9 +2862,9 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               "items": {
                 "type": "string",
                 "enum": [
-                  "auto",
-                  "on",
-                  "off"
+                  "AUTO",
+                  "ON",
+                  "OFF"
                 ]
               }
             },
@@ -2863,9 +2874,9 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               "items": {
                 "type": "string",
                 "enum": [
-                  "auto",
-                  "on",
-                  "off"
+                  "AUTO",
+                  "ON",
+                  "OFF"
                 ]
               }
             },
@@ -2875,9 +2886,9 @@ export const daemonProtocolSchema: Record<string, unknown> = {
               "items": {
                 "type": "string",
                 "enum": [
-                  "auto",
-                  "on",
-                  "off"
+                  "AUTO",
+                  "ON",
+                  "OFF"
                 ]
               }
             }

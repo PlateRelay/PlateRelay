@@ -79,8 +79,8 @@ export class AdminController {
   /* ───────── daemons ───────── */
 
   @Op("listDaemons")
-  listDaemons() {
-    return this.daemons.list();
+  async listDaemons() {
+    return { items: await this.daemons.list() };
   }
 
   @Op("createEnrollment", 201)
@@ -137,7 +137,7 @@ export class AdminController {
   @Op("getSettings")
   async getSettings(@ReqCtx() ctx: Ctx) {
     const rows = (await this.settings.all()).filter((r) => can(ctx, "settings:manage") || RESOURCE_SECTIONS.has(r.section));
-    return Promise.all(rows.map((r) => this.sectionView(r)));
+    return { items: await Promise.all(rows.map((r) => this.sectionView(r))) };
   }
 
   @Op("saveSettingsSection")

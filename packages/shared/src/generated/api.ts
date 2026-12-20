@@ -106,7 +106,7 @@ export interface paths {
         put?: never;
         /**
          * 发送短信或邮件验证码
-         * @description 短信一律要 captcha；邮件按「发邮件验证码前的人机验证」设置，需要而没带时返回 422 captcha_required。
+         * @description 短信一律要 captcha；邮件按「发邮件验证码前的人机验证」设置，需要而没带时返回 422 CAPTCHA_REQUIRED。
          */
         post: operations["sendOtp"];
         delete?: never;
@@ -143,7 +143,7 @@ export interface paths {
         put?: never;
         /**
          * 用邮箱验证码重置密码
-         * @description 先用 sendOtp（purpose = RESET_PASSWORD，channel = EMAIL）发码。验证码对了就设新密码并直接登录，这个用户其他的会话全部作废。邮箱不存在和验证码不对一样返回 422 otp_invalid，不暴露邮箱是否注册过。
+         * @description 先用 sendOtp（purpose = RESET_PASSWORD，channel = EMAIL）发码。验证码对了就设新密码并直接登录，这个用户其他的会话全部作废。邮箱不存在和验证码不对一样返回 422 OTP_INVALID，不暴露邮箱是否注册过。
          */
         post: operations["resetPassword"];
         delete?: never;
@@ -161,7 +161,7 @@ export interface paths {
         };
         /**
          * 跳转到外部登录
-         * @description mode = link 时是给已登录的账户绑定这个提供方，要有会话；同一个外部账户已经绑在别的账户上时回调跳回界面并带上错误 identity_taken。
+         * @description mode = LINK 时是给已登录的账户绑定这个提供方，要有会话；同一个外部账户已经绑在别的账户上时回调跳回界面并带上错误 IDENTITY_TAKEN。
          */
         get: operations["oidcStart"];
         put?: never;
@@ -276,7 +276,7 @@ export interface paths {
         post?: never;
         /**
          * 解绑外部账户
-         * @description 这是账户剩下的唯一登录方式（没设密码、也没绑别的提供方）时返回 409 last_login_method；管理员要求必须绑定这个提供方时返回 409 binding_required。记审计。
+         * @description 这是账户剩下的唯一登录方式（没设密码、也没绑别的提供方）时返回 409 LAST_LOGIN_METHOD；管理员要求必须绑定这个提供方时返回 409 BINDING_REQUIRED。记审计。
          */
         delete: operations["unlinkIdentity"];
         options?: never;
@@ -313,7 +313,7 @@ export interface paths {
         put?: never;
         /**
          * 上传 .gcode.3mf
-         * @description 返回时校验通常还没完成，等 file.checked 推送或轮询。大小上限见 getPublicSettings 的 uploadLimits.modelFileBytes，超限返回 413 payload_too_large。这个人手上没提交的文件达到设置的个数（默认从第 3 个起；校验被拒的和已提交的不算）时要带 captcha（先调 issueCaptcha），没带返回 422 captcha_required，和登录一样。没提交的文件过了设置的保留时间（默认 2 小时）自动删除，没有删除接口。
+         * @description 返回时校验通常还没完成，等 file.checked 推送或轮询。大小上限见 getPublicSettings 的 uploadLimits.modelFileBytes，超限返回 413 PAYLOAD_TOO_LARGE。这个人手上没提交的文件达到设置的个数（默认从第 3 个起；校验被拒的和已提交的不算）时要带 captcha（先调 issueCaptcha），没带返回 422 CAPTCHA_REQUIRED，和登录一样。没提交的文件过了设置的保留时间（默认 2 小时）自动删除，没有删除接口。
          */
         post: operations["uploadFile"];
         delete?: never;
@@ -357,7 +357,7 @@ export interface paths {
         put?: never;
         /**
          * 提交：每盘一个订单
-         * @description 多盘一次提交，超过排队上限整次拒绝。表单版本不是最新时返回 409 version_conflict。
+         * @description 多盘一次提交，超过排队上限整次拒绝。表单版本不是最新时返回 409 VERSION_CONFLICT。
          */
         post: operations["submitOrders"];
         delete?: never;
@@ -552,7 +552,7 @@ export interface paths {
         put?: never;
         /**
          * 修改文件（上传新版本）
-         * @description 只限本人。第一次审核前是替换；已派单返回 422 order_dispatched，开始打印及之后返回 422 order_started；次数用完返回 422 revision_limit_reached。
+         * @description 只限本人。第一次审核前是替换；已派单返回 422 ORDER_DISPATCHED，开始打印及之后返回 422 ORDER_STARTED；次数用完返回 422 REVISION_LIMIT_REACHED。
          */
         post: operations["reviseOrder"];
         delete?: never;
@@ -612,7 +612,7 @@ export interface paths {
         put?: never;
         /**
          * 取消订单
-         * @description 只有待审核、排队中能取消。已派单返回 422 order_dispatched（请操作员先停止）；打印中、失败、打印完成的单返回 422 order_started。
+         * @description 只有待审核、排队中能取消。已派单返回 422 ORDER_DISPATCHED（请操作员先停止）；打印中、失败、打印完成的单返回 422 ORDER_STARTED。
          */
         post: operations["cancelOrder"];
         delete?: never;
@@ -634,7 +634,7 @@ export interface paths {
          * 重打
          * @description 订单 FAILED / PRINTED → QUEUED，恢复原排序值；文件、版本、修改次数不变；清空文件到期时间。下次打印建立新任务；原任务不变。不检查提交上限；不变更打印机清板状态。
          *     前置条件：订单最近一个任务为 ENDED；PRINTED 订单未入库；文件未过期；订单未标记不重打。
-         *     错误：409 state_conflict（任务未 ENDED）；410 file_expired；422 reprint_not_allowed（params.reason = DECLINED，与申请者账户状态无关）。
+         *     错误：409 STATE_CONFLICT（任务未 ENDED）；410 FILE_EXPIRED；422 REPRINT_NOT_ALLOWED（params.reason = DECLINED，与申请者账户状态无关）。
          */
         post: operations["reprintOrder"];
         delete?: never;
@@ -654,12 +654,12 @@ export interface paths {
         put?: never;
         /**
          * 不重打，请申请者重新提交
-         * @description 只用于申请者模型本身的问题。订单仍是失败，记下不重打，重打按钮隐藏，移出操作员待办，通知申请者并带原因。时间线记 reprint.declined，挂在打印节点下，原因默认申请者可见。已经标过返回 409 state_conflict。
+         * @description 只用于申请者模型本身的问题。订单仍是失败，记下不重打，重打按钮隐藏，移出操作员待办，通知申请者并带原因。时间线记 reprint.declined，挂在打印节点下，原因默认申请者可见。已经标过返回 409 STATE_CONFLICT。
          */
         post: operations["declineReprint"];
         /**
          * 撤销不重打
-         * @description 只有管理员。清掉不重打标记，重打按钮恢复，订单回操作员待办；时间线记 reprint.decline_revoked，记审计。没标过返回 409 state_conflict。
+         * @description 只有管理员。清掉不重打标记，重打按钮恢复，订单回操作员待办；时间线记 reprint.decline_revoked，记审计。没标过返回 409 STATE_CONFLICT。
          */
         delete: operations["revokeReprintDecline"];
         options?: never;
@@ -688,12 +688,12 @@ export interface paths {
          *     - 该任务的待执行开打请求均已作废；已发送的开打不重放。
          *     - 订单未经处置。
          *     错误（409）：
-         *     - job_mismatch：关联任务不是 expectedJobId，或该任务已有 outcome。
-         *     - still_running：固件报告该运行处于 PREPARING / PRINTING / PAUSED。
-         *     - status_unclear：无新鲜报告。
-         *     - site_confirmation_required：报告空闲且 siteConfirmed ≠ true。
-         *     - pending_start_not_voided：存在未作废的待执行开打请求。
-         *     - state_conflict：订单已处置。
+         *     - JOB_MISMATCH：关联任务不是 expectedJobId，或该任务已有 outcome。
+         *     - STILL_RUNNING：固件报告该运行处于 PREPARING / PRINTING / PAUSED。
+         *     - STATUS_UNCLEAR：无新鲜报告。
+         *     - SITE_CONFIRMATION_REQUIRED：报告空闲且 siteConfirmed ≠ true。
+         *     - PENDING_START_NOT_VOIDED：存在未作废的待执行开打请求。
+         *     - STATE_CONFLICT：订单已处置。
          *     副作用：任务未收束时收束为 ENDED（closure.reason = NO_LONGER_CURRENT），outcome、endedAt 保持 null；订单时间线与审计记录处置人、时间、动作、任务。此后到达的同一运行固件结局仅写入任务，不变更订单、打印机状态，不重放开打、扣料、拍照。
          */
         post: operations["resolveUnknownOrder"];
@@ -716,7 +716,7 @@ export interface paths {
          * 铲件入库
          * @description 订单 PRINTED → READY。登记格位、入库照片、清板确认；不评判成品质量；不变更任务结果。
          *     打印机联动：expectedJobId 为打印机当前 CLEARING_REQUIRED 对象时，同一事务内打印机 → AVAILABLE；否则打印机状态、异常原因、维护标记均不变。
-         *     错误：422 slot_unknown（格位不在布局内）；409 slot_occupied（格位已有 READY 订单）。
+         *     错误：422 SLOT_UNKNOWN（格位不在布局内）；409 SLOT_OCCUPIED（格位已有 READY 订单）。
          */
         post: operations["storeOrder"];
         delete?: never;
@@ -870,7 +870,7 @@ export interface paths {
          * 某单或某个文件派到某台的可行性和映射建议
          * @description orderId 与 fileId 二选一。orderId：使用订单当前通过版本及其盘。fileId：已完成校验的上传文件，plate 指定盘，用于不关联订单的打印。
          *     维护中的打印机正常返回，maintenance = true。
-         *     错误：409 printer_not_available（打印机非 AVAILABLE 或已停用；params.state、params.reasons）。
+         *     错误：409 PRINTER_NOT_AVAILABLE（打印机非 AVAILABLE 或已停用；params.state、params.reasons）。
          */
         get: operations["getDispatchOptions"];
         put?: never;
@@ -894,8 +894,8 @@ export interface paths {
          * 派单（关联订单的打印请求）
          * @description 以订单当前通过版本及其盘发起打印请求。受理时建立任务（source = PANEL）并关联订单；任务包含本次文件传输。订单 QUEUED → DISPATCHED。
          *     校验：映射、安全限值、当前占用、清板。maintenanceConfirmed 仅豁免维护标记，不豁免异常原因、占用、清板、安全校验。
-         *     printOptions 只对这一次生效；带了打印机不支持的项返回 422 validation_failed。延时摄影不在请求里，按系统设置开打。
-         *     错误：422（映射有 BLOCK 项；有 WARN 项未填原因）；409 printer_not_available（params.state、params.reasons）；409 printer_in_maintenance（打印机在维护中且 maintenanceConfirmed ≠ true）。
+         *     printOptions 只对这一次生效；带了打印机不支持的项返回 422 VALIDATION_FAILED。延时摄影不在请求里，按系统设置开打。
+         *     错误：422（映射有 BLOCK 项；有 WARN 项未填原因）；409 PRINTER_NOT_AVAILABLE（params.state、params.reasons）；409 PRINTER_IN_MAINTENANCE（打印机在维护中且 maintenanceConfirmed ≠ true）。
          *     响应 jobId 为新任务。
          */
         post: operations["dispatchOrder"];
@@ -919,7 +919,7 @@ export interface paths {
          * @description 以上传文件（uploadFile）的指定盘发起打印请求，不关联订单。受理时建立任务（source = PANEL，order = null）；任务包含本次文件传输。
          *     校验与维护豁免同 dispatchOrder。
          *     任务结束后打印机仅需清板（confirmBedCleared），不经入库。任务可经 linkJobOrder 关联订单。文件按任务保留期保留，不按临时上传期清理。
-         *     错误：409 file_not_ready（校验未完成）；422 file_rejected（校验拒收）；其余同 dispatchOrder。
+         *     错误：409 FILE_NOT_READY（校验未完成）；422 FILE_REJECTED（校验拒收）；其余同 dispatchOrder。
          */
         post: operations["printFile"];
         delete?: never;
@@ -940,7 +940,7 @@ export interface paths {
         put?: never;
         /**
          * 添加打印机
-         * @description 新加的默认不开放给申请者。序列号对上一台原守护进程已删除的打印机时，重新绑定到这个 daemon，保留原来的 ID 和记录。访问码交给 daemon 并确认后才返回；daemon 不在线返回 409 printer_unreachable。
+         * @description 新加的默认不开放给申请者。序列号对上一台原守护进程已删除的打印机时，重新绑定到这个 daemon，保留原来的 ID 和记录。访问码交给 daemon 并确认后才返回；daemon 不在线返回 409 PRINTER_UNREACHABLE。
          */
         post: operations["createPrinter"];
         delete?: never;
@@ -969,7 +969,7 @@ export interface paths {
         head?: never;
         /**
          * 编辑打印机
-         * @description 改 daemonId = 显式把打印机移到另一个 daemon（一台打印机同一时间只归一个 daemon），必须同时重填访问码；新 daemon 按下发的 currentJobRef 认领还在打的系统任务。disabled=true 停用、false 重新启用：只在可用或异常且没有当前任务时能停用，否则 409 state_conflict；停用时挂 OFFLINE，重新启用后按对账走，必经待清板；停用后概况页和派单都不显示，记录保留。
+         * @description 不能在这里换 daemon：打印机归属只由面板记录，只有原 daemon 删除后，才能在另一个 daemon 上用 createPrinter 重新绑定，daemon 之间不交互。disabled=true 停用、false 重新启用：只在可用或异常且没有当前任务时能停用，否则 409 STATE_CONFLICT；停用时挂 OFFLINE，重新启用后按对账走，必经待清板；停用后概况页和派单都不显示，记录保留。
          */
         patch: operations["updatePrinter"];
         trace?: never;
@@ -1023,7 +1023,7 @@ export interface paths {
          * 设置料位耗材
          * @description 把料位设成一个耗材型号和一个颜色。面板把型号展开为品牌、材料、子类型和喷嘴温度范围，连同颜色经 daemon 写给打印机；由打印机驱动换成本品牌的耗材编号，对不上时用该材料的通用预设。颜色原样下发，格式由驱动转换。
          *     是设定值命令：只追踪送达和发送，料位显示以打印机之后的上报为准。不改面板记的克数。
-         *     错误：409 state_conflict（RFID 料位、空料位，或打印中正在使用的料位）；404 not_found（料位或型号不存在）；409 printer_unreachable。
+         *     错误：409 STATE_CONFLICT（RFID 料位、空料位，或打印中正在使用的料位）；404 NOT_FOUND（料位或型号不存在）；409 PRINTER_UNREACHABLE。
          */
         put: operations["setTrayFilament"];
         post?: never;
@@ -1071,7 +1071,7 @@ export interface paths {
          * 去掉维护标记
          * @description 清除维护标记。仅由本接口清除；任务结束与入库不清除。
          *     结果：打印机无运行中任务且无异常原因时 → CLEARING_REQUIRED；其他情况状态不变。写审计。
-         *     错误：409 state_conflict（未设置维护标记）。
+         *     错误：409 STATE_CONFLICT（未设置维护标记）。
          */
         delete: operations["clearMaintenance"];
         options?: never;
@@ -1089,7 +1089,7 @@ export interface paths {
         get?: never;
         /**
          * 重填访问码
-         * @description 面板经 daemon 的已认证连接转交访问码，daemon 加密存在本机并确认后返回；面板不落库、不进日志，审计只记「访问码已更新」。daemon 不在线返回 409 printer_unreachable。
+         * @description 面板经 daemon 的已认证连接转交访问码，daemon 加密存在本机并确认后返回；面板不落库、不进日志，审计只记「访问码已更新」。daemon 不在线返回 409 PRINTER_UNREACHABLE。
          */
         put: operations["setPrinterAccessCode"];
         post?: never;
@@ -1111,7 +1111,7 @@ export interface paths {
         /**
          * 停止打印
          * @description 停止指定任务。须带 reason；客户端须二次确认。适用阶段：TRANSFERRING、PREPARING、PRINTING、PAUSED；适用所有 source；不受维护标记限制。不排在其他命令之后。
-         *     目标核对：面板锁行后核对 expectedJobId、expectedRunIdentity；daemon 发送前再次核对。不一致时返回 409 job_mismatch（或命令结果 rejected / job_mismatch）。不发送无目标停止。
+         *     目标核对：面板锁行后核对 expectedJobId、expectedRunIdentity；daemon 发送前再次核对。不一致时返回 409 JOB_MISMATCH（或命令结果 REJECTED / RUN_MISMATCH）。不发送无目标停止。
          *     结果：
          *     - 未发送开打：daemon 中止传输并持久化不再开打；任务 outcome = STOPPED_BEFORE_START；关联订单 → QUEUED（原排序值）。
          *     - 已发送开打：以固件取消事实为准；关联订单 → FAILED。
@@ -1135,9 +1135,9 @@ export interface paths {
         put?: never;
         /**
          * 处理报错
-         * @description 对报错执行一个标准动作。每条报错仅受理第一个动作，其后返回 409 state_conflict。
+         * @description 对报错执行一个标准动作。每条报错仅受理第一个动作，其后返回 409 STATE_CONFLICT。
          *     requiresOnSite = true 的动作须 onSiteConfirmed = true。
-         *     destructive = true 的动作须带 expectedJobId、expectedRunIdentity，核对规则同 stopPrint；不一致返回 409 job_mismatch。
+         *     destructive = true 的动作须带 expectedJobId、expectedRunIdentity，核对规则同 stopPrint；不一致返回 409 JOB_MISMATCH。
          */
         post: operations["resolveError"];
         delete?: never;
@@ -1215,7 +1215,7 @@ export interface paths {
          *     不可解除：OFFLINE、固件仍在报告的报错、DAEMON_UPGRADE、JUDGE（经 closeUnknownJob / resolveUnknownOrder 处理）。
          *     不变更：任务阶段与结果、维护标记。
          *     结果：无剩余异常原因且无运行中任务时 → CLEARING_REQUIRED。写审计。
-         *     错误：409 state_conflict（打印机在线且最新报告为运行中）。打印机 OFFLINE 时不依据离线前报告判断。
+         *     错误：409 STATE_CONFLICT（打印机在线且最新报告为运行中）。打印机 OFFLINE 时不依据离线前报告判断。
          */
         post: operations["releasePrinter"];
         delete?: never;
@@ -1256,7 +1256,7 @@ export interface paths {
         /**
          * 确认清板
          * @description 打印机 CLEARING_REQUIRED → AVAILABLE。expectedJobId 为打印机当前待清板任务；无对应任务（清除维护、重连后）时为 null。维护标记不变。
-         *     错误：409 job_mismatch（expectedJobId 不是当前待清板对象）；422 order_not_stored（该任务的关联订单为 PRINTED，须经 storeOrder）。
+         *     错误：409 JOB_MISMATCH（expectedJobId 不是当前待清板对象）；422 ORDER_NOT_STORED（该任务的关联订单为 PRINTED，须经 storeOrder）。
          */
         post: operations["confirmBedCleared"];
         delete?: never;
@@ -1334,7 +1334,7 @@ export interface paths {
         put?: never;
         /**
          * 申请看实况
-         * @description 没登录的访客要「概况页公开」和「访客可看实况」两个设置都开，否则 401。拿不到返回 409 stream_unavailable，到上限返回 409 camera_limit，前端改看抓拍。
+         * @description 没登录的访客要「概况页公开」和「访客可看实况」两个设置都开，否则 401。拿不到返回 409 STREAM_UNAVAILABLE，到上限返回 409 CAMERA_LIMIT，前端改看抓拍。
          */
         post: operations["openCameraSession"];
         delete?: never;
@@ -1395,7 +1395,7 @@ export interface paths {
          *     前置条件（同一事务内锁定订单、任务、打印机，取排队锁）：订单已通过审核、状态 QUEUED、无其他活跃任务；任务实际文件对应订单当前通过版本。
          *     文件核对：可核对时由系统核对（link.basis = VERIFIED）；内容未知时须 confirmMatch = true（link.basis = OPERATOR_CONFIRMED，记录确认人、时间），不视为已完成系统安全复核。
          *     结果：分配 attempt；按任务已有阶段与固件结局推进订单。不下发开打；不重复扣料、拍照；不变更外部文件所有权。
-         *     错误：422 file_mismatch（系统核对不一致）；422 match_unconfirmed（无法核对且 confirmMatch ≠ true）；409 state_conflict（订单非 QUEUED 或已有活跃任务）；409 job_already_linked。
+         *     错误：422 FILE_MISMATCH（系统核对不一致）；422 MATCH_UNCONFIRMED（无法核对且 confirmMatch ≠ true）；409 STATE_CONFLICT（订单非 QUEUED 或已有活跃任务）；409 JOB_ALREADY_LINKED。
          */
         post: operations["linkJobOrder"];
         delete?: never;
@@ -1416,10 +1416,10 @@ export interface paths {
         /**
          * 跳过零件
          * @description 跳过当前运行中的零件。不可撤回；客户端须二次确认。
-         *     前置条件：固件报告该运行为 PRINTING，或由 PRINTING 进入的 PAUSED；机型支持跳过零件；零件清单已知。order:skip-parts:own 仅限本人订单关联的任务。
+         *     前置条件：固件报告该运行为 PRINTING，或由 PRINTING 进入的 PAUSED；机型支持跳过零件；零件清单已知。order:skip-parts:own 仅限本人订单关联的任务；无订单任务需要 order:skip-parts:any。外部来源的任务在系统里没有文件，零件清单未知，返回 422 PARTS_UNKNOWN。
          *     受理（同一事务）：合计固件已确认跳过、已受理未确认、本次目标；持久化本次意图。
          *     结果：发送控制命令，不等待完成。任务 skippedParts 仅按固件确认写入；未确认意图只存命令记录。订单时间线打印节点记 parts.skipped，默认申请者可见。
-         *     错误：409 state_conflict（阶段不符，如 PREPARING）；409 job_mismatch（expectedRunIdentity 不一致）；422 parts_unknown（零件清单未知）；422 skip_all_parts（调用者无 printer:stop 且合计将跳过全部零件）。
+         *     错误：409 STATE_CONFLICT（阶段不符，如 PREPARING）；409 JOB_MISMATCH（expectedRunIdentity 不一致）；422 PARTS_UNKNOWN（零件清单未知）；422 SKIP_ALL_PARTS（调用者无 printer:stop 且合计将跳过全部零件）。
          */
         post: operations["skipJobParts"];
         delete?: never;
@@ -1568,7 +1568,7 @@ export interface paths {
         };
         /**
          * 待办
-         * @description 操作员和管理员唯一的收件箱。从状态实时算，事情做完就离开列表；待审核不在这里，审核页有自己的计数。处理时别人已经先处理了，返回 409 state_conflict。
+         * @description 操作员和管理员唯一的收件箱。从状态实时算，事情做完就离开列表；待审核不在这里，审核页有自己的计数。处理时别人已经先处理了，返回 409 STATE_CONFLICT。
          */
         get: operations["getTodo"];
         put?: never;
@@ -1615,7 +1615,7 @@ export interface paths {
         put?: never;
         /**
          * 加一个耗材型号
-         * @description 品牌、材料、子类型、支撑及适配材料都和已有型号相同时返回 409 state_conflict。
+         * @description 品牌、材料、子类型、支撑及适配材料都和已有型号相同时返回 409 STATE_CONFLICT。
          */
         post: operations["createFilamentType"];
         delete?: never;
@@ -1657,14 +1657,14 @@ export interface paths {
         post?: never;
         /**
          * 删一个耗材型号
-         * @description 还有目录行引用它时返回 409 state_conflict，先删或改这些行。
+         * @description 还有目录行引用它时返回 409 STATE_CONFLICT，先删或改这些行。
          */
         delete: operations["deleteFilamentType"];
         options?: never;
         head?: never;
         /**
          * 改一个耗材型号
-         * @description 引用它的目录行一起改变；之后设置料位按新的温度范围下发，已写入打印机的料位不变。内置型号改色卡返回 409 state_conflict。
+         * @description 引用它的目录行一起改变；之后设置料位按新的温度范围下发，已写入打印机的料位不变。内置型号改色卡返回 409 STATE_CONFLICT。
          */
         patch: operations["updateFilamentType"];
         trace?: never;
@@ -1722,7 +1722,7 @@ export interface paths {
         head?: never;
         /**
          * 编辑机型：本场能用的板型（整组替换）和备注
-         * @description bedTypes 只能取 bedTypeOptions 里的，否则 422 validation_failed。
+         * @description bedTypes 只能取 bedTypeOptions 里的，否则 422 VALIDATION_FAILED。
          */
         patch: operations["updatePrinterModel"];
         trace?: never;
@@ -1905,7 +1905,7 @@ export interface paths {
         get: operations["getForm"];
         /**
          * 保存申请表单（新版本）
-         * @description basedOnVersionId 不是最新版本时返回 409 version_conflict。
+         * @description basedOnVersionId 不是最新版本时返回 409 VERSION_CONFLICT。
          */
         put: operations["saveForm"];
         post?: never;
@@ -1962,7 +1962,7 @@ export interface paths {
         get?: never;
         /**
          * 按分区保存
-         * @description filament 分区要 resource:configure，其他要 settings:manage。范围和关联校验失败返回 422。按分区保存，同一分区的参数一起提交。orders 分区变更排序政策（首次提交 / 首次通过）须无 PENDING_REVIEW 与 QUEUED 订单，否则 409 queue_not_empty；变更不影响已派任务。
+         * @description filament 分区要 resource:configure，其他要 settings:manage。范围和关联校验失败返回 422。按分区保存，同一分区的参数一起提交。orders 分区变更排序政策（首次提交 / 首次通过）须无 PENDING_REVIEW 与 QUEUED 订单，否则 409 QUEUE_NOT_EMPTY；变更不影响已派任务。
          */
         put: operations["saveSettingsSection"];
         post?: never;
@@ -2044,7 +2044,7 @@ export interface paths {
          * 上传设置用图片
          * @description 上传站点图标或登录提供方图标。接受 PNG、JPEG、WebP，不接受 SVG；服务端重新编码，去除元数据。
          *     结果：返回 imageId；在 site 分区（站点图标）或 accounts 分区（登录提供方图标）的 values 中引用后随该分区保存生效。未被任何已保存设置引用的图片按未提交文件保留时长删除。
-         *     错误：413 payload_too_large；415 unsupported_file；422 validation_failed（无法解码）。
+         *     错误：413 PAYLOAD_TOO_LARGE；415 UNSUPPORTED_FILE；422 VALIDATION_FAILED（无法解码）。
          */
         post: operations["uploadSettingsImage"];
         delete?: never;
@@ -2153,7 +2153,7 @@ export interface paths {
          *     不含：主密钥、daemon 程序、私钥、访问码、临时文件；不访问打印机存储。备份库不加密。
          *     失败判定：任一必需对象缺失、读取失败或哈希不符 → status = FAILED，不写清单，该快照不可用于恢复。
          *     恢复仅经命令行。写审计。
-         *     错误：409 backup_in_progress。
+         *     错误：409 BACKUP_IN_PROGRESS。
          */
         post: operations["createBackup"];
         delete?: never;
@@ -2171,7 +2171,7 @@ export interface paths {
         };
         /**
          * 导出备份快照
-         * @description 把一份快照及其引用的对象打包成单个文件下载，可用于命令行恢复。不加密、不含主密钥，由管理员保管。仅 status = SUCCEEDED 可导出，否则 409 state_conflict。每次导出写审计。
+         * @description 把一份快照及其引用的对象打包成单个文件下载，可用于命令行恢复。不加密、不含主密钥，由管理员保管。仅 status = SUCCEEDED 可导出，否则 409 STATE_CONFLICT。每次导出写审计。
          */
         get: operations["downloadBackup"];
         put?: never;
@@ -2225,7 +2225,7 @@ export interface paths {
         head?: never;
         /**
          * 修改当前公告
-         * @description 改正文或过期时间不算新公告，关掉过的人不会重新看到；要让所有人重新看到就发布新的。已撤下或已过期返回 409 state_conflict。记审计。
+         * @description 改正文或过期时间不算新公告，关掉过的人不会重新看到；要让所有人重新看到就发布新的。已撤下或已过期返回 409 STATE_CONFLICT。记审计。
          */
         patch: operations["updateAnnouncement"];
         trace?: never;
@@ -2337,79 +2337,84 @@ export interface components {
         };
         /**
          * @description 错误码，括号里是 HTTP 状态。类型决定运行日志级别和谁看到什么。
-         *     每个接口在 x-error-codes 里列出自己可能返回的码；bad_request、maintenance、internal 任何接口都可能返回，不逐个列出。
-         *     客户端遇到不认识的值按 internal 处理。
+         *     每个接口在 x-error-codes 里列出自己可能返回的码；BAD_REQUEST、MAINTENANCE、INTERNAL 任何接口都可能返回，不逐个列出。
+         *     客户端遇到不认识的值按 INTERNAL 处理。
          *
          *     输入错误（只在请求摘要里）：
-         *     - bad_request（400）：请求格式不对、JSON 解析失败
-         *     - validation_failed（422）：参数校验失败，带 errors，path 是 JSON Pointer
-         *     - unsupported_file（415）：文件类型不支持，比如不是 .gcode.3mf
-         *     - payload_too_large（413）：上传超过上限，params.maxBytes 是该类上传的上限
-         *     - captcha_required（422）：这次请求要先过人机验证
-         *     - idempotency_key_required（428）：写请求没带幂等键
-         *     - bad_credentials（401；改密码时 422）：用户名或密码不对
-         *     - username_taken（422）：用户名已被使用
-         *     - bad_public_key（422）：守护进程公钥格式不对
-         *     - pickup_code_invalid（404）：没有这个有效的取件码
-         *     - not_found（404）：对象不存在，或者当前用户看不到
+         *     - BAD_REQUEST（400）：请求格式不对、JSON 解析失败
+         *     - VALIDATION_FAILED（422）：参数校验失败，带 errors，path 是 JSON Pointer
+         *     - UNSUPPORTED_FILE（415）：文件类型不支持，比如不是 .gcode.3mf
+         *     - PAYLOAD_TOO_LARGE（413）：上传超过上限，params.maxBytes 是该类上传的上限
+         *     - CAPTCHA_REQUIRED（422）：这次请求要先过人机验证
+         *     - IDEMPOTENCY_KEY_REQUIRED（428）：写请求没带幂等键
+         *     - BAD_CREDENTIALS（401；改密码时 422）：用户名或密码不对
+         *     - USERNAME_TAKEN（422）：用户名已被使用
+         *     - BAD_PUBLIC_KEY（422）：守护进程公钥格式不对
+         *     - PICKUP_CODE_INVALID（404）：没有这个有效的取件码
+         *     - OTP_INVALID（422）：验证码不对或已过期；邮箱不存在也返回它，不暴露是否注册过
+         *     - SLOT_UNKNOWN（422）：暂存格位不在布局内
+         *     - NOT_FOUND（404）：对象不存在，或者当前用户看不到
          *
          *     业务冲突（info）：
-         *     - state_conflict（409）：对象当前状态不允许这个操作，params.current 是当前状态
-         *     - job_mismatch（409）：请求带的打印任务或运行身份和打印机当前运行的对不上
-         *     - version_conflict（409）：版本号对不上，别人刚改过，params.currentVersion
-         *     - idempotency_key_reused（409）：同一个幂等键带了不同的请求内容
-         *     - idempotency_in_progress（409）：同一个幂等键的上一个请求还没处理完
-         *     - printer_not_available（409）：打印机不是可用状态或已停用，不能派单，params.state、params.reasons
-         *     - file_expired（410）：文件过了保留期已删除
-         *     - model_not_supported（422）：机型或喷嘴和开放的打印机都对不上
-         *     - queue_limit_reached（422）：超过排队上限，整次拒绝
-         *     - revision_limit_reached（422）：修改次数用完
-         *     - order_dispatched（422）：订单已派单，不能修改或取消，要先停止
-         *     - order_started（422）：订单已开始打印，不能修改或取消，params.current
-         *     - reprint_not_allowed（422）：订单不符合重打条件，比如文件已过期、已标不重打
-         *     - skip_all_parts（422）：跳过后一个零件都不剩
-         *     - rule_violation（422）：其他违反业务规则、前端不需要单独文案的情况，detail 写明是哪条限制
-         *     - camera_limit（409）：观看人数到了上限
-         *     - already_enrolled（409）：守护进程已经注册过
-         *     - key_changed（409）：守护进程的密钥和登记的不一致
-         *     - bed_type_mismatch（422）：热床板类型和文件要求的不一致
-         *     - mapping_blocked（422）：耗材映射有拦截级的问题
-         *     - mapping_reason_required（422）：耗材映射有警告，需要填写原因才能继续
-         *     - printer_in_maintenance（409）：打印机有维护标记，请求没有确认维护
-         *     - still_running（409）：打印机仍报告同一次运行在准备、打印或暂停，不能处置或收束
-         *     - status_unclear（409）：没有打印机当前的新鲜报告，无法判断旧运行是否结束
-         *     - site_confirmation_required（409）：打印机报告空闲，需要现场确认旧运行不会继续
-         *     - pending_start_not_voided（409）：仍有未作废的待执行开打请求
-         *     - job_already_linked（409）：任务已经关联了订单
-         *     - file_not_ready（409）：上传的文件还没完成解析和校验
-         *     - queue_not_empty（409）：还有待审核或排队中的订单，不能切换排序政策
-         *     - backup_in_progress（409）：已有备份在进行
-         *     - file_rejected（422）：上传的文件校验没通过
-         *     - file_mismatch（422）：任务的文件和订单当前通过的版本不一致
-         *     - match_unconfirmed（422）：系统无法核对任务文件，需要确认与订单一致
-         *     - parts_unknown（422）：任务的零件清单未知，不能跳过零件
-         *     - order_not_stored（422）：该任务的订单还没入库，要先入库
+         *     - STATE_CONFLICT（409）：对象当前状态不允许这个操作，params.current 是当前状态
+         *     - JOB_MISMATCH（409）：请求带的打印任务或运行身份和打印机当前运行的对不上
+         *     - VERSION_CONFLICT（409）：版本号对不上，别人刚改过，params.currentVersion
+         *     - IDEMPOTENCY_KEY_REUSED（409）：同一个幂等键带了不同的请求内容
+         *     - IDEMPOTENCY_IN_PROGRESS（409）：同一个幂等键的上一个请求还没处理完
+         *     - PRINTER_NOT_AVAILABLE（409）：打印机不是可用状态或已停用，不能派单，params.state、params.reasons
+         *     - FILE_EXPIRED（410）：文件过了保留期已删除
+         *     - MODEL_NOT_SUPPORTED（422）：机型或喷嘴和开放的打印机都对不上
+         *     - QUEUE_LIMIT_REACHED（422）：超过排队上限，整次拒绝
+         *     - REVISION_LIMIT_REACHED（422）：修改次数用完
+         *     - ORDER_DISPATCHED（422）：订单已派单，不能修改或取消，要先停止
+         *     - ORDER_STARTED（422）：订单已开始打印，不能修改或取消，params.current
+         *     - REPRINT_NOT_ALLOWED（422）：订单不符合重打条件，比如文件已过期、已标不重打
+         *     - SKIP_ALL_PARTS（422）：跳过后一个零件都不剩
+         *     - RULE_VIOLATION（422）：其他违反业务规则、前端不需要单独文案的情况，detail 写明是哪条限制
+         *     - CAMERA_LIMIT（409）：观看人数到了上限
+         *     - ALREADY_ENROLLED（409）：守护进程已经注册过
+         *     - KEY_CHANGED（409）：守护进程的密钥和登记的不一致
+         *     - BED_TYPE_MISMATCH（422）：热床板类型和文件要求的不一致
+         *     - MAPPING_BLOCKED（422）：耗材映射有拦截级的问题
+         *     - MAPPING_REASON_REQUIRED（422）：耗材映射有警告，需要填写原因才能继续
+         *     - PRINTER_IN_MAINTENANCE（409）：打印机有维护标记，请求没有确认维护
+         *     - STILL_RUNNING（409）：打印机仍报告同一次运行在准备、打印或暂停，不能处置或收束
+         *     - STATUS_UNCLEAR（409）：没有打印机当前的新鲜报告，无法判断旧运行是否结束
+         *     - SITE_CONFIRMATION_REQUIRED（409）：打印机报告空闲，需要现场确认旧运行不会继续
+         *     - PENDING_START_NOT_VOIDED（409）：仍有未作废的待执行开打请求
+         *     - JOB_ALREADY_LINKED（409）：任务已经关联了订单
+         *     - FILE_NOT_READY（409）：上传的文件还没完成解析和校验
+         *     - QUEUE_NOT_EMPTY（409）：还有待审核或排队中的订单，不能切换排序政策
+         *     - BACKUP_IN_PROGRESS（409）：已有备份在进行
+         *     - FILE_REJECTED（422）：上传的文件校验没通过
+         *     - FILE_MISMATCH（422）：任务的文件和订单当前通过的版本不一致
+         *     - MATCH_UNCONFIRMED（422）：系统无法核对任务文件，需要确认与订单一致
+         *     - PARTS_UNKNOWN（422）：任务的零件清单未知，不能跳过零件
+         *     - ORDER_NOT_STORED（422）：该任务的订单还没入库，要先入库
+         *     - SLOT_OCCUPIED（409）：暂存格位已有待取件的订单
+         *     - LAST_LOGIN_METHOD（409）：这是账户剩下的唯一登录方式，不能解绑
+         *     - BINDING_REQUIRED（409）：管理员要求必须绑定这个登录方式，不能解绑
          *
          *     认证与权限：
-         *     - unauthenticated（401）：需要登录
-         *     - forbidden（403）：没有权限
-         *     - origin_rejected（403，warn）：来源检查没通过，可能是跨站请求
-         *     - rate_limited（429）：请求太频繁，带 Retry-After
-         *     - bad_enrollment_token（401）：守护进程安装令牌无效或已用过
+         *     - UNAUTHENTICATED（401）：需要登录
+         *     - FORBIDDEN（403）：没有权限
+         *     - ORIGIN_REJECTED（403，warn）：来源检查没通过，可能是跨站请求
+         *     - RATE_LIMITED（429）：请求太频繁，带 Retry-After
+         *     - BAD_ENROLLMENT_TOKEN（401）：守护进程安装令牌无效或已用过
          *
          *     依赖不可用（warn；申请者只看到通用提示和请求 ID）：
-         *     - printer_unreachable（409）：打印机所在的守护进程不在线，命令发不出去
-         *     - stream_unavailable（409）：拿不到实时画面，机型不支持或断流，改看抓拍
-         *     - storage_full（507）：存储空间不足，写不进去；响应不带路径、剩余空间等服务器细节
-         *     - maintenance（503）：正在升级或迁移
-         *     - parse_busy（503）：文件解析排队已满，稍后再试
-         *     - upstream_unavailable（502）：外部服务（短信、邮件、登录提供方）调用失败
+         *     - PRINTER_UNREACHABLE（409）：打印机所在的守护进程不在线，命令发不出去
+         *     - STREAM_UNAVAILABLE（409）：拿不到实时画面，机型不支持或断流，改看抓拍
+         *     - STORAGE_FULL（507）：存储空间不足，写不进去；响应不带路径、剩余空间等服务器细节
+         *     - MAINTENANCE（503）：正在升级或迁移
+         *     - PARSE_BUSY（503）：文件解析排队已满，稍后再试
+         *     - UPSTREAM_UNAVAILABLE（502）：外部服务（短信、邮件、登录提供方）调用失败
          *
          *     内部缺陷（error，带堆栈）：
-         *     - internal（500）：服务端错误，只带 requestId
+         *     - INTERNAL（500）：服务端错误，只带 requestId
          * @enum {string}
          */
-        ProblemCode: "bad_request" | "validation_failed" | "unsupported_file" | "payload_too_large" | "captcha_required" | "idempotency_key_required" | "bad_credentials" | "username_taken" | "bad_public_key" | "pickup_code_invalid" | "not_found" | "state_conflict" | "job_mismatch" | "version_conflict" | "idempotency_key_reused" | "idempotency_in_progress" | "printer_not_available" | "file_expired" | "model_not_supported" | "queue_limit_reached" | "revision_limit_reached" | "order_dispatched" | "order_started" | "reprint_not_allowed" | "skip_all_parts" | "rule_violation" | "camera_limit" | "already_enrolled" | "key_changed" | "bed_type_mismatch" | "mapping_blocked" | "mapping_reason_required" | "printer_in_maintenance" | "still_running" | "status_unclear" | "site_confirmation_required" | "pending_start_not_voided" | "job_already_linked" | "file_not_ready" | "queue_not_empty" | "backup_in_progress" | "file_rejected" | "file_mismatch" | "match_unconfirmed" | "parts_unknown" | "order_not_stored" | "unauthenticated" | "forbidden" | "origin_rejected" | "rate_limited" | "bad_enrollment_token" | "printer_unreachable" | "stream_unavailable" | "storage_full" | "maintenance" | "parse_busy" | "upstream_unavailable" | "internal";
+        ProblemCode: "BAD_REQUEST" | "VALIDATION_FAILED" | "UNSUPPORTED_FILE" | "PAYLOAD_TOO_LARGE" | "CAPTCHA_REQUIRED" | "IDEMPOTENCY_KEY_REQUIRED" | "BAD_CREDENTIALS" | "USERNAME_TAKEN" | "BAD_PUBLIC_KEY" | "PICKUP_CODE_INVALID" | "OTP_INVALID" | "SLOT_UNKNOWN" | "NOT_FOUND" | "STATE_CONFLICT" | "JOB_MISMATCH" | "VERSION_CONFLICT" | "IDEMPOTENCY_KEY_REUSED" | "IDEMPOTENCY_IN_PROGRESS" | "PRINTER_NOT_AVAILABLE" | "FILE_EXPIRED" | "MODEL_NOT_SUPPORTED" | "QUEUE_LIMIT_REACHED" | "REVISION_LIMIT_REACHED" | "ORDER_DISPATCHED" | "ORDER_STARTED" | "REPRINT_NOT_ALLOWED" | "SKIP_ALL_PARTS" | "RULE_VIOLATION" | "CAMERA_LIMIT" | "ALREADY_ENROLLED" | "KEY_CHANGED" | "BED_TYPE_MISMATCH" | "MAPPING_BLOCKED" | "MAPPING_REASON_REQUIRED" | "PRINTER_IN_MAINTENANCE" | "STILL_RUNNING" | "STATUS_UNCLEAR" | "SITE_CONFIRMATION_REQUIRED" | "PENDING_START_NOT_VOIDED" | "JOB_ALREADY_LINKED" | "FILE_NOT_READY" | "QUEUE_NOT_EMPTY" | "BACKUP_IN_PROGRESS" | "FILE_REJECTED" | "FILE_MISMATCH" | "MATCH_UNCONFIRMED" | "PARTS_UNKNOWN" | "ORDER_NOT_STORED" | "SLOT_OCCUPIED" | "LAST_LOGIN_METHOD" | "BINDING_REQUIRED" | "UNAUTHENTICATED" | "FORBIDDEN" | "ORIGIN_REJECTED" | "RATE_LIMITED" | "BAD_ENROLLMENT_TOKEN" | "PRINTER_UNREACHABLE" | "STREAM_UNAVAILABLE" | "STORAGE_FULL" | "MAINTENANCE" | "PARSE_BUSY" | "UPSTREAM_UNAVAILABLE" | "INTERNAL";
         /** @description 系统日志的一行：同一个问题（来源 + 错误码或异常类型 + 出错位置）只占一行，累计次数。 */
         SystemLogEntry: {
             /** Format: uuid */
@@ -2582,7 +2587,7 @@ export interface components {
         };
         Finding: {
             /** @enum {string} */
-            check: "structure" | "consistency" | "bounds" | "dangerous";
+            check: "STRUCTURE" | "CONSISTENCY" | "BOUNDS" | "DANGEROUS";
             code: string;
             /** @enum {string} */
             severity: "REJECT" | "WARN";
@@ -2726,7 +2731,7 @@ export interface components {
                  * @description 不满足的条件；resolvable = true 时为 null
                  * @enum {string|null}
                  */
-                blockedReason: "still_running" | "status_unclear" | "pending_start_not_voided" | null;
+                blockedReason: "STILL_RUNNING" | "STATUS_UNCLEAR" | "PENDING_START_NOT_VOIDED" | null;
                 /** @description 打印机报告空闲；处置须 siteConfirmed = true */
                 needsSiteConfirmation: boolean;
             } | null;
@@ -2735,10 +2740,10 @@ export interface components {
             /** @description 关联本订单的全部任务（含事后关联），按 observedAt 倒序。endPhoto 订单本人可见，显示于打印节点；默认仅展开最新一项 */
             printJobs?: components["schemas"]["Job"][];
             /**
-             * @description 不能重打的原因；job_active = 最近任务未 ENDED
+             * @description 不能重打的原因；JOB_ACTIVE = 最近任务未 ENDED
              * @enum {string|null}
              */
-            reprintBlockedReason?: "file_expired" | "declined" | "job_active" | null;
+            reprintBlockedReason?: "FILE_EXPIRED" | "DECLINED" | "JOB_ACTIVE" | null;
             /** @description 操作员点了不重打。reason 按 reasonVisible 对申请者裁剪 */
             reprintDeclined?: {
                 /** Format: date-time */
@@ -3007,7 +3012,7 @@ export interface components {
             vendorCode: string;
             channel: string;
             /** @enum {string} */
-            severity: "fatal" | "error" | "warning" | "info";
+            severity: "FATAL" | "ERROR" | "WARNING" | "INFO";
             module?: string | null;
             message?: string | null;
             helpUrl?: string | null;
@@ -3057,7 +3062,7 @@ export interface components {
         ControlSpec: {
             action: string;
             /** @enum {string} */
-            category: "light" | "temperature" | "fan" | "speed" | "pause" | "resume" | "filament" | "dry" | "motion" | "tray";
+            category: "LIGHT" | "TEMPERATURE" | "FAN" | "SPEED" | "PAUSE" | "RESUME" | "DRY" | "TRAY";
             /** @description 参数的 JSON Schema */
             args: {
                 [key: string]: unknown;
@@ -3129,7 +3134,7 @@ export interface components {
             /** @description 卡片平时显示抓拍，点播放才申请实况 */
             camera: {
                 /** @enum {string} */
-                stream: "video" | "jpeg-frames" | "none";
+                stream: "VIDEO" | "JPEG_FRAMES" | "NONE";
                 /** Format: date-time */
                 snapshotAt: string | null;
             };
@@ -3144,6 +3149,14 @@ export interface components {
              * @description 最近一次收到打印机报告的时间；离线时显示，也用于判断报告新鲜度
              */
             lastReportAt: string | null;
+            /** @description 打印机连着但暂时不能接单（如固件升级中）；不改变 state，只用于显示，派单时这台打印机不可选。null = 不忙 */
+            busy: {
+                /**
+                 * @description 具体原因；打印机没报具体原因时为 null，界面显示「打印机忙」
+                 * @enum {string|null}
+                 */
+                reason: "FIRMWARE_UPGRADING" | null;
+            } | null;
         };
         PrinterCard: components["schemas"]["PrinterCardFields"];
         PrinterDetail: components["schemas"]["PrinterCardFields"] & {
@@ -3176,10 +3189,12 @@ export interface components {
             bedType?: string | null;
             storage: {
                 /** @enum {string} */
-                medium: "internal" | "sd" | "usb";
+                medium: "INTERNAL" | "SD" | "USB";
                 present: boolean;
                 writable: boolean;
                 freeBytes: number | null;
+                /** @description 下发的打印文件写到这个介质；这些介质都不在位时不能派单给这台打印机 */
+                jobTarget: boolean;
             }[];
             /** @description 异常的全部原因，每个原因一条；界面合成一个异常，点开列出 */
             attention: {
@@ -3356,10 +3371,10 @@ export interface components {
             /** @description 读取失败或哈希不符的对象数；未失败或非对象原因失败时为 null */
             failedObjects: number | null;
             /**
-             * @description 失败原因分类；storage_full 备份目录写不进去，objects_unreadable 有对象缺失、读取失败或哈希不符
+             * @description 失败原因分类；STORAGE_FULL 备份目录写不进去，OBJECTS_UNREADABLE 有对象缺失、读取失败或哈希不符
              * @enum {string|null}
              */
-            errorCode: "storage_full" | "objects_unreadable" | "internal" | null;
+            errorCode: "STORAGE_FULL" | "OBJECTS_UNREADABLE" | "INTERNAL" | null;
             /** @description 失败时的完整原因，只给管理员 */
             error: string | null;
             createdBy: components["schemas"]["Person"] | null;
@@ -3597,6 +3612,8 @@ export interface components {
             lastSeenAt: string | null;
             /** @description 当前连接的 IP；不在线为 null */
             connectedIp: string | null;
+            /** @description 面板到守护进程最近一次心跳的往返延迟（毫秒），只在内存里，不存历史；不在线或还没测到为 null */
+            latencyMs: number | null;
             /** @description 公钥 SHA-256；更换密钥后、新安装命令跑完前为 null */
             keyFingerprint: string | null;
             /**
@@ -3665,7 +3682,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        FormFieldType: "text" | "textarea" | "single" | "multi" | "number";
+        FormFieldType: "TEXT" | "TEXTAREA" | "SINGLE" | "MULTI" | "NUMBER";
         FormField: {
             id: string;
             label: string;
@@ -3716,7 +3733,7 @@ export interface components {
                     hint: string | null;
                 };
             };
-            /** @description 只读信息，不能通过接口修改，如对象存储的提供商、Endpoint、Bucket，外部登录的回调地址 */
+            /** @description 只读信息，不能通过接口修改，如存储后端的提供商、Endpoint、Bucket，外部登录的回调地址 */
             info: {
                 [key: string]: unknown;
             };
@@ -3736,7 +3753,7 @@ export interface components {
             defaultLocale: string;
             overviewPublic: boolean;
             guestStream: boolean;
-            /** @description 上传大小上限，由部署配置提供。前端按此值在上传前拦截；服务端超限返回 413 payload_too_large，params.maxBytes 为对应上限 */
+            /** @description 上传大小上限，由部署配置提供。前端按此值在上传前拦截；服务端超限返回 413 PAYLOAD_TOO_LARGE，params.maxBytes 为对应上限 */
             uploadLimits: {
                 /** @description .gcode.3mf 文件（uploadFile） */
                 modelFileBytes: number;
@@ -4012,7 +4029,7 @@ export interface operations {
                     "application/json": {
                         challengeId: string;
                         /** @enum {string} */
-                        provider: "builtin-pow" | "turnstile" | "recaptcha" | "hcaptcha" | "custom";
+                        provider: "BUILTIN_POW" | "TURNSTILE" | "RECAPTCHA" | "HCAPTCHA" | "CUSTOM";
                         payload: components["schemas"]["PowChallenge"] | components["schemas"]["ExternalCaptcha"];
                     };
                 };
@@ -4123,7 +4140,7 @@ export interface operations {
     oidcStart: {
         parameters: {
             query?: {
-                mode?: "login" | "link";
+                mode?: "LOGIN" | "LINK";
             };
             header?: never;
             path: {
@@ -4336,7 +4353,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NotificationPref"][];
+                    "application/json": {
+                        items: components["schemas"]["NotificationPref"][];
+                    };
                 };
             };
             default: components["responses"]["Problem"];
@@ -4366,7 +4385,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["NotificationPref"][];
+                    "application/json": {
+                        items: components["schemas"]["NotificationPref"][];
+                    };
                 };
             };
             default: components["responses"]["Problem"];
@@ -4641,7 +4662,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OrderRecord"][];
+                    "application/json": {
+                        items: components["schemas"]["OrderRecord"][];
+                    };
                 };
             };
             default: components["responses"]["Problem"];
@@ -5216,7 +5239,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Timelapse"][];
+                    "application/json": {
+                        items: components["schemas"]["Timelapse"][];
+                    };
                 };
             };
             default: components["responses"]["Problem"];
@@ -5259,7 +5284,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["QueueEntry"][];
+                    "application/json": {
+                        items: components["schemas"]["QueueEntry"][];
+                    };
                 };
             };
             default: components["responses"]["Problem"];
@@ -5293,7 +5320,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["QueueEntry"][];
+                    "application/json": {
+                        items: components["schemas"]["QueueEntry"][];
+                    };
                 };
             };
             default: components["responses"]["Problem"];
@@ -5314,7 +5343,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Suggestion"][];
+                    "application/json": {
+                        items: components["schemas"]["Suggestion"][];
+                    };
                 };
             };
             default: components["responses"]["Problem"];
@@ -5442,7 +5473,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PrinterDetail"][];
+                    "application/json": {
+                        items: components["schemas"]["PrinterDetail"][];
+                    };
                 };
             };
             default: components["responses"]["Problem"];
@@ -5552,10 +5585,6 @@ export interface operations {
                     version: number;
                     name?: string;
                     host?: string;
-                    /** Format: uuid */
-                    daemonId?: string;
-                    /** @description 改 daemonId 时必填；面板只转交给 daemon，不落库 */
-                    accessCode?: string;
                     disabled?: boolean;
                     /** @description 备注，给工作人员看；null 或空串清空 */
                     note?: string | null;
@@ -5935,8 +5964,8 @@ export interface operations {
                     "application/json": {
                         media: {
                             /**
-                             * @example internal
-                             * @example sd
+                             * @example INTERNAL
+                             * @example SD
                              */
                             medium: string;
                             present: boolean;
@@ -6220,21 +6249,21 @@ export interface operations {
                 content: {
                     "application/json": {
                         /** @enum {string} */
-                        kind: "video";
+                        kind: "VIDEO";
                         /** Format: uri */
                         whepUrl: string | null;
                         /** Format: uri */
                         hlsUrl: string | null;
                         /** @enum {string} */
-                        prefer: "webrtc" | "llhls";
+                        prefer: "WEBRTC" | "LLHLS";
                         token: string;
                         /** Format: date-time */
                         expiresAt: string;
                         /** @enum {string|null} */
-                        transport: "srt" | "rtsps" | null;
+                        transport: "SRT" | "RTSPS" | null;
                     } | {
                         /** @enum {string} */
-                        kind: "jpeg-frames";
+                        kind: "JPEG_FRAMES";
                         /** Format: uri */
                         wsUrl: string;
                         /** Format: date-time */
@@ -6569,7 +6598,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TodoItem"][];
+                    "application/json": {
+                        items: components["schemas"]["TodoItem"][];
+                    };
                 };
             };
             default: components["responses"]["Problem"];
@@ -6590,7 +6621,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CatalogRow"][];
+                    "application/json": {
+                        items: components["schemas"]["CatalogRow"][];
+                    };
                 };
             };
             default: components["responses"]["Problem"];
@@ -6651,7 +6684,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FilamentType"][];
+                    "application/json": {
+                        items: components["schemas"]["FilamentType"][];
+                    };
                 };
             };
             default: components["responses"]["Problem"];
@@ -6889,7 +6924,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PrinterModel"][];
+                    "application/json": {
+                        items: components["schemas"]["PrinterModel"][];
+                    };
                 };
             };
             default: components["responses"]["Problem"];
@@ -7010,7 +7047,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Invite"][];
+                    "application/json": {
+                        items: components["schemas"]["Invite"][];
+                    };
                 };
             };
             default: components["responses"]["Problem"];
@@ -7030,7 +7069,7 @@ export interface operations {
             content: {
                 "application/json": {
                     label: string;
-                    /** @description 自定义邀请码；不填则随机 6 位，去掉易混字符。不分大小写，存大写；和有效的邀请码重复返回 409 state_conflict */
+                    /** @description 自定义邀请码；不填则随机 6 位，去掉易混字符。不分大小写，存大写；和有效的邀请码重复返回 409 STATE_CONFLICT */
                     code?: string;
                     maxUses: number;
                     /** Format: date-time */
@@ -7084,7 +7123,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Daemon"][];
+                    "application/json": {
+                        items: components["schemas"]["Daemon"][];
+                    };
                 };
             };
             default: components["responses"]["Problem"];
@@ -7228,7 +7269,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DiscoveredPrinter"][];
+                    "application/json": {
+                        items: components["schemas"]["DiscoveredPrinter"][];
+                    };
                 };
             };
             default: components["responses"]["Problem"];
@@ -7323,7 +7366,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["SettingsSection"][];
+                    "application/json": {
+                        items: components["schemas"]["SettingsSection"][];
+                    };
                 };
             };
             default: components["responses"]["Problem"];
@@ -7388,7 +7433,9 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ServiceStatus"][];
+                    "application/json": {
+                        items: components["schemas"]["ServiceStatus"][];
+                    };
                 };
             };
             default: components["responses"]["Problem"];
@@ -7450,12 +7497,14 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
-                        /** @description 通知渠道标识 */
-                        channel: string;
-                        ok: boolean;
-                        /** @description 失败时的原因 */
-                        detail: string | null;
-                    }[];
+                        items: {
+                            /** @description 通知渠道标识 */
+                            channel: string;
+                            ok: boolean;
+                            /** @description 失败时的原因 */
+                            detail: string | null;
+                        }[];
+                    };
                 };
             };
             default: components["responses"]["Problem"];

@@ -51,7 +51,7 @@ export class ApiGuard implements CanActivate {
     (req as PanelRequest & { operationId?: OperationId }).operationId = id;
     const op = operations[id];
 
-    if (op.method !== "GET" && !this.sameSite(req)) throw new Problem(403, "origin_rejected", "write requests must come from the panel's own pages");
+    if (op.method !== "GET" && !this.sameSite(req)) throw new Problem(403, "ORIGIN_REJECTED", "write requests must come from the panel's own pages");
 
     const need = op.permissions as readonly string[];
     const allowed = need.includes("public") || (user ? need.includes("authenticated") || need.some((p) => isPermission(p) && user.permissions.has(p)) : need.includes("guest") && req.ctx.actor.permissions.has("overview:view"));
@@ -62,7 +62,7 @@ export class ApiGuard implements CanActivate {
     }
 
     /* Asked for before the body is looked at, so a client that forgot the key hears about that first. */
-    if (op.method !== "GET" && !NO_IDEMPOTENCY_KEY.has(id) && !req.get("idempotency-key")) throw new Problem(428, "idempotency_key_required", "write requests need an Idempotency-Key header");
+    if (op.method !== "GET" && !NO_IDEMPOTENCY_KEY.has(id) && !req.get("idempotency-key")) throw new Problem(428, "IDEMPOTENCY_KEY_REQUIRED", "write requests need an Idempotency-Key header");
 
     if (op.hasJsonBody) {
       const r = validateRequestBody(id, req.body ?? {});

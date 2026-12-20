@@ -67,8 +67,8 @@ describe("parseGcode3mf", () => {
 
     const [p1, p2] = info.plates;
     expect(p1.nozzles.map((n) => [n.extruder, n.side, n.diameter])).toEqual([
-      [1, "left", 0.4],
-      [2, "right", 0.4],
+      [1, "LEFT", 0.4],
+      [2, "RIGHT", 0.4],
     ]);
     expect(p1.filaments.map((f) => [f.slot, f.type, f.color, f.usedGrams, f.extruder, f.forObject, f.forSupport])).toEqual([
       [1, "PLA", "#FFFF00", 111.09, 1, true, true],
@@ -77,7 +77,7 @@ describe("parseGcode3mf", () => {
     expect(p1.supportUsed).toBe(true);
 
     /* Plate 2 only uses the left nozzle, but the printer still has two. */
-    expect(p2.nozzles).toEqual([{ extruder: 1, side: "left", diameter: 0.4, volumeType: "Standard", group: 0 }]);
+    expect(p2.nozzles).toEqual([{ extruder: 1, side: "LEFT", diameter: 0.4, volumeType: "Standard", group: 0 }]);
     expect(p2.filaments.map((f) => [f.slot, f.type, f.extruder])).toEqual([[1, "PLA", 1]]);
     expect(p2.thumbnailPath).toBe("Metadata/plate_2.png");
   });

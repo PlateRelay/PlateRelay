@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { type FormField, formAnswerIssue, formFieldProblem } from "../src/index.js";
 
-const field = (p: Partial<FormField>): FormField => ({ id: "f", label: "字段", type: "text", required: false, ...p });
+const field = (p: Partial<FormField>): FormField => ({ id: "f", label: "字段", type: "TEXT", required: false, ...p });
 
 describe("formAnswerIssue", () => {
   it("treats blank text as empty", () => {
@@ -18,7 +18,7 @@ describe("formAnswerIssue", () => {
   });
 
   it("checks number ranges inclusively", () => {
-    const f = field({ type: "number", min: 1, max: 10 });
+    const f = field({ type: "NUMBER", min: 1, max: 10 });
     expect(formAnswerIssue(f, 1)).toBeNull();
     expect(formAnswerIssue(f, 10)).toBeNull();
     expect(formAnswerIssue(f, 0)).toBe("too_small");
@@ -27,17 +27,17 @@ describe("formAnswerIssue", () => {
   });
 
   it("only accepts listed options", () => {
-    expect(formAnswerIssue(field({ type: "single", options: ["甲", "乙"] }), "丙")).toBe("type");
-    expect(formAnswerIssue(field({ type: "multi", options: ["甲", "乙"] }), ["甲", "乙"])).toBeNull();
-    expect(formAnswerIssue(field({ type: "multi", options: ["甲"], required: true }), [])).toBe("required");
+    expect(formAnswerIssue(field({ type: "SINGLE", options: ["甲", "乙"] }), "丙")).toBe("type");
+    expect(formAnswerIssue(field({ type: "MULTI", options: ["甲", "乙"] }), ["甲", "乙"])).toBeNull();
+    expect(formAnswerIssue(field({ type: "MULTI", options: ["甲"], required: true }), [])).toBe("required");
   });
 });
 
 describe("formFieldProblem", () => {
   it("refuses crossed limits and choice fields without options", () => {
     expect(formFieldProblem(field({ minLength: 5, maxLength: 2 }))).not.toBeNull();
-    expect(formFieldProblem(field({ type: "number", min: 5, max: 2 }))).not.toBeNull();
-    expect(formFieldProblem(field({ type: "single" }))).not.toBeNull();
+    expect(formFieldProblem(field({ type: "NUMBER", min: 5, max: 2 }))).not.toBeNull();
+    expect(formFieldProblem(field({ type: "SINGLE" }))).not.toBeNull();
     expect(formFieldProblem(field({ minLength: 2, maxLength: 2 }))).toBeNull();
   });
 });
