@@ -140,3 +140,11 @@ export function listOrders(url: URL) {
   const counts = Object.fromEntries(OPEN.map((s) => [s, ORDERS.filter((o) => o.status === s).length])) as Record<(typeof OPEN)[number], number>;
   return { items: matching.slice((page - 1) * limit, page * limit), total: matching.length, counts };
 }
+
+/* Review decisions: only a submission still waiting can be approved or rejected. */
+export function decide(orderId: string, approve: boolean) {
+  const o = ORDERS.find((x) => x.id === orderId);
+  if (!o || o.status !== "PENDING_REVIEW") return null;
+  o.status = approve ? "QUEUED" : "REJECTED";
+  return o;
+}

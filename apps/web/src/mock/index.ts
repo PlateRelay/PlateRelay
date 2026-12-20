@@ -12,7 +12,7 @@ import { fileCheck, mockUpload } from "./files";
 import { CATALOG, colourName, FILAMENT_TYPES } from "./filaments";
 import { models, updateModel } from "./models";
 import { cancelMine, myDetail, myRecords, PARTS } from "./myOrders";
-import { listOrders, ORDERS } from "./orders";
+import { listOrders, ORDERS, decide } from "./orders";
 import { FORM, resources, submit } from "./submit";
 import { cardsOf, eventsOf, jobById, jobsOf, PRINTERS } from "./printers";
 
@@ -234,6 +234,9 @@ const HANDLERS: Record<string, Handler> = {
     return staffOnly() ?? (declineReprint(orderId, body.reason) ? json({ id: orderId, status: "FAILED" }) : problem(409, "STATE_CONFLICT"));
   },
   "GET /orders": (_req, url) => staffOnly() ?? json(listOrders(url)),
+  "POST /orders/:orderId/approve": (_req, _url, { orderId }) => staffOnly() ?? (decide(orderId, true) ? json(orderDetail({ id: orderId })) : problem(409, "STATE_CONFLICT")),
+  "POST /orders/:orderId/reject": (_req, _url, { orderId }) => staffOnly() ?? (decide(orderId, false) ? json(orderDetail({ id: orderId })) : problem(409, "STATE_CONFLICT")),
+  "POST /orders/:orderId/dispose": () => staffOnly() ?? problem(409, "STATE_CONFLICT"),
   "GET /queue/suggestions": () => staffOnly() ?? json({ items: suggestions() }),
   "GET /settings/public": () => json({ uploadLimits: { modelFileBytes: 200 * 1024 * 1024, imageBytes: 10 * 1024 * 1024 } }),
   "GET /resources": () => json(resources()),

@@ -83,8 +83,9 @@ const pages = [
     children: [
       { index: true, lazy: async () => ({ Component: (await import("@/pages/console/ConsoleOverviewPage")).ConsoleOverviewPage }) },
       { path: "more", lazy: async () => ({ Component: (await import("@/pages/console/MorePage")).MorePage }) },
-      { path: "todo", ...consolePage("todo") },
-      { path: "review/*", ...consolePage("review") },
+      { path: "todo", lazy: async () => ({ Component: (await import("@/pages/console/TodoPage")).TodoPage }) },
+      { path: "review", lazy: async () => ({ Component: (await import("@/pages/console/ReviewPage")).ReviewPage }) },
+      { path: "review/:number", lazy: async () => ({ Component: (await import("@/pages/console/ReviewPage")).ReviewPage }) },
       { path: "orders", lazy: async () => ({ Component: (await import("@/pages/console/OrdersPage")).OrdersPage }) },
       { path: "orders/print", lazy: async () => ({ Component: (await import("@/pages/console/OrdersPage")).OrdersPage }) },
       { path: "orders/:number", lazy: async () => ({ Component: (await import("@/pages/console/OrderDetailPage")).OrderDetailPage }) },
