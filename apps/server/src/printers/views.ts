@@ -2,30 +2,36 @@ import { Inject, Injectable } from "@nestjs/common";
 import type { PrinterSnapshot } from "@platerelay/shared/contract/daemon";
 import { and, asc, eq, inArray, isNull, ne } from "drizzle-orm";
 import { can, type Ctx, userIdOf } from "../common/ctx.js";
+import type { Schemas } from "../common/contract.js";
 import { DaemonHub } from "../daemons/hub.js";
+import { SnapshotStore } from "../daemons/snapshot-store.js";
 import { DB, type Db, type Tx } from "../db/db.js";
-import { daemons, files, orders, orderVersions, printerErrors, printerLive, printerReasons, printJobs, trayGrams, users } from "../db/schema.js";
+import { daemons, files, orders, printerErrors, printerLive, printerReasons, printJobs, trayGrams, users } from "../db/schema.js";
 import type { PrinterRow } from "../jobs/printer-state.js";
 import type { NozzleSpec, TrayState } from "./mapping.js";
 
 /* Standard states in which the printer is running a job. */
 export const RUNNING_STATES = new Set(["PREPARING", "PRINTING", "PAUSED", "ERROR_PAUSED"]);
 
-export interface TrayView {
-  unit: number;
-  slot: number;
-  label: string;
-  material: string | null;
-  subType: string | null;
-  colour: string | null;
-  remainingGrams: number;
-  gramsUnconfirmed: boolean;
-  rfid: boolean;
-  serial: string | null;
-  extruders: number[];
-}
+export type TrayView = Schemas["Tray"];
+type Nozzle = Schemas["Nozzle"];
 
 const trayLabel = (unit: number, slot: number) => (unit < 0 ? "Ext" : `${String.fromCharCode(65 + unit)}${slot + 1}`);
+const NOBODY: Schemas["Person"] = { id: null, name: "", avatarUrl: null };
+const MEDIA = new Set(["INTERNAL", "SD", "USB"]);
+
+/** A printer's nozzles as the API shows them; extruder 1 is the left one on two-nozzle printers. */
+export function nozzleViews(nozzles: PrinterSnapshot["nozzles"] | NozzleSpec[] | undefined): Nozzle[] {
+  const list = (nozzles ?? []) as { extruder: number; diameterMm: number; flow?: string | null; material?: string | null }[];
+  const dual = list.length > 1;
+  return list.map((n) => ({
+    extruder: n.extruder,
+    side: dual ? (n.extruder === 1 ? "LEFT" : "RIGHT") : null,
+    diameterMm: n.diameterMm,
+    flow: (n.flow as Nozzle["flow"]) ?? null,
+    material: (n.material as Nozzle["material"]) ?? null,
+  }));
+}
 
 /** What the API returns for printers, cut to what the caller may see. Everything shown about what a printer is doing comes from its own latest report. */
 @Injectable()
@@ -33,6 +39,7 @@ export class PrinterViews {
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly hub: DaemonHub,
+    private readonly shots: SnapshotStore,
   ) {}
 
   async live(printerId: string, tx: Tx = this.db) {
@@ -52,24 +59,34 @@ export class PrinterViews {
         material: t.material ?? null,
         subType: t.subType ?? null,
         colour: t.colour ?? null,
+        colours: t.colours ?? (t.colour ? [t.colour] : []),
+        pattern: t.pattern ?? null,
+        transparency: t.transparency ?? null,
         remainingGrams: g?.grams ?? 0,
         gramsUnconfirmed: g?.unconfirmed ?? false,
         rfid: !!t.rfidUid,
         serial: t.rfidUid ?? null,
         extruders: t.extruders ?? [],
+        /* Neither which tray is feeding nor a run-out per tray is in the status report yet. */
+        active: false,
+        typeId: null,
+        colourName: null,
+        presetId: t.presetId ?? null,
+        settingId: t.settingId ?? null,
+        runout: false,
       };
     });
   }
 
   trayStates(trays: TrayView[]): TrayState[] {
-    return trays.map((t) => ({ unit: t.unit, slot: t.slot, material: t.material, subType: t.subType, colour: t.colour, extruders: t.extruders, remainingGrams: t.remainingGrams }));
+    return trays.map((t) => ({ unit: t.unit, slot: t.slot, material: t.material ?? null, subType: t.subType ?? null, presetId: t.presetId, colour: t.colour ?? null, extruders: t.extruders, remainingGrams: t.remainingGrams }));
   }
 
   nozzlesOf(p: Pick<PrinterRow, "capabilities">): NozzleSpec[] {
     return ((p.capabilities as { nozzles?: NozzleSpec[] }).nozzles ?? []) as NozzleSpec[];
   }
 
-  async cards(ctx: Ctx, rows: PrinterRow[], tx: Tx = this.db) {
+  async cards(ctx: Ctx, rows: PrinterRow[], tx: Tx = this.db): Promise<Schemas["PrinterCard"][]> {
     if (!rows.length) return [];
     const ids = rows.map((p) => p.id);
     const lives = new Map((await tx.select().from(printerLive).where(inArray(printerLive.printerId, ids))).map((l) => [l.printerId, l]));
@@ -79,65 +96,88 @@ export class PrinterViews {
       ? await tx
           .select({ job: printJobs, number: orders.number, ownerId: orders.ownerId, ownerName: users.displayName, fileName: files.fileName })
           .from(printJobs)
-          .innerJoin(orders, eq(orders.id, printJobs.orderId))
-          .innerJoin(users, eq(users.id, orders.ownerId))
-          .innerJoin(orderVersions, eq(orderVersions.id, printJobs.versionId))
-          .innerJoin(files, eq(files.id, orderVersions.fileId))
+          .leftJoin(orders, eq(orders.id, printJobs.orderId))
+          .leftJoin(users, eq(users.id, orders.ownerId))
+          .leftJoin(files, eq(files.id, printJobs.fileId))
           .where(and(inArray(printJobs.id, jobIds), ne(printJobs.phase, "ENDED")))
       : [];
+    const errors = await tx
+      .select()
+      .from(printerErrors)
+      .where(and(inArray(printerErrors.printerId, ids), isNull(printerErrors.clearedAt)))
+      .orderBy(asc(printerErrors.raisedAt));
+    const byIds = [...new Set(rows.map((p) => p.maintenanceBy).filter((x): x is string => !!x))];
+    const people = byIds.length ? await tx.select({ id: users.id, name: users.displayName }).from(users).where(inArray(users.id, byIds)) : [];
     const seeNames = can(ctx, "order:submitter-name:view-others");
     const seeFiles = can(ctx, "overview:filename:view") || can(ctx, "order:view:any");
+    const me = userIdOf(ctx);
 
-    return rows.map((p) => {
-      const s = lives.get(p.id)?.snapshot as PrinterSnapshot | undefined;
-      const mine = reasons.filter((r) => r.printerId === p.id);
-      const offline = mine.some((r) => r.reason === "OFFLINE");
-      const j = jobs.find((x) => x.job.id === p.currentJobId);
-      /* While the printer cannot be reached its last report is stale: progress and temperatures are not shown. */
-      const reported = !offline && s?.job ? s.job : null;
-      const ours = !!j && reported?.jobRef === j.job.id && !reported.external;
-      const progress = { percent: reported && (ours || !j) && typeof reported.percent === "number" ? Math.round(reported.percent) : null, remainingSeconds: (reported && (ours || !j) ? reported.remainingSeconds : null) ?? null, layer: reported?.layer ?? null, totalLayers: reported?.totalLayers ?? null };
-      const job = j
-        ? {
-            jobId: j.job.id,
-            orderId: j.job.orderId,
-            orderNumber: j.number,
-            owner: seeNames || j.ownerId === userIdOf(ctx) ? { id: j.ownerId, name: j.ownerName, avatarUrl: null } : { id: null, name: "", avatarUrl: null },
-            ...(seeFiles || j.ownerId === userIdOf(ctx) ? { fileName: j.fileName } : {}),
-            external: false,
-            phase: j.job.phase,
-            pausedFrom: j.job.pausedFrom,
-            substage: (!offline && s?.substage) || null,
-            ...progress,
-          }
-        : p.externalRunning
-          ? { jobId: null, orderId: null, orderNumber: null, owner: null, ...(can(ctx, "order:view:any") && reported?.name ? { fileName: reported.name } : {}), external: true, phase: null, pausedFrom: null, substage: (!offline && s?.substage) || null, ...progress }
+    return Promise.all(
+      rows.map(async (p) => {
+        const live = lives.get(p.id);
+        const s = live?.snapshot as PrinterSnapshot | undefined;
+        const mine = reasons.filter((r) => r.printerId === p.id);
+        const offline = mine.some((r) => r.reason === "OFFLINE");
+        const j = jobs.find((x) => x.job.id === p.currentJobId);
+        /* While the printer cannot be reached its last report is stale: progress and temperatures are not shown. */
+        const reported = !offline && s?.job && j && s.job.jobRef === j.job.id ? s.job : null;
+        const progress = (j?.job.lastProgress as { percent: number; layer: number | null; totalLayers: number | null } | null) ?? null;
+        const isMine = !!j?.ownerId && j.ownerId === me;
+        const fileName = j?.fileName ?? (j?.job.source === "EXTERNAL" ? j.job.deviceName : null);
+        const job: Schemas["PrinterCard"]["job"] = j
+          ? {
+              jobId: j.job.id,
+              source: j.job.source,
+              runIdentity: j.job.runIdentity,
+              orderId: j.job.orderId,
+              orderNumber: j.number,
+              owner: j.ownerId ? (seeNames || isMine ? { id: j.ownerId, name: j.ownerName ?? "", avatarUrl: null } : NOBODY) : null,
+              ...((seeFiles || isMine) && fileName ? { fileName } : {}),
+              percent: reported?.percent != null ? Math.round(reported.percent) : (progress?.percent ?? null),
+              remainingSeconds: reported?.remainingSeconds ?? null,
+              layer: reported?.layer ?? progress?.layer ?? null,
+              totalLayers: reported?.totalLayers ?? progress?.totalLayers ?? null,
+              phase: j.job.phase,
+              pausedFrom: j.job.pausedFrom as "PREPARING" | "PRINTING" | null,
+              substage: (!offline && s?.substage) || null,
+              outcome: j.job.outcome,
+            }
           : null;
-      return {
-        id: p.id,
-        name: p.name,
-        modelName: p.modelName,
-        state: p.state,
-        stateSince: p.stateSince.toISOString(),
-        pauseReason: j?.job.phase === "PAUSED" ? j.job.pauseReason : null,
-        reasons: mine.map((r) => r.reason),
-        externalRunning: p.externalRunning,
-        starred: p.starred,
-        openToApplicants: p.openToApplicants,
-        job,
-        temps: (!offline && s?.temps) || {},
-        camera: { stream: "NONE" as const, snapshotAt: null },
-        /* Can be opened to applicants once the printer has told its model: submissions are matched by it. */
-        openable: !!p.modelId,
-      };
-    });
+        const shot = this.shots.get(p.id);
+        const camera = (p.capabilities as { camera?: { stream?: boolean; snapshot?: boolean } }).camera;
+        const by = people.find((x) => x.id === p.maintenanceBy);
+        return {
+          id: p.id,
+          name: p.name,
+          modelName: p.modelName,
+          state: p.state,
+          stateSince: p.stateSince.toISOString(),
+          pauseReason: j?.job.phase === "PAUSED" ? j.job.pauseReason : null,
+          reasons: mine.map((r) => r.reason),
+          maintenance: p.maintenanceSince ? { since: p.maintenanceSince.toISOString(), by: by ? { id: by.id, name: by.name, avatarUrl: null } : null, ...(p.maintenanceReason ? { reason: p.maintenanceReason } : {}) } : null,
+          starred: p.starred,
+          openToApplicants: p.openToApplicants,
+          job,
+          temps: (!offline && s?.temps) || {},
+          /* Live video is not offered yet; the camera shows its latest still. */
+          camera: { stream: "NONE" as const, snapshotAt: camera?.snapshot === false ? null : (shot?.capturedAt ?? null) },
+          /* Can be opened to applicants once the printer has told its model: submissions are matched by it. */
+          openable: !!p.modelId,
+          nozzles: nozzleViews(s?.nozzles ?? this.nozzlesOf(p)),
+          trays: await this.trays(p.id, s, tx),
+          activeErrors: errors.filter((e) => e.printerId === p.id).map(errorView),
+          lastReportAt: live?.reportedAt.toISOString() ?? null,
+          busy: !offline && s?.stateReason === "FIRMWARE_UPGRADING" ? { reason: "FIRMWARE_UPGRADING" as const } : null,
+        };
+      }),
+    );
   }
 
   async card(ctx: Ctx, p: PrinterRow, tx: Tx = this.db) {
     return (await this.cards(ctx, [p], tx))[0];
   }
 
-  async details(ctx: Ctx, rows: PrinterRow[], tx: Tx = this.db) {
+  async details(ctx: Ctx, rows: PrinterRow[], tx: Tx = this.db): Promise<Schemas["PrinterDetail"][]> {
     const cards = await this.cards(ctx, rows, tx);
     const daemonRows = rows.length ? await tx.select().from(daemons).where(inArray(daemons.id, [...new Set(rows.map((p) => p.daemonId))])) : [];
     return Promise.all(
@@ -146,32 +186,36 @@ export class PrinterViews {
         const s = live?.snapshot;
         const d = daemonRows.find((x) => x.id === p.daemonId)!;
         const reasons = await tx.select().from(printerReasons).where(eq(printerReasons.printerId, p.id)).orderBy(asc(printerReasons.since));
-        const errors = await tx
-          .select()
-          .from(printerErrors)
-          .where(and(eq(printerErrors.printerId, p.id), isNull(printerErrors.clearedAt)))
-          .orderBy(asc(printerErrors.raisedAt));
         return {
           ...cards[i],
           brand: p.brand,
           serial: p.serial,
           host: p.host,
-          daemon: { id: d.id, name: d.name, online: this.hub.isOnline(d.id) },
+          daemon: { id: d.id, name: d.name, online: this.hub.isOnline(d.id), deleted: !!d.deletedAt },
           disabledAt: p.disabledAt?.toISOString() ?? null,
           modelId: p.modelId,
-          nozzles: this.nozzlesOf(p).map((n) => ({ extruder: n.extruder, side: n.extruder === 1 ? "LEFT" : "RIGHT", diameterMm: n.diameterMm, flow: /high/i.test(n.flow ?? "") ? "HIGH" : "STANDARD" })),
-          trays: await this.trays(p.id, s, tx),
+          /* Not in the status report yet. */
+          firmware: null,
+          note: p.note,
+          createdAt: p.createdAt.toISOString(),
           bedType: p.bedType,
-          storage: (s?.storage ?? []).map((m) => ({ medium: m.medium, present: m.present, writable: m.writable ?? false, freeBytes: m.freeBytes ?? null })),
+          storage: (s?.storage ?? [])
+            .filter((m) => MEDIA.has(m.medium.toUpperCase()))
+            .map((m) => ({ medium: m.medium.toUpperCase() as "INTERNAL" | "SD" | "USB", present: m.present, writable: m.writable ?? false, freeBytes: m.freeBytes ?? null, jobTarget: m.jobTarget ?? false })),
           attention: reasons.map((r) => ({ reason: r.reason, since: r.since.toISOString(), jobId: r.jobId, note: r.note })),
-          activeErrors: errors.map(errorView),
-          controls: Array.isArray(s?.controls) ? (s.controls as unknown[]) : [],
-          maintenanceReason: reasons.find((r) => r.reason === "MAINTENANCE")?.note ?? null,
-          /* The access code was encrypted for one daemon key; after the daemon's key changes it has to be entered again. */
-          accessCode: { set: !!p.accessCodeCipher, keyMatches: !!p.accessCodeCipher && p.accessCodeKeyFingerprint === d.keyFingerprint },
-          currentDispatchId: p.currentJobId,
+          /* The daemon does not tell the panel which controls its adapter offers yet. */
+          controls: [],
+          controlState: { light: s?.controls?.light ?? null, speed: s?.controls?.speed ?? null, fans: { part: s?.controls?.fans?.part ?? null, aux: s?.controls?.fans?.aux ?? null, chamber: s?.controls?.fans?.chamber ?? null } },
+          amsUnits: (s?.amsUnits ?? []).map((a) => ({
+            unit: a.unit,
+            kind: a.kind,
+            extruders: a.extruders ?? [],
+            humidityPercent: a.humidityPercent ?? null,
+            temperatureC: a.temperatureC ?? null,
+            drying: a.drying ? { targetC: a.drying.targetC, remainingSeconds: a.drying.remainingSeconds ?? null } : null,
+          })),
+          accessCodeSetAt: p.accessCodeSetAt?.toISOString() ?? null,
           version: p.version,
-          lastReportAt: live?.reportedAt.toISOString() ?? null,
         };
       }),
     );
@@ -182,12 +226,12 @@ export class PrinterViews {
   }
 }
 
-export function errorView(e: typeof printerErrors.$inferSelect) {
+export function errorView(e: typeof printerErrors.$inferSelect): Schemas["ActiveError"] {
   return {
     errorId: e.errorId,
     vendorCode: e.vendorCode,
     channel: e.channel,
-    severity: e.severity,
+    severity: e.severity as Schemas["ActiveError"]["severity"],
     module: e.module,
     message: e.message,
     helpUrl: e.helpUrl,
