@@ -262,7 +262,7 @@ def map_snapshot(status: dict[str, Any], info: dict[str, Any]) -> DeviceSnapshot
     if "chamber" in raw_temps:
         temps["chamber"] = Temperature(raw_temps["chamber"]["cur"])
     storage = tuple(
-        StorageStatus(medium=medium.upper(), present=True, writable=True, free_bytes=item.get("free"), total_bytes=item.get("total"))
+        StorageStatus(medium=medium.upper(), present=True, writable=True, free_bytes=item.get("free"), total_bytes=item.get("total"), job_target=True)
         for medium, item in status.get("storage", {}).items()
     )
     lights = status.get("lights", {})

@@ -49,8 +49,7 @@ class ModelDescription:
 @dataclass(frozen=True)
 class ControlSpec:
     action: str                                          # "light.set" / "fan.set" / "temp.set" / "speed.set" /
-                                                         # "filament.load" / "filament.unload" / "dry.start" /
-                                                         # "dry.stop" / "job.pause" / "job.resume" / "axis.move" / "axis.home" /
+                                                         # "dry.start" / "dry.stop" / "job.pause" / "job.resume" /
                                                          # "tray.set"（非 RFID 料位的材料类型、子类型、颜色，R-DSP-14；可选，机型不支持就不声明，Q349）
     category: ControlCategory                            # 面板按类别套通用状态规则（IF-ADP-05）
     args: dict                                           # 参数的 JSON Schema（范围受 limits 约束）
@@ -96,7 +95,8 @@ class PrinterSession(Protocol):
     async def camera_snapshot(self) -> bytes | None: ...  # JPEG
     async def stream_source(self) -> StreamSource | None: ...  # H.264：打印机的 RTSP 地址（daemon 原样转推）；
                                                                # JPEG 帧：一个产出 JPEG 的异步迭代器；不支持：None
-    async def storage_status(self) -> list[StorageStatus]: ...
+    async def storage_status(self) -> list[StorageStatus]: ...  # 每个介质：在不在位、可不可写、剩余空间，
+                                                                # 以及下发的打印文件是不是写到它（job_target，Q586）
 
     async def list_files(self) -> list[RemoteFile]: ...   # 存储里的文件；对清单是核心的事（MSG-JOBREF-02）
     async def list_timelapses(self) -> list[RemoteFile]: ...
@@ -119,7 +119,7 @@ class Discovery(Protocol):
 | 标准状态 | 面板 |
 | --- | --- |
 | `OFFLINE` | 挂异常原因 `OFFLINE`，不论原来在什么状态（Q399） |
-| `NOT_READY`、`BUSY` | 不改状态，显示原因"打印机忙"；可用时派单拒绝（Q184、P-05） |
+| `NOT_READY`、`BUSY` | 不改状态，显示原因：适配器报了具体原因（如固件升级中）就显示它，没报就显示"打印机忙"；可用时派单拒绝（Q184、P-05、Q587） |
 | `IDLE` | 不能据此判任务成功或失败。核心须结合报告新鲜度、现场确认及旧启动请求作废事实，按 R-JOB-05、R-PRT-31 收束旧未知记录；原结果仍未知，清板要求不变 |
 | `PREPARING`、`PRINTING` | 对应普通任务阶段；没有匹配的已知运行则以外部来源建立普通任务，按运行身份去重 |
 | `PAUSED` | 任务阶段暂停中，原因 `USER`；打印机仍是工作 |
@@ -148,9 +148,7 @@ class Discovery(Protocol):
 | `STOP` | 准备中、打印中、暂停中（要二次确认）；所有来源必须绑定用户所见预期运行身份，核心发送前复核，不允许无目标停止 |
 | `PAUSE` | 打印中；准备中（打印机报了准备中之后，传文件期间不行，Q310） |
 | `RESUME` | 暂停中且原因是 `USER`（准备阶段的暂停也算，Q240、Q310）；恢复后准备阶段回准备中，不提前算开打；报错和断料的继续走"处理报错"（R-PRT-14） |
-| `FILAMENT` | 没在跑任务（空闲、停在打印完成 / 失败 / 已取消） |
 | `DRY` | 联系得上就行。在跑任务时的限制由适配器在参数里声明（拓竹 AMS 2 Pro：边打边烘要单独接电源，最高 45°C），面板按它限制输入；固件拒绝时原样显示原因（R-PRT-15，Q346） |
-| `MOTION`（移轴、回零） | 没在跑任务（R-ARB-07） |
 | `TRAY`（改料位耗材信息，设定值） | 联系得上就行；在跑任务时，当前任务正在用的料位不行；RFID 料位和空料位不行（R-DSP-14，Q348） |
 | `AUTO_REFILL`（自动续料开关，设定值命令，R-PRT-28） | 联系得上就行；字段等驱动实测（Q408） |
 

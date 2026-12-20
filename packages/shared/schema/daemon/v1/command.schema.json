@@ -325,7 +325,7 @@
           ]
         }
       },
-      "description": "设备控制：灯、温度、风扇、速度、暂停、继续、进退料等。",
+      "description": "设备控制：灯、温度、风扇、速度、暂停、继续、烘干等。",
       "required": [
         "commandId",
         "printerId",

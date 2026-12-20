@@ -3062,7 +3062,7 @@ export interface components {
         ControlSpec: {
             action: string;
             /** @enum {string} */
-            category: "LIGHT" | "TEMPERATURE" | "FAN" | "SPEED" | "PAUSE" | "RESUME" | "FILAMENT" | "DRY" | "MOTION" | "TRAY";
+            category: "LIGHT" | "TEMPERATURE" | "FAN" | "SPEED" | "PAUSE" | "RESUME" | "DRY" | "TRAY";
             /** @description 参数的 JSON Schema */
             args: {
                 [key: string]: unknown;
@@ -3149,6 +3149,14 @@ export interface components {
              * @description 最近一次收到打印机报告的时间；离线时显示，也用于判断报告新鲜度
              */
             lastReportAt: string | null;
+            /** @description 打印机连着但暂时不能接单（如固件升级中）；不改变 state，只用于显示，派单时这台打印机不可选。null = 不忙 */
+            busy: {
+                /**
+                 * @description 具体原因；打印机没报具体原因时为 null，界面显示「打印机忙」
+                 * @enum {string|null}
+                 */
+                reason: "FIRMWARE_UPGRADING" | null;
+            } | null;
         };
         PrinterCard: components["schemas"]["PrinterCardFields"];
         PrinterDetail: components["schemas"]["PrinterCardFields"] & {
@@ -3185,6 +3193,8 @@ export interface components {
                 present: boolean;
                 writable: boolean;
                 freeBytes: number | null;
+                /** @description 下发的打印文件写到这个介质；这些介质都不在位时不能派单给这台打印机 */
+                jobTarget: boolean;
             }[];
             /** @description 异常的全部原因，每个原因一条；界面合成一个异常，点开列出 */
             attention: {

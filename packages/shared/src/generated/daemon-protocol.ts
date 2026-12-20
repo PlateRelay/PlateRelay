@@ -439,7 +439,7 @@ jobRef?: string
 expectedRunIdentity?: string
 }
 /**
- * 设备控制：灯、温度、风扇、速度、暂停、继续、进退料等。
+ * 设备控制：灯、温度、风扇、速度、暂停、继续、烘干等。
  */
 export interface ControlCommand {
 commandId: Uuid
@@ -1106,6 +1106,10 @@ seq: number
  */
 connected: boolean
 state: NormalizedState
+/**
+ * state 为 NOT_READY 或 BUSY 时的具体原因，只用于显示；没有具体原因时省略
+ */
+stateReason?: "FIRMWARE_UPGRADING"
 substage?: (Substage | null)
 job?: SnapshotJob
 /**
@@ -1327,6 +1331,10 @@ medium: string
 present: boolean
 writable?: boolean
 freeBytes?: number
+/**
+ * 下发的打印文件写到这个介质。所有 jobTarget 的介质都不在位时，面板不派单给这台打印机
+ */
+jobTarget?: boolean
 }
 /**
  * 设定值类控制的当前值，取打印机最近一次上报；不支持或没报过的项省略
