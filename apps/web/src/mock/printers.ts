@@ -33,14 +33,14 @@ function controlsFor(card: components["schemas"]["PrinterCard"]): Control[] {
   const running = phase === "PRINTING" || phase === "PREPARING";
   const spec = (action: string, category: Control["category"], enabled = true, destructive = false): Control => ({ action, category, args: {}, destructive, enabled });
   return [
-    spec("light", "light"),
-    spec("set_temperature", "temperature"),
-    spec("set_fan", "fan"),
-    spec("set_speed", "speed", running || phase === "PAUSED"),
-    spec("pause", "pause", running),
-    spec("resume", "resume", phase === "PAUSED"),
-    spec("dry", "dry"),
-    spec("set_tray", "tray"),
+    spec("light", "LIGHT"),
+    spec("set_temperature", "TEMPERATURE"),
+    spec("set_fan", "FAN"),
+    spec("set_speed", "SPEED", running || phase === "PAUSED"),
+    spec("pause", "PAUSE", running),
+    spec("resume", "RESUME", phase === "PAUSED"),
+    spec("dry", "DRY"),
+    spec("set_tray", "TRAY"),
   ];
 }
 
@@ -61,7 +61,7 @@ export const PRINTERS: Detail[] = OVERVIEW_PRINTERS.map((card, i) => {
     note: extra.note,
     createdAt: new Date(Date.UTC(2026, 10, 8 + (i % 3), 8)).toISOString(),
     bedType: "Textured PEI Plate",
-    storage: [{ medium: "sd", present: true, writable: true, freeBytes: 12_000_000_000 }],
+    storage: [{ medium: "SD", present: true, writable: true, freeBytes: 12_000_000_000 }],
     attention: (card.reasons ?? []).map((reason) => ({ reason, since: card.stateSince, jobId: card.job?.jobId ?? null, note: null })),
     controls: controlsFor(card),
     controlState: card.reasons?.includes("OFFLINE") ? { light: null, speed: null, fans: { part: null, aux: null, chamber: null } } : { light: true, speed: "STANDARD", fans: { part: 80, aux: 40, chamber: 30 } },

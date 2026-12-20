@@ -201,7 +201,7 @@ export class OrderViews {
           endPhoto: job.endPhotoKey && job.endPhotoAt && (mine || staff) ? { capturedAt: job.endPhotoAt.toISOString(), url: await this.storage.signedUrl(job.endPhotoKey, SIGNED_URL_SECONDS) } : null,
         })),
       ),
-      reprintBlockedReason: o.status !== "FAILED" ? null : expired ? "file_expired" : o.archivedAt ? "archived" : o.reprintDeclinedAt ? "declined" : null,
+      reprintBlockedReason: o.status !== "FAILED" ? null : expired ? "FILE_EXPIRED" : o.archivedAt ? "ARCHIVED" : o.reprintDeclinedAt ? "DECLINED" : null,
       reprintDeclined: o.reprintDeclinedAt ? { at: o.reprintDeclinedAt.toISOString(), by: this.person(ctx, decliner), reason: staff || o.reprintDeclinedReasonVisible ? o.reprintDeclinedReason : null } : null,
     };
   }

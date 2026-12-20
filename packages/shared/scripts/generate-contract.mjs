@@ -5,7 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { compile } from "json-schema-to-typescript";
 import openapiTS, { astToString } from "openapi-typescript";
-import { parse as parseYaml } from "yaml";
+import { parse as parseYaml, stringify as stringifyYaml } from "yaml";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const schemaDir = join(root, "schema");
@@ -113,7 +113,67 @@ async function generateDaemon() {
   );
 }
 
+/** 把包内引用 `#/$defs/X` 改成 AsyncAPI 文档里的 `#/components/schemas/X`。 */
+function asyncapiRefs(node) {
+  if (Array.isArray(node)) return node.map(asyncapiRefs);
+  if (node === null || typeof node !== "object") return node;
+  return Object.fromEntries(
+    Object.entries(node).map(([key, value]) => [key, key === "$ref" && typeof value === "string" ? value.replace("#/$defs/", "#/components/schemas/") : asyncapiRefs(value)]),
+  );
+}
+
+/**
+ * 同一份 daemon 协议的 AsyncAPI 3 描述，给人和工具读；站在 daemon 一侧：daemon 发给面板的是 send，面板发来的是 receive。
+ * 消息体的 Schema 原样搬过来，是 JSON Schema 2020-12。
+ */
+async function generateAsyncApi() {
+  const manifest = await readJson(join(daemonDir, "messages.json"));
+  const bundle = await readJson(join(outDir, "daemon-protocol.bundle.json"));
+  const channel = { $ref: "#/channels/control" };
+  const messages = {};
+  const channelMessages = {};
+  const operations = {};
+  const actions = { "daemon-to-panel": ["send"], "panel-to-daemon": ["receive"], both: ["send", "receive"] };
+  for (const m of manifest.messages) {
+    messages[m.title] = {
+      name: m.type,
+      title: m.title,
+      ...(bundle.$defs[m.title].description ? { summary: bundle.$defs[m.title].description } : {}),
+      payload: {
+        type: "object",
+        properties: {
+          id: { $ref: "#/components/schemas/Uuid" },
+          type: { const: m.type },
+          ts: { $ref: "#/components/schemas/Timestamp" },
+          body: { $ref: `#/components/schemas/${m.title}` },
+        },
+        required: ["id", "type", "ts", "body"],
+      },
+      ...(m.needsAck ? { "x-needs-ack": true } : {}),
+    };
+    channelMessages[m.title] = { $ref: `#/components/messages/${m.title}` };
+    for (const action of actions[m.direction]) {
+      operations[`${action}${m.title}`] = { action, channel, messages: [{ $ref: `#/channels/control/messages/${m.title}` }] };
+    }
+  }
+  const document = {
+    asyncapi: "3.1.0",
+    info: {
+      title: "PlateRelay daemon 协议",
+      version: manifest.protocolVersion,
+      description: "daemon 和面板之间的控制通道。由 schema/daemon/v1/ 生成，不要手改。每个 JSON 文本帧都是一个信封 { id, type, ts, body }；needsAck 的消息要对方回 ack。命名同 HTTP 接口：字段 camelCase，取值 UPPER_SNAKE_CASE，消息类型名用点分小写。",
+    },
+    defaultContentType: "application/json",
+    servers: { panel: { host: "panel.example", protocol: "wss", pathname: "/daemon/v1/ws", description: "面板地址按部署而定" } },
+    channels: { control: { address: "/daemon/v1/ws", messages: channelMessages } },
+    operations,
+    components: { schemas: asyncapiRefs(bundle.$defs), messages },
+  };
+  await writeFile(join(outDir, "daemon-asyncapi.yaml"), `# 自动生成，不要手改。来源在 packages/shared/schema/daemon/v1/，用 \`pnpm --filter @platerelay/shared generate\` 重新生成。\n${stringifyYaml(document, { lineWidth: 0 })}`);
+}
+
 await mkdir(outDir, { recursive: true });
 await generateHttp();
 await generateDaemon();
+await generateAsyncApi();
 console.log("已生成 src/generated/");

@@ -13,7 +13,7 @@ import { SettingsService } from "../settings/settings.service.js";
 const RUNNING = new Set(["PREPARING", "PRINTING", "PAUSED", "ERROR_PAUSED"]);
 /* Reports that a job is over are handled whenever they arrive, however late. */
 const END_KINDS = new Set(["job.finished", "job.failed", "job.cancelled"]);
-const FINAL_COMMAND_STATUS = new Set(["rejected", "expired", "failed", "done"]);
+const FINAL_COMMAND_STATUS = new Set(["REJECTED", "EXPIRED", "FAILED", "DONE"]);
 
 type EventKind = (typeof printerEvents.$inferInsert)["kind"];
 
@@ -371,10 +371,10 @@ export class FactsService {
         .where(and(eq(printJobs.id, seen.jobId), ne(printJobs.phase, "ENDED")));
       if (!job) return;
 
-      if (seen.kind === "job.start" && (r.status === "rejected" || r.status === "expired" || r.status === "failed") && job.phase === "TRANSFERRING") {
+      if (seen.kind === "job.start" && (r.status === "REJECTED" || r.status === "EXPIRED" || r.status === "FAILED") && job.phase === "TRANSFERRING") {
         /* The daemon guarantees a refused, expired or failed start is never carried out: the file did not get to print, the order goes back to its place. */
         await this.engine.end(u, daemonCtx(daemonId), job, "SEND_FAILED", { failReason: r.code ?? r.status, sendFailure: { code: r.code ?? r.status, attempts: (r.data as { attempts?: unknown } | undefined)?.attempts }, data: { message: r.message ?? null } });
-      } else if (seen.kind === "job.stop" && (r.code === "not_confirmed" || r.code === "not_running")) {
+      } else if (seen.kind === "job.stop" && (r.code === "NOT_CONFIRMED" || r.code === "NOT_RUNNING")) {
         /* The printer is not running the job and the daemon cannot confirm it never started: nothing was sent to the printer, and a person has to say what became of it. */
         await addReason(u, p.id, "JUDGE", { jobId: job.id, data: { lastKnown: job.phase, reported: "STOP_NOT_CONFIRMED" } });
         await settlePrinter(u, p.id);

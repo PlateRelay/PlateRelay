@@ -77,14 +77,14 @@ export class PickupService {
           .from(pickupCodes)
           .where(and(eq(pickupCodes.codeHash, this.hash(code)), isNull(pickupCodes.revokedAt), isNull(pickupCodes.redeemedAt), gt(pickupCodes.expiresAt, new Date())))
       : [];
-    if (!row) throw new Problem(404, "pickup_code_invalid", "no valid pickup code like that");
+    if (!row) throw new Problem(404, "PICKUP_CODE_INVALID", "no valid pickup code like that");
     return row;
   }
 
   async lookup(ctx: Ctx, input: string) {
     const row = await this.find(input);
     const [o] = await this.db.select().from(orders).where(eq(orders.id, row.orderId));
-    if (o.status !== "READY") throw new Problem(404, "pickup_code_invalid", "no valid pickup code like that");
+    if (o.status !== "READY") throw new Problem(404, "PICKUP_CODE_INVALID", "no valid pickup code like that");
     return {
       order: await this.views.summary(ctx, o),
       storageSlot: o.storageSlot ?? "",
@@ -103,7 +103,7 @@ export class PickupService {
         .set({ redeemedAt: new Date(), redeemedBy: userIdOf(ctx) })
         .where(and(eq(pickupCodes.id, seen.id), isNull(pickupCodes.redeemedAt), isNull(pickupCodes.revokedAt)))
         .returning({ id: pickupCodes.id });
-      if (!used.length) throw new Problem(404, "pickup_code_invalid", "no valid pickup code like that");
+      if (!used.length) throw new Problem(404, "PICKUP_CODE_INVALID", "no valid pickup code like that");
       return o.id;
     });
     const [o] = await this.db.select().from(orders).where(eq(orders.id, orderId));

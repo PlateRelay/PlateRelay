@@ -13,7 +13,8 @@
 | API-BASE-05 | 枚举值和 [entities.md §2](entities.md#2-枚举) 一致。客户端必须能处理不认识的枚举值（按"未知"显示），这样加新值不算破坏兼容（API-COMPAT-01）。 |
 | API-BASE-06 | 服务端只返回用户自己填写的文字（备注、原因、名字），不返回界面文案。界面文案、错误提示都由前端按 `code` 查 i18n（F-UI-02）。 |
 | API-BASE-07 | 每个响应带 `X-Request-Id`。请求里带的值只有在 20–200 个字符、只含字母数字和 `+` `/` `=` `-` `_` 时才沿用，否则丢掉；没带或被丢掉时服务端生成一个 UUIDv7。审计日志记下它（Q541）。 |
-| API-BASE-08 | 每个响应带 `X-PlateRelay-Version`，值是面板的构建版本。前端发现它和自己加载时的版本不同，提示有新版本、由用户自己刷新，不自动刷新；错误页和系统日志也带这个版本（Q578、Q579）。 |
+| API-BASE-08 | 每个响应带 `PlateRelay-Version`，值是面板的构建版本。前端发现它和自己加载时的版本不同，提示有新版本、由用户自己刷新，不自动刷新；错误页和系统日志也带这个版本（Q578、Q579）。 |
+| API-BASE-09 | 命名以 Zalando RESTful API 规范为底：枚举值、错误码、原因码一律 UPPER_SNAKE_CASE；路径段小写加连字符，状态转换写成 `POST /对象/{id}/动作`；列表响应一律是对象，数组放在 `items` 里，不返回裸数组；自定义响应头不加 `X-` 前缀（`X-Request-Id` 是通行名字，保留）。 |
 
 ## 2. 认证
 
@@ -69,13 +70,13 @@
 
 | 类型 | 错误码 | 运行日志级别 |
 | --- | --- | --- |
-| 输入错误 | `bad_request` `validation_failed` `unsupported_file` `payload_too_large` `captcha_required` `idempotency_key_required` `bad_credentials` `username_taken` `bad_public_key` `pickup_code_invalid` `not_found` | 只在请求摘要里 |
-| 业务冲突 | `state_conflict` `job_mismatch` `version_conflict` `idempotency_key_reused` `idempotency_in_progress` `printer_not_available` `file_expired` `model_not_supported` `queue_limit_reached` `revision_limit_reached` `order_dispatched` `order_started` `reprint_not_allowed` `skip_all_parts` `rule_violation` `camera_limit` `already_enrolled` `key_changed` `bed_type_mismatch` `mapping_blocked` `mapping_reason_required` `printer_in_maintenance` `still_running` `status_unclear` `site_confirmation_required` `pending_start_not_voided` `job_already_linked` `file_not_ready` `queue_not_empty` `backup_in_progress` `file_rejected` `file_mismatch` `match_unconfirmed` `parts_unknown` `order_not_stored` | info |
-| 认证与权限 | `unauthenticated` `forbidden` `origin_rejected` `rate_limited` `bad_enrollment_token` | `origin_rejected` 为 warn，其余 info |
-| 依赖不可用 | `printer_unreachable` `stream_unavailable` `storage_full` `maintenance` `parse_busy` `upstream_unavailable` | warn |
-| 内部缺陷 | `internal` | error，带堆栈 |
+| 输入错误 | `BAD_REQUEST` `VALIDATION_FAILED` `UNSUPPORTED_FILE` `PAYLOAD_TOO_LARGE` `CAPTCHA_REQUIRED` `IDEMPOTENCY_KEY_REQUIRED` `BAD_CREDENTIALS` `USERNAME_TAKEN` `BAD_PUBLIC_KEY` `PICKUP_CODE_INVALID` `NOT_FOUND` | 只在请求摘要里 |
+| 业务冲突 | `STATE_CONFLICT` `JOB_MISMATCH` `VERSION_CONFLICT` `IDEMPOTENCY_KEY_REUSED` `IDEMPOTENCY_IN_PROGRESS` `PRINTER_NOT_AVAILABLE` `FILE_EXPIRED` `MODEL_NOT_SUPPORTED` `QUEUE_LIMIT_REACHED` `REVISION_LIMIT_REACHED` `ORDER_DISPATCHED` `ORDER_STARTED` `REPRINT_NOT_ALLOWED` `SKIP_ALL_PARTS` `RULE_VIOLATION` `CAMERA_LIMIT` `ALREADY_ENROLLED` `KEY_CHANGED` `BED_TYPE_MISMATCH` `MAPPING_BLOCKED` `MAPPING_REASON_REQUIRED` `PRINTER_IN_MAINTENANCE` `STILL_RUNNING` `STATUS_UNCLEAR` `SITE_CONFIRMATION_REQUIRED` `PENDING_START_NOT_VOIDED` `JOB_ALREADY_LINKED` `FILE_NOT_READY` `QUEUE_NOT_EMPTY` `BACKUP_IN_PROGRESS` `FILE_REJECTED` `FILE_MISMATCH` `MATCH_UNCONFIRMED` `PARTS_UNKNOWN` `ORDER_NOT_STORED` | info |
+| 认证与权限 | `UNAUTHENTICATED` `FORBIDDEN` `ORIGIN_REJECTED` `RATE_LIMITED` `BAD_ENROLLMENT_TOKEN` | `ORIGIN_REJECTED` 为 warn，其余 info |
+| 依赖不可用 | `PRINTER_UNREACHABLE` `STREAM_UNAVAILABLE` `STORAGE_FULL` `MAINTENANCE` `PARSE_BUSY` `UPSTREAM_UNAVAILABLE` | warn |
+| 内部缺陷 | `INTERNAL` | error，带堆栈 |
 
-每个码的 HTTP 状态和适用情况写在 openapi 的 `ProblemCode` 说明里；每个操作用 `x-error-codes` 列出自己可能返回的码，`bad_request`、`maintenance`、`internal` 任何操作都可能返回，不逐个列。登录、权限、来源检查、幂等、参数校验、对象不存在这几类码由契约检查按操作的权限、方法、请求体、路径参数和幂等键自动核对，漏列会让 CI 失败。
+每个码的 HTTP 状态和适用情况写在 openapi 的 `ProblemCode` 说明里；每个操作用 `x-error-codes` 列出自己可能返回的码，`BAD_REQUEST`、`MAINTENANCE`、`INTERNAL` 任何操作都可能返回，不逐个列。登录、权限、来源检查、幂等、参数校验、对象不存在这几类码由契约检查按操作的权限、方法、请求体、路径参数和幂等键自动核对，漏列会让 CI 失败。
 
 新增错误码不算破坏兼容；改已有错误码的含义算。
 
@@ -86,8 +87,8 @@
 | API-IDEM-01 | 所有 `POST`、`PUT`、`PATCH`、`DELETE` 都必须带 `Idempotency-Key` 请求头，没带返回 428。例外：`/auth/login`、`/auth/logout`、`/stream`。 |
 | API-IDEM-02 | 键由客户端生成（UUID），一次用户意图一个键；网络重试、用户连点都用同一个键。8–128 个字符。 |
 | API-IDEM-03 | 服务端按“调用者 + 方法 + 路由模板 + 键”保存首次状态码和响应 24 小时（E-IDEM），并核对 API-IDEM-04 的完整指纹；只有相同指纹才能返回原结果并带 `Idempotent-Replayed: true`。不能因路由模板相同把另一资源的请求当成重试。 |
-| API-IDEM-04 | 请求指纹包括具体目标路径（含资源 ID）、语义查询参数、内容类型和请求内容。JSON 用规范化内容；multipart 用每个文件的内容哈希及全部语义字段，不只比较 JSON 或文件名。同一键不同指纹返回 409 `idempotency_key_reused`。 |
-| API-IDEM-05 | 第一次请求还在处理时又来一个，返回 409 `idempotency_in_progress`，客户端稍后重试。 |
+| API-IDEM-04 | 请求指纹包括具体目标路径（含资源 ID）、语义查询参数、内容类型和请求内容。JSON 用规范化内容；multipart 用每个文件的内容哈希及全部语义字段，不只比较 JSON 或文件名。同一键不同指纹返回 409 `IDEMPOTENCY_KEY_REUSED`。 |
+| API-IDEM-05 | 第一次请求还在处理时又来一个，返回 409 `IDEMPOTENCY_IN_PROGRESS`，客户端稍后重试。 |
 | API-IDEM-06 | 5xx 和 429 不记，重试时重新执行；其他 4xx 记下来，重试拿到同样的错误。 |
 | API-IDEM-07 | 幂等记录和业务写入在同一个事务里提交，不会出现"做了但没记"或"记了但没做"。 |
 
@@ -97,8 +98,8 @@
 
 | 编号 | 约定 |
 | --- | --- |
-| API-CONC-01 | **编辑冲突**（Q139）：可编辑的资源（E-GEN-04）在响应里带 `version`，保存时请求体必须带上读到的 `version`；不一致返回 409 `version_conflict`，响应里带当前版本的完整内容，前端提示"已被别人修改"。 |
-| API-CONC-02 | **状态转换**（Q138）：订单和打印机的转换请求分别带用户所见 `expectedStatus`、`expectedState`，服务端行锁后核对，不符返回 409。任务动作带 `expectedJobId`；所有停止（含外部来源）还必须绑定预期设备运行身份 `expectedRunIdentity`，面板受理和 daemon 发送前复核，晚到或运行变化返回 `job_mismatch`。尚在传输的面板任务按 `jobRef` 绑定该次执行。固件不支持条件停止时不宣称端到端原子。入库和清板须带所见最近结束任务身份，只在它仍是当前待清板对象时联动释放，不得释放别的任务。未知结局订单人工处置也须绑定所见订单状态和原任务，按 R-PRT-31 原子核对未知结局、安全条件及既有处置记录，不能与固件对账并发重复推动订单。 |
+| API-CONC-01 | **编辑冲突**（Q139）：可编辑的资源（E-GEN-04）在响应里带 `version`，保存时请求体必须带上读到的 `version`；不一致返回 409 `VERSION_CONFLICT`，响应里带当前版本的完整内容，前端提示"已被别人修改"。 |
+| API-CONC-02 | **状态转换**（Q138）：订单和打印机的转换请求分别带用户所见 `expectedStatus`、`expectedState`，服务端行锁后核对，不符返回 409。任务动作带 `expectedJobId`；所有停止（含外部来源）还必须绑定预期设备运行身份 `expectedRunIdentity`，面板受理和 daemon 发送前复核，晚到或运行变化返回 `JOB_MISMATCH`。尚在传输的面板任务按 `jobRef` 绑定该次执行。固件不支持条件停止时不宣称端到端原子。入库和清板须带所见最近结束任务身份，只在它仍是当前待清板对象时联动释放，不得释放别的任务。未知结局订单人工处置也须绑定所见订单状态和原任务，按 R-PRT-31 原子核对未知结局、安全条件及既有处置记录，不能与固件对账并发重复推动订单。 |
 | API-CONC-03 | 每个转换接口可能触发的文档 1 转换编号（如 `S-ORD-T02`）列在 [api-rules.md](api-rules.md)；openapi.yaml 在代码目录里，不写文档编号。 |
 | API-CONC-04 | 队列写操作（提交分配顺位、首次通过、派单、调序、修改后退、重打、未知结局人工重新排队、排序政策切换）使用同一排队锁；无待审核或排队订单才能切换 CFG-QUE-10。补关联还锁目标订单、任务和打印机，原子核对通过版本、排队状态、文件匹配、当前执行唯一性（R-JOB-03、R-JOB-04）。 |
 
@@ -119,7 +120,7 @@
 | API-ASYNC-01 | 会发命令给打印机的接口（派单、停止、处理报错、设备控制、跳过零件、刷新）只负责"记下请求并发出命令"，返回 `202 Accepted` 和命令 ID（E-CMD）。 |
 | API-ASYNC-02 | 202 表示已受理，不表示设备执行完成。受理打印会创建普通任务并占用该次执行（含传输）；订单与任务的后续物理阶段只按固件事实推进，不靠 202 推断打印已开始或成功。R-PRT-31 只处理订单，不属于设备命令，不返回伪造的固件结局。 |
 | API-ASYNC-04 | 不建物理完成等待队列，不因普通命令未物理完成让停止排队。动作许可按固件状态和 IF-ADP-05 判断，服务端执行同样校验；有冲突的受理校验与命令记录须原子完成，跳过零件同时计已确认状态和已受理未确认意图，不能并发绕过申请者权限边界。daemon 持久去重同一命令 ID，只调用一次设备发送并返回发送结果；已发送不等于已执行，失败经操作人自己的 `command.updated` 反馈（Q522）。 |
-| API-ASYNC-03 | 打印机的 daemon 不在线时直接返回 409 `printer_unreachable`，不排队等它上线；命令有效期见 MSG-CMD-TTL。 |
+| API-ASYNC-03 | 打印机的 daemon 不在线时直接返回 409 `PRINTER_UNREACHABLE`，不排队等它上线；命令有效期见 MSG-CMD-TTL。 |
 
 ## 9. 实时推送
 
@@ -137,12 +138,12 @@
 
 | 编号 | 约定 |
 | --- | --- |
-| API-FILE-01 | 上传：`POST /files`，`multipart/form-data`，单个文件上限默认 200 MB，部署时可以用环境变量改（Q155）；图片（头像、入库照片、设置用图片）上限默认 15 MB，同样可用环境变量改。两项上限经公开设置 `uploadLimits` 下发，前端按此值在上传前拦截，代码中不写死上限；超限返回 413 `payload_too_large`，`params.maxBytes` 为对应上限。返回文件 ID，解析和安全校验在后台跑（F-SUB-02），完成后推 `file.checked`，也可以轮询 `GET /files/{id}/check`。 |
+| API-FILE-01 | 上传：`POST /files`，`multipart/form-data`，单个文件上限默认 200 MB，部署时可以用环境变量改（Q155）；图片（头像、入库照片、设置用图片）上限默认 15 MB，同样可用环境变量改。两项上限经公开设置 `uploadLimits` 下发，前端按此值在上传前拦截，代码中不写死上限；超限返回 413 `PAYLOAD_TOO_LARGE`，`params.maxBytes` 为对应上限。返回文件 ID，解析和安全校验在后台跑（F-SUB-02），完成后推 `file.checked`，也可以轮询 `GET /files/{id}/check`。 |
 | API-FILE-02 | 下载（模型文件、预览图、入库照片、延时摄影）：接口返回 `302` 跳到对象所在后端的短期签名链接，有效 5 分钟（Q154）；v1 只有本地目录后端，由面板签名并输出（IF-STO）；以后的 S3 桶不公开。 |
 | API-FILE-03 | 看延时摄影每次都记审计（F-PRT-10）。 |
-| API-FILE-04 | 资源引用的文件或对象读不到（过期、存储后端里找不到、拍照失败等）时，资源照常返回，对应字段为 `null`；只有直接请求这个文件的接口按已有错误码返回（如 `not_found`、`file_expired`）。不因引用缺失返回 500（Q593）。 |
+| API-FILE-04 | 资源引用的文件或对象读不到（过期、存储后端里找不到、拍照失败等）时，资源照常返回，对应字段为 `null`；只有直接请求这个文件的接口按已有错误码返回（如 `NOT_FOUND`、`FILE_EXPIRED`）。不因引用缺失返回 500（Q593）。 |
 | API-CAM-01 | 实况：`POST /printers/{id}/camera/session` 申请观看。H.264 机型返回 WebRTC（WHEP）地址和 LL-HLS 地址（"自动"时前端先试 WebRTC，不通换 LL-HLS），带一次性令牌；JPEG 帧机型返回一个 WebSocket 地址（Q162、Q173、MSG-MEDIA）。播放器：WHEP 用 mediamtx 自带的读取脚本，LL-HLS 用 hls.js。浏览器关掉播放器或页面时连接断开，面板据此算观众数。用户被停用或改角色时，他手上的观看令牌立刻作废、连接断开（API-AUTH-04，Q235）。 |
-| API-CAM-02 | 没登录时，CFG-UI-01 或 CFG-CAM-01 有一个关着就返回 401（访客只在 CFG-UI-01 开着时存在，Q323）。拿不到实况时返回 409：`stream_unavailable`（机型不支持、断流）或 `camera_limit`（到了 CFG-CAM-05 / CFG-CAM-06 的上限，R-CAM-07），前端改看抓拍（R-CAM-02）。 |
+| API-CAM-02 | 没登录时，CFG-UI-01 或 CFG-CAM-01 有一个关着就返回 401（访客只在 CFG-UI-01 开着时存在，Q323）。拿不到实况时返回 409：`STREAM_UNAVAILABLE`（机型不支持、断流）或 `CAMERA_LIMIT`（到了 CFG-CAM-05 / CFG-CAM-06 的上限，R-CAM-07），前端改看抓拍（R-CAM-02）。 |
 | API-CAM-03 | 抓拍：`GET /printers/{id}/camera/snapshot`，返回内存里最新一张 JPEG，响应头 `X-Captured-At` 和 `ETag`；带 `If-None-Match` 且没变时返回 304。前端收到 SSE 的 `snapshot.updated` 才去取，不轮询（Q166）。 |
 
 ## 11. 限频

@@ -127,12 +127,12 @@ def test_tray_preset_and_setting_ids() -> None:
 
 def test_print_options_follow_the_printer_support_flags() -> None:
     assert parse.parse_print_options(h2c_print()) == {
-        "bedLeveling": ("auto", "on", "off"),
-        "flowCalibration": ("auto", "on", "off"),
-        "nozzleOffsetCalibration": ("auto", "on", "off"),
+        "bedLeveling": ("AUTO", "ON", "OFF"),
+        "flowCalibration": ("AUTO", "ON", "OFF"),
+        "nozzleOffsetCalibration": ("AUTO", "ON", "OFF"),
     }
     assert parse.parse_print_options({"support_bed_leveling": 1, "fun": hex(1 << 7)}) == {
-        "bedLeveling": ("on", "off"),
-        "flowCalibration": ("on", "off"),
+        "bedLeveling": ("ON", "OFF"),
+        "flowCalibration": ("ON", "OFF"),
     }
     assert parse.parse_print_options({"support_bed_leveling": 0, "fun": "0"}) == {}

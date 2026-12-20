@@ -351,19 +351,19 @@ def parse_print_options(print_msg: Mapping[str, Any]) -> dict[str, tuple[str, ..
     options: dict[str, tuple[str, ...]] = {}
     bed = print_msg.get("support_bed_leveling")
     if bed == 2:
-        options["bedLeveling"] = ("auto", "on", "off")
+        options["bedLeveling"] = ("AUTO", "ON", "OFF")
     elif bed == 1:
-        options["bedLeveling"] = ("on", "off")
+        options["bedLeveling"] = ("ON", "OFF")
 
     flow = print_msg.get("support_flow_calibration")
     if not isinstance(flow, bool) and "fun" in print_msg:
         flow = flag_bits(print_msg["fun"], 7) == 1
     if flow is True:
         auto = print_msg.get("support_auto_flow_calibration") is True
-        options["flowCalibration"] = ("auto", "on", "off") if auto else ("on", "off")
+        options["flowCalibration"] = ("AUTO", "ON", "OFF") if auto else ("ON", "OFF")
 
     if print_msg.get("support_nozzle_offset_calibration") is True:
-        options["nozzleOffsetCalibration"] = ("auto", "on", "off")
+        options["nozzleOffsetCalibration"] = ("AUTO", "ON", "OFF")
     return options
 
 

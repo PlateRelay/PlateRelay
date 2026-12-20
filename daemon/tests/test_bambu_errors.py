@@ -63,5 +63,5 @@ def test_ams_runout_is_marked_as_runout():
 def test_hms_alerts_carry_severity_and_do_not_block_the_job_by_themselves():
     (alert,) = ErrorTracker().errors({"hms": [{"attr": 0x03000100, "code": 0x00010001}]}, "X1C", now=T0)
     assert alert.vendor_code == "0300_0100_0001_0001" and alert.channel == "hms"
-    assert alert.severity == "fatal" and alert.blocks_job is False
+    assert alert.severity == "FATAL" and alert.blocks_job is False
     assert alert.message == "热床温控异常，加热器可能短路。"

@@ -29,7 +29,7 @@ export interface StoredPlate {
 }
 
 export interface Finding {
-  check: "structure" | "consistency" | "bounds" | "dangerous";
+  check: "STRUCTURE" | "CONSISTENCY" | "BOUNDS" | "DANGEROUS";
   code: string;
   severity: "REJECT" | "WARN";
   plate: number | null;
@@ -76,16 +76,16 @@ export class FilesService {
 
   async upload(ctx: Ctx, fileName: string, data: Uint8Array) {
     const uploadedBy = userIdOf(ctx)!;
-    if (!/\.gcode\.3mf$/i.test(fileName)) throw new Problem(415, "unsupported_file", "only .gcode.3mf files are accepted");
+    if (!/\.gcode\.3mf$/i.test(fileName)) throw new Problem(415, "UNSUPPORTED_FILE", "only .gcode.3mf files are accepted");
     let parsed: Awaited<ReturnType<ParsePool["parse"]>> | undefined;
     const findings: Finding[] = [];
     try {
       parsed = await this.pool.parse(fileName, data);
     } catch (e) {
-      if (e instanceof ParseBusy) throw new Problem(503, "parse_busy", "too many files are being parsed");
-      if (e instanceof Gcode3mfError && e.code === "too-large") throw new Problem(413, "payload_too_large", e.message);
+      if (e instanceof ParseBusy) throw new Problem(503, "PARSE_BUSY", "too many files are being parsed");
+      if (e instanceof Gcode3mfError && e.code === "too-large") throw new Problem(413, "PAYLOAD_TOO_LARGE", e.message);
       /* A file that cannot be read is always refused; this is not configurable. */
-      if (e instanceof Gcode3mfError || e instanceof ParseTimeout) findings.push({ check: "structure", code: e instanceof Gcode3mfError ? e.code.replaceAll("-", "_") : "parse_timeout", severity: "REJECT", plate: null, detail: {} });
+      if (e instanceof Gcode3mfError || e instanceof ParseTimeout) findings.push({ check: "STRUCTURE", code: e instanceof Gcode3mfError ? e.code.replaceAll("-", "_") : "parse_timeout", severity: "REJECT", plate: null, detail: {} });
       else throw e;
     }
 

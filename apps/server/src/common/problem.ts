@@ -17,17 +17,17 @@ export class Problem extends HttpException {
   }
 }
 
-export const badRequest = (detail: string) => new Problem(400, "bad_request", detail);
-export const unauthenticated = () => new Problem(401, "unauthenticated");
-export const forbidden = (detail?: string) => new Problem(403, "forbidden", detail);
+export const badRequest = (detail: string) => new Problem(400, "BAD_REQUEST", detail);
+export const unauthenticated = () => new Problem(401, "UNAUTHENTICATED");
+export const forbidden = (detail?: string) => new Problem(403, "FORBIDDEN", detail);
 /** Also the answer for things the caller may not see, so their existence does not leak. */
-export const notFound = (what = "resource") => new Problem(404, "not_found", `${what} not found`);
-export const stateConflict = (current: string, expected?: string) => new Problem(409, "state_conflict", expected ? `is ${current}, expected ${expected}` : `not possible while ${current}`, { current });
-export const jobMismatch = (currentJobId: string | null) => new Problem(409, "job_mismatch", "the current job is not the one the request names", { currentJobId });
-export const versionConflict = (currentVersion: number | string, current?: unknown) => new Problem(409, "version_conflict", "edited by someone else meanwhile", { currentVersion, current });
-export const printerUnreachable = () => new Problem(409, "printer_unreachable", "the printer's daemon is not connected");
-export const ruleViolation = (detail: string, params?: Record<string, unknown>) => new Problem(422, "rule_violation", detail, params);
-export const validationFailed = (errors: { path: string; code: string; params?: Record<string, unknown> }[]) => new Problem(422, "validation_failed", "request does not match the contract", undefined, errors);
+export const notFound = (what = "resource") => new Problem(404, "NOT_FOUND", `${what} not found`);
+export const stateConflict = (current: string, expected?: string) => new Problem(409, "STATE_CONFLICT", expected ? `is ${current}, expected ${expected}` : `not possible while ${current}`, { current });
+export const jobMismatch = (currentJobId: string | null) => new Problem(409, "JOB_MISMATCH", "the current job is not the one the request names", { currentJobId });
+export const versionConflict = (currentVersion: number | string, current?: unknown) => new Problem(409, "VERSION_CONFLICT", "edited by someone else meanwhile", { currentVersion, current });
+export const printerUnreachable = () => new Problem(409, "PRINTER_UNREACHABLE", "the printer's daemon is not connected");
+export const ruleViolation = (detail: string, params?: Record<string, unknown>) => new Problem(422, "RULE_VIOLATION", detail, params);
+export const validationFailed = (errors: { path: string; code: string; params?: Record<string, unknown> }[]) => new Problem(422, "VALIDATION_FAILED", "request does not match the contract", undefined, errors);
 
 const TYPE_BASE = "https://platerelay.dev/errors/";
 
@@ -44,7 +44,7 @@ export function problemBody(status: number, code: string, requestId: string, p?:
   };
 }
 
-const HTTP_CODES: Record<number, string> = { 400: "bad_request", 401: "unauthenticated", 403: "forbidden", 404: "not_found", 413: "payload_too_large", 415: "unsupported_file", 429: "rate_limited" };
+const HTTP_CODES: Record<number, string> = { 400: "BAD_REQUEST", 401: "UNAUTHENTICATED", 403: "FORBIDDEN", 404: "NOT_FOUND", 413: "PAYLOAD_TOO_LARGE", 415: "UNSUPPORTED_FILE", 429: "RATE_LIMITED" };
 
 /** Turns every error into a problem document; unexpected ones are logged and hidden behind the request id. */
 @Catch()
@@ -59,9 +59,9 @@ export class ProblemFilter implements ExceptionFilter {
     if (e instanceof Problem) return send(e.getStatus(), problemBody(e.getStatus(), e.code, requestId, e));
     if (e instanceof HttpException) {
       const status = e.getStatus();
-      return send(status, problemBody(status, HTTP_CODES[status] ?? (status >= 500 ? "internal" : "bad_request"), requestId, status < 500 ? { detail: e.message } : undefined));
+      return send(status, problemBody(status, HTTP_CODES[status] ?? (status >= 500 ? "INTERNAL" : "BAD_REQUEST"), requestId, status < 500 ? { detail: e.message } : undefined));
     }
     this.log.error(e instanceof Error ? (e.stack ?? e.message) : String(e));
-    send(500, problemBody(500, "internal", requestId));
+    send(500, problemBody(500, "INTERNAL", requestId));
   }
 }

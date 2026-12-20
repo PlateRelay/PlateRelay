@@ -44,17 +44,17 @@ LOGGER = logging.getLogger(__name__)
 
 # 面板只认这几种连不上的原因；适配器报的原话只写本机日志
 _CONNECTION_REASONS = {
-    "access_code_rejected": "auth_failed",
-    "worker_restarted": "unknown",
-    "serial_mismatch": "unknown",
+    "access_code_rejected": "AUTH_FAILED",
+    "worker_restarted": "UNKNOWN",
+    "serial_mismatch": "UNKNOWN",
 }
-_KNOWN_CONNECTION_REASONS = {"access_code_missing", "auth_failed", "unreachable", "tls_failed", "lan_mode_required", "disabled", "unknown"}
+_KNOWN_CONNECTION_REASONS = {"ACCESS_CODE_MISSING", "AUTH_FAILED", "UNREACHABLE", "TLS_FAILED", "LAN_MODE_REQUIRED", "DISABLED", "UNKNOWN"}
 
 
 def connection_reason(raw: str) -> str:
-    if raw in _KNOWN_CONNECTION_REASONS:
-        return raw
-    return _CONNECTION_REASONS.get(raw, "unreachable")
+    if raw.upper() in _KNOWN_CONNECTION_REASONS:
+        return raw.upper()
+    return _CONNECTION_REASONS.get(raw, "UNREACHABLE")
 
 SNAPSHOT_MIN_INTERVAL = 1.0
 LAST_SEEN_WRITE_INTERVAL = 10.0
@@ -210,7 +210,7 @@ class PrinterWorker:
     async def _serve(self) -> None:
         if self.daemon.access_code(self.assignment) is None:
             # 本机没有访问码（新绑到这台 daemon、换了机器或凭据文件丢了），等管理员重填
-            self._emit("connection.down", data={"reason": "access_code_missing"})
+            self._emit("connection.down", data={"reason": "ACCESS_CODE_MISSING"})
             await asyncio.Event().wait()
         self.session = self._adapter.open(self._target())
         await self.session.connect()
@@ -363,8 +363,8 @@ class PrinterWorker:
         if result is NormalizedState.FINISHED:
             self._end_job(run.job_ref, "job.finished", identity)
         elif result is NormalizedState.FAILED:
-            fatal = next((error for error in cur.errors if error.severity == "fatal"), None)
-            reason = (fatal.message or fatal.vendor_code) if fatal else "printer_reported_failure"
+            fatal = next((error for error in cur.errors if error.severity == "FATAL"), None)
+            reason = (fatal.message or fatal.vendor_code) if fatal else "PRINTER_REPORTED_FAILURE"
             self._end_job(run.job_ref, "job.failed", {**identity, "reason": reason, "beforeStart": before_start})
         else:
             data: dict[str, Any] = {**identity, "beforeStart": before_start}
@@ -506,6 +506,8 @@ class PrinterWorker:
             body["pendingStarts"] = pending
         if not snap.connected:
             return body
+        if snap.state_reason is not None and snap.state in (NormalizedState.NOT_READY, NormalizedState.BUSY):
+            body["stateReason"] = snap.state_reason
         if snap.substage is not None:
             body["substage"] = snap.substage.value
         known = self._known_run(snap)
@@ -556,7 +558,7 @@ class PrinterWorker:
             body["bedType"] = snap.bed_type
         if snap.storage:
             body["storage"] = [
-                {key: value for key, value in (("medium", item.medium), ("present", item.present), ("writable", item.writable), ("freeBytes", item.free_bytes)) if value is not None}
+                {key: value for key, value in (("medium", item.medium), ("present", item.present), ("writable", item.writable), ("freeBytes", item.free_bytes), ("jobTarget", item.job_target)) if value is not None}
                 for item in snap.storage
             ]
         body["activeErrors"] = [_error_body(error) for error in snap.errors]
@@ -597,7 +599,7 @@ class PrinterWorker:
                 store.no_start_add(pending.job_ref)
                 store.file_mark_delete(self.printer_id, pending.job_ref)
                 store.start_remove(pending.job_ref)
-            self.result(pending.command_id, "failed", code="transfer_failed")
+            self.result(pending.command_id, "FAILED", code="TRANSFER_FAILED")
 
     # 收尾：只删 daemon 自己放上去的文件
 
@@ -636,29 +638,29 @@ class PrinterWorker:
             elif kind == "job.skip_parts":
                 params = command.params
                 if not self._is_current_run(str(params.jobRef.root), params.expectedRunIdentity):
-                    self.result(command_id, "rejected", code="run_mismatch")
+                    self.result(command_id, "REJECTED", code="RUN_MISMATCH")
                     return
                 await self._session().skip_parts(list(params.partIds))
-                self.result(command_id, "sent")
+                self.result(command_id, "SENT")
             elif kind == "error.resolve":
                 await self._resolve_error(command_id, command.params)
             elif kind == "control":
                 await self._control(command_id, command.params.action, command.params.args or {})
             elif kind == "refresh":
                 await self._session().refresh()
-                self.result(command_id, "done")
+                self.result(command_id, "DONE")
             elif kind == "storage.list":
                 await self._storage_list(command_id)
             elif kind == "hotend.plan":
                 await self._hotend_plan(command_id, command.params)
             elif kind in ("snapshot.mode", "snapshot.now", "camera.close"):
-                self.result(command_id, "done")  # 抓拍和实况还没做，这几条收下即可
+                self.result(command_id, "DONE")  # 抓拍和实况还没做，这几条收下即可
             elif kind == "camera.open":
-                self.result(command_id, "failed", code="stream_unavailable")
+                self.result(command_id, "FAILED", code="STREAM_UNAVAILABLE")
             elif kind == "timelapse.collect":
-                self.result(command_id, "done", data={"files": []})
+                self.result(command_id, "DONE", data={"files": []})
             else:
-                self.result(command_id, "rejected", code="unsupported_command")
+                self.result(command_id, "REJECTED", code="UNSUPPORTED_COMMAND")
         except AdapterError as error:
             self._result_for_error(command_id, error)
 
@@ -669,12 +671,12 @@ class PrinterWorker:
 
     def _result_for_error(self, command_id: str, error: AdapterError) -> None:
         if error.error_class == "unsupported":
-            self.result(command_id, "rejected", code="unsupported_command", message=str(error))
+            self.result(command_id, "REJECTED", code="UNSUPPORTED_COMMAND", message=str(error))
         elif error.error_class in ("transient", "fatal_config"):
-            self.result(command_id, "failed", code="send_failed", message=str(error))
+            self.result(command_id, "FAILED", code="SEND_FAILED", message=str(error))
         else:
             # 固件或打印机的原话，原样带给人看
-            self.result(command_id, "failed", code="device_rejected", message=str(error))
+            self.result(command_id, "FAILED", code="DEVICE_REJECTED", message=str(error))
 
     def _is_current_run(self, job_ref: str, expected: Any) -> bool:
         """命令要动的是不是打印机正在跑的这一次运行：任务 ID 和运行身份都要对得上。"""
@@ -689,7 +691,7 @@ class PrinterWorker:
             # 打印机正在跑这个任务：运行身份也对上才发停止。有的打印机的停止不分任务，
             # 目标变了还发出去，会停掉正在跑的别的运行。
             if not self._is_current_run(job_ref, params.expectedRunIdentity):
-                self.result(command_id, "rejected", code="run_mismatch")
+                self.result(command_id, "REJECTED", code="RUN_MISMATCH")
                 return
             self._stops.by_job[job_ref] = command_id
             try:
@@ -697,36 +699,36 @@ class PrinterWorker:
             except AdapterError:
                 self._stops.by_job.pop(job_ref, None)
                 raise
-            self.result(command_id, "sent")
+            self.result(command_id, "SENT")
             return
         if params.expectedRunIdentity is not None:
             # 面板以为它在跑，但打印机上跑的已经不是它了
             self.daemon.store.no_start_add(job_ref)
-            self.result(command_id, "rejected", code="run_mismatch")
+            self.result(command_id, "REJECTED", code="RUN_MISMATCH")
             return
 
         pipeline = self.pipelines.get(job_ref)
         if pipeline is not None and not pipeline.start_issued:
             # 开打指令只有 daemon 会发，还没发就以 daemon 为准，不用等打印机
             await pipeline.cancel(command_id)
-            self.result(command_id, "done")
+            self.result(command_id, "DONE")
             return
 
         # 开打指令可能已经发出去了，或者根本没在这里：只记下不再开打，什么都不发给打印机。
         # 删掉文件也证明不了它不会迟到开打，所以不报"开打前停下"，等打印机上报或面板对账。
         self.daemon.store.no_start_add(job_ref)
-        self.result(command_id, "done", code="not_running")
+        self.result(command_id, "DONE", code="NOT_RUNNING")
 
     async def _resolve_error(self, command_id: str, params: Any) -> None:
         error_id, action = params.errorId, params.action.value
         if error_id not in self._errors:
-            self.result(command_id, "rejected", code="not_allowed_in_state")
+            self.result(command_id, "REJECTED", code="NOT_ALLOWED_IN_STATE")
             return
         ends_job = action in JOB_ENDING_ACTIONS
         if ends_job and self.run is not None:
             # 会终止任务的动作和停止一样，先核对目标运行
             if params.jobRef is None or not self._is_current_run(str(params.jobRef.root), params.expectedRunIdentity):
-                self.result(command_id, "rejected", code="run_mismatch")
+                self.result(command_id, "REJECTED", code="RUN_MISMATCH")
                 return
             self._stops.by_job[self.run.job_ref] = command_id
         self._resolved_errors.add(error_id)
@@ -737,22 +739,22 @@ class PrinterWorker:
             if ends_job and self.run is not None:
                 self._stops.by_job.pop(self.run.job_ref, None)
             raise
-        self.result(command_id, "sent")
+        self.result(command_id, "SENT")
 
     async def _control(self, command_id: str, action: str, args: dict[str, Any]) -> None:
         description = self._adapter.describe(self.snap.model_id or "")
         if action not in {control.action for control in description.controls}:
             # 只执行这个机型静态清单里的动作
-            self.result(command_id, "rejected", code="unsupported_command")
+            self.result(command_id, "REJECTED", code="UNSUPPORTED_COMMAND")
             return
         await self._session().control(action, args)
-        self.result(command_id, "sent")
+        self.result(command_id, "SENT")
 
     async def _hotend_plan(self, command_id: str, params: Any) -> None:
         """问打印机它会给每个分组用哪个热端。只读查询，打印机的回答原样带回去。"""
         if self.snap.hotend_rack is None:
             # 没有热端挂架的机型不用问，热端就是装在挤出机上的那个
-            self.result(command_id, "rejected", code="unsupported_command")
+            self.result(command_id, "REJECTED", code="UNSUPPORTED_COMMAND")
             return
         request = HotendPlanRequest(
             groups=tuple(NozzleGroup(item.group, item.extruder, item.diameterMm, item.flow.value) for item in params.groups),
@@ -764,7 +766,7 @@ class PrinterWorker:
             flow_calibration=params.flowCalibration.value if params.flowCalibration else None,
         )
         plan = await self._session().hotend_plan(request)
-        self.result(command_id, "done", data={
+        self.result(command_id, "DONE", data={
             "version": plan.version,
             "mapping": {str(key): label for key, label in sorted(plan.mapping.items())},
         })
@@ -773,7 +775,7 @@ class PrinterWorker:
         session = self._session()
         media = await session.storage_status()
         files = await session.list_files()
-        self.result(command_id, "done", data={
+        self.result(command_id, "DONE", data={
             "media": [
                 {key: value for key, value in (("medium", item.medium), ("present", item.present), ("freeBytes", item.free_bytes), ("totalBytes", item.total_bytes)) if value is not None}
                 for item in media

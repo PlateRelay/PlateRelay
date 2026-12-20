@@ -10,8 +10,8 @@ const problems = [];
 
 const document = parseYaml(await readFile(join(root, "schema", "openapi.yaml"), "utf8"));
 const problemCodes = new Set(document.components.schemas.ProblemCode.enum);
-const ALWAYS = new Set(["bad_request", "maintenance", "internal"]);
-const IDEMPOTENCY = ["idempotency_key_required", "idempotency_key_reused", "idempotency_in_progress"];
+const ALWAYS = new Set(["BAD_REQUEST", "MAINTENANCE", "INTERNAL"]);
+const IDEMPOTENCY = ["IDEMPOTENCY_KEY_REQUIRED", "IDEMPOTENCY_KEY_REUSED", "IDEMPOTENCY_IN_PROGRESS"];
 const seen = new Map();
 for (const [path, item] of Object.entries(document.paths)) {
   for (const method of ["get", "post", "put", "patch", "delete"]) {
@@ -40,11 +40,11 @@ for (const [path, item] of Object.entries(document.paths)) {
     const expect = (code, why) => {
       if (!listed.has(code)) problems.push(`${where}：${why}，x-error-codes 要有 ${code}`);
     };
-    if (!list.includes("public")) expect("unauthenticated", "要登录或按访客可见性放行");
-    if (list.some((p) => p !== "public" && p !== "authenticated")) expect("forbidden", "要权限");
-    if (method !== "get") expect("origin_rejected", "写请求要过来源检查");
-    if (operation.requestBody) expect("validation_failed", "有请求体");
-    if (path.includes("{")) expect("not_found", "路径里有对象 ID");
+    if (!list.includes("public")) expect("UNAUTHENTICATED", "要登录或按访客可见性放行");
+    if (list.some((p) => p !== "public" && p !== "authenticated")) expect("FORBIDDEN", "要权限");
+    if (method !== "get") expect("ORIGIN_REJECTED", "写请求要过来源检查");
+    if (operation.requestBody) expect("VALIDATION_FAILED", "有请求体");
+    if (path.includes("{")) expect("NOT_FOUND", "路径里有对象 ID");
     const idempotent = (operation.parameters ?? []).some((p) => p.$ref === "#/components/parameters/IdempotencyKey");
     if (idempotent) for (const code of IDEMPOTENCY) expect(code, "带幂等键");
   }

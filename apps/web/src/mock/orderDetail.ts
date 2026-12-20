@@ -201,7 +201,7 @@ export function orderDetail(key: { id: string } | { number: number }): Detail | 
     activeVersion: version,
     pendingVersion: null,
     versions: [version],
-    answers: [{ fieldId: "reason", label: "打印原因", type: "textarea", value: "机械臂关节轴承座，替换断裂件" }],
+    answers: [{ fieldId: "reason", label: "打印原因", type: "TEXTAREA", value: "机械臂关节轴承座，替换断裂件" }],
     revisions: { used: 0, max: 3, modelSwitches: 0, maxModelSwitches: 1 },
     nodes: nodes(o).map((n) => (n.node === "PRINT" && d ? { ...n, state: "PROBLEM" } : n)),
     findings: [],

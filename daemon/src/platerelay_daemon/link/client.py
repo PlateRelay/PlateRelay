@@ -253,7 +253,7 @@ class PanelLink:
                 # 带秘密的消息：不记内容，也不能当成功确认，回一个拒绝让面板提示重填
                 detail = describe_invalid(error)
                 LOGGER.warning("访问码消息 %s 不合契约，已拒绝：%s", error.message_id, detail)
-                await self._ack(socket, error.message_id, rejected={"reason": "invalid", "detail": detail})
+                await self._ack(socket, error.message_id, rejected={"reason": "INVALID", "detail": detail})
                 return
             LOGGER.warning("消息 %s（%s）不合契约，确认后不处理", error.message_id, error.message_type)
             await self._ack(socket, error.message_id)
@@ -286,7 +286,7 @@ class PanelLink:
         if message_id not in self._seen:
             failure = "no handler" if self.handler is None else await self.handler.on_access_code(body)
             if failure is not None:
-                await self._ack(socket, message_id, rejected={"reason": "store_failed", "detail": failure[:2000]})
+                await self._ack(socket, message_id, rejected={"reason": "STORE_FAILED", "detail": failure[:2000]})
                 return
             self._remember(message_id)
         await self._ack(socket, message_id)

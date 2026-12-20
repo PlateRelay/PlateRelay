@@ -123,7 +123,7 @@ export class PrintersService {
     const [d] = await u.tx.select().from(daemons).where(eq(daemons.id, daemonId));
     if (!d || d.deletedAt) throw ruleViolation("no such daemon, or it was deleted", { rule: "daemon_unavailable" });
     /* The browser encrypted the access code with this daemon's key; a different key means the daemon could not read it. */
-    if (keyFingerprint !== undefined && keyFingerprint !== d.keyFingerprint) throw new Problem(409, "key_changed", "the daemon's key is not the one the access code was encrypted with", { keyFingerprint: d.keyFingerprint });
+    if (keyFingerprint !== undefined && keyFingerprint !== d.keyFingerprint) throw new Problem(409, "KEY_CHANGED", "the daemon's key is not the one the access code was encrypted with", { keyFingerprint: d.keyFingerprint });
     return d;
   }
 
@@ -260,7 +260,7 @@ export class PrintersService {
 
   private async conflict(u: Uow, p: PrinterRow, expected?: string) {
     const reasons = (await u.tx.select({ reason: printerReasons.reason }).from(printerReasons).where(eq(printerReasons.printerId, p.id))).map((r) => r.reason);
-    return new Problem(409, "state_conflict", expected ? `is ${p.state}, expected ${expected}` : `not possible while ${p.state}`, { current: p.state, reasons });
+    return new Problem(409, "STATE_CONFLICT", expected ? `is ${p.state}, expected ${expected}` : `not possible while ${p.state}`, { current: p.state, reasons });
   }
 
   private async activeJob(u: Uow, p: PrinterRow): Promise<JobRow | undefined> {
