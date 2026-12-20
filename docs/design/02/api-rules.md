@@ -58,7 +58,7 @@
 | `listPrinters` | `GET /printers` |  |  |
 | `createPrinter` | `POST /printers` | INV-08、INV-09、F-PRT-12 |  |
 | `getPrinter` | `GET /printers/{printerId}` | R-VIS-04 |  |
-| `updatePrinter` | `PATCH /printers/{printerId}` | INV-09、F-PRT-12、R-PRT-20 |  |
+| `updatePrinter` | `PATCH /printers/{printerId}` | F-PRT-12、R-PRT-20 |  |
 | `deletePrinter` | `DELETE /printers/{printerId}` |  |  |
 | `setPrinterOpen` | `PUT /printers/{printerId}/open` |  |  |
 | `setTrayGrams` | `PUT /printers/{printerId}/trays/{unit}/{slot}/grams` |  |  |

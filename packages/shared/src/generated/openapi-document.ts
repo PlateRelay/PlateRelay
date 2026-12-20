@@ -3639,7 +3639,7 @@ export const openapiDocument: Record<string, unknown> = {
         ],
         "summary": "编辑打印机",
         "x-permission": "printer:manage",
-        "description": "改 daemonId = 显式把打印机移到另一个 daemon（一台打印机同一时间只归一个 daemon），必须同时重填访问码；新 daemon 按下发的 currentJobRef 认领还在打的系统任务。disabled=true 停用、false 重新启用：只在可用或异常且没有当前任务时能停用，否则 409 STATE_CONFLICT；停用时挂 OFFLINE，重新启用后按对账走，必经待清板；停用后概况页和派单都不显示，记录保留。",
+        "description": "不能在这里换 daemon：打印机归属只由面板记录，只有原 daemon 删除后，才能在另一个 daemon 上用 createPrinter 重新绑定，daemon 之间不交互。disabled=true 停用、false 重新启用：只在可用或异常且没有当前任务时能停用，否则 409 STATE_CONFLICT；停用时挂 OFFLINE，重新启用后按对账走，必经待清板；停用后概况页和派单都不显示，记录保留。",
         "parameters": [
           {
             "$ref": "#/components/parameters/PrinterId"
@@ -3663,16 +3663,6 @@ export const openapiDocument: Record<string, unknown> = {
                   },
                   "host": {
                     "type": "string"
-                  },
-                  "daemonId": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "accessCode": {
-                    "type": "string",
-                    "minLength": 1,
-                    "writeOnly": true,
-                    "description": "改 daemonId 时必填；面板只转交给 daemon，不落库"
                   },
                   "disabled": {
                     "type": "boolean"
@@ -5501,7 +5491,7 @@ export const openapiDocument: Record<string, unknown> = {
           "order:skip-parts:own",
           "order:skip-parts:any"
         ],
-        "description": "跳过当前运行中的零件。不可撤回；客户端须二次确认。\n前置条件：固件报告该运行为 PRINTING，或由 PRINTING 进入的 PAUSED；机型支持跳过零件；零件清单已知。order:skip-parts:own 仅限本人订单关联的任务。\n受理（同一事务）：合计固件已确认跳过、已受理未确认、本次目标；持久化本次意图。\n结果：发送控制命令，不等待完成。任务 skippedParts 仅按固件确认写入；未确认意图只存命令记录。订单时间线打印节点记 parts.skipped，默认申请者可见。\n错误：409 STATE_CONFLICT（阶段不符，如 PREPARING）；409 JOB_MISMATCH（expectedRunIdentity 不一致）；422 PARTS_UNKNOWN（零件清单未知）；422 SKIP_ALL_PARTS（调用者无 printer:stop 且合计将跳过全部零件）。",
+        "description": "跳过当前运行中的零件。不可撤回；客户端须二次确认。\n前置条件：固件报告该运行为 PRINTING，或由 PRINTING 进入的 PAUSED；机型支持跳过零件；零件清单已知。order:skip-parts:own 仅限本人订单关联的任务；无订单任务需要 order:skip-parts:any。外部来源的任务在系统里没有文件，零件清单未知，返回 422 PARTS_UNKNOWN。\n受理（同一事务）：合计固件已确认跳过、已受理未确认、本次目标；持久化本次意图。\n结果：发送控制命令，不等待完成。任务 skippedParts 仅按固件确认写入；未确认意图只存命令记录。订单时间线打印节点记 parts.skipped，默认申请者可见。\n错误：409 STATE_CONFLICT（阶段不符，如 PREPARING）；409 JOB_MISMATCH（expectedRunIdentity 不一致）；422 PARTS_UNKNOWN（零件清单未知）；422 SKIP_ALL_PARTS（调用者无 printer:stop 且合计将跳过全部零件）。",
         "parameters": [
           {
             "$ref": "#/components/parameters/JobId"
@@ -13411,6 +13401,14 @@ export const openapiDocument: Record<string, unknown> = {
             ],
             "description": "当前连接的 IP；不在线为 null"
           },
+          "latencyMs": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "description": "面板到守护进程最近一次心跳的往返延迟（毫秒），只在内存里，不存历史；不在线或还没测到为 null"
+          },
           "keyFingerprint": {
             "type": [
               "string",
@@ -13506,6 +13504,7 @@ export const openapiDocument: Record<string, unknown> = {
           "platform",
           "lastSeenAt",
           "connectedIp",
+          "latencyMs",
           "keyFingerprint",
           "keyReplacedAt",
           "printerCount",

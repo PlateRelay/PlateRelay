@@ -195,7 +195,7 @@
 | `brand` | text | `bambu` |
 | `serial` | text | `brand + serial` 唯一（INV-08） |
 | `name` | text | 唯一 |
-| `daemon_id` | uuid | 唯一认领它的 daemon（INV-09） |
+| `daemon_id` | uuid | 它所属的 daemon，只由面板记录和分派（INV-09） |
 | `host` | text | IP 或主机名；同序列号换了 IP 自动更新并记审计（F-PRT-12） |
 | `model_id` | text? | 打印机上报，不手填 |
 | `model_name` | text? | 打印机上报 |
@@ -215,7 +215,7 @@
 约束：
 
 - `state = 'ATTENTION'` ⇔ 这台打印机在 E-PRSN 里至少有一行。暂停原因记在 E-JOB 上（`pause_reason`），不在打印机上。
-- 移到别的 daemon 只能由管理员显式操作（INV-09、F-PRT-12）。
+- 换到别的 daemon 只能在原 daemon 删除后，由管理员在新 daemon 上重新绑定（INV-09、R-OPS-04）；daemon 之间不交互。
 - 维护只退出公共推荐和普通接单；操作员、管理员仍可明确选择打印，须检查真实异常、当前执行、清板与安全条件。维护不取消已有任务；移除标记且无运行任务时，需清板确认后放行。
 
 ### E-PRSN `printer_reasons`
