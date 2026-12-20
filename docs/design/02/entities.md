@@ -37,8 +37,6 @@
 
 ### 2.2 打印机状态 `printer_state` 和异常原因 `attention_reason`
 
-第二稿（Q396）：四个状态，v1 的八个状态值和 `printer_flag` 枚举删除。
-
 | 状态值 | 文档 1 | | 原因值 | 文档 1 |
 | --- | --- | --- | --- | --- |
 | `AVAILABLE` | S-PRN-AVAILABLE | | `OFFLINE` | S-RSN-OFFLINE |
@@ -109,7 +107,6 @@
 | E-NPREF | `notification_prefs` | 个人通知设置 |
 | E-TL | `timelapses` | 延时摄影 |
 | E-IDEM | `idempotency_keys` | 幂等记录 |
-| E-ARC | `archives` | 后续归档设计，非 v1 |
 | E-ANN | `announcements` | 公告（文档 1 §5.15） |
 | E-ANND | `announcement_dismissals` | 谁关掉了哪条公告 |
 
@@ -292,7 +289,7 @@
 | `id` | uuid | UUIDv7 |
 | `backend_id` | uuid | 所在的存储后端（E-STB），读取和删除都按它找后端 |
 | `key` | text | 后端内的对象键，`{类别}/{blob id}`（Q540）；`(backend_id, key)` 唯一 |
-| `category` | text | `files` `previews` `store-photos` `end-photos` `timelapses` `avatars`（以后加 `exports`） |
+| `category` | text | `files` `previews` `store-photos` `end-photos` `timelapses` `avatars` |
 | `sha256`、`size_bytes`、`content_type` | | 写入时核对（IF-STO） |
 | `created_at`、`purged_at?` | | 对象被删除时填 `purged_at`，行保留 |
 
@@ -328,7 +325,7 @@
 | 列 | 类型 | 说明 |
 | --- | --- | --- |
 | `id` | uuid | Q140 |
-| `number` | bigint | 给人看的编号，全局递增，后续归档也不重置、不复用 |
+| `number` | bigint | 给人看的编号，全局递增，不重置、不复用 |
 | `owner_id` | uuid | |
 | `status` | order_status | 存在订单上，不在读取时推算；任务驱动的状态按文档 1 §4A 映射，补关联只应用已有阶段和已知结果。未知结局订单可按 R-PRT-31 走 S-ORD-T24 或 S-ORD-T25，不修改任务结局、不增加订单状态 |
 | `sort_key` | bigint? | 持久排序值（INV-10、R-QUE-06）：默认提交顺序在首次提交分配，按首次通过顺序则首次通过分配；不靠时间每次重算。重打、未知结局人工重新排队、开打前停止、传输失败均回原排序值 |
@@ -348,7 +345,7 @@
 | `store_photo_blob_id` | uuid? | 入库照片 |
 | `submitted_at` | timestamptz | |
 | `closed_at` | timestamptz? | 进终态或进失败的时间；文件保留期从这里算（R-FIL-01、R-FIL-02）。重打时清空 |
-| `reprint_declined_at`、`reprint_declined_by`、`reprint_declined_reason` | timestamptz?、uuid?、text? | 操作员点了“不重打，请申请者重新提交”（R-PRT-18）。管理员撤销时三列一起清空（R-PRT-19）；不依赖归档标记 |
+| `reprint_declined_at`、`reprint_declined_by`、`reprint_declined_reason` | timestamptz?、uuid?、text? | 操作员点了“不重打，请申请者重新提交”（R-PRT-18）。管理员撤销时三列一起清空（R-PRT-19） |
 | `files_expire_at` | timestamptz? | 进终态或每次失败时按当时 CFG-FIL-01 算好；默认 45 天，0 为永久（空值），参数变化不回溯。重打清空。到期不能下载/重打，实际共享文件删除仍按 E-FILE 的全部引用判断 |
 
 约束：
@@ -572,7 +569,7 @@
 
 主键 `(model_id, bed_type)`。管理员在打印机页的机型编辑里勾选，整组替换，只能选适配器声明的板型（IF-ADP-02）（R-SUB-11、Q274）。不记块数、不分装没装上（Q265）。R-SUB-15 和自选板选项（R-SUB-09）按这张表算。v1 没有"板系列"，同一块板能上哪些机型留给以后的资源管理。
 
-## 8. 通知、审计、幂等、归档
+## 8. 通知、审计、幂等
 
 ### E-NTF `notifications`
 
@@ -633,10 +630,6 @@
 ### E-IDEM `idempotency_keys`
 
 `principal`（`user:<id>` 或 `daemon:<id>`）、`method`、`route`（路由模板）、`key`、`request_hash`、`status_code`、`response jsonb`、`created_at`、`expires_at`（24 小时）。主键 `(principal, method, route, key)`；`request_hash` 覆盖具体目标路径（含资源 ID）、语义查询参数、内容类型及请求内容。JSON 规范化，multipart 对文件内容计算哈希并包含全部语义字段，而非只哈希路由模板/JSON。响应不得保存秘密（见 E-CMD）。规则见 API-IDEM。
-
-### E-ARC `archives`
-
-**后续设计，非 v1。** `id`、`by`、`at`、`cancelled_count`、`disposed_count`、`export_blob_id?`。仅后续启用归档时按 R-ARC-02 记录；v1 不写归档标记、不用其限制重打/流转，不依赖此表。
 
 ## 9. 数据库迁移
 

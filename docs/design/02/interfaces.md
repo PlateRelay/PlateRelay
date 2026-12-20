@@ -251,7 +251,6 @@ interface ObjectStore {
 | `end-photos` | 结束照片（R-CAM-11） | 永久保留（Q217） |
 | `timelapses` | 延时摄影 | CFG-FIL-02 |
 | `avatars` | 头像，每次更换都是新对象 | 换头像后删旧对象 |
-| `exports` | 后续归档导出，非 v1 完整备份 | 后续设计 |
 
 ### 完整备份与对象一致性（R-OPS-05）
 
