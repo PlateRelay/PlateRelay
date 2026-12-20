@@ -116,6 +116,22 @@ export class BlobStore implements OnModuleInit {
     await tx.update(blobs).set({ purgedAt: new Date() }).where(eq(blobs.id, blobId));
   }
 
+  /** Writes, reads back and deletes a small object. Null when the backend is not known here. */
+  async test(backendId: string): Promise<{ ok: boolean; detail: string | null } | null> {
+    const b = this.backends.get(backendId);
+    if (!b) return null;
+    const key = `probe/${uuidv7()}`;
+    try {
+      await b.put(key, Buffer.from("platerelay"), "text/plain");
+      const chunks: Buffer[] = [];
+      for await (const c of await b.get(key)) chunks.push(Buffer.from(c as Uint8Array));
+      await b.delete(key);
+      return Buffer.concat(chunks).toString() === "platerelay" ? { ok: true, detail: null } : { ok: false, detail: "read back different bytes" };
+    } catch (e) {
+      return { ok: false, detail: (e as Error).message };
+    }
+  }
+
   /** What the active local backend holds, and how full its disk is. */
   async usage() {
     const c = this.config.storage;

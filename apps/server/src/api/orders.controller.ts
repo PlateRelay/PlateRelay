@@ -1,16 +1,15 @@
 import { Body, Controller, Param, Query, Res, UploadedFile, UseInterceptors } from "@nestjs/common";
 import type { Response } from "express";
 import { type Ctx, ReqCtx } from "../common/ctx.js";
-import type { BodyOf, ReplyOf } from "../common/contract.js";
+import type { BodyOf, FormFieldsOf, ReplyOf } from "../common/contract.js";
 import { Op } from "../common/op.js";
 import { validationFailed } from "../common/problem.js";
 import { UploadInterceptor } from "../common/upload.js";
 import { FilesService } from "../files/files.service.js";
 import { OrdersService } from "../orders/orders.service.js";
 import { PickupService } from "../orders/pickup.service.js";
-import type { OrderStatus } from "../orders/records.js";
-import { DispatchService } from "../printers/dispatch.service.js";
-import { type Judgement, PrintersService } from "../printers/printers.service.js";
+import { JobsService } from "../jobs/jobs.service.js";
+import { TimelapseService } from "../orders/timelapse.service.js";
 
 type Upload = { originalname: string; buffer: Buffer; mimetype: string } | undefined;
 
@@ -23,8 +22,8 @@ export class OrdersController {
     private readonly orders: OrdersService,
     private readonly files: FilesService,
     private readonly pickup: PickupService,
-    private readonly printers: PrintersService,
-    private readonly dispatcher: DispatchService,
+    private readonly jobs: JobsService,
+    private readonly timelapses: TimelapseService,
   ) {}
 
   /* ───────── files ───────── */
@@ -49,13 +48,35 @@ export class OrdersController {
   }
 
   @Op("listOrders")
-  list(@ReqCtx() ctx: Ctx, @Query() q: Record<string, string>): Promise<ReplyOf<"listOrders">> {
-    return this.orders.list(ctx, { ...q, mine: false });
+  list(@ReqCtx() ctx: Ctx, @Query() q: Record<string, string | undefined>): Promise<ReplyOf<"listOrders">> {
+    return this.orders.list(ctx, q);
   }
 
   @Op("listMyOrders")
-  mine(@ReqCtx() ctx: Ctx, @Query() q: Record<string, string>): Promise<ReplyOf<"listMyOrders">> {
-    return this.orders.list(ctx, { ...q, mine: true });
+  mine(@ReqCtx() ctx: Ctx, @Query() q: Record<string, string | undefined>): Promise<ReplyOf<"listMyOrders">> {
+    return this.orders.listMine(ctx, q);
+  }
+
+  @Op("getOrderByNumber")
+  byNumber(@ReqCtx() ctx: Ctx, @Param("number") n: string): Promise<ReplyOf<"getOrderByNumber">> {
+    return this.orders.byNumber(ctx, Number(n));
+  }
+
+  @Op("addOrderNote", 201)
+  note(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: BodyOf<"addOrderNote">): Promise<ReplyOf<"addOrderNote">> {
+    return this.orders.addNote(ctx, id, b);
+  }
+
+  @Op("listTimelapses")
+  async timelapseList(@ReqCtx() ctx: Ctx, @Param("orderId") id: string): Promise<ReplyOf<"listTimelapses">> {
+    await this.orders.visible(ctx, id);
+    return { items: await this.timelapses.list(id) };
+  }
+
+  @Op("viewTimelapse", 302)
+  async timelapse(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Param("timelapseId") timelapseId: string, @Res() res: Response) {
+    await this.orders.visible(ctx, id);
+    res.redirect(302, await this.timelapses.url(id, timelapseId));
   }
 
   @Op("getOrder")
@@ -128,29 +149,25 @@ export class OrdersController {
     return this.orders.revokeReprintDecline(ctx, id);
   }
 
-  @Op("reconcileOrder")
-  async reconcile(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: BodyOf<"reconcileOrder">): Promise<ReplyOf<"reconcileOrder">> {
-    await this.printers.judgeOrder(ctx, id, b);
+  @Op("resolveUnknownOrder")
+  async resolveUnknown(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: BodyOf<"resolveUnknownOrder">): Promise<ReplyOf<"resolveUnknownOrder">> {
+    await this.jobs.resolveUnknownOrder(ctx, id, b);
     return this.orders.detail(ctx, id);
-  }
-
-  @Op("skipParts", 202)
-  skipParts(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: BodyOf<"skipParts">): Promise<ReplyOf<"skipParts">> {
-    return this.printers.skipParts(ctx, id, b);
   }
 
   /** Storing needs all three: where it was put, a photo of it, and the tick that the bed is clear. */
   @Op("storeOrder")
   @UseInterceptors(UploadInterceptor("photo", "imageBytes"))
-  store(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: BodyOf<"storeOrder">, @UploadedFile() photo: Upload): Promise<ReplyOf<"storeOrder">> {
+  store(@ReqCtx() ctx: Ctx, @Param("orderId") id: string, @Body() b: FormFieldsOf<"storeOrder">, @UploadedFile() photo: Upload): Promise<ReplyOf<"storeOrder">> {
     const errors = [];
-    if (b.expectedStatus !== "PRINTED") errors.push({ path: "/expectedStatus", code: "const" });
-    if (!b.slot?.trim() || b.slot.length > 50) errors.push({ path: "/slot", code: "required" });
-    if (b.bedCleared !== "true") errors.push({ path: "/bedCleared", code: "const" });
+    if (b.expectedStatus !== "PRINTED") errors.push({ path: "/expectedStatus", code: "enum" });
+    if (!b.expectedJobId) errors.push({ path: "/expectedJobId", code: "required" });
+    if (!/^[A-Z]-[1-9][0-9]*-[1-9][0-9]*$/.test(b.slot ?? "")) errors.push({ path: "/slot", code: "pattern" });
+    if (b.bedCleared !== "true") errors.push({ path: "/bedCleared", code: "enum" });
     if (!photo) errors.push({ path: "/photo", code: "required" });
     else if (!/^image\/(jpeg|png|webp)$/.test(photo.mimetype)) errors.push({ path: "/photo", code: "format" });
     if (errors.length) throw validationFailed(errors);
-    return this.orders.store(ctx, id, { slot: b.slot!.trim(), photo: { data: photo!.buffer, contentType: photo!.mimetype } });
+    return this.orders.store(ctx, id, { expectedJobId: b.expectedJobId!, slot: b.slot!, photo: { data: photo!.buffer, contentType: photo!.mimetype } });
   }
 
   @Op("disposeOrder")
@@ -163,6 +180,11 @@ export class OrdersController {
   @Op("issuePickupCode", 201)
   issueCode(@ReqCtx() ctx: Ctx, @Param("orderId") id: string): Promise<ReplyOf<"issuePickupCode">> {
     return this.pickup.issue(ctx, id);
+  }
+
+  @Op("listStorageSlots")
+  slots(): Promise<ReplyOf<"listStorageSlots">> {
+    return this.orders.slots();
   }
 
   @Op("listRedemptions")
@@ -190,20 +212,5 @@ export class OrdersController {
   @Op("reorderQueue")
   async reorder(@ReqCtx() ctx: Ctx, @Body() b: BodyOf<"reorderQueue">): Promise<ReplyOf<"reorderQueue">> {
     return { items: await this.orders.reorder(ctx, b) };
-  }
-
-  @Op("getDispatchSuggestions")
-  async suggestions(): Promise<ReplyOf<"getDispatchSuggestions">> {
-    return { items: await this.dispatcher.suggestions() };
-  }
-
-  @Op("getDispatchOptions")
-  options(@Param("printerId") printerId: string, @Query("orderId") orderId?: string): Promise<ReplyOf<"getDispatchOptions">> {
-    return this.dispatcher.options(printerId, orderId);
-  }
-
-  @Op("dispatchOrder", 202)
-  dispatch(@ReqCtx() ctx: Ctx, @Param("printerId") printerId: string, @Body() b: BodyOf<"dispatchOrder">): Promise<ReplyOf<"dispatchOrder">> {
-    return this.dispatcher.dispatch(ctx, printerId, b);
   }
 }

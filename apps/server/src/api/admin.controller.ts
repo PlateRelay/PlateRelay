@@ -5,18 +5,20 @@ import { AuthService } from "../auth/auth.service.js";
 import { can, type Ctx, ReqCtx, userIdOf } from "../common/ctx.js";
 import type { BodyOf, ReplyOf } from "../common/contract.js";
 import { Op } from "../common/op.js";
-import { forbidden, notFound, ruleViolation, versionConflict } from "../common/problem.js";
+import { forbidden, notFound, ruleViolation, validationFailed, versionConflict } from "../common/problem.js";
 import { APP_CONFIG, type AppConfig } from "../config/config.js";
 import { DaemonsService } from "../daemons/daemons.service.js";
 import { DB, type Db } from "../db/db.js";
 import { auditLog, users } from "../db/schema.js";
-import { type FormField, OrdersService } from "../orders/orders.service.js";
+import { OrdersService } from "../orders/orders.service.js";
 import { RealtimeService } from "../realtime/realtime.service.js";
-import { SettingsService, type SectionRow } from "../settings/settings.service.js";
+import { SettingsService } from "../settings/settings.service.js";
+import { BlobStore } from "../storage/blobs.service.js";
 import { userView } from "./auth.controller.js";
 
-/* Sections a resource manager may change without being an administrator: what is open and how the queue treats submissions. */
-const RESOURCE_SECTIONS = new Set(["submit", "queue", "mapping"]);
+/* The one section a resource manager may change without being able to change every setting: how filaments are matched. */
+const RESOURCE_SECTIONS = new Set(["filament"]);
+const may = (ctx: Ctx, section: string) => can(ctx, "settings:manage") || (RESOURCE_SECTIONS.has(section) && can(ctx, "resource:configure"));
 
 @Controller()
 export class AdminController {
@@ -29,6 +31,7 @@ export class AdminController {
     private readonly daemons: DaemonsService,
     private readonly orders: OrdersService,
     private readonly realtime: RealtimeService,
+    private readonly blobs: BlobStore,
   ) {}
 
   /* ───────── users ───────── */
@@ -118,33 +121,36 @@ export class AdminController {
 
   @Op("getPublicSettings")
   async publicSettings(): Promise<ReplyOf<"getPublicSettings">> {
-    const [general, ui, camera] = await Promise.all([this.settings.get("general"), this.settings.get("ui"), this.settings.get("camera")]);
+    const site = await this.settings.get("site");
     return {
-      orgName: general.orgName,
-      siteIconUrl: null,
-      timezone: general.timezone,
-      defaultLocale: general.defaultLocale,
-      overviewPublic: ui.overviewPublic,
-      guestStream: camera.guestStream,
+      orgName: site.orgName,
+      siteIconUrl: site.siteIconId ? await this.blobs.url(site.siteIconId, 3600) : null,
+      timezone: site.timezone,
+      defaultLocale: site.defaultLocale,
+      overviewPublic: site.overviewPublic,
+      guestStream: site.guestStream,
       uploadLimits: this.config.uploadLimits,
     };
   }
 
-  private async sectionView(r: SectionRow) {
-    const [by] = r.updatedBy ? await this.db.select({ id: users.id, displayName: users.displayName }).from(users).where(eq(users.id, r.updatedBy)) : [];
-    return { section: r.section, values: r.values, defaults: r.defaults, version: r.version, updatedAt: r.updatedAt?.toISOString() ?? null, updatedBy: by ? { id: by.id, name: by.displayName, avatarUrl: null } : null };
-  }
-
   @Op("getSettings")
   async getSettings(@ReqCtx() ctx: Ctx): Promise<ReplyOf<"getSettings">> {
-    const rows = (await this.settings.all()).filter((r) => can(ctx, "settings:manage") || RESOURCE_SECTIONS.has(r.section));
-    return { items: await Promise.all(rows.map((r) => this.sectionView(r))) };
+    const rows = (await this.settings.all()).filter((r) => may(ctx, r.section));
+    return { items: await Promise.all(rows.map((r) => this.settings.view(r))) };
   }
 
   @Op("saveSettingsSection")
   async saveSettings(@ReqCtx() ctx: Ctx, @Param("section") section: string, @Body() b: BodyOf<"saveSettingsSection">): Promise<ReplyOf<"saveSettingsSection">> {
-    if (!can(ctx, "settings:manage") && !RESOURCE_SECTIONS.has(section)) throw forbidden();
-    return this.sectionView(await this.settings.save(ctx, section, b.version, b.values));
+    if (!may(ctx, section)) throw forbidden();
+    /* No section has secret values yet; any sent are refused rather than silently dropped. */
+    const secrets = Object.keys(b.secrets ?? {});
+    if (secrets.length) throw validationFailed(secrets.map((k) => ({ path: `/secrets/${k}`, code: "additionalProperties" })));
+    return this.settings.view(await this.settings.save(ctx, section, b.version, b.values));
+  }
+
+  @Op("getStorageUsage")
+  storageUsage(): Promise<ReplyOf<"getStorageUsage">> {
+    return this.blobs.usage();
   }
 
   /* ───────── audit ───────── */
@@ -182,7 +188,7 @@ export class AdminController {
         before: a.before,
         after: a.after,
         reason: a.reason,
-        result: a.result,
+        result: a.result as "OK" | "FAILED" | "DENIED",
         requestId: a.requestId,
         ip: a.ip,
       })),

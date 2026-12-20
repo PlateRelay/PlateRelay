@@ -56,6 +56,10 @@ export const PERMISSIONS = [
   "daemon:manage",
   "settings:manage",
   "audit:view",
+  /** 看系统日志（面板的警告和错误）。 */
+  "system:logs",
+  /** 发布、修改、撤下公告。 */
+  "announcement:manage",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];

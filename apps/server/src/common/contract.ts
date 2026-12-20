@@ -11,6 +11,11 @@ type SuccessKey<R> = Extract<keyof R, 200 | 201 | 202>;
 /** The JSON request body an operation takes. */
 export type BodyOf<Id extends OperationId> = Op<Id> extends { requestBody?: infer B } ? NonNullable<JsonOf<NonNullable<B>>> : never;
 
+type FormOf<T> = T extends { content: { "multipart/form-data": infer F } } ? F : never;
+
+/** The text fields of a multipart request body; files arrive separately through the upload interceptor. */
+export type FormFieldsOf<Id extends OperationId> = Op<Id> extends { requestBody?: infer B } ? Partial<{ [K in keyof FormOf<NonNullable<B>>]: string }> : never;
+
 /** Query parameters of an operation, as the contract declares them (all optional on the wire). */
 export type QueryOf<Id extends OperationId> = Op<Id> extends { parameters: { query?: infer Q } } ? NonNullable<Q> : never;
 

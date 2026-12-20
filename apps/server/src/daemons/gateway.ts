@@ -71,6 +71,9 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
     work: Work,
   ) {
     work.afterCommit((u) => this.afterCommit(u));
+    settings.onChange((section) => {
+      if (section === "devices") void this.broadcastConfig();
+    });
   }
 
   async onApplicationBootstrap() {

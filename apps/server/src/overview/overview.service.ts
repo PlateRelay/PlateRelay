@@ -1,20 +1,17 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { can, type Ctx } from "../common/ctx.js";
+import type { ReplyOf, Schemas } from "../common/contract.js";
 import { DB, type Db } from "../db/db.js";
-import { orders, orderVersions, printerReasons, printers, printJobs, trayGrams } from "../db/schema.js";
+import { modelBedTypes, orders, orderVersions, printerReasons, printers, printJobs, trayGrams } from "../db/schema.js";
 import type { MappingEntry } from "../jobs/job-engine.js";
-import type { NozzleSpec } from "../printers/mapping.js";
-import { PrinterViews } from "../printers/views.js";
+import { JobsService } from "../jobs/jobs.service.js";
+import { nozzleViews, PrinterViews } from "../printers/views.js";
+import { ResourcesService } from "../resources/resources.service.js";
 import { SettingsService } from "../settings/settings.service.js";
+import { WaitEstimator } from "./wait.js";
 
-interface Todo {
-  kind: "REVIEW" | "STORE" | "ATTENTION" | "PAUSED_TOO_LONG" | "START_UNCONFIRMED" | "BYPASSED" | "UNCLAIMED" | "CLEAR_BED" | "LOW_FILAMENT";
-  since: string;
-  orderId: string | null;
-  printerId: string | null;
-  data: Record<string, unknown>;
-}
+type Todo = Schemas["TodoItem"];
 
 /** The pages that show many things at once: the overview, what can be printed right now, and what is waiting for staff. All of it is worked out on request from current rows. */
 @Injectable()
@@ -23,105 +20,140 @@ export class OverviewService {
     @Inject(DB) private readonly db: Db,
     private readonly printerViews: PrinterViews,
     private readonly settings: SettingsService,
+    private readonly resourcesService: ResourcesService,
+    private readonly jobs: JobsService,
+    private readonly wait: WaitEstimator,
   ) {}
 
-  async overview(ctx: Ctx) {
-    const rows = await this.db.select().from(printers).where(isNull(printers.disabledAt)).orderBy(desc(printers.starred), asc(printers.name));
-    const count = async (status: "QUEUED" | "PENDING_REVIEW") => (await this.db.select({ n: sql<number>`count(*)::int` }).from(orders).where(eq(orders.status, status)))[0].n;
-    return {
-      printers: await this.printerViews.cards(ctx, rows),
-      queue: { waiting: await count("QUEUED"), ...(can(ctx, "order:review") ? { pendingReview: await count("PENDING_REVIEW") } : {}) },
-    };
+  private async showWait(ctx: Ctx) {
+    return can(ctx, "queue:wait:view") && (can(ctx, "order:view:any") || (await this.settings.get("orders")).showWait);
   }
 
-  /** What an applicant can slice for: the open printers by model, with their nozzles. */
-  async resources() {
+  async overview(ctx: Ctx): Promise<ReplyOf<"getOverview">> {
+    const rows = await this.db.select().from(printers).where(isNull(printers.disabledAt)).orderBy(desc(printers.starred), asc(printers.name));
+    const [{ waiting }] = await this.db.select({ waiting: sql<number>`count(*)::int` }).from(orders).where(eq(orders.status, "QUEUED"));
+    const queue: ReplyOf<"getOverview">["queue"] = { waiting, wait: (await this.showWait(ctx)) ? await this.wait.forNewOrder() : null };
+    if (can(ctx, "order:review")) {
+      const [r] = await this.db
+        .select({ n: sql<number>`count(*)::int`, revisions: sql<number>`count(${orders.pendingVersionId})::int`, since: sql<string | null>`min(${orders.submittedAt})` })
+        .from(orders)
+        .where(eq(orders.status, "PENDING_REVIEW"));
+      queue.pendingReview = r.n;
+      queue.pendingRevisions = r.revisions;
+      queue.pendingReviewSince = r.since ? new Date(r.since).toISOString() : null;
+    }
+    if (can(ctx, "settings:manage")) queue.restoredTo = null;
+    return { printers: await this.printerViews.cards(ctx, rows), queue };
+  }
+
+  /** What an applicant can slice for: the open printers by model, with their nozzles and the plates this site uses. */
+  async resources(ctx: Ctx): Promise<ReplyOf<"getResources">> {
     const rows = await this.db
       .select()
       .from(printers)
       .where(and(eq(printers.openToApplicants, true), isNull(printers.disabledAt), isNotNull(printers.modelId)));
-    const byModel = new Map<string, { modelId: string; modelName: string; nozzles: unknown[]; count: number; available: number; bedTypes: string[] }>();
+    const beds = await this.db.select().from(modelBedTypes);
+    const models = new Map((await this.resourcesService.models()).map((m) => [m.id, m]));
+    const byModel = new Map<string, ReplyOf<"getResources">["printers"][number]>();
     for (const p of rows) {
-      const m = byModel.get(p.modelId!) ?? { modelId: p.modelId!, modelName: p.modelName ?? p.modelId!, nozzles: [], count: 0, available: 0, bedTypes: [] };
+      const m = byModel.get(p.modelId!) ?? {
+        modelId: p.modelId!,
+        modelName: models.get(p.modelId!)?.name ?? p.modelName ?? p.modelId!,
+        nozzles: [],
+        count: 0,
+        available: 0,
+        bedTypes: beds.filter((b) => b.modelId === p.modelId).map((b) => b.bedType),
+      };
       m.count++;
-      if (p.state === "AVAILABLE") m.available++;
-      if (!m.nozzles.length) m.nozzles = this.printerViews.nozzlesOf(p).map((n: NozzleSpec) => ({ extruder: n.extruder, side: n.extruder === 1 ? "LEFT" : "RIGHT", diameterMm: n.diameterMm, flow: /high/i.test(n.flow ?? "") ? "HIGH" : "STANDARD" }));
+      if (p.state === "AVAILABLE" && !p.maintenanceSince) m.available++;
+      if (!m.nozzles.length) m.nozzles = nozzleViews(this.printerViews.nozzlesOf(p));
       byModel.set(p.modelId!, m);
     }
-    return { printers: [...byModel.values()], catalog: [], wait: null, bedTypes: [] };
+    const { applicantPicksBed } = await this.settings.get("orders");
+    const list = [...byModel.values()];
+    return {
+      printers: list,
+      catalog: await this.resourcesService.catalog({ visibleOnly: true }),
+      wait: (await this.showWait(ctx)) ? await this.wait.forNewOrder() : null,
+      bedTypes: applicantPicksBed ? [...new Set(list.flatMap((m) => m.bedTypes))] : null,
+    };
   }
 
   /** Everything waiting for a person, oldest first. Each item goes away by itself when what caused it is dealt with. */
-  async todo(ctx: Ctx): Promise<Todo[]> {
+  async todo(ctx: Ctx): Promise<ReplyOf<"getTodo">> {
     const out: Todo[] = [];
     const now = Date.now();
-    const printing = await this.settings.get("printing");
+    const devices = await this.settings.get("devices");
     const iso = (d: Date) => d.toISOString();
+    const names = new Map((await this.db.select({ id: printers.id, name: printers.name }).from(printers)).map((p) => [p.id, p.name]));
+    const item = (kind: Todo["kind"], since: Date, o: { id: string; number: number } | null, printerId: string | null, data: Record<string, unknown> = {}): Todo => ({
+      kind,
+      since: iso(since),
+      orderId: o?.id ?? null,
+      orderNumber: o?.number ?? null,
+      printerId,
+      printerName: printerId ? (names.get(printerId) ?? null) : null,
+      data,
+    });
 
-    if (can(ctx, "order:review")) {
-      for (const o of await this.db.select().from(orders).where(eq(orders.status, "PENDING_REVIEW"))) out.push({ kind: "REVIEW", since: iso(o.submittedAt), orderId: o.id, printerId: null, data: { number: o.number, revision: o.pendingVersionId !== null } });
-    }
     if (can(ctx, "printer:operate")) {
       const stored = await this.db
         .select({ order: orders, endedAt: printJobs.endedAt })
         .from(orders)
         .leftJoin(printJobs, eq(printJobs.id, orders.currentJobId))
         .where(eq(orders.status, "PRINTED"));
-      for (const { order: o, endedAt } of stored) out.push({ kind: "STORE", since: iso(endedAt ?? o.submittedAt), orderId: o.id, printerId: o.printerId, data: { number: o.number } });
+      for (const { order: o, endedAt } of stored) out.push(item("STORE", endedAt ?? o.submittedAt, o, o.printerId));
 
       const live = await this.db.select().from(printers).where(isNull(printers.disabledAt));
       const reasons = await this.db.select().from(printerReasons);
       for (const p of live) {
         if (p.state === "ATTENTION") {
           const mine = reasons.filter((r) => r.printerId === p.id);
-          out.push({ kind: "ATTENTION", since: iso(p.stateSince), orderId: null, printerId: p.id, data: { name: p.name, reasons: mine.map((r) => r.reason) } });
+          out.push(item("ATTENTION", p.stateSince, null, p.id, { reasons: mine.map((r) => r.reason) }));
         }
         /* A bed with a finished print on it is already listed as "store"; this is for beds with nothing to store. */
-        if (p.state === "CLEARING_REQUIRED" && !stored.some((s) => s.order.printerId === p.id && s.order.currentJobId === p.currentJobId)) out.push({ kind: "CLEAR_BED", since: iso(p.stateSince), orderId: null, printerId: p.id, data: { name: p.name } });
+        if (p.state === "CLEARING_REQUIRED" && !stored.some((s) => s.order.printerId === p.id && s.order.currentJobId === p.currentJobId)) out.push(item("CLEAR_BED", p.stateSince, null, p.id));
       }
 
       const jobs = await this.db
         .select({ job: printJobs, number: orders.number, filaments: orderVersions.filaments })
         .from(printJobs)
-        .innerJoin(orders, eq(orders.id, printJobs.orderId))
-        .innerJoin(orderVersions, eq(orderVersions.id, printJobs.versionId))
+        .leftJoin(orders, eq(orders.id, printJobs.orderId))
+        .leftJoin(orderVersions, eq(orderVersions.id, printJobs.versionId))
         .where(ne(printJobs.phase, "ENDED"));
       for (const { job, number } of jobs) {
         const age = now - job.phaseSince.getTime();
+        const o = job.orderId && number !== null ? { id: job.orderId, number } : null;
         /* The start command went out but the printer never showed the job: someone should look, and stop it if need be. */
-        if (job.phase === "PREPARING" && !job.preparedAt && age > printing.startUnconfirmedSeconds * 1000) out.push({ kind: "START_UNCONFIRMED", since: iso(job.phaseSince), orderId: job.orderId, printerId: job.printerId, data: { number, jobId: job.id } });
-        if (job.phase === "PAUSED" && age > printing.pausedReminderMinutes * 60_000) out.push({ kind: "PAUSED_TOO_LONG", since: iso(job.phaseSince), orderId: job.orderId, printerId: job.printerId, data: { number, jobId: job.id, reason: job.pauseReason } });
+        if (job.phase === "PREPARING" && !job.preparedAt && age > devices.startUnconfirmedSeconds * 1000) out.push(item("START_UNCONFIRMED", job.phaseSince, o, job.printerId, { jobId: job.id }));
+        if (job.phase === "PAUSED" && age > devices.pausedReminderMinutes * 60_000) out.push(item("PAUSED_TOO_LONG", job.phaseSince, o, job.printerId, { jobId: job.id, reason: job.pauseReason }));
+        /* A run whose ending the reports never told: someone decides what became of it. */
+        if (await this.jobs.isUnknown(job)) out.push(item("UNKNOWN_OUTCOME", job.closedAt ?? job.phaseSince, o, job.printerId, { jobId: job.id }));
       }
 
-      const { bypassReminderMinutes } = await this.settings.get("queue");
-      const bypassed = await this.db
-        .select()
-        .from(orders)
-        .where(and(eq(orders.status, "QUEUED"), lt(orders.bypassedSince, new Date(now - bypassReminderMinutes * 60_000))));
-      for (const o of bypassed) out.push({ kind: "BYPASSED", since: iso(o.bypassedSince!), orderId: o.id, printerId: null, data: { number: o.number } });
-
-      const { unclaimedReminderHours } = await this.settings.get("pickup");
+      const { unclaimedReminderHours } = await this.settings.get("orders");
       const unclaimed = await this.db
         .select({ order: orders, endedAt: printJobs.endedAt })
         .from(orders)
         .leftJoin(printJobs, eq(printJobs.id, orders.currentJobId))
         .where(eq(orders.status, "READY"));
-      for (const { order: o, endedAt } of unclaimed) if (endedAt && now - endedAt.getTime() > unclaimedReminderHours * 3_600_000) out.push({ kind: "UNCLAIMED", since: iso(endedAt), orderId: o.id, printerId: null, data: { number: o.number, slot: o.storageSlot } });
+      for (const { order: o, endedAt } of unclaimed) if (endedAt && now - endedAt.getTime() > unclaimedReminderHours * 3_600_000) out.push(item("UNCLAIMED", endedAt, o, null, { slot: o.storageSlot }));
 
       /* Trays that will be nearly empty once the current job is done: what is counted now, minus what the job still needs. */
-      const { refillBelowGrams } = await this.settings.get("mapping");
+      const { refillBelowGrams } = await this.settings.get("filament");
       if (refillBelowGrams > 0) {
         const trays = live.length ? await this.db.select().from(trayGrams).where(inArray(trayGrams.printerId, live.map((p) => p.id))) : [];
         for (const t of trays) {
           if (!(t.loadedTag as { present?: boolean }).present) continue;
           const running = jobs.find((j) => j.job.printerId === t.printerId);
           const entry = (running?.job.mapping as { entries: MappingEntry[] } | undefined)?.entries.find((m) => m.tray.unit === t.unit && m.tray.slot === t.slot);
-          const planned = entry ? ((running!.filaments as { slot: number; usedGrams: number }[]).find((f) => f.slot === entry.sliceSlot)?.usedGrams ?? 0) : 0;
-          const left = Math.round(t.grams - planned * (1 - (running?.job.lastPercent ?? 0) / 100));
-          if (left < refillBelowGrams) out.push({ kind: "LOW_FILAMENT", since: iso(t.updatedAt), orderId: null, printerId: t.printerId, data: { unit: t.unit, slot: t.slot, gramsAfterJob: Math.max(0, left) } });
+          const planned = entry && running?.filaments ? ((running.filaments as { slot: number; usedGrams: number }[]).find((f) => f.slot === entry.sliceSlot)?.usedGrams ?? 0) : 0;
+          const percent = (running?.job.lastProgress as { percent?: number } | null | undefined)?.percent ?? 0;
+          const left = Math.round(t.grams - planned * (1 - percent / 100));
+          if (left < refillBelowGrams) out.push(item("LOW_FILAMENT", t.updatedAt, null, t.printerId, { unit: t.unit, slot: t.slot, gramsAfterJob: Math.max(0, left) }));
         }
       }
     }
-    return out.sort((a, b) => a.since.localeCompare(b.since));
+    return { items: out.sort((a, b) => a.since.localeCompare(b.since)) };
   }
 }

@@ -18,9 +18,12 @@ export const NO_IDEMPOTENCY_KEY: ReadonlySet<string> = new Set(["login", "logout
  * come from the contract, so a route cannot drift from it; the guard below also checks the JSON
  * body against the contract before the handler runs.
  */
+/* Served at the site root rather than under the API prefix, as the contract says for these. */
+const AT_ROOT: ReadonlySet<string> = new Set(["healthCheck"]);
+
 export function Op(id: OperationId, status = 200) {
   const op = operations[id];
-  return applyDecorators(RequestMapping({ path: API_PREFIX + op.path.replace(/\{(\w+)\}/g, ":$1"), method: RequestMethod[op.method as keyof typeof RequestMethod] }), HttpCode(status), SetMetadata(OP, id));
+  return applyDecorators(RequestMapping({ path: (AT_ROOT.has(id) ? "" : API_PREFIX) + op.path.replace(/\{(\w+)\}/g, ":$1"), method: RequestMethod[op.method as keyof typeof RequestMethod] }), HttpCode(status), SetMetadata(OP, id));
 }
 
 export const opOf = (req: PanelRequest): OperationId | undefined => (req as PanelRequest & { operationId?: OperationId }).operationId;

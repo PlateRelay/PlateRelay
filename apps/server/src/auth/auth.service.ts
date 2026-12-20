@@ -101,18 +101,18 @@ export class AuthService {
   /** The role's permission nodes, minus the ones a setting switches off. */
   async toActor(u: Pick<UserRow, "id" | "username" | "displayName" | "role">): Promise<UserActor> {
     const permissions = new Set<Permission>(ROLE_PERMISSIONS[u.role]);
-    if (u.role === "APPLICANT" && !(await this.settings.get("submit")).showWait) permissions.delete("queue:wait:view");
+    if (u.role === "APPLICANT" && !(await this.settings.get("orders")).showWait) permissions.delete("queue:wait:view");
     return { type: "USER", id: u.id, username: u.username, displayName: u.displayName, role: u.role, permissions };
   }
 
   /** Someone not signed in: sees the overview while it is public, plus what the two guest switches allow. */
   async guest(): Promise<GuestActor> {
-    const ui = await this.settings.get("ui");
+    const ui = await this.settings.get("site");
     const permissions = new Set<Permission>();
     if (ui.overviewPublic) {
       for (const p of GUEST_PERMISSIONS) permissions.add(p);
       if (ui.guestFileName) permissions.add("overview:filename:view");
-      if ((await this.settings.get("camera")).guestStream) permissions.add("printer:camera:stream");
+      if (ui.guestStream) permissions.add("printer:camera:stream");
     }
     return { type: "GUEST", id: null, permissions };
   }
