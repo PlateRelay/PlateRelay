@@ -59,7 +59,7 @@ export function FileSection({ order: o, children }: { order: Detail; children?: 
             {(o.versions?.length ?? 1) > 1 && <span className="text-xs text-muted-foreground">{t("orderDetail.version", { n: v.n })}</span>}
           </span>
           {download && (
-            <a href={`${API_PREFIX}/orders/${o.id}/versions/${v.n}/file`} download aria-label={t("orderDetail.download")} title={t("orderDetail.download")} className="grid size-9 flex-none place-items-center rounded-full text-foreground-2 hover:bg-muted">
+            <a href={`${API_PREFIX}/orders/${o.id}/versions/${v.n}/file`} download aria-label={t("orderDetail.download")} title={t("orderDetail.download")} className="grid size-11 flex-none place-items-center rounded-full bg-muted text-foreground hover:bg-track">
               <Download className="size-[18px]" />
             </a>
           )}

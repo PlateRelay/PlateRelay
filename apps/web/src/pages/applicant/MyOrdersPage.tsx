@@ -8,6 +8,7 @@ import { OrderStatusPill } from "@/components/order/OrderStatusPill";
 import { SliceThumb } from "@/components/SliceThumb";
 import { Button } from "@/components/ui/button";
 import { LoadFailed, Skeleton } from "@/components/ui/states";
+import { type PickupOrder, PickupSheet } from "./order/PickupSheet";
 import { useApplicantT } from "@/i18n/applicant";
 import { api } from "@/lib/api";
 import { type LoadError, ok, useLoad } from "@/lib/useLoad";
@@ -98,6 +99,7 @@ export function MyOrdersPage() {
   const member = !!me;
   const active = useLoad(() => (member ? allMine(ACTIVE) : Promise.resolve([])), [member], REFRESH_MS);
   const ended = useEnded(member);
+  const [pickup, setPickup] = useState<PickupOrder | null>(null);
   const unread = useLoad(async () => (member ? (await ok(api.GET("/notifications", { params: { query: { unread: true, limit: 1 } } }))).items.length > 0 : false), [member], 60_000);
 
   const header = (
@@ -125,6 +127,11 @@ export function MyOrdersPage() {
     );
 
   const List = desktop ? Table : Cards;
+  const show = (o: Order) => setPickup({ id: o.id, number: o.number, title: orderTitle(o, t), slot: o.storageSlot ?? null });
+  const redeemed = () => {
+    active.reload();
+    ended.reload();
+  };
   return (
     <div className="flex flex-col gap-6">
       {header}
@@ -134,12 +141,12 @@ export function MyOrdersPage() {
         ) : loading ? (
           <Placeholder desktop={desktop} />
         ) : (
-          moving.length > 0 && <List orders={moving} />
+          moving.length > 0 && <List orders={moving} onPickup={show} />
         )}
       </Group>
       {(ended.items.length > 0 || ended.error) && (
         <Group title={t("myOrders.ended")}>
-          {ended.items.length > 0 && <List orders={ended.items} />}
+          {ended.items.length > 0 && <List orders={ended.items} onPickup={show} />}
           {ended.error && <LoadFailed title={t("myOrders.loadFailed")} error={ended.error} onRetry={ended.reload} />}
           {ended.next && (
             <Button className="h-11 w-full" pending={ended.loading} onClick={ended.more}>
@@ -148,6 +155,7 @@ export function MyOrdersPage() {
           )}
         </Group>
       )}
+      {pickup && <PickupSheet order={pickup} open sheet={!desktop} onClose={() => setPickup(null)} onRedeemed={redeemed} />}
     </div>
   );
 }
@@ -222,9 +230,8 @@ function ProgressBar({ percent }: { percent: number }) {
   );
 }
 
-function Cards({ orders }: { orders: Order[] }) {
+function Cards({ orders, onPickup }: { orders: Order[]; onPickup: (o: Order) => void }) {
   const { t } = useApplicantT();
-  const navigate = useNavigate();
   return (
     <ul className="m-0 flex list-none flex-col gap-3 p-0">
       {orders.map((o) => {
@@ -249,7 +256,7 @@ function Cards({ orders }: { orders: Order[] }) {
             </div>
             {o.status === "PRINTING" && o.progress && <ProgressBar percent={o.progress.percent} />}
             {o.status === "READY" && (
-              <Button variant="ink" size="lg" className="relative z-10 h-11 w-full" onClick={() => navigate(`/orders/${o.number}/pickup`)}>
+              <Button variant="ink" size="lg" className="relative z-10 h-11 w-full" onClick={() => onPickup(o)}>
                 <QrCode />
                 {t("myOrders.showCode")}
               </Button>
@@ -263,7 +270,7 @@ function Cards({ orders }: { orders: Order[] }) {
 
 const COLUMNS = "grid-cols-[72px_minmax(0,1fr)_120px_minmax(0,360px)_140px_80px]";
 
-function Table({ orders }: { orders: Order[] }) {
+function Table({ orders, onPickup }: { orders: Order[]; onPickup: (o: Order) => void }) {
   const { t } = useApplicantT();
   const navigate = useNavigate();
   return (
@@ -307,7 +314,7 @@ function Table({ orders }: { orders: Order[] }) {
                     className="h-7 px-2.5 text-xs"
                     onClick={(e) => {
                       e.stopPropagation();
-                      navigate(`/orders/${o.number}/pickup`);
+                      onPickup(o);
                     }}
                   >
                     <QrCode />

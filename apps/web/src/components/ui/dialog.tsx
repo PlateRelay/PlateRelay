@@ -19,6 +19,7 @@ export function Dialog({
   close,
   className,
   sheet = false,
+  centered = false,
   children,
   actions,
 }: {
@@ -33,6 +34,8 @@ export function Dialog({
   className?: string;
   /** A bottom sheet, the full width of the screen. */
   sheet?: boolean;
+  /** Title, line and body centred, for a dialog that shows one thing. */
+  centered?: boolean;
   children?: ReactNode;
   actions?: ReactNode;
 }) {
@@ -55,8 +58,8 @@ export function Dialog({
           )}
         >
           {sheet && <i className="mx-auto -mb-1 h-1 w-9 flex-none rounded-full bg-border-strong" />}
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-col gap-2">
+          <div className={cn("flex items-center gap-3", centered ? "justify-center text-center" : "justify-between")}>
+            <div className={cn("flex min-w-0 flex-col gap-2", centered && "items-center")}>
               <D.Title className="m-0 text-xl/[26px] font-bold">{title}</D.Title>
               {description && <D.Description className="text-sm/5 [overflow-wrap:anywhere] text-muted-foreground">{description}</D.Description>}
             </div>

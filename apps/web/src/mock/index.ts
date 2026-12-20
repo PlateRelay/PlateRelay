@@ -172,6 +172,13 @@ const HANDLERS: Record<string, Handler> = {
   "GET /orders/:orderId/records": (_req, _url, { orderId }) => (who() === "APPLICANT" ? json({ items: myRecords(orderId) }) : (staffOnly() ?? (orderRecords(orderId) ? json({ items: orderRecords(orderId) }) : problem(404, "NOT_FOUND")))),
   "GET /orders/:orderId/timelapses": () => json({ items: [] }),
   "GET /orders/:orderId/parts": () => json(PARTS),
+  /* A ten-minute code; `?pickupTtl=5` in the address makes it expire in five seconds. */
+  "POST /orders/:orderId/pickup-code": () => {
+    const ttl = Number(new URLSearchParams(location.search).get("pickupTtl") ?? 600);
+    const letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    const part = () => Array.from({ length: 4 }, () => letters[Math.floor(Math.random() * letters.length)]).join("");
+    return json({ code: `PR1-${part()}-${part()}`, expiresAt: new Date(Date.now() + ttl * 1000).toISOString() }, 201);
+  },
   "POST /orders/:orderId/cancel": (_req, _url, { orderId }) => (cancelMine(orderId) ? json(cancelMine(orderId)) : problem(422, "ORDER_DISPATCHED")),
   "POST /jobs/:jobId/skip-parts": () => json({ commandId: crypto.randomUUID() }, 202),
   "POST /orders/:orderId/notes": async (req, _url, { orderId }) => {

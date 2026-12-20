@@ -24,6 +24,7 @@ import { ErrorPage, errorKindOf } from "@/pages/ErrorPage";
 import { DESKTOP } from "@/shells/ApplicantShell";
 import { orderTitle } from "./MyOrdersPage";
 import { actionError, CancelSheet, ReviseSheet, SkipSheet } from "./order/sheets";
+import { PickupSheet } from "./order/PickupSheet";
 
 /*
  * One of the applicant's orders: where it stands (queue place, the printer at work, or the shelf),
@@ -31,7 +32,7 @@ import { actionError, CancelSheet, ReviseSheet, SkipSheet } from "./order/sheets
  */
 
 type Detail = components["schemas"]["OrderDetail"];
-type Sheet = "cancel" | "revise" | "skip" | null;
+type Sheet = "cancel" | "revise" | "skip" | "pickup" | null;
 
 const REFRESH_MS = 10_000;
 const hours = (s: number) => String(Math.max(0.5, Math.round((s / 3600) * 2) / 2));
@@ -81,25 +82,38 @@ export function MyOrderPage() {
   const canRevise = can("reviseOrder");
   const canCancel = can("cancelOrder");
   const pending = !!o.pendingVersion && o.status !== "PENDING_REVIEW";
-  const header = (
+  const back = (
+    <button type="button" onClick={() => navigate("/orders")} aria-label={t("orderView.back")} className="grid size-11 flex-none place-items-center rounded-full bg-card text-foreground">
+      <ChevronLeft className="size-5" />
+    </button>
+  );
+  const sub = <p className="m-0 text-xs text-muted-foreground">{t("orderView.sub", { no: orderNo(o.number), when: formatDayTime(o.submittedAt) })}</p>;
+  const pill = <OrderStatusPill status={o.status} applicant label={pending ? t("orderView.revisionPending") : undefined} />;
+  const header = desktop ? (
+    <header className="flex items-start gap-3">
+      {back}
+      <div className="flex min-w-0 flex-col gap-1 pt-0.5">
+        <div className="flex items-center gap-3">
+          <h1 className="m-0 min-w-0 text-xl/7 font-bold break-all">{orderTitle(o, t)}</h1>
+          {pill}
+        </div>
+        {sub}
+      </div>
+    </header>
+  ) : (
     <header className="flex flex-col gap-3">
-      <button type="button" onClick={() => navigate("/orders")} aria-label={t("orderView.back")} className="grid size-11 place-items-center rounded-full bg-card text-foreground">
-        <ChevronLeft className="size-5" />
-      </button>
+      {back}
       <div className="flex items-start gap-3">
         <h1 className="m-0 min-w-0 flex-1 text-xl/7 font-bold break-all">{orderTitle(o, t)}</h1>
-        <OrderStatusPill status={o.status} applicant label={pending ? t("orderView.revisionPending") : undefined} />
+        {pill}
       </div>
-      <p className="m-0 -mt-2 text-xs text-muted-foreground">{t("orderView.sub", { no: orderNo(o.number), when: formatDayTime(o.submittedAt) })}</p>
+      <div className="-mt-2">{sub}</div>
     </header>
   );
 
-  const top = <TopCard order={o} printerCard={card.data ?? null} onSkip={() => setSheet("skip")} canSkip={!!o.parts?.canSkip && can("skipJobParts")} />;
-  const timeline = (
-    <Section title={t("orderView.section.progress")}>
-      <div className={cn(CARD, "p-4")}>{records.data ? <ApplicantTimeline order={o} records={records.data} /> : <Skeleton className="h-40 w-full" />}</div>
-    </Section>
-  );
+  const top = <TopCard order={o} printerCard={card.data ?? null} titled={desktop} onPickup={() => setSheet("pickup")} onSkip={() => setSheet("skip")} canSkip={!!o.parts?.canSkip && can("skipJobParts")} />;
+  const progress = <div className={cn(CARD, "p-4")}>{records.data ? <ApplicantTimeline order={o} records={records.data} /> : <Skeleton className="h-40 w-full" />}</div>;
+  const timeline = desktop ? progress : <Section title={t("orderView.section.progress")}>{progress}</Section>;
   const lapse = timelapses.data && timelapses.data.length > 0 && (
     <Section title={t("orderView.section.timelapse")}>
       <video className="aspect-video w-full rounded-2xl bg-black" controls preload="none" src={`${API_PREFIX}/orders/${o.id}/timelapses/${timelapses.data[0].id}`} />
@@ -133,6 +147,7 @@ export function MyOrderPage() {
       <CancelSheet order={o} open={sheet === "cancel"} sheet={!desktop} onClose={() => setSheet(null)} onDone={done} />
       <ReviseSheet order={o} open={sheet === "revise"} sheet={!desktop} onClose={() => setSheet(null)} onDone={done} />
       <SkipSheet order={o} open={sheet === "skip"} sheet={!desktop} onClose={() => setSheet(null)} onDone={done} />
+      <PickupSheet order={{ id: o.id, number: o.number, title: orderTitle(o, t), slot: o.storage?.slot ?? o.storageSlot ?? null }} open={sheet === "pickup"} sheet={!desktop} onClose={() => setSheet(null)} onRedeemed={() => order.reload()} />
     </>
   );
 
@@ -140,16 +155,16 @@ export function MyOrderPage() {
     return (
       <div className="flex flex-col gap-6">
         {header}
-        <div className="grid grid-cols-[minmax(0,1fr)_400px] items-start gap-8">
+        <div className="grid max-w-[1040px] grid-cols-[440px_minmax(0,1fr)] items-start gap-6">
           <div className="flex flex-col gap-6">
             {top}
-            {timeline}
-            {lapse}
-          </div>
-          <div className="flex flex-col gap-6">
             {file}
             <InfoSection order={o} />
             {cancel}
+          </div>
+          <div className="flex flex-col gap-6">
+            {timeline}
+            {lapse}
           </div>
         </div>
         {sheets}
@@ -195,9 +210,8 @@ function Big({ label, value, aside, mono, children }: { label: string; value: st
   );
 }
 
-function TopCard({ order: o, printerCard, canSkip, onSkip }: { order: Detail; printerCard: components["schemas"]["PrinterCard"] | null; canSkip: boolean; onSkip: () => void }) {
+function TopCard({ order: o, printerCard, titled, canSkip, onSkip, onPickup }: { order: Detail; printerCard: components["schemas"]["PrinterCard"] | null; titled: boolean; canSkip: boolean; onSkip: () => void; onPickup: () => void }) {
   const { t } = useApplicantT();
-  const navigate = useNavigate();
   if (o.status === "QUEUED" && o.queue)
     return (
       <Big
@@ -210,25 +224,34 @@ function TopCard({ order: o, printerCard, canSkip, onSkip }: { order: Detail; pr
     return (
       <Big mono label={t("orderView.storedAt")} value={o.storage?.slot ?? o.storageSlot ?? "—"}>
         {o.actions.includes("issuePickupCode") && (
-          <Button variant="ink" size="lg" className="h-11 w-full text-base" onClick={() => navigate(`/orders/${o.number}/pickup`)}>
+          <Button variant="ink" size="lg" className="h-11 w-full text-base" onClick={onPickup}>
             <QrCode />
             {t("orderView.showCode")}
           </Button>
         )}
       </Big>
     );
-  if ((o.status === "PRINTING" || o.status === "DISPATCHED") && (printerCard || canSkip))
+  if ((o.status === "PRINTING" || o.status === "DISPATCHED") && (printerCard || canSkip)) {
+    const skip = canSkip && (
+      <button type="button" onClick={onSkip} className="ml-auto inline-flex h-8 items-center gap-1.5 px-1 text-sm font-semibold">
+        <SquareDashedMousePointer className="size-4" />
+        {t("orderView.skipParts")}
+      </button>
+    );
+    const body = printerCard && <PrinterCard printer={printerCard} />;
+    if (titled)
+      return (
+        <Section title={t("orderView.section.printer")} aside={skip}>
+          {body}
+        </Section>
+      );
     return (
       <div className="flex flex-col gap-2">
-        {canSkip && (
-          <button type="button" onClick={onSkip} className="ml-auto inline-flex h-8 items-center gap-1.5 px-1 text-sm font-semibold">
-            <SquareDashedMousePointer className="size-4" />
-            {t("orderView.skipParts")}
-          </button>
-        )}
-        {printerCard && <PrinterCard printer={printerCard} />}
+        {skip}
+        {body}
       </div>
     );
+  }
   return null;
 }
 
