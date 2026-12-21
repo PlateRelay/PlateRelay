@@ -68,6 +68,8 @@ export function SubmitPage() {
     const per = resources.data!.printers.filter((p) => models.has(p.modelId)).map((p) => p.bedTypes);
     return per.length ? all.filter((b) => per.every((list) => list.includes(b))) : all;
   }, [resources.data, plates]);
+  /* A plate type chosen earlier drops out when the plates or models change. */
+  const chosenBed = beds?.includes(bed) ? bed : "";
 
   const unbound = methods.data?.providers.find((p) => p.required && !p.identity) ?? null;
   const fields = form.data?.fields ?? [];
@@ -85,7 +87,7 @@ export function SubmitPage() {
       fileId: check.fileId,
       plates: plates.map((p) => p.index),
       colourPref: pref,
-      bedType: bed || null,
+      bedType: chosenBed || null,
       formVersionId: form.data.versionId,
       answers: fields
         .filter((f) => answers[f.id] !== undefined && answers[f.id] !== "")
@@ -145,7 +147,7 @@ export function SubmitPage() {
         options={(["EXACT", "SIMILAR", "ANY"] as const).map((v) => ({ value: v, label: t(`submit.colour.${v}`) }))}
       />
       {beds && (
-        <SelectField label={t("submit.bed")} value={bed} onChange={setBed} options={[{ value: "", label: t("submit.bedSame") }, ...beds.map((b) => ({ value: b, label: bedName(b, tm) }))]} />
+        <SelectField label={t("submit.bed")} value={chosenBed} onChange={setBed} options={[{ value: "", label: t("submit.bedSame") }, ...beds.map((b) => ({ value: b, label: bedName(b, tm) }))]} />
       )}
     </div>
   );
