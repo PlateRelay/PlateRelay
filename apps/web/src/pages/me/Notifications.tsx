@@ -60,9 +60,11 @@ function useNotifications() {
   const [state, setState] = useState<{ items: Notification[]; next: string | null; loading: boolean; error: LoadError | null }>({ items: [], next: null, loading: true, error: null });
   const load = async (cursor: string | null) => {
     setState((s) => ({ ...s, loading: true, error: null }));
-    const { data, error, response } = await api.GET("/notifications", { params: { query: { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) } } });
+    const { data, error, response } = await api
+      .GET("/notifications", { params: { query: { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) } } })
+      .catch((e: unknown) => ({ data: undefined, error: e, response: undefined }));
     if (!data) {
-      const f = failureOf(error, response.status);
+      const f = failureOf(error, response?.status ?? 0);
       return setState((s) => ({ ...s, loading: false, error: { status: f.status, code: f.code, requestId: f.requestId } }));
     }
     setState((s) => ({ items: cursor ? [...s.items, ...data.items] : data.items, next: data.nextCursor, loading: false, error: null }));
