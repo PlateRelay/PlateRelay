@@ -38,7 +38,7 @@ export function GlobalBanners() {
   const updated = newVersion.use();
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    if (liveDown === null) return;
+    if (liveDown === null || now - liveDown >= LIVE_GRACE_MS) return;
     const id = setTimeout(() => setNow(Date.now()), Math.max(0, liveDown + LIVE_GRACE_MS - Date.now()) + 50);
     return () => clearTimeout(id);
   }, [liveDown, now]);

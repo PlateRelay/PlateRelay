@@ -17,6 +17,12 @@ export function useAuthMethods(): AuthMethods | null | undefined {
   return methods.use();
 }
 
+/** After first install the panel no longer asks for setup; the cached answer must say so too. */
+export function setupFinished() {
+  const m = methods.get();
+  if (m) methods.set({ ...m, setupRequired: false });
+}
+
 /** Where to go after signing in: the page that sent the person here, never another site. */
 export function useNext(): string {
   const [params] = useSearchParams();
