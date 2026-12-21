@@ -19,7 +19,7 @@ const SPREAD = 1.5;
 /**
  * Rough waiting times from a simulation of the current queue. Approved orders are the only certain
  * work; each goes to the compatible printer that frees up first, after what that printer is printing
- * now. Reviews, clearing beds, changing filament and reordering are not predicted, and printers of
+ * now. Printers that are offline or faulted do not count. Reviews, clearing beds, changing filament and reordering are not predicted, and printers of
  * another model never share the load. With no usable printer for the model the answer is "cannot say".
  */
 @Injectable()
@@ -30,7 +30,8 @@ export class WaitEstimator {
     const rows = await tx
       .select({ id: printers.id, modelId: printers.modelId })
       .from(printers)
-      .where(and(eq(printers.openToApplicants, true), isNull(printers.disabledAt), isNull(printers.maintenanceSince), isNotNull(printers.modelId)));
+      /* Offline or faulted printers are left out: nobody can say when they will take work again. */
+      .where(and(eq(printers.openToApplicants, true), isNull(printers.disabledAt), isNull(printers.maintenanceSince), isNotNull(printers.modelId), ne(printers.state, "ATTENTION")));
     if (!rows.length) return [];
     const running = await tx
       .select({ printerId: printJobs.printerId, lastProgress: printJobs.lastProgress })

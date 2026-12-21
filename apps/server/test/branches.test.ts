@@ -158,6 +158,7 @@ describe("the ways an order leaves the straight path", () => {
     await daemon.close();
     await until("unreachable", async () => (await printer()).reasons.includes("OFFLINE"));
     assert.equal((await order(id)).status, "PRINTING", "losing contact changes nothing about the order");
+    assert.equal((await staff.get("/overview").expect(200)).body.queue.wait, null, "an unreachable printer gives no wait estimate");
 
     await daemon.connect();
     await idle();
