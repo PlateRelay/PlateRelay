@@ -1,5 +1,5 @@
 import { Check, Clock, Copy, RotateCw } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { encode, QrCodeDataType } from "uqr";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -31,10 +31,14 @@ export function PickupSheet({ order: o, open, sheet, onClose, onRedeemed }: { or
   const [copied, setCopied] = useState(false);
   const [redeemedAt, setRedeemedAt] = useState<Date | null>(null);
 
+  /* Each new code voids the one before, so only the latest request may show its code. */
+  const latest = useRef(0);
   const issue = async () => {
+    const mine = ++latest.current;
     setBusy(true);
     setError(null);
     const r = await attempt(api.POST("/orders/{orderId}/pickup-code", { params: { path: { orderId: o.id }, header: { "Idempotency-Key": idempotencyKey() } }, body: { expectedStatus: "READY" } }));
+    if (mine !== latest.current) return;
     setBusy(false);
     if (r.ok) {
       setIssued({ code: r.data.code, expiresAt: Date.parse(r.data.expiresAt) });
@@ -43,7 +47,11 @@ export function PickupSheet({ order: o, open, sheet, onClose, onRedeemed }: { or
   };
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      latest.current += 1;
+      setBusy(false);
+      return;
+    }
     setIssued(null);
     setCopied(false);
     setRedeemedAt(null);
