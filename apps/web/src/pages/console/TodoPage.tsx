@@ -1,7 +1,7 @@
 import { cardAlert } from "@platerelay/shared";
 import type { components } from "@platerelay/shared/api";
 import { ChevronRight } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate, useSearchParams } from "react-router";
 import { ConsolePage } from "@/components/ConsolePage";
@@ -224,7 +224,15 @@ export function TodoPage() {
 
 /** The printer page's 已清板 dialog, opened from the list once the printer's details have loaded. */
 function ClearFromTodo({ item, onClose, onDone }: { item: TodoItem; onClose: () => void; onDone: () => void }) {
+  const { t } = useOpsT();
   const printer = useLoad(() => ok(api.GET("/printers/{printerId}", { params: { path: { printerId: item.printerId! } } })), [item.printerId]);
+  /* Without the printer there is no dialog to show: say so and let the row be pressed again. */
+  useEffect(() => {
+    if (printer.failed && !printer.data) {
+      toast.failed(t("todo.printerFailed"));
+      onClose();
+    }
+  }, [printer.failed]);
   if (!printer.data) return null;
   return <ClearedDialog printer={printer.data} open onClose={onClose} onDone={onDone} />;
 }

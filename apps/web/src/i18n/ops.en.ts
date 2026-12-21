@@ -2,6 +2,7 @@ import type { OpsMessages } from "./ops.zh-CN";
 
 export const opsEn: OpsMessages = {
   todo: {
+    printerFailed: "Failed to load the printer. Try again.",
     title: "To-do",
     tab: { all: "All", printer: "Printers", order: "Orders" },
     col: { kind: "Type", content: "Details", waited: "Waiting" },
