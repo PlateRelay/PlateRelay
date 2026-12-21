@@ -13,6 +13,7 @@ export const adminEn: AdminMessages = {
   unsaved: { count: "{{count}} unsaved changes", discard: "Discard", save: "Save" },
   error: {
     OTHER: "Something went wrong. Please try again.",
+    CONFLICT_RELOADED: "Someone else changed this. The latest version is loaded; check it and try again",
     VERSION_CONFLICT: "Someone else changed this. Refresh and try again.",
     STATE_CONFLICT: "This has changed. Refresh and try again.",
     DUPLICATE: "This filament is already listed. Edit the existing row instead.",
@@ -20,6 +21,7 @@ export const adminEn: AdminMessages = {
     RULE_VIOLATION: "This change is not allowed.",
   },
   catalog: {
+    reorderPartial: "The new order was not fully saved; the current order is shown",
     title: "Filament catalog",
     add: "Add filament",
     loadFailed: "Couldn't load the catalog",

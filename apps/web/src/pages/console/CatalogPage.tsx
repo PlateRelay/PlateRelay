@@ -78,7 +78,8 @@ export function CatalogPage() {
     for (const { row, sort } of changed) {
       const r = await attempt(api.PATCH("/catalog/{rowId}", { params: { path: { rowId: row.id }, header: { "Idempotency-Key": idempotencyKey() } }, body: { version: row.version, sort } }));
       if (!r.ok) {
-        toast.failed(t(r.failure.code === "VERSION_CONFLICT" ? "error.VERSION_CONFLICT" : "error.OTHER"));
+        /* Rows are moved one request at a time; say plainly that the order may be only partly saved. */
+        toast.failed(t("catalog.reorderPartial"));
         break;
       }
     }

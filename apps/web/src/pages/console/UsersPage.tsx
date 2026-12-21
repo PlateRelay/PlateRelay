@@ -239,7 +239,15 @@ function UserDrawer({ user, phone, onClose, onChanged }: { user: User; phone: bo
     const r = await attempt(api.PATCH("/users/{userId}", { params: { path: { userId: user.id }, header: { "Idempotency-Key": idempotencyKey() } }, body: { version: user.version, ...body } }));
     setBusy(false);
     if (!r.ok) {
-      setError(t(r.failure.code === "VERSION_CONFLICT" ? "error.VERSION_CONFLICT" : r.failure.code === "RULE_VIOLATION" ? "error.RULE_VIOLATION" : "error.OTHER"));
+      if (r.failure.code === "VERSION_CONFLICT") {
+        /* Someone else changed this person: fetch the row again so the next try carries its version. */
+        const again = await attempt(api.GET("/users", { params: { query: { q: user.username, limit: 20 } } }));
+        const fresh = again.ok ? again.data.items.find((u) => u.id === user.id) : undefined;
+        if (fresh) onChanged(fresh);
+        setError(t(fresh ? "error.CONFLICT_RELOADED" : "error.VERSION_CONFLICT"));
+        return null;
+      }
+      setError(t(r.failure.code === "RULE_VIOLATION" ? "error.RULE_VIOLATION" : "error.OTHER"));
       return null;
     }
     onChanged(r.data);

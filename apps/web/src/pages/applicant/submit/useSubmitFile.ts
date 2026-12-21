@@ -58,7 +58,7 @@ export function useSubmitFile(limitBytes: number) {
       if (!live) return;
       if ((error as { code?: string } | undefined)?.code === "FILE_EXPIRED") return fail("EXPIRED");
       /* A refusal will not change by asking again; a lost connection or a busy panel may. */
-      if (!data && response && response.status < 500) return fail("FAILED");
+      if (!data && response && response.status < 500 && response.status !== 429) return fail("FAILED");
       if (!data && ++misses > MAX_MISSES) return fail("FAILED");
       if (data) misses = 0;
       if (!data || data.status === "QUEUED" || data.status === "RUNNING") {
