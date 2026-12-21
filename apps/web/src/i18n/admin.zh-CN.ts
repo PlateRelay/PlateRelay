@@ -51,6 +51,7 @@ export const adminZhCN = {
     badColour: "请输入 #RRGGBB 格式的颜色",
   },
   form: {
+    conflict: "表单已被他人修改，已载入最新版本",
     title: "申请表单",
     loadFailed: "申请表单加载失败",
     addQuestion: "添加题目",
