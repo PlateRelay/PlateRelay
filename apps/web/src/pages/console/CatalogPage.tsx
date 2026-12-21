@@ -249,10 +249,15 @@ function RowEditor({ row, models, types, phone, onClose, onDone }: { row: Row | 
       return onDone();
     }
     const r = await attempt(api.POST("/catalog", { params: { header }, body: fields }));
-    if (r.ok && !shown) await attempt(api.PATCH("/catalog/{rowId}", { params: { path: { rowId: r.data.id }, header: { "Idempotency-Key": idempotencyKey() } }, body: { version: r.data.version, hidden: true } }));
+    if (!r.ok) {
+      setBusy(false);
+      return failed(r.failure.code);
+    }
+    /* Adding cannot hide the row in the same request, so a failed hide must not read as done. */
+    const hide = shown ? null : await attempt(api.PATCH("/catalog/{rowId}", { params: { path: { rowId: r.data.id }, header: { "Idempotency-Key": idempotencyKey() } }, body: { version: r.data.version, hidden: true } }));
     setBusy(false);
-    if (!r.ok) return failed(r.failure.code);
-    toast.success(t("catalog.added"));
+    if (hide && !hide.ok) toast.failed(t("catalog.addedNotHidden"));
+    else toast.success(t("catalog.added"));
     onDone();
   };
   const remove = async () => {
