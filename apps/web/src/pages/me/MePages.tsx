@@ -1,6 +1,6 @@
 import type { components } from "@platerelay/shared/api";
 import { ChevronRight, ImagePlus, LogOut, Pencil } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { Avatar } from "@/components/Avatar";
@@ -30,6 +30,8 @@ function usePrefs(enabled: boolean) {
   const { t } = useMeT();
   const loaded = useLoad(async () => (enabled ? (await ok(api.GET("/me/notification-prefs"))).items : undefined), [enabled]);
   const [local, setLocal] = useState<Pref[] | null>(null);
+  /* A fresh load wins over what this page last set. */
+  useEffect(() => setLocal(null), [loaded.data]);
   const prefs = local ?? loaded.data;
   // Each switch saves at once; a refusal puts the switches back.
   const save = async (next: Pref[]) => {
@@ -48,6 +50,7 @@ function usePrefs(enabled: boolean) {
 function useMethods(enabled: boolean) {
   const loaded = useLoad(async () => (enabled ? ok(api.GET("/me/identities")) : undefined), [enabled]);
   const [local, setLocal] = useState<LoginMethods | null>(null);
+  useEffect(() => setLocal(null), [loaded.data]);
   return { methods: local ?? loaded.data, failed: loaded.failed, error: loaded.error, reload: loaded.reload, set: setLocal };
 }
 
