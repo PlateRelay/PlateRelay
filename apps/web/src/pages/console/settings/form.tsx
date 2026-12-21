@@ -38,6 +38,8 @@ interface Editor {
   reset: (key: string) => void;
   describe: (key: string, d: Described) => void;
   setBad: (key: string, bad: boolean) => void;
+  /** Goes up when edits are thrown away, so boxes holding text that never reached the draft show the draft again. */
+  resets: number;
   phone: boolean;
 }
 const EditorContext = createContext<Editor | null>(null);
@@ -76,6 +78,7 @@ export function SectionEditor({ data, onSaved, children }: { data: SectionData; 
   const phone = !useMedia(DESKTOP);
   const [draft, setDraft] = useState<Values>(data.values);
   const [bad, setBadKeys] = useState<Record<string, boolean>>({});
+  const [resets, setResets] = useState(0);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const described = useRef<Record<string, Described>>({});
@@ -106,11 +109,13 @@ export function SectionEditor({ data, onSaved, children }: { data: SectionData; 
     reset: (k) => {
       setDraft((d) => ({ ...d, [k]: data.values[k] }));
       setBadKeys((b) => ({ ...b, [k]: false }));
+      setResets((n) => n + 1);
     },
     describe: (k, d) => {
       described.current[k] = d;
     },
     setBad: (k, b) => setBadKeys((x) => (x[k] === b ? x : { ...x, [k]: b })),
+    resets,
     phone,
   };
   const save = async () => {
@@ -139,7 +144,7 @@ export function SectionEditor({ data, onSaved, children }: { data: SectionData; 
     <EditorContext.Provider value={editor}>
       <div className={cn("flex flex-1 flex-col", phone ? "gap-4" : "gap-4")}>
         {children}
-        <UnsavedBar count={changed.length} busy={busy} onDiscard={() => (setDraft(data.values), setBadKeys({}))} onSave={ask} />
+        <UnsavedBar count={changed.length} busy={busy} onDiscard={() => (setDraft(data.values), setBadKeys({}), setResets((n) => n + 1))} onSave={ask} />
       </div>
       <Dialog
         open={confirming}
@@ -289,6 +294,14 @@ export function NumberBox({
   useEffect(() => {
     setText((cur) => (Number(cur || 0) === value ? cur : shown(value)));
   }, [value]);
+  const resets = useContext(EditorContext)?.resets ?? 0;
+  const firstReset = useRef(resets);
+  useEffect(() => {
+    if (resets === firstReset.current) return;
+    setText(shown(value));
+    setBad(false);
+    onBad?.(false);
+  }, [resets]);
   const change = (s: string) => {
     setText(s);
     const n = s.trim() === "" && zeroText ? 0 : Number(s);

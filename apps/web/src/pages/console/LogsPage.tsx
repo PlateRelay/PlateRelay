@@ -1,6 +1,6 @@
 import type { components } from "@platerelay/shared/api";
 import { Check, ChevronDown, ChevronRight, Copy, Search, Server, Settings2 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "@/lib/toast";
 import { useTranslation } from "react-i18next";
 import { NavLink, useLocation, useSearchParams } from "react-router";
@@ -67,13 +67,23 @@ function useCursorList<T>(fetch: (cursor: string | undefined) => Promise<{ items
     setList(first.data.items);
     setCursor(first.data.nextCursor);
   }, [first.data]);
+  /* A page asked for before the query changed must not join the new list. */
+  const generation = useRef(0);
+  const key = JSON.stringify(deps);
+  useEffect(() => {
+    generation.current += 1;
+    setCursor(null);
+    setBusy(false);
+  }, [key]);
   const more = async () => {
     if (!cursor) return;
+    const mine = generation.current;
     setBusy(true);
     const page = await fetch(cursor).catch(() => {
-      toast.failed(t("logs.loadFailed"));
+      if (mine === generation.current) toast.failed(t("logs.loadFailed"));
       return undefined;
     });
+    if (mine !== generation.current) return;
     setBusy(false);
     if (page) {
       setList((l) => [...l, ...page.items]);
@@ -344,7 +354,7 @@ function SystemLog({ desktop }: { desktop: boolean }) {
   const requestId = params.get("request") ?? "";
   const [typed, setTyped] = useState(requestId);
   /* A request ID set from outside (a link, back and forward) replaces what was typed. */
-  useEffect(() => setTyped(requestId), [requestId]);
+  useEffect(() => setTyped((typed) => (typed.trim() === requestId ? typed : requestId)), [requestId])
   useEffect(() => {
     const id = setTimeout(() => typed.trim() !== requestId && set("request", typed.trim()), 400);
     return () => clearTimeout(id);

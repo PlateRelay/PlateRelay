@@ -514,7 +514,14 @@ function BackupsCard() {
   const first = useLoad(
     async () => {
       const r = await ok(api.GET("/backups", { params: { query: { limit: FIRST_PAGE } } }));
-      keep(r.items);
+      /* The first page is the truth for the span it covers (all of it when there is no next page): backups gone from it were deleted. */
+      const oldest = r.items.reduce<string | null>((o, b) => (o === null || b.startedAt < o ? b.startedAt : o), null);
+      setSeen((m) => {
+        const next: Record<string, Backup> = {};
+        for (const b of Object.values(m)) if (r.nextCursor && oldest !== null && b.startedAt < oldest) next[b.id] = b;
+        for (const b of r.items) next[b.id] = b;
+        return next;
+      });
       if (!paged.current) setCursor(r.nextCursor);
       return r;
     },
