@@ -102,6 +102,9 @@ export function SubmitPage() {
       return setDone(r.data.orders);
     }
     const code = r.failure.code;
+    /* The panel keeps a refusal under its key; only an answer that may change (lost connection, busy panel) keeps the key for a retry. */
+    const retryable = code === "NETWORK" || r.failure.status >= 500 || r.failure.status === 429 || code === "IDEMPOTENCY_IN_PROGRESS";
+    if (!retryable) lastSend.current = null;
     if (code === "VERSION_CONFLICT") form.reload();
     if (code === "FILE_EXPIRED") upload.expired();
     setError((SEND_ERRORS as readonly string[]).includes(code) ? (code as SendError) : "OTHER");
