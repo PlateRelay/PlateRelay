@@ -45,8 +45,13 @@ export function AnnouncementsPage() {
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState(false);
 
-  /* Start from what is live each time it loads. */
+  /* Start from what is live each time it loads, except after a conflict, when what was typed stays. */
+  const keepEdits = useRef(false);
   useEffect(() => {
+    if (keepEdits.current) {
+      keepEdits.current = false;
+      return;
+    }
     setBody(null);
     setExpiry(undefined);
     setNever(null);
@@ -68,7 +73,15 @@ export function AnnouncementsPage() {
     setEditing(false);
     live.reload();
   };
-  const failed = (code: string) => toast.failed(t(code === "VERSION_CONFLICT" ? "error.VERSION_CONFLICT" : code === "STATE_CONFLICT" ? "error.STATE_CONFLICT" : "error.OTHER"));
+  const failed = (code: string) => {
+    if (code === "VERSION_CONFLICT") {
+      /* Load the live one again so the next save carries its version; keep the text being edited. */
+      toast.failed(t("error.CONFLICT_RELOADED"));
+      keepEdits.current = true;
+      return live.reload();
+    }
+    toast.failed(t(code === "STATE_CONFLICT" ? "error.STATE_CONFLICT" : "error.OTHER"));
+  };
   const ready = () => {
     if (!noExpiry && !until) {
       toast.failed(t("ann.needExpiry"));

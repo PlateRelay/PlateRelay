@@ -12,6 +12,7 @@ export const adminZhCN = {
   unsaved: { count: "{{count}} 项更改未保存", discard: "放弃更改", save: "保存" },
   error: {
     OTHER: "操作失败，请重试",
+    CONFLICT_RELOADED: "内容已被他人修改，已载入最新内容，请确认后重试",
     VERSION_CONFLICT: "内容已被他人修改，请刷新后重试",
     STATE_CONFLICT: "状态已变化，请刷新后重试",
     DUPLICATE: "已有相同的耗材，请修改已有的那一行",
@@ -19,6 +20,7 @@ export const adminZhCN = {
     RULE_VIOLATION: "不能这样修改，请检查后重试",
   },
   catalog: {
+    reorderPartial: "排序未能全部保存，已载入当前顺序",
     title: "耗材目录",
     add: "添加耗材",
     loadFailed: "耗材目录加载失败",
