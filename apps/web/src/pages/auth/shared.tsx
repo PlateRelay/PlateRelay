@@ -27,8 +27,14 @@ export function setupFinished() {
 export function useNext(): string {
   const [params] = useSearchParams();
   const next = params.get("next") ?? "/";
-  /* Browsers read a backslash as a slash, so "/\\host" would leave the site too. */
-  return next.startsWith("/") && !next.startsWith("//") && !next.includes("\\") ? next : "/";
+  if (!next.startsWith("/")) return "/";
+  /* Let the browser parse it: tabs, newlines and backslashes can turn "/…" into another host. */
+  try {
+    const url = new URL(next, window.location.origin);
+    return url.origin === window.location.origin ? url.pathname + url.search + url.hash : "/";
+  } catch {
+    return "/";
+  }
 }
 
 /** Address of an external provider's sign-in, which comes back to the panel when done. */

@@ -45,6 +45,7 @@ export const adminZhCN = {
     delete: "删除此耗材",
     confirmAdd: "添加",
     added: "已添加耗材",
+    addedNotHidden: "已添加耗材，但未能隐藏，请重新设置是否对申请者显示",
     saved: "已保存",
     deleted: "已删除耗材",
     deleteTitle: "删除这个耗材？",

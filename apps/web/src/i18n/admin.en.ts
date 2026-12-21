@@ -46,6 +46,7 @@ export const adminEn: AdminMessages = {
     delete: "Delete this filament",
     confirmAdd: "Add",
     added: "Filament added",
+    addedNotHidden: "Filament added but not hidden. Set its visibility again.",
     saved: "Saved",
     deleted: "Filament deleted",
     deleteTitle: "Delete this filament?",
