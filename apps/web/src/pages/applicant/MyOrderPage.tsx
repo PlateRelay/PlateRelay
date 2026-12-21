@@ -48,12 +48,14 @@ export function MyOrderPage() {
     if (!data) throw { status: response.status, code: (error as { code?: string } | undefined)?.code ?? "INTERNAL", requestId: null };
     return data;
   }, [number], REFRESH_MS);
-  const o = order.data;
+  /* Right after moving to another order, the previous one's data must not stand in for it. */
+  const o = order.data?.number === number ? order.data : undefined;
   const records = useLoad(() => (o ? items(api.GET("/orders/{orderId}/records", { params: { path: { orderId: o.id } } })) : Promise.resolve(undefined)), [o?.id], REFRESH_MS);
   const timelapses = useLoad(() => (o ? items(api.GET("/orders/{orderId}/timelapses", { params: { path: { orderId: o.id } } })).catch(() => []) : Promise.resolve([])), [o?.id, o?.status]);
   const printing = o && (o.status === "PRINTING" || o.status === "DISPATCHED") && o.printer;
   const card = useLoad(async () => (printing ? ((await ok(api.GET("/overview"))).printers.find((p) => p.id === o.printer!.id) ?? null) : null), [printing ? o.printer!.id : null], REFRESH_MS);
   const [sheet, setSheet] = useState<Sheet>(null);
+  const [restoring, setRestoring] = useState<number | null>(null);
 
   /* A refresh that fails keeps the page as it was; only a first load or a gone / forbidden order replaces it. */
   if (order.failed && order.error && (!o || order.error.status === 404 || order.error.status === 403)) return <ErrorPage kind={errorKindOf({ status: order.error.status, code: order.error.code ?? "INTERNAL" })} onRetry={order.reload} />;
@@ -66,7 +68,11 @@ export function MyOrderPage() {
     records.reload();
   };
   const restore = async (n: number) => {
+    /* Each restore makes a new version and counts as a revision, so a second press must not send again. */
+    if (restoring !== null) return;
+    setRestoring(n);
     const r = await attempt(api.POST("/orders/{orderId}/versions/{n}/restore", { params: { path: { orderId: o.id, n }, header: { "Idempotency-Key": idempotencyKey() } }, body: { expectedStatus: o.status } }));
+    setRestoring(null);
     if (r.ok) done();
     else toast.failed(t(`orderView.error.${actionError(r.failure.code)}`));
   };
@@ -122,7 +128,7 @@ export function MyOrderPage() {
   );
   const file = (
     <FileSection order={o}>
-      <Versions order={o} onRestore={can("restoreVersion") ? (n) => void restore(n) : null} />
+      <Versions order={o} restoring={restoring} onRestore={can("restoreVersion") ? (n) => void restore(n) : null} />
       {canWithdraw ? (
         <Button className="h-11 w-full" onClick={() => void withdraw()}>
           <Undo2 />
@@ -256,7 +262,7 @@ function TopCard({ order: o, printerCard, titled, canSkip, onSkip, onPickup }: {
   return null;
 }
 
-function Versions({ order: o, onRestore }: { order: Detail; onRestore: ((n: number) => void) | null }) {
+function Versions({ order: o, restoring, onRestore }: { order: Detail; restoring: number | null; onRestore: ((n: number) => void) | null }) {
   const { t } = useApplicantT();
   const { t: to } = useOrderT();
   const versionName = (n: number) => to("orderDetail.version", { n });
@@ -293,7 +299,7 @@ function Versions({ order: o, onRestore }: { order: Detail; onRestore: ((n: numb
                   <span className="text-xs text-muted-foreground">{`${formatDayTime(v.createdAt)} · ${formatDuration(v.plate.printSeconds)}`}</span>
                 </span>
                 {onRestore && !current && !pending && v.state === "APPROVED" && v.fileAvailable && (
-                  <Button variant="soft" size="sm" onClick={() => onRestore(v.n)}>
+                  <Button variant="soft" size="sm" pending={restoring === v.n} disabled={restoring !== null && restoring !== v.n} onClick={() => onRestore(v.n)}>
                     {t("orderView.restore")}
                   </Button>
                 )}
