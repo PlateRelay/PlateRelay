@@ -8,7 +8,7 @@ import { Field, FormAlert, Input, PasswordInput } from "@/components/ui/field";
 import { api, idempotencyKey } from "@/lib/api";
 import { attempt } from "@/lib/problem";
 import { setSession } from "@/lib/session";
-import { useAuthMethods, useNext } from "./shared";
+import { useAuthMethods, useNext, withCaptcha } from "./shared";
 
 const MIN_PASSWORD = 8;
 
@@ -47,8 +47,10 @@ export function RegisterPage() {
       password: form.password,
       ...(method === "INVITE" ? { inviteCode: form.inviteCode.trim() } : {}),
     };
-    /* Each submit is a new request: a refused one is kept by the panel under its key. */
-    const r = await attempt(api.POST("/auth/register", { params: { header: { "Idempotency-Key": idempotencyKey() } }, body }));
+    /* Each send is a new request: a refused one is kept by the panel under its key. */
+    const r = await withCaptcha((captcha) =>
+      attempt(api.POST("/auth/register", { params: { header: { "Idempotency-Key": idempotencyKey() } }, body: { ...body, ...(captcha ? { captcha } : {}) } })),
+    );
     setPending(false);
     if (r.ok) {
       setSession(r.data);

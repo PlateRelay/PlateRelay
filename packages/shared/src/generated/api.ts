@@ -4089,6 +4089,10 @@ export interface operations {
                     inviteCode?: string;
                     phone?: string;
                     otp?: string;
+                    captcha?: {
+                        challengeId: string;
+                        answer: string;
+                    };
                 };
             };
         };
@@ -4121,6 +4125,10 @@ export interface operations {
                     email: string;
                     otp: string;
                     password: string;
+                    captcha?: {
+                        challengeId: string;
+                        answer: string;
+                    };
                 };
             };
         };

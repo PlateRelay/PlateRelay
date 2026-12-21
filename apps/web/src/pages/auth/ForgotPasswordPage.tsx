@@ -63,7 +63,9 @@ export function ForgotPasswordPage() {
     if (password.length < MIN_PASSWORD || password !== confirm) return;
     setPending(true);
     setError(null);
-    const r = await attempt(api.POST("/auth/password-reset", { params: { header: { "Idempotency-Key": idempotencyKey() } }, body: { email: email.trim(), otp: code, password } }));
+    const r = await withCaptcha((captcha) =>
+      attempt(api.POST("/auth/password-reset", { params: { header: { "Idempotency-Key": idempotencyKey() } }, body: { email: email.trim(), otp: code, password, ...(captcha ? { captcha } : {}) } })),
+    );
     setPending(false);
     if (r.ok) {
       setSession(r.data);
