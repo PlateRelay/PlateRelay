@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { AuditService } from "../audit/audit.service.js";
 import type { Ctx } from "../common/ctx.js";
 import type { BodyOf, ReplyOf, Schemas } from "../common/contract.js";
-import { notFound, Problem, validationFailed, versionConflict } from "../common/problem.js";
+import { notFound, Problem, sqlState, validationFailed, versionConflict } from "../common/problem.js";
 import { uuidv7 } from "../common/uuid.js";
 import { DB, type Db, type Tx } from "../db/db.js";
 import { daemons, filamentCatalog, filamentTypes, modelBedTypes, printerLive, printerModels, printers } from "../db/schema.js";
@@ -56,7 +56,8 @@ export class ResourcesService {
     const [t] = await tx
       .select()
       .from(filamentTypes)
-      .where(and(eq(filamentTypes.id, id), isNull(filamentTypes.deletedAt)));
+      .where(and(eq(filamentTypes.id, id), isNull(filamentTypes.deletedAt)))
+      .for("update");
     if (!t) throw notFound("filament type");
     return t;
   }
@@ -66,7 +67,7 @@ export class ResourcesService {
   }
 
   private duplicate(e: unknown): never {
-    if ((e as { code?: string }).code === "23505") throw new Problem(409, "STATE_CONFLICT", "an identical entry already exists", { current: "DUPLICATE" });
+    if (sqlState(e) === "23505") throw new Problem(409, "STATE_CONFLICT", "an identical entry already exists", { current: "DUPLICATE" });
     throw e;
   }
 
@@ -172,7 +173,7 @@ export class ResourcesService {
   }
 
   private async row(id: string, tx: Tx) {
-    const [r] = await tx.select().from(filamentCatalog).where(eq(filamentCatalog.id, id));
+    const [r] = await tx.select().from(filamentCatalog).where(eq(filamentCatalog.id, id)).for("update");
     if (!r) throw notFound("catalogue row");
     return r;
   }
@@ -250,6 +251,8 @@ export class ResourcesService {
 
   async updateModel(ctx: Ctx, modelId: string, b: BodyOf<"updatePrinterModel">): Promise<ReplyOf<"updatePrinterModel">> {
     return this.db.transaction(async (tx) => {
+      /* Held until the end, so two edits of the same model cannot both pass the version check. */
+      await tx.select({ id: printerModels.modelId }).from(printerModels).where(eq(printerModels.modelId, modelId)).for("update");
       const before = (await this.models(tx)).find((m) => m.id === modelId);
       if (!before) throw notFound("printer model");
       if (before.version !== b.version) throw versionConflict(before.version, before);

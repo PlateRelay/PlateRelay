@@ -12,6 +12,7 @@ import { daemonCommands, orders, orderVersions, printerLive, printerReasons, pri
 import { record } from "../orders/records.js";
 import { JobEngine, type JobRow } from "./job-engine.js";
 import { JobViews } from "./job-views.js";
+import { lockQueue } from "../orders/queue.js";
 import { lockPrinter, settlePrinter } from "./printer-state.js";
 import type { PrinterSnapshot } from "@platerelay/shared/contract/daemon";
 
@@ -110,11 +111,14 @@ export class JobsService {
   /** Settles an order whose print has an unknown ending: printed after all, or back to its place in the queue. The job's outcome stays unknown. */
   async resolveUnknownOrder(ctx: Ctx, orderId: string, b: BodyOf<"resolveUnknownOrder">): Promise<void> {
     await this.work.run(async (u) => {
+      /* Locks in the same order as everywhere else (queue, printer, order), so two requests cannot deadlock. */
+      const [seen] = await u.tx.select({ printerId: orders.printerId }).from(orders).where(eq(orders.id, orderId));
+      if (!seen) throw notFound("order");
+      if (b.action === "REQUEUE") await lockQueue(u);
+      if (seen.printerId) await lockPrinter(u, seen.printerId);
       const [o] = await u.tx.select().from(orders).where(eq(orders.id, orderId)).for("update");
-      if (!o) throw notFound("order");
       if (o.status !== b.expectedStatus) throw stateConflict(o.status, b.expectedStatus);
-      if (o.currentJobId !== b.expectedJobId) throw jobMismatch(o.currentJobId);
-      await lockPrinter(u, o.printerId!);
+      if (o.currentJobId !== b.expectedJobId || o.printerId !== seen.printerId) throw jobMismatch(o.currentJobId);
       let [job] = await u.tx.select().from(printJobs).where(eq(printJobs.id, b.expectedJobId));
       if (!job || job.outcome) throw jobMismatch(o.currentJobId);
       if (!(await this.isUnknown(job, u.tx))) throw stateConflict(o.status);
@@ -156,6 +160,7 @@ export class JobsService {
     await this.work.run(async (u) => {
       const [seen] = await u.tx.select().from(printJobs).where(eq(printJobs.id, jobId));
       if (!seen) throw notFound("job");
+      await lockQueue(u);
       await lockPrinter(u, seen.printerId);
       const [job] = await u.tx.select().from(printJobs).where(eq(printJobs.id, jobId));
       if (job.orderId) throw new Problem(409, "JOB_ALREADY_LINKED", "the job already belongs to an order");

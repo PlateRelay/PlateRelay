@@ -91,7 +91,7 @@ export class DispatchService {
   private async fromFile(ctx: Ctx, fileId: string, plate: number): Promise<Source> {
     const row = await this.files.load(fileId);
     if (!row || row.file.uploadedBy !== userIdOf(ctx)) throw notFound("file");
-    if (row.file.purgedAt) throw new Problem(422, "FILE_EXPIRED", "the file is no longer kept");
+    if (row.file.purgedAt) throw new Problem(410, "FILE_EXPIRED", "the file is no longer kept");
     if (row.check.status !== "DONE") throw new Problem(409, "FILE_NOT_READY", "the file is still being checked");
     if (row.check.verdict === "REJECT") throw new Problem(422, "FILE_REJECTED", "the file did not pass the checks");
     const p = (row.check.plates as StoredPlate[]).find((x) => x.index === plate);
@@ -261,7 +261,7 @@ export class DispatchService {
       /* A start command does not wait for a daemon to come back. */
       this.commands.requireOnline(p.daemonId);
       const [file] = await u.tx.select().from(files).where(eq(files.id, src.fileId));
-      if (!file.blobId || file.purgedAt) throw new Problem(422, "FILE_EXPIRED", "the file is no longer kept");
+      if (!file.blobId || file.purgedAt) throw new Problem(410, "FILE_EXPIRED", "the file is no longer kept");
 
       const fit = await this.fit(p, src, u.tx);
       const hard = fit.blockers.filter((x) => x.rule !== "EMPTY");

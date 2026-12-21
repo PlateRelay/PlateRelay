@@ -3,7 +3,7 @@ import addFormatsModule from "ajv-formats";
 import { openapiDocument } from "../generated/openapi-document.js";
 import { operations, type OperationId } from "../generated/operations.js";
 
-export { operations, type OperationId };
+export { openapiDocument, operations, type OperationId };
 
 /** 一条校验错误：哪个字段、违反了什么。 */
 export interface ContractIssue {
@@ -61,6 +61,67 @@ export function validateRequestBody(operationId: OperationId, body: unknown): Co
   }
   if (!validate || validate(body)) return { ok: true };
   return { ok: false, issues: toIssues(validate.errors) };
+}
+
+let paramAjv: Ajv2020 | undefined;
+const paramValidators = new Map<OperationId, { path: ValidateFunction; query: ValidateFunction }>();
+
+/* 路径和查询参数在 URL 里都是字符串，按契约的类型转换后再校验；同名查询参数出现一次也当数组。 */
+function getParamAjv(): Ajv2020 {
+  if (!paramAjv) {
+    paramAjv = new Ajv2020({ strict: false, allErrors: true, coerceTypes: "array" });
+    addFormats(paramAjv);
+    paramAjv.addSchema(openapiDocument, DOCUMENT_ID);
+  }
+  return paramAjv;
+}
+
+type ParameterNode = { $ref?: string; name?: string; in?: string; required?: boolean };
+
+function resolvePointer(pointer: string): unknown {
+  return pointer
+    .replace(/^#\//, "")
+    .split("/")
+    .reduce<unknown>((node, part) => (node as Record<string, unknown>)?.[part.replaceAll("~1", "/").replaceAll("~0", "~")], openapiDocument);
+}
+
+function paramSchemas(operationId: OperationId) {
+  const operation = operations[operationId];
+  const pathItem = `#/paths/${pointerSegment(operation.path)}`;
+  const doc = openapiDocument as { paths: Record<string, Record<string, { parameters?: ParameterNode[] } | ParameterNode[]>> };
+  const item = doc.paths[operation.path] ?? {};
+  const lists: [string, ParameterNode[]][] = [
+    [`${pathItem}/parameters`, (item.parameters as ParameterNode[] | undefined) ?? []],
+    [`${pathItem}/${operation.method.toLowerCase()}/parameters`, (item[operation.method.toLowerCase()] as { parameters?: ParameterNode[] } | undefined)?.parameters ?? []],
+  ];
+  const out = { path: { type: "object", properties: {} as Record<string, unknown>, required: [] as string[] }, query: { type: "object", properties: {} as Record<string, unknown>, required: [] as string[] } };
+  for (const [base, list] of lists) {
+    list.forEach((raw, i) => {
+      const pointer = raw.$ref ?? `${base}/${i}`;
+      const p = (raw.$ref ? resolvePointer(raw.$ref) : raw) as ParameterNode;
+      if (p.in !== "path" && p.in !== "query") return;
+      const target = out[p.in];
+      target.properties[p.name!] = { $ref: `${DOCUMENT_ID}${pointer}/schema` };
+      if (p.required || p.in === "path") target.required.push(p.name!);
+    });
+  }
+  return out;
+}
+
+/**
+ * 按契约校验一个接口的路径参数和查询参数。通过时会把值就地转成契约里的类型（数字、布尔、数组）。
+ * 未在契约里声明的查询参数不管。
+ */
+export function validateRequestParams(operationId: OperationId, params: Record<string, unknown>, query: Record<string, unknown>): { ok: true } | { ok: false; in: "path" | "query"; issues: ContractIssue[] } {
+  let v = paramValidators.get(operationId);
+  if (!v) {
+    const schemas = paramSchemas(operationId);
+    v = { path: getParamAjv().compile(schemas.path), query: getParamAjv().compile(schemas.query) };
+    paramValidators.set(operationId, v);
+  }
+  if (!v.path(params)) return { ok: false, in: "path", issues: toIssues(v.path.errors) };
+  if (!v.query(query)) return { ok: false, in: "query", issues: toIssues(v.query.errors) };
+  return { ok: true };
 }
 
 const responseValidators = new Map<string, ValidateFunction | null>();

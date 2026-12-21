@@ -161,7 +161,10 @@ export const inviteCodes = pgTable("invite_codes", {
   createdBy: uuid("created_by").references(() => users.id),
   createdAt: now("created_at"),
   revokedAt: at("revoked_at"),
-});
+},
+  /* A code people type in must lead to one invite; a revoked one frees its code. */
+  (t) => [uniqueIndex("invite_codes_live_code").on(sql`upper(${t.code})`).where(sql`${t.revokedAt} is null`)],
+);
 
 /* ───────── daemons and printers ───────── */
 

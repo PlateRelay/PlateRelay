@@ -159,7 +159,7 @@ export class PrintersController {
   /** Live video needs a media relay that this version does not have; the latest snapshot is what there is. */
   @Op("openCameraSession", 201)
   openCamera(): Promise<ReplyOf<"openCameraSession">> {
-    throw new Problem(503, "STREAM_UNAVAILABLE", "live video is not available; snapshots are");
+    throw new Problem(409, "STREAM_UNAVAILABLE", "live video is not available; snapshots are");
   }
 
   @Op("stopPrint", 202)

@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "invite_codes_live_code" ON "invite_codes" USING btree (upper("code")) WHERE "invite_codes"."revoked_at" is null;

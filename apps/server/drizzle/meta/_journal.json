@@ -15,6 +15,13 @@
       "when": 1797762718479,
       "tag": "0001_constraints_and_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797838945958,
+      "tag": "0002_invite_code_unique",
+      "breakpoints": true
     }
   ]
 }

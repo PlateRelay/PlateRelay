@@ -8,7 +8,7 @@ import { jobMismatch, notFound, Problem, ruleViolation, stateConflict } from "..
 import { uuidv7 } from "../common/uuid.js";
 import { type Uow, Work } from "../core/uow.js";
 import { DB, type Db } from "../db/db.js";
-import { files, formVersions, orderRecords, orders, orderVersions, printers, printJobs, users } from "../db/schema.js";
+import { files, formVersions, orderRecords, orders, orderStatus, orderVersions, printers, printJobs, users } from "../db/schema.js";
 import { FilesService, fits, type StoredPlate } from "../files/files.service.js";
 import { lockPrinter, settlePrinter } from "../jobs/printer-state.js";
 import type { SectionValues } from "../settings/definitions.js";
@@ -107,12 +107,12 @@ export class OrdersService {
   }
 
   private filters(ctx: Ctx, q: { status?: string; ownerId?: string; printerId?: string; number?: string; q?: string; submittedFrom?: string; submittedTo?: string }) {
-    const statuses = (q.status ?? "").split(",").filter(Boolean) as OrderStatus[];
+    const statuses = statusesOf(q.status);
     const term = q.q?.trim();
     const like = term ? `%${term.replace(/[%_\\]/g, "\\$&")}%` : "";
     const asNumber = term && /^#?\d+$/.test(term) ? Number(term.replace("#", "")) : null;
     return and(
-      statuses.length ? inArray(orders.status, statuses) : undefined,
+      statusFilter(statuses),
       q.ownerId ? eq(orders.ownerId, q.ownerId) : undefined,
       q.printerId ? eq(orders.printerId, q.printerId) : undefined,
       q.number ? eq(orders.number, Number(q.number)) : undefined,
@@ -153,11 +153,11 @@ export class OrdersService {
   /** The caller's own orders, newest first. */
   async listMine(ctx: Ctx, q: Record<string, string | undefined>): Promise<ReplyOf<"listMyOrders">> {
     const limit = Math.min(200, Math.max(1, Number(q.limit) || 50));
-    const statuses = (q.status ?? "").split(",").filter(Boolean) as OrderStatus[];
+    const statuses = statusesOf(q.status);
     const rows = await this.db
       .select()
       .from(orders)
-      .where(and(eq(orders.ownerId, userIdOf(ctx)!), q.cursor ? lt(orders.id, q.cursor) : undefined, statuses.length ? inArray(orders.status, statuses) : undefined))
+      .where(and(eq(orders.ownerId, userIdOf(ctx)!), q.cursor ? lt(orders.id, q.cursor) : undefined, statusFilter(statuses)))
       .orderBy(desc(orders.id))
       .limit(limit + 1);
     const page = rows.slice(0, limit);
@@ -743,3 +743,14 @@ export class OrdersService {
     return this.db.select().from(printJobs).where(eq(printJobs.orderId, orderId)).orderBy(desc(printJobs.attempt));
   }
 }
+
+/* A comma-separated status filter; names that are not statuses match nothing rather than failing. */
+function statusesOf(raw: string | undefined): OrderStatus[] | null {
+  const known = new Set<string>(orderStatus.enumValues);
+  const asked = (raw ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  const valid = asked.filter((x) => known.has(x)) as OrderStatus[];
+  return asked.length && !valid.length ? null : valid;
+}
+
+/* No filter when none was asked for; nothing at all when every name asked for is unknown. */
+const statusFilter = (statuses: OrderStatus[] | null) => (statuses === null ? sql`false` : statuses.length ? inArray(orders.status, statuses) : undefined);

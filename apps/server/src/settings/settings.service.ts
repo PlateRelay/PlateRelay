@@ -6,6 +6,7 @@ import type { Schemas } from "../common/contract.js";
 import { notFound, Problem, validationFailed, versionConflict } from "../common/problem.js";
 import { DB, type Db, type Tx } from "../db/db.js";
 import { orders, settings, users } from "../db/schema.js";
+import { lockQueue } from "../orders/queue.js";
 import { checkValues, defaultsOf, isSection, type Section, SECTIONS, type SectionValues } from "./definitions.js";
 
 export interface SectionRow {
@@ -71,6 +72,8 @@ export class SettingsService implements OnModuleInit {
       if (current.version !== version) throw versionConflict(current.version);
       /* Switching how the queue is ordered would mix two kinds of places; only allowed with nothing waiting. */
       if (section === "orders" && "queueOrder" in values && values.queueOrder !== current.values.queueOrder) {
+        /* Taken so that no order can be submitted or approved between the check and the switch. */
+        await lockQueue({ tx });
         const [waiting] = await tx.select({ id: orders.id }).from(orders).where(inArray(orders.status, ["PENDING_REVIEW", "QUEUED"])).limit(1);
         if (waiting) throw new Problem(409, "QUEUE_NOT_EMPTY", "orders are still waiting for review or in the queue");
       }
@@ -83,7 +86,9 @@ export class SettingsService implements OnModuleInit {
         after[k] = v;
       }
       const row = { section, values: stored, version: version + 1, updatedBy: userIdOf(ctx), updatedAt: new Date() };
-      await tx.insert(settings).values(row).onConflictDoUpdate({ target: settings.section, set: row });
+      /* Written only if nobody saved the section since it was read, also when two saves race. */
+      const written = await tx.insert(settings).values(row).onConflictDoUpdate({ target: settings.section, set: row, where: eq(settings.version, version) }).returning({ version: settings.version });
+      if (!written.length) throw versionConflict((await this.row(section, tx)).version);
       await this.audit.record(ctx, { action: "settings.update", targetType: "settings", targetId: section, before, after }, tx);
     };
     await (outer ? run(outer) : this.db.transaction(run));

@@ -426,7 +426,7 @@ export class PrintersService {
       }
       await new Promise((ok) => setTimeout(ok, 250));
     }
-    throw new Problem(503, "PRINTER_UNREACHABLE", `the daemon of printer ${p.id} did not list its storage in time`);
+    throw new Problem(409, "PRINTER_UNREACHABLE", `the daemon of printer ${p.id} did not list its storage in time`);
   }
 
   /** Read-only and device-control commands, passed on as they are; the adapter and the firmware decide what is possible. */

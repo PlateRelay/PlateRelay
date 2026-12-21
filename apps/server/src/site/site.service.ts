@@ -4,7 +4,7 @@ import { and, desc, eq, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { AuditService } from "../audit/audit.service.js";
 import { can, type Ctx, userIdOf } from "../common/ctx.js";
 import type { BodyOf, ReplyOf, Schemas } from "../common/contract.js";
-import { notFound, stateConflict, validationFailed } from "../common/problem.js";
+import { badRequest, notFound, sqlState, stateConflict, validationFailed } from "../common/problem.js";
 import { uuidv7 } from "../common/uuid.js";
 import { DB, type Db, type Tx } from "../db/db.js";
 import { announcementDismissals, announcements, inviteCodes, notificationPrefs, notifications, serviceStatus, systemLogEntries } from "../db/schema.js";
@@ -217,7 +217,12 @@ export class SiteService {
       const [i] = await tx
         .insert(inviteCodes)
         .values({ id: uuidv7(), code, label: b.label, maxUses: b.maxUses, expiresAt: b.expiresAt ? new Date(b.expiresAt) : null, createdBy: userIdOf(ctx) })
-        .returning();
+        .returning()
+        /* Someone created the same code at the same moment. */
+        .catch((e: unknown) => {
+          if (sqlState(e) === "23505") throw validationFailed([{ path: "/code", code: "taken" }]);
+          throw e;
+        });
       await this.audit.record(ctx, { action: "invite.create", targetType: "invite", targetId: i.id, after: { label: i.label, maxUses: i.maxUses, expiresAt: b.expiresAt } }, tx);
       return this.inviteView(i);
     });
@@ -255,6 +260,7 @@ export class SiteService {
   async systemLogs(q: Record<string, string | undefined>): Promise<ReplyOf<"listSystemLogs">> {
     const limit = Math.min(200, Math.max(1, Number(q.limit) || 50));
     const [cursorAt, cursorId] = (q.cursor ?? "").split("|");
+    if (q.cursor && (!cursorId || Number.isNaN(Date.parse(cursorAt)))) throw badRequest("the cursor is not one this list gave out");
     const rows = await this.db
       .select()
       .from(systemLogEntries)
@@ -303,4 +309,5 @@ export class SiteService {
       .onConflictDoUpdate({ target: serviceStatus.service, set });
   }
 }
+
 

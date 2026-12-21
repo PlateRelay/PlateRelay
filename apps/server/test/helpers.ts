@@ -8,7 +8,7 @@ import { join } from "node:path";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import type { Role } from "@platerelay/shared";
-import { type OperationId, operations, validateResponseBody } from "@platerelay/shared/contract/http";
+import { type OperationId, openapiDocument, operations, validateResponseBody } from "@platerelay/shared/contract/http";
 import { strToU8, zipSync } from "fflate";
 import request from "supertest";
 import { WebSocket } from "ws";
@@ -57,6 +57,17 @@ function operationFor(method: string, path: string): OperationId | undefined {
   return (hits.find((r) => r.literal) ?? hits[0])?.id;
 }
 
+/* Codes any operation may answer with, which the contract does not list one by one. */
+const ALWAYS_POSSIBLE = new Set(["BAD_REQUEST", "MAINTENANCE", "INTERNAL"]);
+
+/* The status each code goes with, from the code list's description in the contract ("CODE（409）" or "CODE（401；…422）"). */
+const STATUS_OF_CODE: Map<string, number[]> = (() => {
+  const doc = openapiDocument as { components: { schemas: { ProblemCode: { description: string } } } };
+  const out = new Map<string, number[]>();
+  for (const m of doc.components.schemas.ProblemCode.description.matchAll(/^- ([A-Z_]+)（([^）]*)）/gm)) out.set(m[1], [...m[2].matchAll(/\d{3}/g)].map((x) => Number(x[0])));
+  return out;
+})();
+
 /** Every answer must be what the contract says the operation answers with, refusals included. */
 export function checkAgainstContract(method: string, path: string, req: Req): Req {
   const id = operationFor(method, path);
@@ -66,6 +77,14 @@ export function checkAgainstContract(method: string, path: string, req: Req): Re
     if (res.status >= 400 && process.env.PLATERELAY_TEST_SHOW_PROBLEMS) console.error(`${method} ${path} -> ${res.status} ${JSON.stringify(res.body)}`);
     const type = String(res.headers["content-type"] ?? "");
     if (!/json/.test(type)) return;
+    /* A refusal must be one the contract lists for this operation, at the status the contract gives that code. */
+    if (res.status >= 400 && typeof res.body?.code === "string") {
+      const code: string = res.body.code;
+      const listed = (operations[id].errorCodes as readonly string[]).includes(code) || ALWAYS_POSSIBLE.has(code);
+      if (!listed) throw new Error(`${id} refused with ${code}, which the contract does not list for it`);
+      const want = STATUS_OF_CODE.get(code);
+      if (want && !want.includes(res.status)) throw new Error(`${id} sent ${code} with status ${res.status}; the contract gives ${want.join(" or ")}`);
+    }
     const r = validateResponseBody(id, res.status, type, res.body);
     if (!r.ok) throw new Error(`${id} answered ${res.status} with a body the contract does not allow: ${JSON.stringify(r.issues.slice(0, 5))}\n${JSON.stringify(res.body).slice(0, 600)}`);
   });
