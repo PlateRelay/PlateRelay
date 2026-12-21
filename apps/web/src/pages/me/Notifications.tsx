@@ -1,6 +1,6 @@
 import type { components } from "@platerelay/shared/api";
 import { Ban, CheckCheck, CircleAlert, CircleCheck, CircleX, Clock, FileWarning, Megaphone, PackageCheck, Printer, RotateCcw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { baseName } from "@/components/order/OrderSections";
 import { Markdown } from "@/components/Markdown";
@@ -58,11 +58,16 @@ function wording(n: Notification, t: MeT) {
 
 function useNotifications() {
   const [state, setState] = useState<{ items: Notification[]; next: string | null; loading: boolean; error: LoadError | null }>({ items: [], next: null, loading: true, error: null });
+  /* A reload of the first page outdates any page still on its way. */
+  const generation = useRef(0);
   const load = async (cursor: string | null) => {
+    if (!cursor) generation.current += 1;
+    const mine = generation.current;
     setState((s) => ({ ...s, loading: true, error: null }));
     const { data, error, response } = await api
       .GET("/notifications", { params: { query: { limit: PAGE_SIZE, ...(cursor ? { cursor } : {}) } } })
       .catch((e: unknown) => ({ data: undefined, error: e, response: undefined }));
+    if (mine !== generation.current) return;
     if (!data) {
       const f = failureOf(error, response?.status ?? 0);
       return setState((s) => ({ ...s, loading: false, error: { status: f.status, code: f.code, requestId: f.requestId } }));

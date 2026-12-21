@@ -11,6 +11,7 @@ export const meEn: MeMessages = {
   section: { profile: "Profile", login: "Sign-in methods", ui: "Interface", channels: "Channels", events: "Events sent", eventsPhone: "Events sent by email and Feishu" },
   notifyOff: "Off",
   signOut: "Sign out",
+  profileChanged: "Your profile was changed elsewhere. The latest is loaded; try again.",
   profile: {
     title: "Profile",
     changeAvatar: "Change photo",
