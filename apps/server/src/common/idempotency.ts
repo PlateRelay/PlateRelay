@@ -1,9 +1,10 @@
-import { createHash } from "node:crypto";
+import { createHmac } from "node:crypto";
 import { type CallHandler, type ExecutionContext, Inject, Injectable, type NestInterceptor } from "@nestjs/common";
 import { operations } from "@platerelay/shared/contract/http";
 import { and, eq, lt } from "drizzle-orm";
 import type { Response } from "express";
 import { from, lastValueFrom, type Observable } from "rxjs";
+import { APP_CONFIG, type AppConfig } from "../config/config.js";
 import { DB, type Db } from "../db/db.js";
 import { idempotencyKeys } from "../db/schema.js";
 import type { PanelRequest } from "./ctx.js";
@@ -34,7 +35,10 @@ function canonical(v: unknown): string {
  */
 @Injectable()
 export class IdempotencyInterceptor implements NestInterceptor {
-  constructor(@Inject(DB) private readonly db: Db) {}
+  constructor(
+    @Inject(DB) private readonly db: Db,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
 
   intercept(ec: ExecutionContext, next: CallHandler): Observable<unknown> {
     const req = ec.switchToHttp().getRequest<PanelRequest>();
@@ -50,7 +54,8 @@ export class IdempotencyInterceptor implements NestInterceptor {
     const actor = req.ctx!.actor;
     const where = { principal: actor.type === "USER" ? `user:${actor.id}` : `guest:${req.ip ?? ""}`, method: req.method, route: id, key };
     const file = (req as PanelRequest & { file?: { size: number } }).file;
-    const requestHash = createHash("sha256")
+    /* Keyed with the server secret: bodies can hold passwords and access codes, and a plain hash of a short one can be guessed back. */
+    const requestHash = createHmac("sha256", this.config.secret)
       .update(canonical({ params: req.params, body: req.body ?? null, file: file?.size ?? null }))
       .digest("hex");
     const match = and(eq(idempotencyKeys.principal, where.principal), eq(idempotencyKeys.method, where.method), eq(idempotencyKeys.route, where.route), eq(idempotencyKeys.key, key));
