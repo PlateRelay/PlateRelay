@@ -1,6 +1,7 @@
 import type { components } from "@platerelay/shared/api";
 import { setLocale } from "@/i18n";
 import { api } from "./api";
+import { reconnectLive } from "./live";
 import { createStore } from "./store";
 
 export type Me = components["schemas"]["Me"];
@@ -29,12 +30,15 @@ export function loadSession(): Promise<void> {
 /** After signing in, registering or resetting a password: the answer already says who is signed in. */
 export function setSession(me: Me | null) {
   if (me && (me.locale === "zh-CN" || me.locale === "en")) setLocale(me.locale);
+  const before = store.get();
   store.set(me);
+  /* The live stream carries the identity it was opened with: open it again for someone else. */
+  if (before !== undefined && (before?.user.id ?? null) !== (me?.user.id ?? null)) reconnectLive();
 }
 
 export async function signOut(): Promise<void> {
   await api.POST("/auth/logout").catch(() => undefined);
-  store.set(null);
+  setSession(null);
 }
 
 export function useSession(): Me | null | undefined {

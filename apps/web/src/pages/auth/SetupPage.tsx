@@ -10,7 +10,7 @@ import { api, idempotencyKey } from "@/lib/api";
 import { attempt } from "@/lib/problem";
 import { setSession } from "@/lib/session";
 import { cn } from "@/lib/utils";
-import { useAuthMethods } from "./shared";
+import { setupFinished, useAuthMethods } from "./shared";
 
 const MIN_PASSWORD = 8;
 
@@ -33,7 +33,6 @@ export function SetupPage() {
   const [admin, setAdmin] = useState({ username: "", displayName: "", password: "" });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<"NETWORK" | "OTHER" | null>(null);
-  const [key] = useState(idempotencyKey);
   const [zones] = useState(() => {
     const all = typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [site.timezone];
     return (all.includes(site.timezone) ? all : [site.timezone, ...all]).map((z) => ({ z, label: `${z}（${offsetOf(z)}）` }));
@@ -107,12 +106,13 @@ export function SetupPage() {
     setError(null);
     const r = await attempt(
       api.POST("/setup", {
-        params: { header: { "Idempotency-Key": key } },
+        params: { header: { "Idempotency-Key": idempotencyKey() } },
         body: { orgName: site.orgName.trim(), timezone: site.timezone, username: admin.username.trim(), displayName: admin.displayName.trim(), password: admin.password },
       }),
     );
     setPending(false);
     if (r.ok) {
+      setupFinished();
       setSession(r.data);
       navigate("/console", { replace: true });
     } else setError(r.failure.code === "NETWORK" ? "NETWORK" : "OTHER");
