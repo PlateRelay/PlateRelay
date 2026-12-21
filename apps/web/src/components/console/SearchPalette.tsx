@@ -30,7 +30,7 @@ async function find(q: string, users: boolean, t: ReturnType<typeof useTranslati
   const needle = q.toLowerCase();
   return [
     ...orders.map((o): Hit => ({ key: `o${o.id}`, group: "orders", title: o.fileName ?? orderNo(o.number), sub: [orderNo(o.number), o.owner.name, t(`orders.status.${o.status}`)].join(" · "), to: `/console/orders/${o.number}` })),
-    ...people.map((u): Hit => ({ key: `u${u.id}`, group: "users", title: u.displayName, sub: [u.username, t(`roles.${u.role}`)].join(" · "), to: `/console/users/${u.id}` })),
+    ...people.map((u): Hit => ({ key: `u${u.id}`, group: "users", title: u.displayName, sub: [u.username, t(`roles.${u.role}`)].join(" · "), to: `/console/users/${u.id}?q=${encodeURIComponent(u.username)}` })),
     ...printers
       .filter((p) => p.name.toLowerCase().includes(needle) || (p.serial ?? "").toLowerCase().includes(needle))
       .slice(0, 3)
