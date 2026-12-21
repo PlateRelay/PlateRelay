@@ -32,7 +32,13 @@ function RouteError() {
   useEffect(() => {
     if (stale) newVersion.set(true);
   }, [stale]);
-  return <ErrorPage kind={stale ? "notFound" : "down"} />;
+  /* This replaces Root, so the banners (including the one asking to refresh for the new version) are drawn here too. */
+  return (
+    <>
+      <GlobalBanners />
+      <ErrorPage kind="down" onRetry={() => location.reload()} />
+    </>
+  );
 }
 
 function Root() {
