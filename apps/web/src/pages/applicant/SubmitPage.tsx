@@ -1,6 +1,6 @@
 import type { components } from "@platerelay/shared/api";
 import { CircleCheck } from "lucide-react";
-import { type ReactNode, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import { bedName } from "@/components/dispatch/PrintDialog";
@@ -46,6 +46,8 @@ export function SubmitPage() {
   const [answers, setAnswers] = useState<Record<string, AnswerValue>>({});
   const [tried, setTried] = useState(false);
   const [sending, setSending] = useState(false);
+  const inFlight = useRef(false);
+  const lastSend = useRef<{ text: string; key: string } | null>(null);
   const [error, setError] = useState<SendError | null>(null);
   const [done, setDone] = useState<Order[] | null>(null);
 
@@ -75,13 +77,11 @@ export function SubmitPage() {
 
   const send = async () => {
     setTried(true);
-    if (!check || !form.data || !canSend) return;
+    if (!check || !form.data || !canSend || inFlight.current) return;
+    inFlight.current = true;
     setSending(true);
     setError(null);
-    const r = await attempt(
-      api.POST("/orders", {
-        params: { header: { "Idempotency-Key": idempotencyKey() } },
-        body: {
+    const body = {
           fileId: check.fileId,
           plates: plates.map((p) => p.index),
           colourPref: pref,
@@ -90,11 +90,17 @@ export function SubmitPage() {
           answers: fields
             .filter((f) => answers[f.id] !== undefined && answers[f.id] !== "")
             .map((f) => ({ fieldId: f.id, value: f.type === "NUMBER" ? Number(answers[f.id]) : answers[f.id] })),
-        },
-      }),
-    );
+    };
+    /* Sending the same thing again (say after a lost connection) reuses the key, so the panel cannot make the orders twice. */
+    const text = JSON.stringify(body);
+    if (lastSend.current?.text !== text) lastSend.current = { text, key: idempotencyKey() };
+    const r = await attempt(api.POST("/orders", { params: { header: { "Idempotency-Key": lastSend.current.key } }, body }));
+    inFlight.current = false;
     setSending(false);
-    if (r.ok) return setDone(r.data.orders);
+    if (r.ok) {
+      lastSend.current = null;
+      return setDone(r.data.orders);
+    }
     const code = r.failure.code;
     if (code === "VERSION_CONFLICT") form.reload();
     if (code === "FILE_EXPIRED") upload.expired();
