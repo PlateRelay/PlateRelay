@@ -10,6 +10,8 @@ import { Switch } from "@/components/ui/switch";
 import { useAdminT } from "@/i18n/admin";
 import { api, idempotencyKey } from "@/lib/api";
 import { attempt } from "@/lib/problem";
+import { Button } from "@/components/ui/button";
+import { Dialog } from "@/components/ui/dialog";
 import { toast } from "@/lib/toast";
 import { ok, useLoad } from "@/lib/useLoad";
 import { useMedia } from "@/lib/useMedia";
@@ -64,6 +66,7 @@ export function FormPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [dragging, setDragging] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [conflict, setConflict] = useState(false);
 
   /* The draft starts from each version the panel returns (first load, and after a save). */
   const versionId = form.data?.versionId;
@@ -110,11 +113,9 @@ export function FormPage() {
     const r = await attempt(api.PUT("/form", { params: { header: { "Idempotency-Key": idempotencyKey() } }, body: { basedOnVersionId: form.data.versionId, fields: cleaned } }));
     setBusy(false);
     if (!r.ok) {
-      /* Someone else saved first: load their version, or every later save would be refused too. */
-      if (r.failure.code === "VERSION_CONFLICT") {
-        toast.failed(t("form.conflict"));
-        form.reload();
-      } else toast.failed(t("error.OTHER"));
+      /* Someone else saved first. Loading their version drops these edits, so the person decides when. */
+      if (r.failure.code === "VERSION_CONFLICT") setConflict(true);
+      else toast.failed(t("error.OTHER"));
       return;
     }
     toast.success(t("form.saved"));
@@ -181,6 +182,31 @@ export function FormPage() {
         )}
         <UnsavedBar count={count} busy={busy} onDiscard={() => setDraft(form.data?.fields ?? null)} onSave={() => void save()} />
       </div>
+      <Dialog
+        open={conflict}
+        onOpenChange={setConflict}
+        role="alertdialog"
+        sheet={!desktop}
+        title={t("form.conflict")}
+        description={t("form.conflictBody")}
+        actions={
+          <>
+            <Button variant="soft" size="lg" onClick={() => setConflict(false)}>
+              {t("leave.stay")}
+            </Button>
+            <Button
+              variant="danger"
+              size="lg"
+              onClick={() => {
+                setConflict(false);
+                form.reload();
+              }}
+            >
+              {t("form.loadLatest")}
+            </Button>
+          </>
+        }
+      />
     </ConsolePage>
   );
 }

@@ -11,6 +11,7 @@ export const adminZhCN = {
   never: "不过期",
   dash: "—",
   unsaved: { count: "{{count}} 项更改未保存", discard: "放弃更改", save: "保存" },
+  leave: { title: "更改尚未保存", body: "离开后，未保存的更改将丢失。", stay: "继续编辑", go: "放弃更改并离开" },
   error: {
     OTHER: "操作失败，请重试",
     CONFLICT_RELOADED: "内容已被他人修改，已载入最新内容，请确认后重试",
@@ -55,7 +56,9 @@ export const adminZhCN = {
     badColour: "请输入 #RRGGBB 格式的颜色",
   },
   form: {
-    conflict: "表单已被他人修改，已载入最新版本",
+    conflict: "表单已被他人修改",
+    conflictBody: "载入最新版本后，未保存的更改将丢失。",
+    loadLatest: "载入最新版本",
     title: "申请表单",
     loadFailed: "申请表单加载失败",
     addQuestion: "添加题目",

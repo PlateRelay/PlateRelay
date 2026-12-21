@@ -1,6 +1,7 @@
 import { Check, ChevronLeft, Copy, X } from "lucide-react";
 import { Dialog as D } from "radix-ui";
 import { type ReactNode, useState } from "react";
+import { LeaveGuard } from "@/components/LeaveGuard";
 import { Button } from "@/components/ui/button";
 import { useAdminT } from "@/i18n/admin";
 import { copyText } from "@/lib/clipboard";
@@ -75,20 +76,27 @@ export function Drawer({
   );
 }
 
-/** The bar that floats at the foot of an edit page while it has changes nobody has saved. */
-export function UnsavedBar({ count, busy, onDiscard, onSave }: { count: number; busy: boolean; onDiscard: () => void; onSave: () => void }) {
+/**
+ * The bar that floats at the foot of an edit page while it has changes nobody has saved. Leaving the
+ * page then asks first; `draft` asks as well for something new that has no saved version to count against.
+ */
+export function UnsavedBar({ count, draft = false, busy, onDiscard, onSave }: { count: number; draft?: boolean; busy: boolean; onDiscard: () => void; onSave: () => void }) {
   const { t } = useAdminT();
-  if (count === 0) return null;
   return (
-    <div className="sticky bottom-4 z-10 mt-auto flex items-center gap-2 rounded-2xl bg-card py-2 pr-2 pl-6 shadow-[0_8px_30px_rgba(0,0,0,.12),inset_0_0_0_1px_var(--border)]">
-      <span className="flex-1 text-sm text-foreground-2">{t("unsaved.count", { count })}</span>
-      <Button variant="soft" onClick={onDiscard} disabled={busy}>
-        {t("unsaved.discard")}
-      </Button>
-      <Button variant="ink" pending={busy} onClick={onSave}>
-        {t("unsaved.save")}
-      </Button>
-    </div>
+    <>
+      <LeaveGuard when={count > 0 || draft} />
+      {count > 0 && (
+        <div className="sticky bottom-4 z-10 mt-auto flex items-center gap-2 rounded-2xl bg-card py-2 pr-2 pl-6 shadow-[0_8px_30px_rgba(0,0,0,.12),inset_0_0_0_1px_var(--border)]">
+          <span className="flex-1 text-sm text-foreground-2">{t("unsaved.count", { count })}</span>
+          <Button variant="soft" onClick={onDiscard} disabled={busy}>
+            {t("unsaved.discard")}
+          </Button>
+          <Button variant="ink" pending={busy} onClick={onSave}>
+            {t("unsaved.save")}
+          </Button>
+        </div>
+      )}
+    </>
   );
 }
 
