@@ -234,7 +234,7 @@ export function AnnouncementsPage() {
             {side}
           </>
         )}
-        <UnsavedBar count={count} busy={busy && !confirm} onDiscard={discard} onSave={() => void save()} />
+        <UnsavedBar count={count} draft={!current && !!text.trim()} busy={busy && !confirm} onDiscard={discard} onSave={() => void save()} />
       </div>
       <Dialog
         open={confirm}

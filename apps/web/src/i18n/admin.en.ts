@@ -12,6 +12,7 @@ export const adminEn: AdminMessages = {
   never: "Never",
   dash: "—",
   unsaved: { count: "{{count}} unsaved changes", discard: "Discard", save: "Save" },
+  leave: { title: "Unsaved changes", body: "Changes you have not saved will be lost if you leave.", stay: "Keep editing", go: "Discard and leave" },
   error: {
     OTHER: "Something went wrong. Please try again.",
     CONFLICT_RELOADED: "Someone else changed this. The latest version is loaded; check it and try again",
@@ -56,7 +57,9 @@ export const adminEn: AdminMessages = {
     badColour: "Enter a colour as #RRGGBB",
   },
   form: {
-    conflict: "Someone else changed the form; the latest version is loaded",
+    conflict: "Someone else changed the form",
+    conflictBody: "Loading the latest version discards your unsaved changes.",
+    loadLatest: "Load latest version",
     title: "Submission form",
     loadFailed: "Couldn't load the form",
     addQuestion: "Add question",
