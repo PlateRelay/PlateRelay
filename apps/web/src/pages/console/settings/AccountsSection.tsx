@@ -53,6 +53,8 @@ interface Sms {
   codeVar: string;
 }
 const CAPTCHA_KINDS = ["BUILTIN", "TURNSTILE", "HCAPTCHA", "RECAPTCHA", "CUSTOM"] as const;
+/* The sign-in and upload pages can only answer the built-in check so far; offering another would lock people out. */
+const CAPTCHA_OFFERED: readonly Captcha["provider"][] = ["BUILTIN"];
 interface Captcha {
   provider: (typeof CAPTCHA_KINDS)[number];
   scriptUrl: string;
@@ -486,7 +488,7 @@ function CaptchaDrawer({ data, captcha, onClose, onDone }: { data: SectionData; 
     >
       <div className={cn("grid gap-x-4 gap-y-5", phone ? "grid-cols-1" : "grid-cols-2")}>
         <DrawerField label={t("accounts.provider")} className={phone ? "" : "col-span-2"}>
-          <SelectBox full label={t("accounts.provider")} value={c.provider} onChange={(v) => set("provider", v)} options={CAPTCHA_KINDS.map((k) => [k, t(`accounts.captchaKind.${k}`)])} />
+          <SelectBox full label={t("accounts.provider")} value={c.provider} onChange={(v) => set("provider", v)} options={CAPTCHA_KINDS.filter((k) => CAPTCHA_OFFERED.includes(k) || k === captcha.provider).map((k) => [k, t(`accounts.captchaKind.${k}`)])} />
           {!external && <span className="text-xs text-muted-foreground">{t("accounts.builtinHint")}</span>}
         </DrawerField>
         {c.provider === "CUSTOM" && (
