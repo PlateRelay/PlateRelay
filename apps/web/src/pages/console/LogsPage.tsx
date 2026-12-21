@@ -343,6 +343,8 @@ function SystemLog({ desktop }: { desktop: boolean }) {
   const source = params.get("source") ?? "";
   const requestId = params.get("request") ?? "";
   const [typed, setTyped] = useState(requestId);
+  /* A request ID set from outside (a link, back and forward) replaces what was typed. */
+  useEffect(() => setTyped(requestId), [requestId]);
   useEffect(() => {
     const id = setTimeout(() => typed.trim() !== requestId && set("request", typed.trim()), 400);
     return () => clearTimeout(id);
