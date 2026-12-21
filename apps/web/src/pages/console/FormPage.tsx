@@ -65,9 +65,11 @@ export function FormPage() {
   const [dragging, setDragging] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  /* The draft starts from each version the panel returns (first load, and after a save). */
+  const versionId = form.data?.versionId;
   useEffect(() => {
-    if (form.data && !draft) setDraft(form.data.fields);
-  }, [form.data, draft]);
+    if (form.data) setDraft(form.data.fields);
+  }, [versionId]);
 
   const fields = draft ?? [];
   const count = form.data && draft ? changes(form.data.fields, draft) : 0;
@@ -109,7 +111,6 @@ export function FormPage() {
     setBusy(false);
     if (!r.ok) return toast.failed(t(r.failure.code === "VERSION_CONFLICT" ? "error.VERSION_CONFLICT" : "error.OTHER"));
     toast.success(t("form.saved"));
-    setDraft(null);
     form.reload();
   };
 
