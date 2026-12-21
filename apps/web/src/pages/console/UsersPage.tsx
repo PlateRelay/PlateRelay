@@ -103,9 +103,11 @@ function Users({ desktop, openId }: { desktop: boolean; openId: string | null })
     setList(first.data.items);
     setCursor(first.data.nextCursor);
   }, [first.data]);
+  /* A search set from outside (the search palette, back and forward) replaces what was typed. */
+  useEffect(() => setTyped(q), [q]);
   /* Searching waits until typing stops. */
   useEffect(() => {
-    const id = setTimeout(() => typed !== q && set({ q: typed.trim() || null }), 300);
+    const id = setTimeout(() => typed.trim() !== q && set({ q: typed.trim() || null }), 300);
     return () => clearTimeout(id);
   });
 
@@ -402,8 +404,10 @@ function stateOf(i: Invite, now = Date.now()): InviteState {
 /* Six characters without the ones easily mistaken for each other (0/O, 1/I/L). */
 const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const randomCode = () => {
-  const pick = () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)];
-  return `${pick()}${pick()}${pick()}-${pick()}${pick()}${pick()}`;
+  /* Invite codes decide who may register, so the characters come from the secure random source. */
+  const n = crypto.getRandomValues(new Uint32Array(6));
+  const pick = (i: number) => ALPHABET[n[i]! % ALPHABET.length];
+  return `${pick(0)}${pick(1)}${pick(2)}-${pick(3)}${pick(4)}${pick(5)}`;
 };
 const CODE = /^[A-Za-z0-9_-]{4,32}$/;
 

@@ -53,9 +53,10 @@ function failState(e: unknown): CamState {
 
 /**
  * Runs the camera into `videoRef` and calls `onCode` with each decoded QR payload while `active`.
+ * Scanning pauses after a payload is handed over, unless `onCode` returns false to say it was not one it reads.
  * The camera starts on `start()`, or by itself when the site already has camera permission.
  */
-export function useQrScanner(active: boolean, onCode: (text: string) => void) {
+export function useQrScanner(active: boolean, onCode: (text: string) => boolean | void) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const stream = useRef<MediaStream | null>(null);
   const cb = useRef(onCode);
@@ -126,7 +127,7 @@ export function useQrScanner(active: boolean, onCode: (text: string) => void) {
           const now = Date.now();
           const again = text === last.current.text && now - last.current.at < 3000;
           last.current = { text, at: now };
-          if (!again) return cb.current(text);
+          if (!again && cb.current(text) !== false) return;
         }
       }
       timer = window.setTimeout(tick, 120);
