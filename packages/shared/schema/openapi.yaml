@@ -2122,7 +2122,7 @@ paths:
       tags: [printers]
       summary: 打印机的打印记录
       x-permission: printer:operate
-      description: 打印机详情里的"打印记录"：这台打印机的全部任务（面板发起的、外部来源的、有没有关联订单都算），最新观察到的在前（按 observedAt 倒序），游标翻页。没有跨打印机的任务列表。有订单的点开进订单详情，没有订单的只在这里看，不伪造订单号和申请者。
+      description: 打印机详情里的"打印记录"：这台打印机的全部任务（面板发起的、外部来源的、有没有关联订单都算），最新观察到的在前（按 observedAt 倒序），游标翻页。跨打印机的列表见 listJobs。不伪造订单号和申请者。
       parameters:
       - {$ref: '#/components/parameters/PrinterId'}
       - {$ref: '#/components/parameters/Limit'}
@@ -2213,6 +2213,55 @@ paths:
             image/jpeg:
               schema: {type: string, contentMediaType: image/jpeg}
         default: {$ref: '#/components/responses/Problem'}
+  /jobs:
+    get:
+      operationId: listJobs
+      x-error-codes: [UNAUTHENTICATED, FORBIDDEN]
+      tags: [jobs]
+      summary: 全部打印记录
+      x-permission: printer:operate
+      description: 控制台「打印记录」：所有打印机的全部任务（面板发起的、外部来源的、有没有关联订单都算），按 observedAt 倒序，按页码分页。
+      parameters:
+      - {$ref: '#/components/parameters/Limit'}
+      - name: page
+        in: query
+        schema: {type: integer, minimum: 1, default: 1}
+      - name: printerId
+        in: query
+        schema: {type: string, format: uuid}
+      - name: origin
+        in: query
+        schema: {type: string}
+        description: 逗号分隔。ORDER：已关联订单；UPLOAD：面板发起、未关联订单；EXTERNAL：从打印机发起、未关联订单
+      - name: result
+        in: query
+        schema: {type: string}
+        description: 逗号分隔。ACTIVE：未结束；FINISHED：打印完成；FAILED：打印失败；NOT_STARTED：文件下发失败、开打前报错或开打前停止；UNKNOWN：已收束但结果未知
+      - name: q
+        in: query
+        schema: {type: string}
+        description: 搜文件名、订单号
+      - name: observedFrom
+        in: query
+        schema: {type: string, format: date-time}
+      - name: observedTo
+        in: query
+        schema: {type: string, format: date-time}
+      responses:
+        '200':
+          description: 成功
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/Job'}
+                  total: {type: integer, minimum: 0, description: 符合筛选的任务数}
+                required: [items, total]
+                additionalProperties: false
+        default: {$ref: '#/components/responses/Problem'}
   /jobs/{jobId}:
     get:
       operationId: getJob
@@ -2229,6 +2278,19 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/Job'}
+        default: {$ref: '#/components/responses/Problem'}
+  /jobs/{jobId}/file:
+    get:
+      operationId: downloadJobFile
+      x-error-codes: [NOT_FOUND, FILE_EXPIRED, UNAUTHENTICATED, FORBIDDEN]
+      tags: [jobs]
+      summary: 下载任务用的文件
+      x-permission: printer:operate
+      description: 本次任务实际下发的文件。外部任务没有文件时 404；按文件保留天数清理后 410 FILE_EXPIRED。
+      parameters:
+      - {$ref: '#/components/parameters/JobId'}
+      responses:
+        '302': {description: 跳到签名链接}
         default: {$ref: '#/components/responses/Problem'}
   /jobs/{jobId}/link:
     post:
@@ -4901,6 +4963,25 @@ components:
             url: {type: string, format: uri, description: 短期签名链接}
           required: [capturedAt, url]
           additionalProperties: false
+        input:
+          type: [object, 'null']
+          description: 本次输入的切片信息快照，不随订单当前版本变化。外部任务等未知时为 null；旧服务端可能不返回
+          properties:
+            thumbnailUrl: {type: [string, 'null'], format: uri, description: 盘预览图}
+            printSeconds: {type: [integer, 'null'], minimum: 0, description: 切片预计用时}
+            weightGrams: {type: [number, 'null'], description: 切片预估总克数}
+            filaments:
+              type: array
+              items: {$ref: '#/components/schemas/SliceFilament'}
+              description: 切片里本盘用到的耗材和预估克数
+            fileExpired: {type: boolean, description: 文件已按保留天数清理，不能再下载}
+          required: [thumbnailUrl, printSeconds, weightGrams, filaments, fileExpired]
+          additionalProperties: false
+        mapping:
+          type: [array, 'null']
+          x-requires: printer:operate
+          items: {$ref: '#/components/schemas/MappingEntry'}
+          description: 面板开打时的切片耗材到料位映射；外部任务为 null；旧服务端可能不返回
       required: [id, source, printer, order, attempt, fileName, plateIndex, phase, pausedFrom, pauseReason, outcome, failReason, observedAt, dispatchedAt, startedAt, endedAt, lastProgress, parts, skippedParts, endPhoto]
       additionalProperties: false
     TestResult:
