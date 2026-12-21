@@ -3503,6 +3503,7 @@ export const openapiDocument: Record<string, unknown> = {
           "IDEMPOTENCY_KEY_REUSED",
           "IDEMPOTENCY_IN_PROGRESS",
           "RULE_VIOLATION",
+          "MODEL_NOT_SUPPORTED",
           "UNAUTHENTICATED",
           "FORBIDDEN",
           "ORIGIN_REJECTED",
@@ -3513,7 +3514,7 @@ export const openapiDocument: Record<string, unknown> = {
         ],
         "summary": "添加打印机",
         "x-permission": "printer:manage",
-        "description": "新加的默认不开放给申请者。序列号对上一台原守护进程已删除的打印机时，重新绑定到这个 daemon，保留原来的 ID 和记录。访问码交给 daemon 并确认后才返回；daemon 不在线返回 409 PRINTER_UNREACHABLE。",
+        "description": "新加的默认不开放给申请者。序列号对上一台原守护进程已删除的打印机时，重新绑定到这个 daemon，保留原来的 ID 和记录。访问码交给 daemon 并确认后才返回；daemon 不在线返回 409 PRINTER_UNREACHABLE。发现列表里标了不支持的机型（supported=false）返回 422 MODEL_NOT_SUPPORTED；手动填 IP 添加的，连上后才知道机型，不支持时打印机离线，原因是 UNSUPPORTED_MODEL。",
         "parameters": [
           {
             "$ref": "#/components/parameters/IdempotencyKey"
@@ -4622,7 +4623,7 @@ export const openapiDocument: Record<string, unknown> = {
         ],
         "summary": "解除异常",
         "x-permission": "printer:operate",
-        "description": "解除可人工解除的异常原因：SEND_FAILED；无待处理暂停类报错时的 ERROR。\n不可解除：OFFLINE、固件仍在报告的报错、DAEMON_UPGRADE、JUDGE（经 closeUnknownJob / resolveUnknownOrder 处理）。\n不变更：任务阶段与结果、维护标记。\n结果：无剩余异常原因且无运行中任务时 → CLEARING_REQUIRED。写审计。\n错误：409 STATE_CONFLICT（打印机在线且最新报告为运行中）。打印机 OFFLINE 时不依据离线前报告判断。",
+        "description": "解除可人工解除的异常原因：SEND_FAILED；无待处理暂停类报错时的 ERROR。\n不可解除：OFFLINE、固件仍在报告的报错、JUDGE（经 closeUnknownJob / resolveUnknownOrder 处理）。\n不变更：任务阶段与结果、维护标记。\n结果：无剩余异常原因且无运行中任务时 → CLEARING_REQUIRED。写审计。\n错误：409 STATE_CONFLICT（打印机在线且最新报告为运行中）。打印机 OFFLINE 时不依据离线前报告判断。",
         "parameters": [
           {
             "$ref": "#/components/parameters/PrinterId"
@@ -8880,7 +8881,7 @@ export const openapiDocument: Record<string, unknown> = {
       },
       "ProblemCode": {
         "type": "string",
-        "description": "错误码，括号里是 HTTP 状态。类型决定运行日志级别和谁看到什么。\n每个接口在 x-error-codes 里列出自己可能返回的码；BAD_REQUEST、MAINTENANCE、INTERNAL 任何接口都可能返回，不逐个列出。\n客户端遇到不认识的值按 INTERNAL 处理。\n\n输入错误（只在请求摘要里）：\n- BAD_REQUEST（400）：请求格式不对、JSON 解析失败\n- VALIDATION_FAILED（422）：参数校验失败，带 errors，path 是 JSON Pointer\n- UNSUPPORTED_FILE（415）：文件类型不支持，比如不是 .gcode.3mf\n- PAYLOAD_TOO_LARGE（413）：上传超过上限，params.maxBytes 是该类上传的上限\n- CAPTCHA_REQUIRED（422）：这次请求要先过人机验证\n- IDEMPOTENCY_KEY_REQUIRED（428）：写请求没带幂等键\n- BAD_CREDENTIALS（401；改密码时 422）：用户名或密码不对\n- USERNAME_TAKEN（422）：用户名已被使用\n- BAD_PUBLIC_KEY（422）：守护进程公钥格式不对\n- PICKUP_CODE_INVALID（404）：没有这个有效的取件码\n- OTP_INVALID（422）：验证码不对或已过期；邮箱不存在也返回它，不暴露是否注册过\n- SLOT_UNKNOWN（422）：暂存格位不在布局内\n- NOT_FOUND（404）：对象不存在，或者当前用户看不到\n\n业务冲突（info）：\n- STATE_CONFLICT（409）：对象当前状态不允许这个操作，params.current 是当前状态\n- JOB_MISMATCH（409）：请求带的打印任务或运行身份和打印机当前运行的对不上\n- VERSION_CONFLICT（409）：版本号对不上，别人刚改过，params.currentVersion\n- IDEMPOTENCY_KEY_REUSED（409）：同一个幂等键带了不同的请求内容\n- IDEMPOTENCY_IN_PROGRESS（409）：同一个幂等键的上一个请求还没处理完\n- PRINTER_NOT_AVAILABLE（409）：打印机不是可用状态或已停用，不能派单，params.state、params.reasons\n- FILE_EXPIRED（410）：文件过了保留期已删除\n- MODEL_NOT_SUPPORTED（422）：机型或喷嘴和开放的打印机都对不上\n- QUEUE_LIMIT_REACHED（422）：超过排队上限，整次拒绝\n- REVISION_LIMIT_REACHED（422）：修改次数用完\n- ORDER_DISPATCHED（422）：订单已派单，不能修改或取消，要先停止\n- ORDER_STARTED（422）：订单已开始打印，不能修改或取消，params.current\n- REPRINT_NOT_ALLOWED（422）：订单不符合重打条件，比如文件已过期、已标不重打\n- SKIP_ALL_PARTS（422）：跳过后一个零件都不剩\n- RULE_VIOLATION（422）：其他违反业务规则、前端不需要单独文案的情况，detail 写明是哪条限制\n- CAMERA_LIMIT（409）：观看人数到了上限\n- ALREADY_ENROLLED（409）：守护进程已经注册过\n- KEY_CHANGED（409）：守护进程的密钥和登记的不一致\n- BED_TYPE_MISMATCH（422）：热床板类型和文件要求的不一致\n- MAPPING_BLOCKED（422）：耗材映射有拦截级的问题\n- MAPPING_REASON_REQUIRED（422）：耗材映射有警告，需要填写原因才能继续\n- PRINTER_IN_MAINTENANCE（409）：打印机有维护标记，请求没有确认维护\n- STILL_RUNNING（409）：打印机仍报告同一次运行在准备、打印或暂停，不能处置或收束\n- STATUS_UNCLEAR（409）：没有打印机当前的新鲜报告，无法判断旧运行是否结束\n- SITE_CONFIRMATION_REQUIRED（409）：打印机报告空闲，需要现场确认旧运行不会继续\n- PENDING_START_NOT_VOIDED（409）：仍有未作废的待执行开打请求\n- JOB_ALREADY_LINKED（409）：任务已经关联了订单\n- FILE_NOT_READY（409）：上传的文件还没完成解析和校验\n- QUEUE_NOT_EMPTY（409）：还有待审核或排队中的订单，不能切换排序政策\n- BACKUP_IN_PROGRESS（409）：已有备份在进行\n- FILE_REJECTED（422）：上传的文件校验没通过\n- FILE_MISMATCH（422）：任务的文件和订单当前通过的版本不一致\n- MATCH_UNCONFIRMED（422）：系统无法核对任务文件，需要确认与订单一致\n- PARTS_UNKNOWN（422）：任务的零件清单未知，不能跳过零件\n- ORDER_NOT_STORED（422）：该任务的订单还没入库，要先入库\n- SLOT_OCCUPIED（409）：暂存格位已有待取件的订单\n- LAST_LOGIN_METHOD（409）：这是账户剩下的唯一登录方式，不能解绑\n- BINDING_REQUIRED（409）：管理员要求必须绑定这个登录方式，不能解绑\n\n认证与权限：\n- UNAUTHENTICATED（401）：需要登录\n- FORBIDDEN（403）：没有权限\n- ORIGIN_REJECTED（403，warn）：来源检查没通过，可能是跨站请求\n- RATE_LIMITED（429）：请求太频繁，带 Retry-After\n- BAD_ENROLLMENT_TOKEN（401）：守护进程安装令牌无效或已用过\n\n依赖不可用（warn；申请者只看到通用提示和请求 ID）：\n- PRINTER_UNREACHABLE（409）：打印机所在的守护进程不在线，命令发不出去\n- STREAM_UNAVAILABLE（409）：拿不到实时画面，机型不支持或断流，改看抓拍\n- STORAGE_FULL（507）：存储空间不足，写不进去；响应不带路径、剩余空间等服务器细节\n- MAINTENANCE（503）：正在升级或迁移\n- PARSE_BUSY（503）：文件解析排队已满，稍后再试\n- UPSTREAM_UNAVAILABLE（502）：外部服务（短信、邮件、登录提供方）调用失败\n\n内部缺陷（error，带堆栈）：\n- INTERNAL（500）：服务端错误，只带 requestId",
+        "description": "错误码，括号里是 HTTP 状态。类型决定运行日志级别和谁看到什么。\n每个接口在 x-error-codes 里列出自己可能返回的码；BAD_REQUEST、MAINTENANCE、INTERNAL 任何接口都可能返回，不逐个列出。\n客户端遇到不认识的值按 INTERNAL 处理。\n\n输入错误（只在请求摘要里）：\n- BAD_REQUEST（400）：请求格式不对、JSON 解析失败\n- VALIDATION_FAILED（422）：参数校验失败，带 errors，path 是 JSON Pointer\n- UNSUPPORTED_FILE（415）：文件类型不支持，比如不是 .gcode.3mf\n- PAYLOAD_TOO_LARGE（413）：上传超过上限，params.maxBytes 是该类上传的上限\n- CAPTCHA_REQUIRED（422）：这次请求要先过人机验证\n- IDEMPOTENCY_KEY_REQUIRED（428）：写请求没带幂等键\n- BAD_CREDENTIALS（401；改密码时 422）：用户名或密码不对\n- USERNAME_TAKEN（422）：用户名已被使用\n- BAD_PUBLIC_KEY（422）：守护进程公钥格式不对\n- PICKUP_CODE_INVALID（404）：没有这个有效的取件码\n- OTP_INVALID（422）：验证码不对或已过期；邮箱不存在也返回它，不暴露是否注册过\n- SLOT_UNKNOWN（422）：暂存格位不在布局内\n- NOT_FOUND（404）：对象不存在，或者当前用户看不到\n\n业务冲突（info）：\n- STATE_CONFLICT（409）：对象当前状态不允许这个操作，params.current 是当前状态\n- JOB_MISMATCH（409）：请求带的打印任务或运行身份和打印机当前运行的对不上\n- VERSION_CONFLICT（409）：版本号对不上，别人刚改过，params.currentVersion\n- IDEMPOTENCY_KEY_REUSED（409）：同一个幂等键带了不同的请求内容\n- IDEMPOTENCY_IN_PROGRESS（409）：同一个幂等键的上一个请求还没处理完\n- PRINTER_NOT_AVAILABLE（409）：打印机不是可用状态或已停用，不能派单，params.state、params.reasons\n- FILE_EXPIRED（410）：文件过了保留期已删除\n- MODEL_NOT_SUPPORTED（422）：提交时机型或喷嘴和开放的打印机都对不上；添加打印机时机型不受支持\n- QUEUE_LIMIT_REACHED（422）：超过排队上限，整次拒绝\n- REVISION_LIMIT_REACHED（422）：修改次数用完\n- ORDER_DISPATCHED（422）：订单已派单，不能修改或取消，要先停止\n- ORDER_STARTED（422）：订单已开始打印，不能修改或取消，params.current\n- REPRINT_NOT_ALLOWED（422）：订单不符合重打条件，比如文件已过期、已标不重打\n- SKIP_ALL_PARTS（422）：跳过后一个零件都不剩\n- RULE_VIOLATION（422）：其他违反业务规则、前端不需要单独文案的情况，detail 写明是哪条限制\n- CAMERA_LIMIT（409）：观看人数到了上限\n- ALREADY_ENROLLED（409）：守护进程已经注册过\n- KEY_CHANGED（409）：守护进程的密钥和登记的不一致\n- BED_TYPE_MISMATCH（422）：热床板类型和文件要求的不一致\n- MAPPING_BLOCKED（422）：耗材映射有拦截级的问题\n- MAPPING_REASON_REQUIRED（422）：耗材映射有警告，需要填写原因才能继续\n- PRINTER_IN_MAINTENANCE（409）：打印机有维护标记，请求没有确认维护\n- STILL_RUNNING（409）：打印机仍报告同一次运行在准备、打印或暂停，不能处置或收束\n- STATUS_UNCLEAR（409）：没有打印机当前的新鲜报告，无法判断旧运行是否结束\n- SITE_CONFIRMATION_REQUIRED（409）：打印机报告空闲，需要现场确认旧运行不会继续\n- PENDING_START_NOT_VOIDED（409）：仍有未作废的待执行开打请求\n- JOB_ALREADY_LINKED（409）：任务已经关联了订单\n- FILE_NOT_READY（409）：上传的文件还没完成解析和校验\n- QUEUE_NOT_EMPTY（409）：还有待审核或排队中的订单，不能切换排序政策\n- BACKUP_IN_PROGRESS（409）：已有备份在进行\n- FILE_REJECTED（422）：上传的文件校验没通过\n- FILE_MISMATCH（422）：任务的文件和订单当前通过的版本不一致\n- MATCH_UNCONFIRMED（422）：系统无法核对任务文件，需要确认与订单一致\n- PARTS_UNKNOWN（422）：任务的零件清单未知，不能跳过零件\n- ORDER_NOT_STORED（422）：该任务的订单还没入库，要先入库\n- SLOT_OCCUPIED（409）：暂存格位已有待取件的订单\n- LAST_LOGIN_METHOD（409）：这是账户剩下的唯一登录方式，不能解绑\n- BINDING_REQUIRED（409）：管理员要求必须绑定这个登录方式，不能解绑\n\n认证与权限：\n- UNAUTHENTICATED（401）：需要登录\n- FORBIDDEN（403）：没有权限\n- ORIGIN_REJECTED（403，warn）：来源检查没通过，可能是跨站请求\n- RATE_LIMITED（429）：请求太频繁，带 Retry-After\n- BAD_ENROLLMENT_TOKEN（401）：守护进程安装令牌无效或已用过\n\n依赖不可用（warn；申请者只看到通用提示和请求 ID）：\n- PRINTER_UNREACHABLE（409）：打印机所在的守护进程不在线，命令发不出去\n- STREAM_UNAVAILABLE（409）：拿不到实时画面，机型不支持或断流，改看抓拍\n- STORAGE_FULL（507）：存储空间不足，写不进去；响应不带路径、剩余空间等服务器细节\n- MAINTENANCE（503）：正在升级或迁移\n- PARSE_BUSY（503）：文件解析排队已满，稍后再试\n- UPSTREAM_UNAVAILABLE（502）：外部服务（短信、邮件、登录提供方）调用失败\n\n内部缺陷（error，带堆栈）：\n- INTERNAL（500）：服务端错误，只带 requestId",
         "enum": [
           "BAD_REQUEST",
           "VALIDATION_FAILED",
@@ -9144,10 +9145,9 @@ export const openapiDocument: Record<string, unknown> = {
           "OFFLINE",
           "ERROR",
           "JUDGE",
-          "SEND_FAILED",
-          "DAEMON_UPGRADE"
+          "SEND_FAILED"
         ],
-        "description": "打印机处于异常的原因，可以同时有多个。维护不是异常原因，见 maintenance 字段"
+        "description": "打印机处于异常的原因，可以同时有多个。维护不是异常原因，见 maintenance 字段。守护进程版本太老被拒绝连接时，名下打印机只是 OFFLINE，需要升级看守护进程的 needsUpgrade"
       },
       "JobSource": {
         "type": "string",
@@ -11987,6 +11987,10 @@ export const openapiDocument: Record<string, unknown> = {
             ],
             "description": "打印机广播的名字"
           },
+          "supported": {
+            "type": "boolean",
+            "description": "机型在适配器数据文件和守护进程本地覆盖文件里都找不到时为 false；界面置灰，标「不支持的机型」，createPrinter 返回 422 MODEL_NOT_SUPPORTED"
+          },
           "lastSeenAt": {
             "type": "string",
             "format": "date-time"
@@ -13468,7 +13472,8 @@ export const openapiDocument: Record<string, unknown> = {
             "description": "最近一次主机状态，只在内存里，不存历史；不在线或还没报过为 null。只给管理员"
           },
           "needsUpgrade": {
-            "type": "boolean"
+            "type": "boolean",
+            "description": "最近一次连接因协议版本太老被拒绝；名下打印机只算离线，不另挂异常原因。升级后重新连上即为 false"
           },
           "adapters": {
             "type": "array",
