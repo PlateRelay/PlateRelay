@@ -46,7 +46,8 @@ def test_flow_and_material_use_the_protocol_values() -> None:
 async def test_snapshot_reports_rack_switch_and_print_options(panel, h2c, harness):
     printer_id, snapshot = await connect(panel, h2c, harness)
     assert snapshot["modelId"] == "O1C2"
-    # 开机先读挂架上的热端
+    # 读挂架上的热端。开机那次读取可能在连上之前就读完了，所以这里让它重新读一遍
+    h2c.printer.operator_rack_reads()
     reading = await panel.wait_snapshot(printer_id, lambda item: item.get("hotendRack", {}).get("status") == "READING")
     assert reading["hotendRack"]["reading"]["total"] == 6
     idle = await panel.wait_snapshot(printer_id, lambda item: item.get("hotendRack", {}).get("status") == "IDLE")
