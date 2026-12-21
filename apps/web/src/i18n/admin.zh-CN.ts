@@ -7,6 +7,7 @@ export const adminZhCN = {
   copy: "复制",
   copied: "已复制",
   loadMore: "加载更多",
+  loadMoreFailed: "加载失败，请重试",
   never: "不过期",
   dash: "—",
   unsaved: { count: "{{count}} 项更改未保存", discard: "放弃更改", save: "保存" },

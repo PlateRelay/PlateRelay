@@ -1,7 +1,7 @@
 import type { components } from "@platerelay/shared/api";
 import { ChevronDown, ChevronRight, GripVertical, Plus } from "lucide-react";
 import { Popover } from "radix-ui";
-import { type DragEvent, useMemo, useState } from "react";
+import { type DragEvent, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ColourPicker } from "@/components/ColourPicker";
 import { ConsolePage } from "@/components/ConsolePage";
@@ -222,14 +222,17 @@ function RowEditor({ row, models, types, phone, onClose, onDone }: { row: Row | 
   const failed = (code: string) => setError(t(code === "VERSION_CONFLICT" ? "error.VERSION_CONFLICT" : code === "STATE_CONFLICT" ? "error.DUPLICATE" : "error.OTHER"));
 
   /** The type matching the three fields, added first when there is none. */
+  /* Types this drawer added: a later save must find them even when the row itself failed to save. */
+  const added = useRef<FilamentType[]>([]);
   const resolveType = async (): Promise<string | null> => {
-    const found = types.find((x) => !x.support && same(x.brand, trimOrNull(brand)) && same(x.material, material) && same(x.subType, trimOrNull(subType)));
+    const found = [...types, ...added.current].find((x) => !x.support && same(x.brand, trimOrNull(brand)) && same(x.material, material) && same(x.subType, trimOrNull(subType)));
     if (found) return found.id;
     const r = await attempt(api.POST("/filament-types", { params: { header: { "Idempotency-Key": idempotencyKey() } }, body: { brand: trimOrNull(brand), material, subType: trimOrNull(subType) } }));
     if (!r.ok) {
       failed(r.failure.code);
       return null;
     }
+    added.current.push(r.data);
     return r.data.id;
   };
 
