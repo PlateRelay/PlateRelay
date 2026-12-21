@@ -81,9 +81,16 @@ export function SectionEditor({ data, onSaved, children }: { data: SectionData; 
   const described = useRef<Record<string, Described>>({});
   /* When the saved values change (a drawer saved, or someone else did), edits not yet saved are kept on top of them. */
   const base = useRef(data.values);
+  const ownSave = useRef(false);
   useEffect(() => {
     const before = base.current;
     base.current = data.values;
+    /* After this page's own save, what the panel kept is the draft (it may have tidied a value). */
+    if (ownSave.current) {
+      ownSave.current = false;
+      setDraft(data.values);
+      return;
+    }
     setDraft((d) => {
       const next: Values = { ...data.values };
       for (const k of Object.keys(d)) if (!same(d[k], before[k])) next[k] = d[k];
@@ -120,6 +127,7 @@ export function SectionEditor({ data, onSaved, children }: { data: SectionData; 
       return;
     }
     toast.success(t("saved"));
+    ownSave.current = true;
     onSaved(r.data);
   };
   const ask = () => {

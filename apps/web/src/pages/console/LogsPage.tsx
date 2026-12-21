@@ -1,6 +1,7 @@
 import type { components } from "@platerelay/shared/api";
 import { Check, ChevronDown, ChevronRight, Copy, Search, Server, Settings2 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { toast } from "@/lib/toast";
 import { useTranslation } from "react-i18next";
 import { NavLink, useLocation, useSearchParams } from "react-router";
 import { Avatar } from "@/components/Avatar";
@@ -56,6 +57,7 @@ function useLabel() {
 
 /** Grows page by page through a cursor-paged list; starts again whenever the query changes. */
 function useCursorList<T>(fetch: (cursor: string | undefined) => Promise<{ items: T[]; nextCursor: string | null } | undefined>, deps: unknown[]) {
+  const { t } = useSystemT();
   const first = useLoad(() => fetch(undefined), deps);
   const [list, setList] = useState<T[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
@@ -68,7 +70,10 @@ function useCursorList<T>(fetch: (cursor: string | undefined) => Promise<{ items
   const more = async () => {
     if (!cursor) return;
     setBusy(true);
-    const page = await fetch(cursor);
+    const page = await fetch(cursor).catch(() => {
+      toast.failed(t("logs.loadFailed"));
+      return undefined;
+    });
     setBusy(false);
     if (page) {
       setList((l) => [...l, ...page.items]);

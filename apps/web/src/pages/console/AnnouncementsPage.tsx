@@ -1,6 +1,6 @@
 import type { components } from "@platerelay/shared/api";
 import { CalendarDays, Megaphone, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ConsolePage } from "@/components/ConsolePage";
 import { fromLocalInput, shortTime, StatePill, toLocalInput, UnsavedBar } from "@/components/console/admin";
 import { Markdown, plainText } from "@/components/Markdown";

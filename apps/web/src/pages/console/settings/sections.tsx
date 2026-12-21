@@ -504,28 +504,33 @@ const FIRST_PAGE = 7;
 
 function BackupsCard() {
   const { t } = useSettingsT();
-  const [extra, setExtra] = useState<Backup[]>([]);
+  /* Every backup fetched so far, by ID: the first page is asked for again every few seconds (to follow a running backup) and older pages stay. */
+  const [seen, setSeen] = useState<Record<string, Backup>>({});
   const [cursor, setCursor] = useState<string | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
-  const shown = useRef(0);
-  /* Every few seconds the list is asked for again, as long as it is now, so older pages already loaded stay. */
+  const [loadingMore, setLoadingMore] = useState(false);
+  const paged = useRef(false);
+  const keep = (items: Backup[]) => setSeen((m) => ({ ...m, ...Object.fromEntries(items.map((b) => [b.id, b])) }));
   const first = useLoad(
     async () => {
-      const r = await ok(api.GET("/backups", { params: { query: { limit: Math.min(FIRST_PAGE + shown.current, 100) } } }));
-      setExtra(r.items.slice(FIRST_PAGE));
-      setCursor(r.nextCursor);
-      return { ...r, items: r.items.slice(0, FIRST_PAGE) };
+      const r = await ok(api.GET("/backups", { params: { query: { limit: FIRST_PAGE } } }));
+      keep(r.items);
+      if (!paged.current) setCursor(r.nextCursor);
+      return r;
     },
     [],
     5000,
   );
-  const list = [...(first.data?.items ?? []), ...extra];
-  shown.current = extra.length;
+  const list = Object.values(seen).sort((x, y) => y.startedAt.localeCompare(x.startedAt));
   const more = async () => {
-    if (!cursor) return;
-    const r = await ok(api.GET("/backups", { params: { query: { limit: 20, cursor } } }));
-    setExtra((x) => [...x, ...r.items]);
-    setCursor(r.nextCursor);
+    if (!cursor || loadingMore) return;
+    setLoadingMore(true);
+    const r = await attempt(api.GET("/backups", { params: { query: { limit: 20, cursor } } }));
+    setLoadingMore(false);
+    if (!r.ok) return toast.failed(t("error"));
+    paged.current = true;
+    keep(r.data.items);
+    setCursor(r.data.nextCursor);
   };
   const start = async () => {
     setBusy(true);
@@ -572,7 +577,7 @@ function BackupsCard() {
       ))}
       {cursor && (
         <div className="flex justify-center py-3">
-          <Button variant="quiet" size="sm" onClick={() => void more()}>
+          <Button variant="quiet" size="sm" pending={loadingMore} onClick={() => void more()}>
             {t("data.loadMore")}
           </Button>
         </div>
