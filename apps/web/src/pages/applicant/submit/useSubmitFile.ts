@@ -35,6 +35,9 @@ function verdictError(check: FileCheck): FileError | null {
   return perPlate && check.plates.length ? null : "REJECTED";
 }
 
+/* Network errors or 5xx in a row before the check gives up. */
+const MAX_MISSES = 30;
+
 export function useSubmitFile(limitBytes: number) {
   const [state, setState] = useState<SubmitFile>({ kind: "none" });
   const abort = useRef<AbortController | null>(null);
@@ -46,10 +49,18 @@ export function useSubmitFile(limitBytes: number) {
   useEffect(() => {
     if (!checkingId) return;
     let live = true;
+    let misses = 0;
+    const fail = (error: "EXPIRED" | "FAILED") => setState((s) => (s.kind === "checking" ? { kind: "failed", name: s.name, error } : s));
     const tick = async () => {
-      const { data, error } = await api.GET("/files/{fileId}/check", { params: { path: { fileId: checkingId } } }).catch(() => ({ data: undefined, error: undefined }));
+      const { data, error, response } = await api
+        .GET("/files/{fileId}/check", { params: { path: { fileId: checkingId } } })
+        .catch(() => ({ data: undefined, error: undefined, response: undefined }));
       if (!live) return;
-      if ((error as { code?: string } | undefined)?.code === "FILE_EXPIRED") return setState((s) => (s.kind === "checking" ? { kind: "failed", name: s.name, error: "EXPIRED" } : s));
+      if ((error as { code?: string } | undefined)?.code === "FILE_EXPIRED") return fail("EXPIRED");
+      /* A refusal will not change by asking again; a lost connection or a busy panel may. */
+      if (!data && response && response.status < 500) return fail("FAILED");
+      if (!data && ++misses > MAX_MISSES) return fail("FAILED");
+      if (data) misses = 0;
       if (!data || data.status === "QUEUED" || data.status === "RUNNING") {
         if (data) setState((s) => (s.kind === "checking" ? { ...s, parsing: data.status === "QUEUED" } : s));
         return void setTimeout(() => live && void tick(), POLL_MS);
@@ -69,10 +80,10 @@ export function useSubmitFile(limitBytes: number) {
     if (file.size > limitBytes) return setState({ kind: "failed", name: file.name, error: "TOO_LARGE" });
     const controller = new AbortController();
     abort.current = controller;
-    const key = idempotencyKey();
     setState({ kind: "uploading", name: file.name, sent: 0, total: file.size, started: Date.now() });
+    /* The send with a captcha is a different request from the refused one, so it gets its own key. */
     const send = (fields?: UploadFields) =>
-      uploadFile(file, key, (sent, total) => setState((s) => (s.kind === "uploading" ? { ...s, sent, total } : s)), controller.signal, fields);
+      uploadFile(file, idempotencyKey(), (sent, total) => setState((s) => (s.kind === "uploading" ? { ...s, sent, total } : s)), controller.signal, fields);
     try {
       let { status, body } = await send();
       if ((body as { code?: string } | null)?.code === "CAPTCHA_REQUIRED") {
