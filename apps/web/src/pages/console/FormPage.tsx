@@ -109,7 +109,14 @@ export function FormPage() {
     setBusy(true);
     const r = await attempt(api.PUT("/form", { params: { header: { "Idempotency-Key": idempotencyKey() } }, body: { basedOnVersionId: form.data.versionId, fields: cleaned } }));
     setBusy(false);
-    if (!r.ok) return toast.failed(t(r.failure.code === "VERSION_CONFLICT" ? "error.VERSION_CONFLICT" : "error.OTHER"));
+    if (!r.ok) {
+      /* Someone else saved first: load their version, or every later save would be refused too. */
+      if (r.failure.code === "VERSION_CONFLICT") {
+        toast.failed(t("form.conflict"));
+        form.reload();
+      } else toast.failed(t("error.OTHER"));
+      return;
+    }
     toast.success(t("form.saved"));
     form.reload();
   };

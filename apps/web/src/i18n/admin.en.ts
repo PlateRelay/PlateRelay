@@ -52,6 +52,7 @@ export const adminEn: AdminMessages = {
     badColour: "Enter a colour as #RRGGBB",
   },
   form: {
+    conflict: "Someone else changed the form; the latest version is loaded",
     title: "Submission form",
     loadFailed: "Couldn't load the form",
     addQuestion: "Add question",
