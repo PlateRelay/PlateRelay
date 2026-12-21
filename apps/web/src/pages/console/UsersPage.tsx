@@ -1,6 +1,6 @@
 import type { components } from "@platerelay/shared/api";
 import { Check, ChevronRight, Copy, Plus, RefreshCw, Search } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { Avatar } from "@/components/Avatar";
@@ -104,7 +104,7 @@ function Users({ desktop, openId }: { desktop: boolean; openId: string | null })
     setCursor(first.data.nextCursor);
   }, [first.data]);
   /* A search set from outside (the search palette, back and forward) replaces what was typed. */
-  useEffect(() => setTyped(q), [q]);
+  useEffect(() => setTyped((typed) => (typed.trim() === q ? typed : q)), [q]);
   /* Searching waits until typing stops. */
   useEffect(() => {
     const id = setTimeout(() => typed.trim() !== q && set({ q: typed.trim() || null }), 300);
@@ -119,12 +119,22 @@ function Users({ desktop, openId }: { desktop: boolean; openId: string | null })
     }
     setParams(next, { replace: true });
   };
+  /* A page asked for before the filter changed must not join the new list. */
+  const generation = useRef(0);
+  useEffect(() => {
+    generation.current += 1;
+    setCursor(null);
+    setMore(false);
+  }, [filter, q]);
   const loadMore = async () => {
     if (!cursor) return;
+    const mine = generation.current;
     setMore(true);
-    const r = await api.GET("/users", { params: { query: { ...query, cursor } } });
+    const r = await api.GET("/users", { params: { query: { ...query, cursor } } }).catch(() => ({ data: undefined }));
+    if (mine !== generation.current) return;
     setMore(false);
-    if (r.data) {
+    if (!r.data) toast.failed(t("loadMoreFailed"));
+    else {
       setList((l) => [...l, ...r.data.items]);
       setCursor(r.data.nextCursor);
     }

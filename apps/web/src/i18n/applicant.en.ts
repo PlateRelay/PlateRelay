@@ -2,6 +2,7 @@ import type { ApplicantMessages } from "./applicant.zh-CN";
 
 export const applicantEn: ApplicantMessages = {
   submit: {
+    formFailed: "The request form failed to load",
     title: "Submit",
     section: { file: "File", form: "Request" },
     file: {

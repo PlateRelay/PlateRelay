@@ -8,6 +8,7 @@ export const adminEn: AdminMessages = {
   copy: "Copy",
   copied: "Copied",
   loadMore: "Load more",
+  loadMoreFailed: "Failed to load. Try again.",
   never: "Never",
   dash: "—",
   unsaved: { count: "{{count}} unsaved changes", discard: "Discard", save: "Save" },
