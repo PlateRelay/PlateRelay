@@ -82,14 +82,14 @@ export function SubmitPage() {
     setSending(true);
     setError(null);
     const body = {
-          fileId: check.fileId,
-          plates: plates.map((p) => p.index),
-          colourPref: pref,
-          bedType: bed || null,
-          formVersionId: form.data.versionId,
-          answers: fields
-            .filter((f) => answers[f.id] !== undefined && answers[f.id] !== "")
-            .map((f) => ({ fieldId: f.id, value: f.type === "NUMBER" ? Number(answers[f.id]) : answers[f.id] })),
+      fileId: check.fileId,
+      plates: plates.map((p) => p.index),
+      colourPref: pref,
+      bedType: bed || null,
+      formVersionId: form.data.versionId,
+      answers: fields
+        .filter((f) => answers[f.id] !== undefined && answers[f.id] !== "")
+        .map((f) => ({ fieldId: f.id, value: f.type === "NUMBER" ? Number(answers[f.id]) : answers[f.id] })),
     };
     /* Sending the same thing again (say after a lost connection) reuses the key, so the panel cannot make the orders twice. */
     const text = JSON.stringify(body);
