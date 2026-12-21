@@ -27,7 +27,8 @@ export function setupFinished() {
 export function useNext(): string {
   const [params] = useSearchParams();
   const next = params.get("next") ?? "/";
-  return next.startsWith("/") && !next.startsWith("//") ? next : "/";
+  /* Browsers read a backslash as a slash, so "/\\host" would leave the site too. */
+  return next.startsWith("/") && !next.startsWith("//") && !next.includes("\\") ? next : "/";
 }
 
 /** Address of an external provider's sign-in, which comes back to the panel when done. */
