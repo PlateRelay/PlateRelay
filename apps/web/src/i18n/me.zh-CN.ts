@@ -10,6 +10,7 @@ export const meZhCN = {
   section: { profile: "个人资料", login: "登录方式", ui: "界面", channels: "通知渠道", events: "推送的事件", eventsPhone: "邮件和飞书推送的事件" },
   notifyOff: "未开启",
   signOut: "退出登录",
+  profileChanged: "个人资料已在其他地方修改，已载入最新内容，请重试",
   profile: {
     title: "个人资料",
     changeAvatar: "更换头像",

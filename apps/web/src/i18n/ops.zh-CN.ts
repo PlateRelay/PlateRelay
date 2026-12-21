@@ -1,6 +1,7 @@
 /* The console's to-do, review, pickup and search. */
 export const opsZhCN = {
   todo: {
+    printerFailed: "打印机信息加载失败，请重试",
     title: "待办",
     tab: { all: "全部", printer: "打印机", order: "订单" },
     col: { kind: "类型", content: "内容", waited: "已等待" },

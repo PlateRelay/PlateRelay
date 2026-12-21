@@ -38,6 +38,7 @@ export function Button({
   pending = false,
   disabled,
   children,
+  onClick,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement> & VariantProps<typeof buttonVariants> & { pending?: boolean }) {
   return (
@@ -49,6 +50,11 @@ export function Button({
       aria-busy={pending || undefined}
       className={cn(buttonVariants({ variant, size }), pending && "pointer-events-none opacity-60", className)}
       {...props}
+      /* Keys still reach it while a request runs; ignore them as well, and keep a form from sending twice. */
+      onClick={(e) => {
+        if (pending) return e.preventDefault();
+        onClick?.(e);
+      }}
     >
       {pending && <LoaderCircle className="animate-spin" aria-hidden="true" />}
       {children}

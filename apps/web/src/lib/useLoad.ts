@@ -19,7 +19,8 @@ function loadError(e: unknown): LoadError {
 
 /**
  * Loads something for a page and keeps it current: again whenever `deps` change, every `refreshMs`
- * while the tab is visible, and on `reload()`. A failed refresh keeps the last good data.
+ * while the tab is visible, and on `reload()`. A failed refresh keeps the last good data; when `deps`
+ * change, the old data is dropped, since it answers another question.
  * `undefined` means not loaded yet; a loader that returns null has nothing to show.
  */
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[], refreshMs?: number): { data: T | undefined; failed: boolean; error: LoadError | null; reload: () => void } {
@@ -44,7 +45,15 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[], refreshMs?: 
   }, []);
 
   /* The caller lists what the loader depends on. */
-  useEffect(run, deps);
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) {
+      setData(undefined);
+      setError(null);
+    }
+    started.current = true;
+    run();
+  }, deps);
 
   useEffect(() => {
     if (!refreshMs) return;
