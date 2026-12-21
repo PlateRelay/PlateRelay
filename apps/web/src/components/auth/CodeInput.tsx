@@ -11,9 +11,10 @@ export function CodeInput({ value, onChange, label, invalid, autoFocus }: { valu
   const put = (i: number, text: string) => {
     const clean = text.replace(/\D/g, "");
     if (!clean) return;
-    const next = (value.slice(0, i) + clean).slice(0, 6);
+    /* One digit replaces the one in this box; several (paste, autofill) fill from here on. */
+    const next = clean.length > 1 ? (value.slice(0, i) + clean).slice(0, 6) : (value.slice(0, i) + clean + value.slice(i + 1)).slice(0, 6);
     onChange(next);
-    refs.current[Math.min(next.length, 5)]?.focus();
+    refs.current[Math.min(clean.length > 1 ? next.length : i + 1, 5)]?.focus();
   };
   const box = (i: number) => (
     <input
@@ -27,7 +28,11 @@ export function CodeInput({ value, onChange, label, invalid, autoFocus }: { valu
       aria-label={`${label} ${i + 1}`}
       aria-invalid={invalid || undefined}
       value={digits[i]}
-      onChange={(e) => put(i, e.target.value.slice(-1))}
+      onChange={(e) => {
+        const typed = e.target.value.replace(/\D/g, "");
+        /* A box that already held a digit gets the old digit plus the new one: keep the new one. */
+        put(i, typed.length === 2 && digits[i] ? typed.replace(digits[i]!, "") || typed.slice(-1) : typed);
+      }}
       onPaste={(e) => {
         e.preventDefault();
         put(0, e.clipboardData.getData("text"));

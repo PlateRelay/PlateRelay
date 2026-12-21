@@ -55,7 +55,8 @@ export function MyOrderPage() {
   const card = useLoad(async () => (printing ? ((await ok(api.GET("/overview"))).printers.find((p) => p.id === o.printer!.id) ?? null) : null), [printing ? o.printer!.id : null], REFRESH_MS);
   const [sheet, setSheet] = useState<Sheet>(null);
 
-  if (order.failed && order.error) return <ErrorPage kind={errorKindOf({ status: order.error.status, code: order.error.code ?? "INTERNAL" })} onRetry={order.reload} />;
+  /* A refresh that fails keeps the page as it was; only a first load or a gone / forbidden order replaces it. */
+  if (order.failed && order.error && (!o || order.error.status === 404 || order.error.status === 403)) return <ErrorPage kind={errorKindOf({ status: order.error.status, code: order.error.code ?? "INTERNAL" })} onRetry={order.reload} />;
   if (!o) return <Placeholder />;
 
   const can = (op: string) => o.actions.includes(op);
