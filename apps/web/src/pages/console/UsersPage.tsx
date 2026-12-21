@@ -125,6 +125,7 @@ function Users({ desktop, openId }: { desktop: boolean; openId: string | null })
     generation.current += 1;
     setCursor(null);
     setMore(false);
+    setList([]);
   }, [filter, q]);
   const loadMore = async () => {
     if (!cursor) return;
