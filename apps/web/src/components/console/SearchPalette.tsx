@@ -84,6 +84,8 @@ export function SearchPalette() {
     navigate(h.to);
   };
   const keys = (e: KeyboardEvent) => {
+    /* Enter that picks a word in an input method is not a choice of result. */
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     const n = hits?.length ?? 0;
     if (e.key === "ArrowDown") (e.preventDefault(), setAt((i) => (n ? (i + 1) % n : 0)));
     else if (e.key === "ArrowUp") (e.preventDefault(), setAt((i) => (n ? (i - 1 + n) % n : 0)));

@@ -35,13 +35,19 @@ type OpsT = ReturnType<typeof useOpsT>["t"];
 
 const REFRESH_MS = 15_000;
 const PAGE_SIZE = 20;
-/* The panel lists newest first; review goes oldest first, so the whole queue is read and turned round. */
-const QUEUE_LIMIT = 200;
+/* The panel lists newest first; review goes oldest first, so the whole queue is read, page by page, and turned round. */
+const FETCH_SIZE = 200;
 
 function useQueue() {
   return useLoad(async () => {
-    const r = await ok(api.GET("/orders", { params: { query: { status: "PENDING_REVIEW", limit: QUEUE_LIMIT } } }));
-    return [...r.items].sort((a, b) => a.submittedAt.localeCompare(b.submittedAt));
+    const items: Order[] = [];
+    for (let page = 1; ; page++) {
+      const r = await ok(api.GET("/orders", { params: { query: { status: "PENDING_REVIEW", limit: FETCH_SIZE, page } } }));
+      items.push(...r.items);
+      if (r.items.length < FETCH_SIZE || items.length >= r.total) break;
+    }
+    const seen = new Set<string>();
+    return items.filter((o) => !seen.has(o.id) && seen.add(o.id)).sort((a, b) => a.submittedAt.localeCompare(b.submittedAt));
   }, [], REFRESH_MS);
 }
 
