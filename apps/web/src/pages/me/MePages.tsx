@@ -35,13 +35,13 @@ function usePrefs(enabled: boolean) {
   const prefs = local ?? loaded.data;
   // Each switch saves at once; a refusal puts the switches back.
   const save = async (next: Pref[]) => {
-    const before = prefs;
     setLocal(next);
     const r = await attempt(api.PUT("/me/notification-prefs", { params: { header: { "Idempotency-Key": idempotencyKey() } }, body: { prefs: next } }));
     if (r.ok) setLocal(r.data.items as Pref[]);
     else {
-      setLocal(before ?? null);
+      /* Another switch may have been saved meanwhile, so read back what the panel holds rather than undo both. */
       toast.failed(t("notify.saveFailed"));
+      loaded.reload();
     }
   };
   return { prefs, failed: loaded.failed, error: loaded.error, reload: loaded.reload, save: (next: Pref[]) => void save(next) };

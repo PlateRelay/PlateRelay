@@ -10,7 +10,7 @@ import { type Locale, setLocale } from "@/i18n";
 import { useMeT } from "@/i18n/me";
 import { api, idempotencyKey } from "@/lib/api";
 import { attempt } from "@/lib/problem";
-import { setSession, useSession } from "@/lib/session";
+import { loadSession, setSession, useSession } from "@/lib/session";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +22,13 @@ import { cn } from "@/lib/utils";
 export type LoginMethods = components["schemas"]["LoginMethods"];
 type Pref = components["schemas"]["NotificationPref"];
 type MeT = ReturnType<typeof useMeT>["t"];
+
+/** Why a profile change failed; a change made elsewhere first reloads who is signed in, so trying again works. */
+function profileError(code: string) {
+  if (code !== "VERSION_CONFLICT") return "login.error.OTHER";
+  void loadSession();
+  return "profileChanged";
+}
 
 export const LIST = "flex flex-col overflow-hidden rounded-2xl bg-card shadow-[inset_0_0_0_1px_var(--border)] [&>*+*]:border-t [&>*+*]:border-border";
 const MIN_PASSWORD = 8;
@@ -108,7 +115,7 @@ export function NicknameForm({ dialog = false, onDone }: { dialog?: boolean; onD
     setBusy(true);
     const r = await attempt(api.PATCH("/me", { params: { header: { "Idempotency-Key": idempotencyKey() } }, body: { version: me.user.version, displayName: name.trim() } }));
     setBusy(false);
-    if (!r.ok) return setError(t("login.error.OTHER"));
+    if (!r.ok) return setError(t(profileError(r.failure.code)));
     setSession(r.data);
     toast.success(t("nickname.saved"));
     onDone();
@@ -208,7 +215,7 @@ export function LanguageForm({ dialog = false, onDone }: { dialog?: boolean; onD
     setBusy(true);
     const r = await attempt(api.PATCH("/me", { params: { header: { "Idempotency-Key": idempotencyKey() } }, body: { version: me.user.version, locale } }));
     setBusy(false);
-    if (!r.ok) return toast.failed(t("login.error.OTHER"));
+    if (!r.ok) return toast.failed(t(profileError(r.failure.code)));
     setLocale(locale);
     setSession(r.data);
     onDone();

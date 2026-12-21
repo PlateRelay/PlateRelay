@@ -45,6 +45,8 @@ export function AvatarCrop({ file, phone, onClose, onPick }: { file: File; phone
       setOffset({ x: 0, y: 0 });
       setFailed(false);
     };
+    /* A file that cannot be read must not leave the previous picture ready to upload. */
+    setImg(null);
     image.onerror = () => setFailed(true);
     image.src = url;
     return () => URL.revokeObjectURL(url);
@@ -164,7 +166,7 @@ export function AvatarCrop({ file, phone, onClose, onPick }: { file: File; phone
             {t("cancel")}
           </button>
           <h1 className="m-0 text-base font-semibold">{t("avatar.title")}</h1>
-          <Button size="sm" className="h-9 rounded-full bg-white px-4 text-neutral-950 hover:bg-neutral-200" pending={busy} disabled={!img} onClick={() => void done()}>
+          <Button size="sm" className="h-9 rounded-full bg-white px-4 text-neutral-950 hover:bg-neutral-200" pending={busy} disabled={!img || failed} onClick={() => void done()}>
             {t("done")}
           </Button>
         </header>
@@ -186,7 +188,7 @@ export function AvatarCrop({ file, phone, onClose, onPick }: { file: File; phone
           <Button variant="soft" size="lg" className="h-11" onClick={onClose}>
             {t("cancel")}
           </Button>
-          <Button variant="ink" size="lg" className="h-11" pending={busy} disabled={!img} onClick={() => void done()}>
+          <Button variant="ink" size="lg" className="h-11" pending={busy} disabled={!img || failed} onClick={() => void done()}>
             {t("done")}
           </Button>
         </>
