@@ -16,9 +16,11 @@ function inline(text: string, key: string): ReactNode[] {
     if (part.startsWith("*") && part.endsWith("*") && part.length > 2) return <em key={k}>{part.slice(1, -1)}</em>;
     const link = /^\[([^\]]+)\]\(([^)\s]+)\)$/.exec(part);
     if (link) {
-      const safe = /^(https?:|mailto:|\/)/i.test(link[2]);
+      /* Same-site paths (one leading slash, not "//host") open here; web and mail links open in a new tab. */
+      const local = /^\/(?![/\\])/.test(link[2]);
+      const safe = local || /^(https?:|mailto:)/i.test(link[2]);
       return safe ? (
-        <a key={k} href={link[2]} target={link[2].startsWith("/") ? undefined : "_blank"} rel="noreferrer" className="font-medium underline underline-offset-2">
+        <a key={k} href={link[2]} target={local ? undefined : "_blank"} rel="noreferrer" className="font-medium underline underline-offset-2">
           {link[1]}
         </a>
       ) : (
