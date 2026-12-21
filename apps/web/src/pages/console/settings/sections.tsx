@@ -327,6 +327,8 @@ function Reasons() {
               onChange={(ev) => setAdding(ev.target.value)}
               onBlur={add}
               onKeyDown={(ev) => {
+                /* Enter that picks a word in an input method is not the end of the reason. */
+                if (ev.nativeEvent.isComposing || ev.keyCode === 229) return;
                 if (ev.key === "Enter") add();
                 if (ev.key === "Escape") setAdding(null);
               }}

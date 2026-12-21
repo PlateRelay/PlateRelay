@@ -74,6 +74,7 @@ function useCursorList<T>(fetch: (cursor: string | undefined) => Promise<{ items
     generation.current += 1;
     setCursor(null);
     setBusy(false);
+    setList([]);
   }, [key]);
   const more = async () => {
     if (!cursor) return;
