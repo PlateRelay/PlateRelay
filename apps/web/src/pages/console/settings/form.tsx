@@ -79,9 +79,16 @@ export function SectionEditor({ data, onSaved, children }: { data: SectionData; 
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const described = useRef<Record<string, Described>>({});
+  /* When the saved values change (a drawer saved, or someone else did), edits not yet saved are kept on top of them. */
+  const base = useRef(data.values);
   useEffect(() => {
-    setDraft(data.values);
-    setBadKeys({});
+    const before = base.current;
+    base.current = data.values;
+    setDraft((d) => {
+      const next: Values = { ...data.values };
+      for (const k of Object.keys(d)) if (!same(d[k], before[k])) next[k] = d[k];
+      return next;
+    });
   }, [data]);
   const changed = Object.keys(draft).filter((k) => !same(draft[k], data.values[k]));
   const editor: Editor = {

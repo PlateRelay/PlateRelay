@@ -1,5 +1,5 @@
 import { CircleAlert, Mail, Plus, Send } from "lucide-react";
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { Drawer } from "@/components/console/admin";
 import { MarkdownEditor } from "@/components/console/MarkdownEditor";
 import { Markdown } from "@/components/Markdown";
@@ -22,6 +22,9 @@ import { Card, freshSection, DrawerField, DrawerInput, saveFailure, saveSection,
  * Both live in the notifications section's values; their shapes are this page's own until the
  * contract defines them. A channel's password is the secret "channels.{id}.password".
  */
+
+/* Hands a reloaded section back to the page without closing the drawer. */
+const Refresh = createContext<(s: SectionData) => void>(() => undefined);
 
 type Props = { data: SectionData; accounts: SectionData | undefined; onSaved: (s: SectionData) => void };
 type T = ReturnType<typeof useSettingsT>["t"];
@@ -97,54 +100,58 @@ export function NotificationsSection({ data, accounts, onSaved }: Props) {
     return <LinkRow key={e} title={t(`notifications.event.${e}`)} sub={sub} onClick={() => setOpen({ kind: "event", event: e })} />;
   };
   return (
-    <div className="flex flex-col gap-4">
-      <Card
-        title={t("notifications.channels")}
-        action={
-          <Button variant="soft" size="sm" onClick={() => setOpen({ kind: "channel", channel: null })}>
-            <Plus />
-            {t("notifications.add")}
-          </Button>
-        }
-      >
-        {channels.map((c) => {
-          const f = c.enabled ? failure(c.kind) : null;
-          const sub = !c.enabled ? (
-            t("notifications.disabled")
-          ) : f ? (
-            <span className="text-status-alert">{t("lastFailed", { at: when(f.lastFailureAt!, t) })}</span>
-          ) : c.kind === "SMTP" ? (
-            `SMTP · ${c.host ?? ""}`
-          ) : (
-            `${t("notifications.shortKind.FEISHU")} · ${t("notifications.sharedApp")}`
-          );
-          const icon =
-            c.kind === "SMTP" ? (
-              <span aria-hidden className="grid size-9 flex-none place-items-center rounded-[10px] bg-muted">
-                <Mail className="size-[18px]" />
-              </span>
+    <Refresh.Provider value={onSaved}>
+      <div className="flex flex-col gap-4">
+        <Card
+          title={t("notifications.channels")}
+          action={
+            <Button variant="soft" size="sm" onClick={() => setOpen({ kind: "channel", channel: null })}>
+              <Plus />
+              {t("notifications.add")}
+            </Button>
+          }
+        >
+          {channels.map((c) => {
+            const f = c.enabled ? failure(c.kind) : null;
+            const sub = !c.enabled ? (
+              t("notifications.disabled")
+            ) : f ? (
+              <span className="text-status-alert">{t("lastFailed", { at: when(f.lastFailureAt!, t) })}</span>
+            ) : c.kind === "SMTP" ? (
+              `SMTP · ${c.host ?? ""}`
             ) : (
-              <ProviderIcon kind="FEISHU" />
+              `${t("notifications.shortKind.FEISHU")} · ${t("notifications.sharedApp")}`
             );
-          return <LinkRow key={c.id} icon={icon} title={c.name} sub={sub} onClick={() => setOpen({ kind: "channel", channel: c })} />;
-        })}
-      </Card>
-      <Card title={t("notifications.events")}>
-        <SubHead>{t("notifications.toUsers")}</SubHead>
-        {USER_EVENTS.map(eventRow)}
-        <SubHead>{t("notifications.toStaff")}</SubHead>
-        {STAFF_EVENTS.map(eventRow)}
-      </Card>
-      {open?.kind === "channel" && (
-        <ChannelDrawer data={data} channel={open.channel} providers={providers} failure={open.channel?.enabled ? failure(open.channel.kind) : null} onClose={() => setOpen(null)} onDone={done} />
-      )}
-      {open?.kind === "event" && <EventDrawer data={data} event={open.event} channels={channels} onClose={() => setOpen(null)} onDone={done} />}
-    </div>
+            const icon =
+              c.kind === "SMTP" ? (
+                <span aria-hidden className="grid size-9 flex-none place-items-center rounded-[10px] bg-muted">
+                  <Mail className="size-[18px]" />
+                </span>
+              ) : (
+                <ProviderIcon kind="FEISHU" />
+              );
+            return <LinkRow key={c.id} icon={icon} title={c.name} sub={sub} onClick={() => setOpen({ kind: "channel", channel: c })} />;
+          })}
+        </Card>
+        <Card title={t("notifications.events")}>
+          <SubHead>{t("notifications.toUsers")}</SubHead>
+          {USER_EVENTS.map(eventRow)}
+          <SubHead>{t("notifications.toStaff")}</SubHead>
+          {STAFF_EVENTS.map(eventRow)}
+        </Card>
+        {open?.kind === "channel" && (
+          <ChannelDrawer data={data} channel={open.channel} providers={providers} failure={open.channel?.enabled ? failure(open.channel.kind) : null} onClose={() => setOpen(null)} onDone={done} />
+        )}
+        {open?.kind === "event" && <EventDrawer data={data} event={open.event} channels={channels} onClose={() => setOpen(null)} onDone={done} />}
+      </div>
+    </Refresh.Provider>
   );
 }
 
+/** Saves part of the section from a drawer. After a conflict the section reloads and the drawer stays open with what was typed. */
 function useSave(data: SectionData, onDone: (s: SectionData) => void) {
   const { t } = useSettingsT();
+  const onFresh = useContext(Refresh);
   const [busy, setBusy] = useState(false);
   const save = async (values: Record<string, unknown>, secrets?: Record<string, string>) => {
     setBusy(true);
@@ -153,7 +160,7 @@ function useSave(data: SectionData, onDone: (s: SectionData) => void) {
     if (!r.ok) {
       toast.failed(saveFailure(r.failure, t));
       const fresh = r.failure.code === "VERSION_CONFLICT" ? await freshSection(data.section) : undefined;
-      if (fresh) onDone(fresh);
+      if (fresh) onFresh(fresh);
       return;
     }
     toast.success(t("saved"));

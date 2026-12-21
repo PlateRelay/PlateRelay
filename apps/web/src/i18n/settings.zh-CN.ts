@@ -6,7 +6,7 @@ export const settingsZhCN = {
   loadFailed: "加载设置失败",
   saved: "设置已保存",
   error: "操作失败，请稍后重试",
-  conflict: "设置已被其他人修改，已重新载入",
+  conflict: "设置已被其他人修改，已载入最新内容；你的更改仍保留，请确认后再次保存",
   queueNotEmpty: "有待审核或排队中的订单，不能更改排队顺序",
   invalid: "有设置值超出范围",
   modified: "已修改",

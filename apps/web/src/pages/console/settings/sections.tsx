@@ -500,22 +500,27 @@ function StorageCard() {
   );
 }
 
+const FIRST_PAGE = 7;
+
 function BackupsCard() {
   const { t } = useSettingsT();
   const [extra, setExtra] = useState<Backup[]>([]);
   const [cursor, setCursor] = useState<string | null | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+  const shown = useRef(0);
+  /* Every few seconds the list is asked for again, as long as it is now, so older pages already loaded stay. */
   const first = useLoad(
     async () => {
-      const r = await ok(api.GET("/backups", { params: { query: { limit: 7 } } }));
-      setExtra([]);
+      const r = await ok(api.GET("/backups", { params: { query: { limit: Math.min(FIRST_PAGE + shown.current, 100) } } }));
+      setExtra(r.items.slice(FIRST_PAGE));
       setCursor(r.nextCursor);
-      return r;
+      return { ...r, items: r.items.slice(0, FIRST_PAGE) };
     },
     [],
     5000,
   );
   const list = [...(first.data?.items ?? []), ...extra];
+  shown.current = extra.length;
   const more = async () => {
     if (!cursor) return;
     const r = await ok(api.GET("/backups", { params: { query: { limit: 20, cursor } } }));

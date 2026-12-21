@@ -161,8 +161,10 @@ function Meter({ used, total }: { used: number; total: number }) {
 /* A key fingerprint drawn as an 8×8 grid in four shades, so two keys can be told apart at a glance. */
 const SHADES = ["fill-neutral-900 dark:fill-neutral-100", "fill-slate-600", "fill-neutral-400", "fill-neutral-200 dark:fill-neutral-700"];
 function KeyArt({ hex }: { hex: string }) {
-  const digits = hex.replace(/[^0-9a-f]/gi, "").padEnd(32, "0");
-  const cells = Array.from({ length: 64 }, (_, i) => (parseInt(digits[Math.floor(i / 2)], 16) >> ((i % 2) * 2)) & 3);
+  /* Hex gives its own bits; any other text (say base64) uses each character's code, four bits at a time. */
+  const nibbles = /^[0-9a-f]+$/i.test(hex) ? Array.from(hex, (c) => parseInt(c, 16)) : Array.from(hex, (c) => c.charCodeAt(0) & 15);
+  while (nibbles.length < 32) nibbles.push(0);
+  const cells = Array.from({ length: 64 }, (_, i) => (nibbles[Math.floor(i / 2)]! >> ((i % 2) * 2)) & 3);
   return (
     <svg viewBox="0 0 8 8" className="size-24 flex-none rounded-lg" aria-hidden>
       {cells.map((c, i) => (
@@ -182,7 +184,8 @@ function DaemonDrawer({ daemon, phone, onClose, onChanged }: { daemon: Daemon; p
   const [reinstall, setReinstall] = useState<Enrollment | null>(null);
   const stats = daemon.hostStats;
   const fp = daemon.keyFingerprint?.replace(/^SHA256:/i, "") ?? null;
-  const fpText = fp ? (fp.toUpperCase().match(/.{1,4}/g) ?? []).join(" ") : null;
+  /* Shown exactly as the panel sends it (case matters in base64), only grouped by four. */
+  const fpText = fp ? (fp.match(/.{1,4}/g) ?? []).join(" ") : null;
 
   const save = async () => {
     if (!name.trim() || name.trim() === daemon.name) return onClose();

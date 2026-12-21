@@ -1,5 +1,5 @@
 import { Bird, Check, ChevronDown, ChevronRight, Copy, KeyRound, Plus, Send, Upload } from "lucide-react";
-import { type ReactNode, useRef, useState } from "react";
+import { createContext, type ReactNode, useContext, useRef, useState } from "react";
 import { Drawer } from "@/components/console/admin";
 import { MarkdownEditor } from "@/components/console/MarkdownEditor";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,9 @@ import { Card, freshSection, DrawerField, DrawerInput, Row, saveFailure, saveSec
  * the contract defines them; their secrets are keyed "providers.{id}.clientSecret",
  * "sms.accessKeySecret" and "captcha.secretKey".
  */
+
+/* Hands a reloaded section back to the page without closing the drawer. */
+const Refresh = createContext<(s: SectionData) => void>(() => undefined);
 
 type Props = { data: SectionData; onSaved: (s: SectionData) => void };
 type T = ReturnType<typeof useSettingsT>["t"];
@@ -104,40 +107,42 @@ export function AccountsSection({ data, onSaved }: Props) {
     setOpen(null);
   };
   return (
-    <SectionEditor data={data} onSaved={onSaved}>
-      <Card title={t("accounts.group")}>
-        <RegisterMethods />
-        <LinkRow title={t("accounts.terms")} sub={docSub("termsMd")} onClick={() => setOpen({ kind: "doc", key: "termsMd" })} />
-        <LinkRow title={t("accounts.privacy")} sub={docSub("privacyMd")} onClick={() => setOpen({ kind: "doc", key: "privacyMd" })} />
-      </Card>
-      <Card
-        title={t("accounts.providers")}
-        action={
-          <Button variant="soft" size="sm" onClick={() => setOpen({ kind: "provider", provider: null })}>
-            <Plus />
-            {t("accounts.add")}
-          </Button>
-        }
-      >
-        {providers.map((p) => (
-          <LinkRow
-            key={p.id}
-            icon={<ProviderIcon kind={p.kind} url={icons[p.id]} />}
-            title={p.name}
-            sub={[p.allowRegister && t("accounts.allowRegister"), p.required && t("accounts.required")].filter(Boolean).join(" · ") || (p.kind === "OIDC" || p.name === t(`accounts.providerKind.${p.kind}`) ? "OIDC" : t(`accounts.providerKind.${p.kind}`))}
-            onClick={() => setOpen({ kind: "provider", provider: p })}
-          />
-        ))}
-      </Card>
-      <Card title={t("accounts.verify")}>
-        <LinkRow title={t("accounts.sms")} sub={sms ? `${t(`accounts.smsKind.${sms.provider}`)} · ${t("accounts.configured")}` : t("accounts.notConfigured")} onClick={() => setOpen({ kind: "sms" })} />
-        <LinkRow title={t("accounts.captcha")} sub={t(`accounts.captchaKind.${captcha.provider}`)} onClick={() => setOpen({ kind: "captcha" })} />
-      </Card>
-      {open?.kind === "doc" && <DocDrawer data={data} field={open.key} onClose={close} onDone={done} />}
-      {open?.kind === "provider" && <ProviderDrawer data={data} provider={open.provider} iconUrl={open.provider ? icons[open.provider.id] : undefined} onClose={close} onDone={done} />}
-      {open?.kind === "sms" && <SmsDrawer data={data} sms={sms} onClose={close} onDone={done} />}
-      {open?.kind === "captcha" && <CaptchaDrawer data={data} captcha={captcha} onClose={close} onDone={done} />}
-    </SectionEditor>
+    <Refresh.Provider value={onSaved}>
+      <SectionEditor data={data} onSaved={onSaved}>
+        <Card title={t("accounts.group")}>
+          <RegisterMethods />
+          <LinkRow title={t("accounts.terms")} sub={docSub("termsMd")} onClick={() => setOpen({ kind: "doc", key: "termsMd" })} />
+          <LinkRow title={t("accounts.privacy")} sub={docSub("privacyMd")} onClick={() => setOpen({ kind: "doc", key: "privacyMd" })} />
+        </Card>
+        <Card
+          title={t("accounts.providers")}
+          action={
+            <Button variant="soft" size="sm" onClick={() => setOpen({ kind: "provider", provider: null })}>
+              <Plus />
+              {t("accounts.add")}
+            </Button>
+          }
+        >
+          {providers.map((p) => (
+            <LinkRow
+              key={p.id}
+              icon={<ProviderIcon kind={p.kind} url={icons[p.id]} />}
+              title={p.name}
+              sub={[p.allowRegister && t("accounts.allowRegister"), p.required && t("accounts.required")].filter(Boolean).join(" · ") || (p.kind === "OIDC" || p.name === t(`accounts.providerKind.${p.kind}`) ? "OIDC" : t(`accounts.providerKind.${p.kind}`))}
+              onClick={() => setOpen({ kind: "provider", provider: p })}
+            />
+          ))}
+        </Card>
+        <Card title={t("accounts.verify")}>
+          <LinkRow title={t("accounts.sms")} sub={sms ? `${t(`accounts.smsKind.${sms.provider}`)} · ${t("accounts.configured")}` : t("accounts.notConfigured")} onClick={() => setOpen({ kind: "sms" })} />
+          <LinkRow title={t("accounts.captcha")} sub={t(`accounts.captchaKind.${captcha.provider}`)} onClick={() => setOpen({ kind: "captcha" })} />
+        </Card>
+        {open?.kind === "doc" && <DocDrawer data={data} field={open.key} onClose={close} onDone={done} />}
+        {open?.kind === "provider" && <ProviderDrawer data={data} provider={open.provider} iconUrl={open.provider ? icons[open.provider.id] : undefined} onClose={close} onDone={done} />}
+        {open?.kind === "sms" && <SmsDrawer data={data} sms={sms} onClose={close} onDone={done} />}
+        {open?.kind === "captcha" && <CaptchaDrawer data={data} captcha={captcha} onClose={close} onDone={done} />}
+      </SectionEditor>
+    </Refresh.Provider>
   );
 }
 
@@ -203,9 +208,10 @@ function Footer({ t, busy, onCancel, onSave, disabled = false }: { t: T; busy: b
   );
 }
 
-/** Saves part of the accounts section from a drawer. */
+/** Saves part of the section from a drawer. After a conflict the section reloads and the drawer stays open with what was typed. */
 function useSave(data: SectionData, onDone: (s: SectionData) => void) {
   const { t } = useSettingsT();
+  const onFresh = useContext(Refresh);
   const [busy, setBusy] = useState(false);
   const save = async (values: Record<string, unknown>, secrets?: Record<string, string>) => {
     setBusy(true);
@@ -214,7 +220,7 @@ function useSave(data: SectionData, onDone: (s: SectionData) => void) {
     if (!r.ok) {
       toast.failed(saveFailure(r.failure, t));
       const fresh = r.failure.code === "VERSION_CONFLICT" ? await freshSection(data.section) : undefined;
-      if (fresh) onDone(fresh);
+      if (fresh) onFresh(fresh);
       return;
     }
     toast.success(t("saved"));

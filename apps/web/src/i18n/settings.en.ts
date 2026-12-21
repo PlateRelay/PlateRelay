@@ -8,7 +8,7 @@ export const settingsEn: SettingsMessages = {
   loadFailed: "Could not load settings",
   saved: "Settings saved",
   error: "Something went wrong. Please try again later",
-  conflict: "Someone else changed these settings; they have been reloaded",
+  conflict: "Someone else changed these settings. The latest values are loaded and your changes are kept; check them and save again",
   queueNotEmpty: "Orders are waiting for review or in the queue, so the queue order cannot change",
   invalid: "Some values are out of range",
   modified: "Changed",
