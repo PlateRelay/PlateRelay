@@ -7,6 +7,7 @@ import { bedName } from "@/components/dispatch/PrintDialog";
 import { CARD, orderNo } from "@/components/order/OrderSections";
 import { OrderStatusPill } from "@/components/order/OrderStatusPill";
 import { Button } from "@/components/ui/button";
+import { LoadFailed } from "@/components/ui/states";
 import { FormAlert } from "@/components/ui/field";
 import { useApplicantT } from "@/i18n/applicant";
 import { api, idempotencyKey } from "@/lib/api";
@@ -137,6 +138,7 @@ export function SubmitPage() {
   );
   const formCard = check && (
     <div className={cn(CARD, "flex flex-col gap-5 p-4")}>
+      {form.failed && !form.data && <LoadFailed title={t("submit.formFailed")} error={form.error} onRetry={form.reload} />}
       {fields.map((f) => (
         <AnswerField key={f.id} field={f} value={answers[f.id]} error={tried || answers[f.id] !== undefined ? fieldErrors[f.id] : null} onChange={(v) => setAnswers((a) => ({ ...a, [f.id]: v }))} />
       ))}

@@ -114,7 +114,8 @@ export function MyOrdersPage() {
 
   const moving = [...(active.data ?? [])].sort((a, b) => (ORDER[a.status] ?? 1) - (ORDER[b.status] ?? 1));
   const loading = active.data === undefined && !active.failed;
-  if (!loading && !active.failed && moving.length === 0 && ended.items.length === 0 && !ended.loading && !ended.error)
+  const activeFailed = active.failed && !active.data;
+  if (!loading && !activeFailed && moving.length === 0 && ended.items.length === 0 && !ended.loading && !ended.error)
     return (
       <div className="flex flex-col gap-6">
         {header}
@@ -136,7 +137,7 @@ export function MyOrdersPage() {
     <div className="flex flex-col gap-6">
       {header}
       <Group title={t("myOrders.active")} count={active.data?.length}>
-        {active.failed ? (
+        {activeFailed ? (
           <LoadFailed title={t("myOrders.loadFailed")} error={active.error} onRetry={active.reload} />
         ) : loading ? (
           <Placeholder desktop={desktop} />

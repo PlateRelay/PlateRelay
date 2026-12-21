@@ -1,6 +1,7 @@
 /* The applicant's submit, order list, order detail and pickup code pages. */
 export const applicantZhCN = {
   submit: {
+    formFailed: "申请表加载失败",
     title: "提交",
     section: { file: "文件", form: "申请" },
     file: {
