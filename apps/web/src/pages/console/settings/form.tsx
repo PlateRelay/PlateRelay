@@ -65,6 +65,12 @@ export async function saveSection(section: SectionData, values: Values, secrets?
   );
 }
 
+/** The section as the panel has it now, after someone else saved it first. */
+export async function freshSection(name: SectionName): Promise<SectionData | undefined> {
+  const r = await attempt(api.GET("/settings"));
+  return r.ok ? r.data.items.find((s) => s.section === name) : undefined;
+}
+
 export function SectionEditor({ data, onSaved, children }: { data: SectionData; onSaved: (s: SectionData) => void; children: ReactNode }) {
   const { t } = useSettingsT();
   const phone = !useMedia(DESKTOP);
@@ -100,6 +106,10 @@ export function SectionEditor({ data, onSaved, children }: { data: SectionData; 
     setConfirming(false);
     if (!r.ok) {
       toast.failed(saveFailure(r.failure, t));
+      if (r.failure.code === "VERSION_CONFLICT") {
+        const fresh = await freshSection(data.section);
+        if (fresh) onSaved(fresh);
+      }
       return;
     }
     toast.success(t("saved"));

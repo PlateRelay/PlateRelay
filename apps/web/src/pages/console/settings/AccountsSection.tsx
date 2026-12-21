@@ -14,7 +14,7 @@ import { toast } from "@/lib/toast";
 import { useMedia } from "@/lib/useMedia";
 import { cn } from "@/lib/utils";
 import { DESKTOP } from "@/shells/ApplicantShell";
-import { Card, DrawerField, DrawerInput, Row, saveFailure, saveSection, type SectionData, SectionEditor, SecretBox, secretAside, SelectBox, useEditor, useHint } from "./form";
+import { Card, freshSection, DrawerField, DrawerInput, Row, saveFailure, saveSection, type SectionData, SectionEditor, SecretBox, secretAside, SelectBox, useEditor, useHint } from "./form";
 
 /*
  * Who can get an account and how people sign in. The sign-up methods are edited on the page; the
@@ -211,7 +211,12 @@ function useSave(data: SectionData, onDone: (s: SectionData) => void) {
     setBusy(true);
     const r = await saveSection(data, { ...data.values, ...values }, secrets);
     setBusy(false);
-    if (!r.ok) return toast.failed(saveFailure(r.failure, t));
+    if (!r.ok) {
+      toast.failed(saveFailure(r.failure, t));
+      const fresh = r.failure.code === "VERSION_CONFLICT" ? await freshSection(data.section) : undefined;
+      if (fresh) onDone(fresh);
+      return;
+    }
     toast.success(t("saved"));
     onDone(r.data);
   };

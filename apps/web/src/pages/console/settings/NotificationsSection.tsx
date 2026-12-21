@@ -15,7 +15,7 @@ import { useMedia } from "@/lib/useMedia";
 import { cn } from "@/lib/utils";
 import { DESKTOP } from "@/shells/ApplicantShell";
 import { LinkRow, type Provider, ProviderIcon, useServiceTest } from "./AccountsSection";
-import { Card, DrawerField, DrawerInput, saveFailure, saveSection, type SectionData, SecretBox, secretAside, Segmented, SelectBox, SubHead } from "./form";
+import { Card, freshSection, DrawerField, DrawerInput, saveFailure, saveSection, type SectionData, SecretBox, secretAside, Segmented, SelectBox, SubHead } from "./form";
 
 /*
  * Where notifications go (channels) and what each event says (templates per channel and language).
@@ -150,7 +150,12 @@ function useSave(data: SectionData, onDone: (s: SectionData) => void) {
     setBusy(true);
     const r = await saveSection(data, { ...data.values, ...values }, secrets);
     setBusy(false);
-    if (!r.ok) return toast.failed(saveFailure(r.failure, t));
+    if (!r.ok) {
+      toast.failed(saveFailure(r.failure, t));
+      const fresh = r.failure.code === "VERSION_CONFLICT" ? await freshSection(data.section) : undefined;
+      if (fresh) onDone(fresh);
+      return;
+    }
     toast.success(t("saved"));
     onDone(r.data);
   };
