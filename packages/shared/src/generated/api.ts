@@ -940,7 +940,7 @@ export interface paths {
         put?: never;
         /**
          * 添加打印机
-         * @description 新加的默认不开放给申请者。序列号对上一台原守护进程已删除的打印机时，重新绑定到这个 daemon，保留原来的 ID 和记录。访问码交给 daemon 并确认后才返回；daemon 不在线返回 409 PRINTER_UNREACHABLE。
+         * @description 新加的默认不开放给申请者。序列号对上一台原守护进程已删除的打印机时，重新绑定到这个 daemon，保留原来的 ID 和记录。访问码交给 daemon 并确认后才返回；daemon 不在线返回 409 PRINTER_UNREACHABLE。发现列表里标了不支持的机型（supported=false）返回 422 MODEL_NOT_SUPPORTED；手动填 IP 添加的，连上后才知道机型，不支持时打印机离线，原因是 UNSUPPORTED_MODEL。
          */
         post: operations["createPrinter"];
         delete?: never;
@@ -1212,7 +1212,7 @@ export interface paths {
         /**
          * 解除异常
          * @description 解除可人工解除的异常原因：SEND_FAILED；无待处理暂停类报错时的 ERROR。
-         *     不可解除：OFFLINE、固件仍在报告的报错、DAEMON_UPGRADE、JUDGE（经 closeUnknownJob / resolveUnknownOrder 处理）。
+         *     不可解除：OFFLINE、固件仍在报告的报错、JUDGE（经 closeUnknownJob / resolveUnknownOrder 处理）。
          *     不变更：任务阶段与结果、维护标记。
          *     结果：无剩余异常原因且无运行中任务时 → CLEARING_REQUIRED。写审计。
          *     错误：409 STATE_CONFLICT（打印机在线且最新报告为运行中）。打印机 OFFLINE 时不依据离线前报告判断。
@@ -2363,7 +2363,7 @@ export interface components {
          *     - IDEMPOTENCY_IN_PROGRESS（409）：同一个幂等键的上一个请求还没处理完
          *     - PRINTER_NOT_AVAILABLE（409）：打印机不是可用状态或已停用，不能派单，params.state、params.reasons
          *     - FILE_EXPIRED（410）：文件过了保留期已删除
-         *     - MODEL_NOT_SUPPORTED（422）：机型或喷嘴和开放的打印机都对不上
+         *     - MODEL_NOT_SUPPORTED（422）：提交时机型或喷嘴和开放的打印机都对不上；添加打印机时机型不受支持
          *     - QUEUE_LIMIT_REACHED（422）：超过排队上限，整次拒绝
          *     - REVISION_LIMIT_REACHED（422）：修改次数用完
          *     - ORDER_DISPATCHED（422）：订单已派单，不能修改或取消，要先停止
@@ -2479,10 +2479,10 @@ export interface components {
          */
         PrinterState: "AVAILABLE" | "WORKING" | "ATTENTION" | "CLEARING_REQUIRED";
         /**
-         * @description 打印机处于异常的原因，可以同时有多个。维护不是异常原因，见 maintenance 字段
+         * @description 打印机处于异常的原因，可以同时有多个。维护不是异常原因，见 maintenance 字段。守护进程版本太老被拒绝连接时，名下打印机只是 OFFLINE，需要升级看守护进程的 needsUpgrade
          * @enum {string}
          */
-        AttentionReason: "OFFLINE" | "ERROR" | "JUDGE" | "SEND_FAILED" | "DAEMON_UPGRADE";
+        AttentionReason: "OFFLINE" | "ERROR" | "JUDGE" | "SEND_FAILED";
         /**
          * @description PANEL：面板受理的打印请求；EXTERNAL：设备屏幕或其他软件发起、经 daemon 观察到的运行。两者生命周期相同
          * @enum {string}
@@ -3225,6 +3225,8 @@ export interface components {
             modelName?: string | null;
             /** @description 打印机广播的名字 */
             name: string | null;
+            /** @description 机型在适配器数据文件和守护进程本地覆盖文件里都找不到时为 false；界面置灰，标「不支持的机型」，createPrinter 返回 422 MODEL_NOT_SUPPORTED */
+            supported?: boolean;
             /** Format: date-time */
             lastSeenAt: string;
             /** @description 已被一个在用的守护进程绑定 */
@@ -3632,6 +3634,7 @@ export interface components {
             };
             /** @description 最近一次主机状态，只在内存里，不存历史；不在线或还没报过为 null。只给管理员 */
             hostStats: null | components["schemas"]["DaemonHostStats"];
+            /** @description 最近一次连接因协议版本太老被拒绝；名下打印机只算离线，不另挂异常原因。升级后重新连上即为 false */
             needsUpgrade: boolean;
             /** @description 最近一次连上时报的适配器；从没连上过为空 */
             adapters: {

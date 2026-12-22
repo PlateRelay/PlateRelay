@@ -19,6 +19,7 @@ from platerelay_daemon.store import Store
 ENROLL_TOKEN_ENV = "PLATERELAY_ENROLL_TOKEN"
 DEV_INSECURE_ENV = "PLATERELAY_DEV_INSECURE"
 DATA_DIR_ENV = "PLATERELAY_DATA_DIR"
+CONFIG_DIR_ENV = "PLATERELAY_CONFIG_DIR"
 PANEL_URL_ENV = "PLATERELAY_PANEL_URL"
 
 
@@ -53,7 +54,8 @@ async def _run(options: argparse.Namespace) -> None:
         grouped = " ".join(fingerprint[index:index + 4] for index in range(0, len(fingerprint), 4))
         print(f"已注册。公钥指纹（请和面板上显示的核对）：\n  {grouped}", flush=True)
     store.close()
-    daemon = Daemon(data_dir=data_dir, panel_url=panel_url, daemon_id=daemon_id, allow_insecure_localhost=insecure)
+    config_dir = Path(os.environ[CONFIG_DIR_ENV]) if os.environ.get(CONFIG_DIR_ENV) else None
+    daemon = Daemon(data_dir=data_dir, config_dir=config_dir, panel_url=panel_url, daemon_id=daemon_id, allow_insecure_localhost=insecure)
     await daemon.run()
 
 

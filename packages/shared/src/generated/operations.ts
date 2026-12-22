@@ -957,6 +957,7 @@ export const operations = {
       "IDEMPOTENCY_KEY_REUSED",
       "IDEMPOTENCY_IN_PROGRESS",
       "RULE_VIOLATION",
+      "MODEL_NOT_SUPPORTED",
       "UNAUTHENTICATED",
       "FORBIDDEN",
       "ORIGIN_REJECTED",

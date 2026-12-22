@@ -14,6 +14,7 @@ from pydantic import BaseModel
 from platerelay_daemon import __version__
 from platerelay_daemon.credentials import AccessCodes
 from platerelay_daemon.link import DaemonKeys, PanelLink
+from platerelay_daemon.models import OVERRIDES_FILE, ModelCatalog
 from platerelay_daemon.printers import PrinterWorker
 from platerelay_daemon.protocol import PROTOCOL_VERSION, v1
 from platerelay_daemon.registry import ADAPTERS
@@ -35,6 +36,7 @@ class Daemon:
         data_dir: Path,
         panel_url: str,
         daemon_id: str,
+        config_dir: Path | None = None,
         allow_insecure_localhost: bool = False,
         retry_delays: tuple[float, ...] = RETRY_DELAYS,
     ) -> None:
@@ -47,6 +49,7 @@ class Daemon:
         self.store = Store(data_dir / "daemon.sqlite")
         self.keys = DaemonKeys.load_or_create(data_dir / "daemon.key")
         self.access_codes = AccessCodes(data_dir / "access-codes.json")
+        self.models = ModelCatalog(ADAPTERS, (config_dir or data_dir / "config") / OVERRIDES_FILE)
         self.boot_id = str(uuid.uuid4())
         self.daemon_id = daemon_id
         self.retry_delays = retry_delays
@@ -77,7 +80,7 @@ class Daemon:
                     "version": adapter.version,
                     "models": [
                         {"modelId": model.model_id, "modelName": model.model_name, "bedTypes": list(model.bed_types)}
-                        for model in adapter.models()
+                        for model in self.models.models(adapter.brand)
                     ],
                 }
                 for adapter in ADAPTERS.values()

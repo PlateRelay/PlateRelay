@@ -839,6 +839,12 @@ class DiscoveredPrinter(BaseModel):
     host: str
     modelId: str | None = None
     name: str | None = None
+    supported: Annotated[
+        bool,
+        Field(
+            description="按 modelId 查适配器数据文件和本地覆盖文件，都没有就是 false，面板列出但不能添加"
+        ),
+    ]
     lastSeenAt: Timestamp
 
 
@@ -988,7 +994,7 @@ class ConnectionUpEvent(BaseModel):
 
 class ConnectionDownReason(StrEnum):
     """
-    ACCESS_CODE_MISSING 本机没有能用的访问码，要人重填；AUTH_FAILED 打印机拒绝了访问码；UNREACHABLE 连不上（端口被拒、建连超时、连上后太久没有报文）；TLS_FAILED 加密连接建立失败；LAN_MODE_REQUIRED 打印机没开局域网或开发者模式；DISABLED 打印机已停用；UNKNOWN 其他。具体原因只写 daemon 本机日志。
+    ACCESS_CODE_MISSING 本机没有能用的访问码，要人重填；AUTH_FAILED 打印机拒绝了访问码；UNREACHABLE 连不上（端口被拒、建连超时、连上后太久没有报文）；TLS_FAILED 加密连接建立失败；LAN_MODE_REQUIRED 打印机没开局域网或开发者模式；UNSUPPORTED_MODEL 连上后打印机报的机型在适配器数据文件和本地覆盖文件里都没有，不再重连，直到 daemon 重启；DISABLED 打印机已停用；UNKNOWN 其他。具体原因只写 daemon 本机日志。
     """
 
     ACCESS_CODE_MISSING = "ACCESS_CODE_MISSING"
@@ -996,6 +1002,7 @@ class ConnectionDownReason(StrEnum):
     UNREACHABLE = "UNREACHABLE"
     TLS_FAILED = "TLS_FAILED"
     LAN_MODE_REQUIRED = "LAN_MODE_REQUIRED"
+    UNSUPPORTED_MODEL = "UNSUPPORTED_MODEL"
     DISABLED = "DISABLED"
     UNKNOWN = "UNKNOWN"
 
@@ -1004,7 +1011,7 @@ class ConnectionDownData(BaseModel):
     reason: Annotated[
         ConnectionDownReason,
         Field(
-            description="ACCESS_CODE_MISSING 本机没有能用的访问码，要人重填；AUTH_FAILED 打印机拒绝了访问码；UNREACHABLE 连不上（端口被拒、建连超时、连上后太久没有报文）；TLS_FAILED 加密连接建立失败；LAN_MODE_REQUIRED 打印机没开局域网或开发者模式；DISABLED 打印机已停用；UNKNOWN 其他。具体原因只写 daemon 本机日志。",
+            description="ACCESS_CODE_MISSING 本机没有能用的访问码，要人重填；AUTH_FAILED 打印机拒绝了访问码；UNREACHABLE 连不上（端口被拒、建连超时、连上后太久没有报文）；TLS_FAILED 加密连接建立失败；LAN_MODE_REQUIRED 打印机没开局域网或开发者模式；UNSUPPORTED_MODEL 连上后打印机报的机型在适配器数据文件和本地覆盖文件里都没有，不再重连，直到 daemon 重启；DISABLED 打印机已停用；UNKNOWN 其他。具体原因只写 daemon 本机日志。",
             title="ConnectionDownReason",
         ),
     ]
