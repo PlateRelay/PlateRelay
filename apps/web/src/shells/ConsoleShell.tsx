@@ -7,6 +7,7 @@ import { CONSOLE_PERMISSION, can, type Me, useSession } from "@/lib/session";
 import { items, ok, useLoad } from "@/lib/useLoad";
 import { useMedia } from "@/lib/useMedia";
 import { cn } from "@/lib/utils";
+import { SearchPalette } from "@/components/console/SearchPalette";
 import { Toaster } from "@/components/ui/toaster";
 import { ErrorPage } from "@/pages/ErrorPage";
 import { AccountMenu } from "./AccountMenu";
@@ -77,6 +78,7 @@ function Desktop({ me }: { me: Me }) {
           </AccountMenu>
         }
       >
+        <SearchPalette />
         {show(CONSOLE_MAIN).map((item) => (
           <SideLink key={item.to} item={item} dense badge={badgeFor(item, counts)} />
         ))}

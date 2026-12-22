@@ -42,19 +42,21 @@ export function Pair({ label, children, mono }: { label: string; children: React
 }
 
 /** The file an order prints: its slice, the figures that matter and the filaments; `children` adds what a side needs below. */
-export function FileSection({ order: o, children }: { order: Detail; children?: ReactNode }) {
+export function FileSection({ order: o, version, children }: { order: Detail; version?: Detail["activeVersion"]; children?: ReactNode }) {
   const { t } = useOrderT();
   const { t: tm } = useTranslation();
-  const v = o.activeVersion;
-  const plate = o.plate;
+  /* Review looks at the version waiting for a decision rather than the one in force. */
+  const v = version ?? o.activeVersion;
+  const plate = version?.plate ?? o.plate;
+  const fileName = version?.fileName ?? o.fileName;
   const download = o.actions.includes("downloadVersionFile") && v.fileAvailable;
   return (
     <Section title={t("orderDetail.section.file")}>
       <div className={cn(CARD, "flex flex-col gap-4 p-4")}>
         <div className="flex min-w-0 items-center gap-3">
-          <SliceThumb url={plate.thumbnailUrl} colour={plate.filaments[0]?.colour ?? null} label={o.fileName ?? ""} className="size-14" />
+          <SliceThumb url={plate.thumbnailUrl} colour={plate.filaments[0]?.colour ?? null} label={fileName ?? ""} className="size-14" />
           <span className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="truncate text-sm font-semibold">{o.fileName}</span>
+            <span className="truncate text-sm font-semibold">{fileName}</span>
             {/* Only worth a number once there is more than one version. */}
             {(o.versions?.length ?? 1) > 1 && <span className="text-xs text-muted-foreground">{t("orderDetail.version", { n: v.n })}</span>}
           </span>

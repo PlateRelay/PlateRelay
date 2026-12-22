@@ -140,3 +140,24 @@ export function listOrders(url: URL) {
   const counts = Object.fromEntries(OPEN.map((s) => [s, ORDERS.filter((o) => o.status === s).length])) as Record<(typeof OPEN)[number], number>;
   return { items: matching.slice((page - 1) * limit, page * limit), total: matching.length, counts };
 }
+
+/* Review decisions: only a submission still waiting can be approved or rejected. */
+export function decide(orderId: string, approve: boolean) {
+  const o = ORDERS.find((x) => x.id === orderId);
+  if (!o || o.status !== "PENDING_REVIEW") return null;
+  o.status = approve ? "QUEUED" : "REJECTED";
+  return o;
+}
+
+/* Pickup codes in mock mode: PR1-0000-0000 is refused, any other code finds the first order waiting to be collected. */
+export function lookupPickup(code: string) {
+  if (code === "PR1-0000-0000") return null;
+  const o = ORDERS.find((x) => x.status === "READY");
+  return o ? { order: o, storageSlot: o.storageSlot ?? "A-1-1", photoUrl: null, codeExpiresAt: new Date(Date.now() + 600_000).toISOString() } : null;
+}
+export function redeemPickup(code: string) {
+  const found = lookupPickup(code);
+  if (!found) return null;
+  found.order.status = "COMPLETED";
+  return found.order;
+}
