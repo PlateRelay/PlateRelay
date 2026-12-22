@@ -84,7 +84,7 @@ export type SnapshotReason = ("FIRST_VIEWER" | "ERROR")
  */
 export type PrinterEvent = (ConnectionUpEvent | ConnectionDownEvent | JobStagedEvent | JobStartedEvent | JobPausedEvent | JobResumedEvent | JobFinishedEvent | JobFailedEvent | JobCancelledEvent | JobPartsSkippedEvent | ErrorRaisedEvent | ErrorClearedEvent | FilamentRefilledEvent | TimelapseReadyEvent)
 /**
- * ACCESS_CODE_MISSING 本机没有能用的访问码，要人重填；AUTH_FAILED 打印机拒绝了访问码；UNREACHABLE 连不上（端口被拒、建连超时、连上后太久没有报文）；TLS_FAILED 加密连接建立失败；LAN_MODE_REQUIRED 打印机没开局域网或开发者模式；UNSUPPORTED_MODEL 连上后打印机报的机型在适配器数据文件和本地覆盖文件里都没有，不再重连，等配置重新加载；DISABLED 打印机已停用；UNKNOWN 其他。具体原因只写 daemon 本机日志。
+ * ACCESS_CODE_MISSING 本机没有能用的访问码，要人重填；AUTH_FAILED 打印机拒绝了访问码；UNREACHABLE 连不上（端口被拒、建连超时、连上后太久没有报文）；TLS_FAILED 加密连接建立失败；LAN_MODE_REQUIRED 打印机没开局域网或开发者模式；UNSUPPORTED_MODEL 连上后打印机报的机型在适配器数据文件和本地覆盖文件里都没有，不再重连，直到 daemon 重启；DISABLED 打印机已停用；UNKNOWN 其他。具体原因只写 daemon 本机日志。
  */
 export type ConnectionDownReason = ("ACCESS_CODE_MISSING" | "AUTH_FAILED" | "UNREACHABLE" | "TLS_FAILED" | "LAN_MODE_REQUIRED" | "UNSUPPORTED_MODEL" | "DISABLED" | "UNKNOWN")
 export type PauseReason = ("USER" | "ERROR" | "RUNOUT")

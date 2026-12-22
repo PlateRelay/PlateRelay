@@ -19,12 +19,25 @@ platerelay_daemon/
   adapters/
     sim/        模拟打印机的驱动
     bambu/      拓竹：目前只有只读的状态换算和只读保护，还没接成完整适配器
+  models.py     认得哪些机型：适配器自带的数据叠上本机覆盖文件
   protocol/     从 packages/shared/schema/daemon/v1 生成的消息类型
   cli/          run、status
 ```
 
 适配器只回答"这台打印机现在是什么样"并执行动作；哪个任务是系统派的、什么时候算开始和结束，
 都在 `printers/` 里比较前后两份状态判断，所有品牌共用。
+
+## 机型数据和本机覆盖文件
+
+每个适配器的机型数据是包里的 `models.json`。要不升级就修正数据或加新机型，在配置目录放一个 `model-overrides.json`，
+按品牌和机型代码写要改的项，重启 daemon 生效：
+
+```json
+{ "sim": { "N6": { "skipParts": false }, "X9": { "modelName": "New printer", "bedTypes": ["Cool Plate"] } } }
+```
+
+配置目录默认是数据目录下的 `config/`，可用环境变量 `PLATERELAY_CONFIG_DIR` 改。新机型没写 `controls` 就不放行任何控制命令；
+文件有错就整份不用，并在日志里记错误。两处都没有的机型不受支持：连上后会断开并报离线，不再重连。
 
 ## 模拟打印机
 
