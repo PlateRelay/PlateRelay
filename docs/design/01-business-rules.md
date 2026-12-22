@@ -183,11 +183,10 @@
 
 | 编号 | 原因 | 什么时候挂上 | 什么时候去掉 |
 | --- | --- | --- | --- |
-| S-RSN-OFFLINE | 离线 | daemon 断线（MSG-HB-02），或 daemon 连不上打印机（MSG-HB-03，含超过适配器静默时间没报文）；空闲断线也算；管理员停用打印机时也挂上（R-PRT-20） | 真实重连并按 R-PRT-07 对账，不由维护伪造或解除 |
+| S-RSN-OFFLINE | 离线 | daemon 断线（MSG-HB-02），或 daemon 协议版本太老被面板拒绝连接（MSG-VER-02，"需要升级"标在守护进程上，Q605），或 daemon 连不上打印机（MSG-HB-03，含超过适配器静默时间没报文，含连上后发现是不支持的机型，Q606）；空闲断线也算；管理员停用打印机时也挂上（R-PRT-20） | 真实重连并按 R-PRT-07 对账，不由维护伪造或解除 |
 | S-RSN-ERROR | 报错或断料 | 打印机报告因报错或断料暂停（准备阶段的暂停也算，Q240），或报了 HMS 错误级提示需要人处理。**响应类**报错不算：打印机只是拒绝了我们刚发的一条命令（比如烘干被拒），这类只回给点按钮的人（R-PRT-15）、记事件日志，不挂异常（Q491） | 打印机报告恢复，或这个任务结束（Q226）；外部任务或空闲时挂上的，打印机上没有待处理的暂停类报错时去掉（`error.cleared`，Q429） |
 | S-RSN-JUDGE | 待确认结果 | 有已观察任务但无明确结局，且不能确认仍为当前执行（R-JOB-05） | 固件事实恢复或结束，或按 R-JOB-05 安全收束历史；关联订单尚未处置时仍保留 R-PRT-31 待办，不伪造任务结果 |
 | S-RSN-SEND | 文件下发失败 | 任务以文件下发失败结束（daemon 重试后仍传不上，比如打印机存储放不下，Q400） | 操作员看过后手动去掉 |
-| S-RSN-UPGRADE | daemon 需要升级 | 协议版本不兼容（F-DMN-05） | daemon 升级后重连 |
 
 存储快满时拓竹的 HMS 信息级提示只是提示，照常显示在打印机上，不是异常原因、不挡派单（Q400）。以后新增原因都按这张表加一行。
 
@@ -678,7 +677,7 @@ R-PRT-31 的安全条件也适用于 R-JOB-05 的未知历史收束：
 
 | 类 | 编号 |
 | --- | --- |
-| 状态和转换 | S-PRN-OFFLINE、IDLE、PREPARING、PRINTING、PAUSED、EXTERNAL、MAINT；S-PRN-T01–T19；S-FLG-*（含 S-FLG-STOPPING）；S-RSN-MAINT；S-ORD-T10、T14、T19、T20、T22、T23 |
+| 状态和转换 | S-PRN-OFFLINE、IDLE、PREPARING、PRINTING、PAUSED、EXTERNAL、MAINT；S-PRN-T01–T19；S-FLG-*（含 S-FLG-STOPPING）；S-RSN-MAINT、S-RSN-UPGRADE；S-ORD-T10、T14、T19、T20、T22、T23 |
 | 规则 | R-CMD-09、R-CMD-10、R-PRT-08、R-PRT-16、R-PRT-17、R-PRT-24、R-PRT-25、R-PRT-29、R-PCK-07、R-OPS-03、R-QUE-03、R-ARC-01、R-ARC-02、R-ARB-01、R-ARB-02、R-SUB-14 |
 | 参数 | CFG-CMD-01、CFG-CMD-03、CFG-CMD-04、CFG-CMD-06、CFG-CMD-07、CFG-REV-14、CFG-CAM-03、CFG-CAM-04、CFG-CAM-08、CFG-CAM-10、CFG-CAM-11、CFG-SUB-02、CFG-SUB-09、CFG-QUE-02 |
 | 权限 | `printer:reclaim` |

@@ -18,7 +18,6 @@ import aiohttp
 
 from platerelay_daemon.adapter_api import (
     OFFLINE_SNAPSHOT,
-    ControlSpec,
     DeviceEvent,
     DeviceSnapshot,
     FatalConfigError,
@@ -32,6 +31,7 @@ from platerelay_daemon.adapter_api import (
     StorageStatus,
     TransientError,
     UnsupportedError,
+    load_models,
 )
 
 from .state_map import (
@@ -43,8 +43,7 @@ from .state_map import (
     map_snapshot,
 )
 
-BED_TYPES = ("Textured PEI Plate", "High Temp Plate", "Engineering Plate", "Cool Plate")
-MODELS = {"N6": "X2D (simulated)", "O1C2": "H2C (simulated)"}
+MODELS_FILE = Path(__file__).with_name("models.json")
 
 LOGGER = logging.getLogger(__name__)
 
@@ -290,21 +289,7 @@ class SimAdapter:
 
     @classmethod
     def models(cls) -> tuple[ModelDescription, ...]:
-        return tuple(cls.describe(model_id) for model_id in MODELS)
-
-    @classmethod
-    def describe(cls, model_id: str) -> ModelDescription:
-        return ModelDescription(
-            model_id=model_id,
-            model_name=MODELS.get(model_id, "Simulated printer"),
-            bed_types=BED_TYPES,
-            controls=(
-                ControlSpec("light.set", "light", {"type": "object", "properties": {"on": {"type": "boolean"}}, "required": ["on"]}),
-                ControlSpec("job.pause", "pause", {"type": "object"}),
-                ControlSpec("job.resume", "resume", {"type": "object"}),
-            ),
-            skip_parts=True,
-        )
+        return tuple(load_models(MODELS_FILE).values())
 
     @classmethod
     def open(cls, target: PrinterTarget) -> SimSession:

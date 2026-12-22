@@ -44,7 +44,6 @@
 | `ATTENTION` | S-PRN-ATTENTION | | `JUDGE` | S-RSN-JUDGE |
 | `CLEARING_REQUIRED` | S-PRN-CLEARING | | | |
 | | | | `SEND_FAILED` | S-RSN-SEND |
-| | | | `DAEMON_UPGRADE` | S-RSN-UPGRADE |
 
 ### 2.3 其他枚举
 
@@ -167,7 +166,7 @@
 | `name` | text | 管理员起的名字 |
 | `public_key` | text | RSA-3072 公钥，SPKI DER 的 base64（F-DMN-02） |
 | `key_fingerprint` | text | 公钥 SHA-256，唯一。安装终端和面板的 daemon 卡片上都显示，给 daemon 绑打印机前管理员核对两边一致（MSG-ENR 步骤 6，Q330） |
-| `protocol_version` | text | 最近一次握手报的协议版本（F-DMN-05） |
+| `protocol_version` | text | 最近一次握手报的协议版本（F-DMN-05）；比面板支持的最老主版本还老时，守护进程显示"需要升级"和升级命令（Q605） |
 | `daemon_version` | text | |
 | `adapters` | jsonb | 最近一次握手报的适配器 `[{brand, version}]`，手动添加打印机时据此定品牌 |
 | `platform` | text | `linux` / `windows` / `docker`（F-DMN-06） |
@@ -224,7 +223,6 @@
 | `ERROR` | `{ errorId? }`（E-PERR） |
 | `JUDGE` | `{ lastKnown, reported }` |
 | `SEND_FAILED` | `{ code, attempts }`（MSG-CMD-START 的失败结果） |
-| `DAEMON_UPGRADE` | `{ daemonVersion, protocolVersion }` |
 
 ### E-PEVT `printer_events`
 

@@ -1,0 +1,22 @@
+{
+  "N6": {
+    "modelName": "X2D (simulated)",
+    "bedTypes": ["Textured PEI Plate", "High Temp Plate", "Engineering Plate", "Cool Plate"],
+    "skipParts": true,
+    "controls": [
+      {"action": "light.set", "category": "light", "args": {"type": "object", "properties": {"on": {"type": "boolean"}}, "required": ["on"]}},
+      {"action": "job.pause", "category": "pause", "args": {"type": "object"}},
+      {"action": "job.resume", "category": "resume", "args": {"type": "object"}}
+    ]
+  },
+  "O1C2": {
+    "modelName": "H2C (simulated)",
+    "bedTypes": ["Textured PEI Plate", "High Temp Plate", "Engineering Plate", "Cool Plate"],
+    "skipParts": true,
+    "controls": [
+      {"action": "light.set", "category": "light", "args": {"type": "object", "properties": {"on": {"type": "boolean"}}, "required": ["on"]}},
+      {"action": "job.pause", "category": "pause", "args": {"type": "object"}},
+      {"action": "job.resume", "category": "resume", "args": {"type": "object"}}
+    ]
+  }
+}

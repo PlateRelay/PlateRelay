@@ -26,6 +26,7 @@ from platerelay_daemon.adapter_api import (
     DeviceSnapshot,
     Hotend,
     HotendPlanRequest,
+    ModelDescription,
     NormalizedState,
     NozzleGroup,
     PlanFilament,
@@ -48,7 +49,7 @@ _CONNECTION_REASONS = {
     "worker_restarted": "UNKNOWN",
     "serial_mismatch": "UNKNOWN",
 }
-_KNOWN_CONNECTION_REASONS = {"ACCESS_CODE_MISSING", "AUTH_FAILED", "UNREACHABLE", "TLS_FAILED", "LAN_MODE_REQUIRED", "DISABLED", "UNKNOWN"}
+_KNOWN_CONNECTION_REASONS = {"ACCESS_CODE_MISSING", "AUTH_FAILED", "UNREACHABLE", "TLS_FAILED", "LAN_MODE_REQUIRED", "UNSUPPORTED_MODEL", "DISABLED", "UNKNOWN"}
 
 
 def connection_reason(raw: str) -> str:
@@ -218,8 +219,24 @@ class PrinterWorker:
             if event.kind == "disconnected":
                 if self.sight.connected or self._first_contact:
                     self._on_disconnected(event.reason or "unreachable")
-            else:
-                await self._on_state(self.session.snapshot())
+                continue
+            cur = self.session.snapshot()
+            if cur.connected and cur.model_id is not None and self._model(cur.model_id) is None:
+                await self._give_up_on_model(cur.model_id)
+            await self._on_state(cur)
+
+    def _model(self, model_id: str) -> ModelDescription | None:
+        return self.daemon.models.find(self._adapter.brand, model_id)
+
+    async def _give_up_on_model(self, model_id: str) -> None:
+        """连上才知道是不支持的机型：断开、报离线，不再重连，等 daemon 重启重新读机型数据。"""
+        LOGGER.error("打印机 %s 的机型 %s 不受支持：适配器数据和本机覆盖文件里都没有", self.printer_id, model_id)
+        session, self.session = self.session, None
+        if session is not None:
+            with contextlib.suppress(Exception):
+                await session.close()
+        self._on_disconnected("UNSUPPORTED_MODEL")
+        await asyncio.Event().wait()
 
     # 状态变化
 
@@ -742,12 +759,13 @@ class PrinterWorker:
         self.result(command_id, "SENT")
 
     async def _control(self, command_id: str, action: str, args: dict[str, Any]) -> None:
-        description = self._adapter.describe(self.snap.model_id or "")
-        if action not in {control.action for control in description.controls}:
+        session = self._session()
+        model = self._model(self.snap.model_id or "")
+        if model is None or action not in {control.action for control in model.controls}:
             # 只执行这个机型静态清单里的动作
             self.result(command_id, "REJECTED", code="UNSUPPORTED_COMMAND")
             return
-        await self._session().control(action, args)
+        await session.control(action, args)
         self.result(command_id, "SENT")
 
     async def _hotend_plan(self, command_id: str, params: Any) -> None:

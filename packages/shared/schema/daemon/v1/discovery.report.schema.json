@@ -26,6 +26,10 @@
           "name": {
             "type": "string"
           },
+          "supported": {
+            "type": "boolean",
+            "description": "按 modelId 查适配器数据文件和本地覆盖文件，都没有就是 false，面板列出但不能添加"
+          },
           "lastSeenAt": {
             "$ref": "common.schema.json#/$defs/Timestamp"
           }
@@ -34,6 +38,7 @@
           "brand",
           "serial",
           "host",
+          "supported",
           "lastSeenAt"
         ]
       }

@@ -8,8 +8,9 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import AsyncIterator, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
@@ -415,11 +416,61 @@ class Adapter(Protocol):
     version: ClassVar[str]
 
     @classmethod
-    def describe(cls, model_id: str) -> ModelDescription: ...
-
-    @classmethod
     def models(cls) -> tuple[ModelDescription, ...]:
-        """这个适配器支持的机型，连上面板时报上去。"""
+        """这个适配器自带数据的机型。本机覆盖文件还能改数据、加机型，由 daemon 核心叠加。"""
 
     @classmethod
     def open(cls, target: PrinterTarget) -> PrinterSession: ...
+
+
+# 机型数据文件的格式，适配器自带的数据和本机覆盖文件用同一种写法：
+# {机型代码: {"modelName": …, "bedTypes": […], "skipParts": …, "refresh": …, "controls": […]}}
+_MODEL_FIELDS = {"modelName", "bedTypes", "skipParts", "refresh", "controls"}
+_CONTROL_CATEGORIES = {"light", "temperature", "fan", "speed", "pause", "resume", "dry"}
+
+
+def parse_model(model_id: str, raw: Any, base: ModelDescription | None = None) -> ModelDescription:
+    """把一个机型的数据叠在 base 上，没写的项沿用 base；没有 base 的新机型，没写就是没有。写错了抛 ValueError。"""
+    if not isinstance(raw, dict):
+        raise ValueError(f"{model_id}: must be an object")
+    unknown = raw.keys() - _MODEL_FIELDS
+    if unknown:
+        raise ValueError(f"{model_id}: unknown field {', '.join(sorted(unknown))}")
+    changes: dict[str, Any] = {}
+    if "modelName" in raw:
+        if not isinstance(raw["modelName"], str) or not raw["modelName"]:
+            raise ValueError(f"{model_id}.modelName: must be a non-empty string")
+        changes["model_name"] = raw["modelName"]
+    if "bedTypes" in raw:
+        beds = raw["bedTypes"]
+        if not isinstance(beds, list) or not all(isinstance(bed, str) for bed in beds):
+            raise ValueError(f"{model_id}.bedTypes: must be a list of strings")
+        changes["bed_types"] = tuple(beds)
+    for key, field in (("skipParts", "skip_parts"), ("refresh", "refresh")):
+        if key in raw:
+            if not isinstance(raw[key], bool):
+                raise ValueError(f"{model_id}.{key}: must be true or false")
+            changes[field] = raw[key]
+    if "controls" in raw:
+        if not isinstance(raw["controls"], list):
+            raise ValueError(f"{model_id}.controls: must be a list")
+        changes["controls"] = tuple(_control(model_id, item) for item in raw["controls"])
+    return replace(base or ModelDescription(model_id=model_id, model_name=model_id, controls=()), **changes)
+
+
+def _control(model_id: str, raw: Any) -> ControlSpec:
+    if (
+        not isinstance(raw, dict)
+        or not {"action", "category", "args"} <= raw.keys() <= {"action", "category", "args", "destructive"}
+        or not isinstance(raw["action"], str)
+        or raw["category"] not in _CONTROL_CATEGORIES
+        or not isinstance(raw["args"], dict)
+        or not isinstance(raw.get("destructive", False), bool)
+    ):
+        raise ValueError(f"{model_id}.controls: invalid control")
+    return ControlSpec(raw["action"], raw["category"], raw["args"], raw.get("destructive", False))
+
+
+def load_models(path: Path) -> dict[str, ModelDescription]:
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    return {model_id: parse_model(model_id, item) for model_id, item in raw.items()}

@@ -59,7 +59,7 @@ daemon                                  面板
 | 编号 | 约定 |
 | --- | --- |
 | MSG-VER-01 | 协议版本是 `主.次`，从 `1.0` 开始。次版本只加东西：加可选字段、加消息类型、加命令类型。双方都忽略不认识的字段和消息类型（会回 `ack`，不报错）。 |
-| MSG-VER-02 | 面板支持当前主版本和上一个主版本（F-DMN-05）。更老的 daemon 连上来，面板回 `upgrade_required { minProtocolVersion, upgradeCommand }` 后用 `4426` 断开，并给它名下的打印机挂异常原因 `DAEMON_UPGRADE`（S-RSN-UPGRADE）。 |
+| MSG-VER-02 | 面板支持当前主版本和上一个主版本（F-DMN-05）。更老的 daemon 连上来，面板回 `upgrade_required { minProtocolVersion, upgradeCommand }` 后用 `4426` 断开，记下它报的版本，在守护进程上显示"需要升级"和升级命令。名下打印机收不到状态，只算离线（S-RSN-OFFLINE），不另挂异常原因（Q605）。 |
 | MSG-VER-03 | daemon 不自动升级（NG-10），只把面板给的升级命令记进日志，由人去执行（F-DMN-07）。 |
 | MSG-VER-04 | daemon 收到一个它不认识的命令类型，回 `command.result { status: "rejected", code: "unsupported_command" }`，不执行（INV-14）。 |
 
@@ -173,6 +173,7 @@ daemon                                  面板
 | `UNREACHABLE` | 连不上：端口被拒、建连超时，或连上后超过适配器声明的时限没收到任何报文（MSG-HB-03）。具体是哪一种只写 daemon 本机日志 | 去打印机跟前查电源、网络、IP 和屏幕 |
 | `TLS_FAILED` | 加密连接建立失败 | 查固件版本 |
 | `LAN_MODE_REQUIRED` | 打印机没开局域网模式或开发者模式 | 在打印机上打开 |
+| `UNSUPPORTED_MODEL` | 连上后打印机报的机型在适配器数据文件和本地覆盖文件里都没有（手动填 IP 添加的才会遇到，Q606）。daemon 不再重连，改好后重启 daemon 再连 | 加本地覆盖文件或升级适配器；用不上就删除这台 |
 | `DISABLED` | 打印机已停用（R-PRT-20） | — |
 | `UNKNOWN` | 其他 | 看 daemon 本机日志 |
 
@@ -215,7 +216,9 @@ daemon                                  面板
 
 被动监听局域网广播听到的打印机（F-PRT-12），每次是完整列表，有变化时发，最多每 10 秒一次：
 
-`{ printers: [{ brand, serial, host, modelId, name, lastSeenAt }] }`
+`{ printers: [{ brand, serial, host, modelId, name, supported, lastSeenAt }] }`
+
+`supported`：daemon 按 `modelId` 查适配器数据文件和本地覆盖文件（IF-ADP），都没有就是 `false`，面板列出但置灰、标"不支持的机型"，不能添加（Q606）。
 
 只听不发。面板放内存，不存表；"添加打印机"时列出来。听到的某台已经分配给这个 daemon、但 IP 变了，面板自动更新 `host` 并记审计。
 
