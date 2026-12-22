@@ -1312,7 +1312,7 @@ export interface paths {
         };
         /**
          * 打印机的打印记录
-         * @description 打印机详情里的"打印记录"：这台打印机的全部任务（面板发起的、外部来源的、有没有关联订单都算），最新观察到的在前（按 observedAt 倒序），游标翻页。没有跨打印机的任务列表。有订单的点开进订单详情，没有订单的只在这里看，不伪造订单号和申请者。
+         * @description 打印机详情里的"打印记录"：这台打印机的全部任务（面板发起的、外部来源的、有没有关联订单都算），最新观察到的在前（按 observedAt 倒序），游标翻页。跨打印机的列表见 listJobs。不伪造订单号和申请者。
          */
         get: operations["listPrinterJobs"];
         put?: never;
@@ -1360,6 +1360,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/jobs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 全部打印记录
+         * @description 控制台「打印记录」：所有打印机的全部任务（面板发起的、外部来源的、有没有关联订单都算），按 observedAt 倒序，按页码分页。
+         */
+        get: operations["listJobs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/jobs/{jobId}": {
         parameters: {
             query?: never;
@@ -1372,6 +1392,26 @@ export interface paths {
          * @description 任务完整记录。所有 source 共用；未知的订单、版本、文件、物理时间为 null。
          */
         get: operations["getJob"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/jobs/{jobId}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 下载任务用的文件
+         * @description 本次任务实际下发的文件。外部任务没有文件时 404；按文件保留天数清理后 410 FILE_EXPIRED。
+         */
+        get: operations["downloadJobFile"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3344,6 +3384,24 @@ export interface components {
                  */
                 url: string;
             } | null;
+            /** @description 本次输入的切片信息快照，不随订单当前版本变化。外部任务等未知时为 null；旧服务端可能不返回 */
+            input?: {
+                /**
+                 * Format: uri
+                 * @description 盘预览图
+                 */
+                thumbnailUrl: string | null;
+                /** @description 切片预计用时 */
+                printSeconds: number | null;
+                /** @description 切片预估总克数 */
+                weightGrams: number | null;
+                /** @description 切片里本盘用到的耗材和预估克数 */
+                filaments: components["schemas"]["SliceFilament"][];
+                /** @description 文件已按保留天数清理，不能再下载 */
+                fileExpired: boolean;
+            } | null;
+            /** @description 面板开打时的切片耗材到料位映射；外部任务为 null；旧服务端可能不返回 */
+            mapping?: components["schemas"]["MappingEntry"][] | null;
         };
         /** @description 外部服务测试结果 */
         TestResult: {
@@ -6311,6 +6369,43 @@ export interface operations {
             default: components["responses"]["Problem"];
         };
     };
+    listJobs: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                page?: number;
+                printerId?: string;
+                /** @description 逗号分隔。ORDER：已关联订单；UPLOAD：面板发起、未关联订单；EXTERNAL：从打印机发起、未关联订单 */
+                origin?: string;
+                /** @description 逗号分隔。ACTIVE：未结束；FINISHED：打印完成；FAILED：打印失败；NOT_STARTED：文件下发失败、开打前报错或开打前停止；UNKNOWN：已收束但结果未知 */
+                result?: string;
+                /** @description 搜文件名、订单号 */
+                q?: string;
+                observedFrom?: string;
+                observedTo?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 成功 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["Job"][];
+                        /** @description 符合筛选的任务数 */
+                        total: number;
+                    };
+                };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
     getJob: {
         parameters: {
             query?: never;
@@ -6330,6 +6425,27 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Job"];
                 };
+            };
+            default: components["responses"]["Problem"];
+        };
+    };
+    downloadJobFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: components["parameters"]["JobId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 跳到签名链接 */
+            302: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Problem"];
         };

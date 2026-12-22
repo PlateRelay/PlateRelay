@@ -1409,6 +1409,19 @@ export const operations = {
       "STREAM_UNAVAILABLE"
     ]
   },
+  "listJobs": {
+    "method": "GET",
+    "path": "/jobs",
+    "tag": "jobs",
+    "permissions": [
+      "printer:operate"
+    ],
+    "hasJsonBody": false,
+    "errorCodes": [
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
+    ]
+  },
   "getJob": {
     "method": "GET",
     "path": "/jobs/{jobId}",
@@ -1419,6 +1432,21 @@ export const operations = {
     "hasJsonBody": false,
     "errorCodes": [
       "NOT_FOUND",
+      "UNAUTHENTICATED",
+      "FORBIDDEN"
+    ]
+  },
+  "downloadJobFile": {
+    "method": "GET",
+    "path": "/jobs/{jobId}/file",
+    "tag": "jobs",
+    "permissions": [
+      "printer:operate"
+    ],
+    "hasJsonBody": false,
+    "errorCodes": [
+      "NOT_FOUND",
+      "FILE_EXPIRED",
       "UNAUTHENTICATED",
       "FORBIDDEN"
     ]
