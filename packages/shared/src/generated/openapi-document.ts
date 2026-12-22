@@ -13652,7 +13652,8 @@ export const openapiDocument: Record<string, unknown> = {
               "string",
               "null"
             ],
-            "description": "公钥 SHA-256；更换密钥后、新安装命令跑完前为 null"
+            "pattern": "^[0-9a-f]{64}$",
+            "description": "公钥（SPKI DER）的 SHA-256，64 位小写十六进制，和守护进程注册时打印的一致；更换密钥后、新安装命令跑完前为 null"
           },
           "keyReplacedAt": {
             "type": [
