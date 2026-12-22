@@ -106,7 +106,7 @@ function buildSteps(order: Detail, records: OrderRecord[]): Step[] {
 }
 
 /** The words beside the latest step of its kind. */
-function nodeStateText(o: Detail, n: TimelineNode | undefined, t: OrderT): string | null {
+export function nodeStateText(o: Detail, n: TimelineNode | undefined, t: OrderT): string | null {
   if (!n || n.state === "NOT_REACHED") return null;
   switch (n.node) {
     case "SUBMIT":

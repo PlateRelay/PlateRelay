@@ -137,6 +137,7 @@ export const en: Messages = {
       CANCELLED: "Cancelled",
       DISPOSED: "Disposed",
     },
+    applicantPrinted: "Printed",
     search: "Search files, order numbers, applicants",
     columns: { file: "File", owner: "Applicant", status: "Status", filament: "Filament", estimate: "Estimate", submitted: "Submitted" },
     position: "#{{position}} in line",

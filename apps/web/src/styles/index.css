@@ -192,6 +192,27 @@
       opacity: 0.3;
     }
   }
+
+  /* A bar for work whose length is not known, such as parsing a file. */
+  --animate-indeterminate: indeterminate 1.4s ease-in-out infinite;
+  @keyframes indeterminate {
+    from {
+      left: -35%;
+    }
+    to {
+      left: 100%;
+    }
+  }
+}
+
+/* Strokes drawn on, such as the check once a pickup code is redeemed (paths use pathLength 1). */
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

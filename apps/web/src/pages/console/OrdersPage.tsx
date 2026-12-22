@@ -8,7 +8,7 @@ import { ConsolePage } from "@/components/ConsolePage";
 import { PrintDialog } from "@/components/dispatch/PrintDialog";
 import { PrinterGlyph } from "@/components/icons/PrinterGlyph";
 import { PageHeader } from "@/components/PageHeader";
-import { TONE } from "@/components/printer/status";
+import { OrderStatusPill } from "@/components/order/OrderStatusPill";
 import { SliceThumb } from "@/components/SliceThumb";
 import { api } from "@/lib/api";
 import { orderPath } from "@/lib/paths";
@@ -47,19 +47,6 @@ const TABS = {
 type Tab = keyof typeof TABS;
 const TAB_KEYS = Object.keys(TABS) as Tab[];
 
-export const STATUS_TONE: Record<Status, keyof typeof TONE> = {
-  PENDING_REVIEW: "wait",
-  REJECTED: "idle",
-  QUEUED: "idle",
-  DISPATCHED: "busy",
-  PRINTING: "busy",
-  FAILED: "alert",
-  PRINTED: "wait",
-  READY: "ok",
-  COMPLETED: "idle",
-  CANCELLED: "idle",
-  DISPOSED: "idle",
-};
 
 const COLUMNS = "grid-cols-[minmax(0,1fr)_140px_220px_140px_92px_72px]";
 const MUTED = "text-[13px] whitespace-nowrap text-muted-foreground";
@@ -195,16 +182,6 @@ function SearchBox({ value, onChange }: { value: string; onChange: (v: string) =
   );
 }
 
-export function OrderStatusPill({ status }: { status: Status }) {
-  const { t } = useTranslation();
-  const tone = TONE[STATUS_TONE[status]];
-  return (
-    <span className={cn("inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold whitespace-nowrap", tone.pill)}>
-      <i className={cn("size-[7px] rounded-full border", tone.dot)} />
-      {t(`orders.status.${status}`)}
-    </span>
-  );
-}
 
 /* What follows the pill: place in line, the printer and progress, or the pickup shelf. */
 function statusNote(o: Order, t: ReturnType<typeof useTranslation>["t"]): string | null {

@@ -10,7 +10,9 @@ import { dispatch, dispatchOptions, printUpload, suggestions } from "./dispatch"
 import { fileCheck, mockUpload } from "./files";
 import { CATALOG, colourName, FILAMENT_TYPES } from "./filaments";
 import { models, updateModel } from "./models";
-import { listOrders } from "./orders";
+import { cancelMine, myDetail, myRecords, PARTS } from "./myOrders";
+import { listOrders, ORDERS } from "./orders";
+import { FORM, IDENTITIES, resources, submit } from "./submit";
 import { cardsOf, eventsOf, jobById, jobsOf, PRINTERS } from "./printers";
 
 /*
@@ -124,8 +126,12 @@ const HANDLERS: Record<string, Handler> = {
   "GET /orders/mine": (_req, url) => {
     if (!who()) return problem(401, "UNAUTHENTICATED");
     const statuses = url.searchParams.get("status")?.split(",");
-    const items = statuses ? MY_ORDERS.filter((o) => statuses.includes(o.status)) : MY_ORDERS;
-    return json({ items, nextCursor: null });
+    /* The overview's orders, then older ended ones borrowed from the console list, a page at a time. */
+    const ended = ORDERS.filter((o) => ["COMPLETED", "CANCELLED", "REJECTED", "DISPOSED"].includes(o.status)).map((o) => ({ ...o, isMine: true }));
+    const all = [...MY_ORDERS, ...ended].filter((o) => !statuses || statuses.includes(o.status));
+    const from = Number(url.searchParams.get("cursor") ?? 0);
+    const limit = Number(url.searchParams.get("limit") ?? 20);
+    return json({ items: all.slice(from, from + limit), nextCursor: from + limit < all.length ? String(from + limit) : null });
   },
   "GET /todo": () => {
     const role = who();
@@ -159,8 +165,22 @@ const HANDLERS: Record<string, Handler> = {
   "POST /orders/:orderId/store": (_req, _url, { orderId }) => staffOnly() ?? (storeFor(orderId) ? json({ id: orderId, status: "READY" }) : problem(409, "STATE_CONFLICT")),
   "POST /orders/:orderId/resolve-unknown": (_req, _url, { orderId }) => staffOnly() ?? (resolveUnknown(orderId) ? json({ id: orderId }) : problem(409, "STATE_CONFLICT")),
   "GET /orders/:orderId": (_req, _url, { orderId }) => staffOnly() ?? (orderDetail({ id: orderId }) ? json(orderDetail({ id: orderId })) : problem(404, "NOT_FOUND")),
-  "GET /orders/by-number/:number": (_req, _url, { number }) => staffOnly() ?? (orderDetail({ number: Number(number) }) ? json(orderDetail({ number: Number(number) })) : problem(404, "NOT_FOUND")),
-  "GET /orders/:orderId/records": (_req, _url, { orderId }) => staffOnly() ?? (orderRecords(orderId) ? json({ items: orderRecords(orderId) }) : problem(404, "NOT_FOUND")),
+  "GET /orders/by-number/:number": (_req, _url, { number }) => {
+    if (who() === "APPLICANT") return myDetail({ number: Number(number) }) ? json(myDetail({ number: Number(number) })) : problem(404, "NOT_FOUND");
+    return staffOnly() ?? (orderDetail({ number: Number(number) }) ? json(orderDetail({ number: Number(number) })) : problem(404, "NOT_FOUND"));
+  },
+  "GET /orders/:orderId/records": (_req, _url, { orderId }) => (who() === "APPLICANT" ? json({ items: myRecords(orderId) }) : (staffOnly() ?? (orderRecords(orderId) ? json({ items: orderRecords(orderId) }) : problem(404, "NOT_FOUND")))),
+  "GET /orders/:orderId/timelapses": () => json({ items: [] }),
+  "GET /orders/:orderId/parts": () => json(PARTS),
+  /* A ten-minute code; `?pickupTtl=5` in the address makes it expire in five seconds. */
+  "POST /orders/:orderId/pickup-code": () => {
+    const ttl = Number(new URLSearchParams(location.search).get("pickupTtl") ?? 600);
+    const letters = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+    const part = () => Array.from({ length: 4 }, () => letters[Math.floor(Math.random() * letters.length)]).join("");
+    return json({ code: `PR1-${part()}-${part()}`, expiresAt: new Date(Date.now() + ttl * 1000).toISOString() }, 201);
+  },
+  "POST /orders/:orderId/cancel": (_req, _url, { orderId }) => (cancelMine(orderId) ? json(cancelMine(orderId)) : problem(422, "ORDER_DISPATCHED")),
+  "POST /jobs/:jobId/skip-parts": () => json({ commandId: crypto.randomUUID() }, 202),
   "POST /orders/:orderId/notes": async (req, _url, { orderId }) => {
     const body = (await req.json()) as { note: string; noteVisible?: boolean };
     const r = addNote(orderId, body.note, body.noteVisible ?? false);
@@ -177,6 +197,13 @@ const HANDLERS: Record<string, Handler> = {
   "GET /orders": (_req, url) => staffOnly() ?? json(listOrders(url)),
   "GET /queue/suggestions": () => staffOnly() ?? json({ items: suggestions() }),
   "GET /settings/public": () => json({ uploadLimits: { modelFileBytes: 200 * 1024 * 1024, imageBytes: 10 * 1024 * 1024 } }),
+  "GET /resources": () => json(resources()),
+  "GET /form": () => (who() ? json(FORM) : problem(401, "UNAUTHENTICATED")),
+  "GET /me/identities": () => (who() ? json(IDENTITIES) : problem(401, "UNAUTHENTICATED")),
+  "POST /orders": async (req) => {
+    const orders = submit(await req.json());
+    return orders ? json({ orders }, 201) : problem(422, "FILE_EXPIRED");
+  },
   "GET /files/:fileId/check": (_req, _url, { fileId }) => {
     const check = fileCheck(fileId);
     return check ? json(check) : problem(404, "NOT_FOUND");

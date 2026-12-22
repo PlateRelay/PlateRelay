@@ -136,6 +136,7 @@ export const zhCN = {
       CANCELLED: "已取消",
       DISPOSED: "已处置",
     },
+    applicantPrinted: "打印完成",
     search: "搜索文件、订单号、申请人",
     columns: { file: "文件", owner: "申请人", status: "状态", filament: "耗材", estimate: "预计", submitted: "提交" },
     position: "第 {{position}} 位",
