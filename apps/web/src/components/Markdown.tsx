@@ -65,3 +65,14 @@ export function Markdown({ text, className }: { text: string; className?: string
 function ListBlock({ numbered, children }: { numbered: boolean; children: ReactNode }) {
   return numbered ? <ol className="m-0 flex list-decimal flex-col gap-1 pl-5">{children}</ol> : <ul className="m-0 flex list-disc flex-col gap-1 pl-5">{children}</ul>;
 }
+
+/** The text without its marks, on one line: for a banner that shows the start of an announcement. */
+export function plainText(text: string): string {
+  return text
+    .replace(/\*\*([^*]+)\*\*/g, "$1")
+    .replace(/\*([^*]+)\*/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)\s]+\)/g, "$1")
+    .replace(/^\s*(?:[-*]|\d+\.)\s+/gm, "")
+    .replace(/\s*\n\s*/g, " ")
+    .trim();
+}

@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { mayLeave } from "@/components/LeaveGuard";
 import { CONSOLE_PERMISSION, can, type Me, signOut } from "@/lib/session";
 
 /**
@@ -38,6 +39,7 @@ export function AccountMenu({ me, side, children }: { me: Me; side: "applicant" 
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onSelect={async () => {
+            if (!(await mayLeave())) return;
             await signOut();
             navigate("/");
           }}
