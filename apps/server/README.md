@@ -26,7 +26,7 @@ pnpm --filter @platerelay/server user:create admin 管理员 ADMIN < password.tx
 | `PLATERELAY_SECURE_COOKIES` | 设为 `1` 时会话 cookie 带 `Secure`（HTTPS 部署时打开） |
 | `PLATERELAY_TRUST_PROXY` | 在反向代理后面时设置，审计日志才记得到真实 IP |
 | `PORT` | 默认 3000 |
-| `PLATERELAY_DEV_ENROLL_TOKEN` | 只在开发时（`NODE_ENV` 不是 `production`）：一个固定、可重复使用的 daemon 注册令牌，省得每次去管理页生成 |
+| `PLATERELAY_DEV_ENROLL_TOKEN` | 只在开发时（`NODE_ENV` 不是 `production`）：一个固定、可重复使用的 daemon 注册令牌，省得每次去管理页生成。格式和正式令牌一样：`pre_` 加 43 个字母、数字、`-` 或 `_` |
 | `PLATERELAY_PARSE_WORKERS` | 解析 `.gcode.3mf` 的 worker 线程数，默认 CPU 核数减 1，最少 1、最多 4 |
 | `PLATERELAY_PARSE_QUEUE` | 线程都忙时最多排队几个文件，默认 16，再多直接回 503 `parse_busy` |
 | `PLATERELAY_PARSE_TIMEOUT_MS` | 单个文件解析的时间上限，默认 15000 |
@@ -44,13 +44,13 @@ pnpm --filter @platerelay/server user:create admin 管理员 ADMIN < password.tx
 
 ```sh
 # 1. 面板
-PLATERELAY_DEV_ENROLL_TOKEN=devtoken pnpm dev:server
+PLATERELAY_DEV_ENROLL_TOKEN=pre_dev0000000000000000000000000000000000000000 pnpm dev:server
 
 # 2. 模拟打印机（在 daemon/ 目录）
 PYTHONPATH=src uv run python -m platerelay_sim run --count 1 --speed 60
 
 # 3. daemon：第一次带注册令牌，之后直接 run
-PLATERELAY_ENROLL_TOKEN=devtoken PLATERELAY_DEV_INSECURE=1 \
+PLATERELAY_ENROLL_TOKEN=pre_dev0000000000000000000000000000000000000000 PLATERELAY_DEV_INSECURE=1 \
   PYTHONPATH=src uv run python -m platerelay_daemon --data-dir ./.daemon-data run --panel http://localhost:3000
 ```
 

@@ -4,3 +4,6 @@ export const sha256 = (s: string | Uint8Array) => createHash("sha256").update(s)
 
 /** Opaque random token, base64url. */
 export const newToken = (bytes = 32) => randomBytes(bytes).toString("base64url");
+
+/** A one-time token a daemon enrolls with. The fixed prefix lets a leaked one be found by scanning logs and chats; daemons refuse a token without it. */
+export const newEnrollmentToken = () => `pre_${newToken()}`;

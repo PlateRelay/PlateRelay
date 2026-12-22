@@ -327,7 +327,7 @@ async def test_control_outside_the_model_list_is_rejected(panel, sim, harness):
 
     light = await panel.command(printer_id, "control", {"action": "light.set", "args": {"on": False}})
     await panel.wait_result(light, "SENT")
-    await panel.wait_snapshot(printer_id, lambda item: item.get("controls") == {"light": "off"})
+    await panel.wait_snapshot(printer_id, lambda item: item.get("controls") == {"light": False})
 
 
 async def test_storage_list_marks_which_files_are_ours(panel, sim, harness):

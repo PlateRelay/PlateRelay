@@ -2,7 +2,7 @@ import { constants, createHash, createPublicKey, verify } from "node:crypto";
 import { Inject, Injectable } from "@nestjs/common";
 import { and, asc, eq, gt, isNull, sql } from "drizzle-orm";
 import { AuditService } from "../audit/audit.service.js";
-import { newToken, sha256 } from "../auth/tokens.js";
+import { newEnrollmentToken, sha256 } from "../auth/tokens.js";
 import { type Ctx, SYSTEM, userIdOf } from "../common/ctx.js";
 import { notFound, Problem, versionConflict } from "../common/problem.js";
 import { APP_CONFIG, type AppConfig } from "../config/config.js";
@@ -132,7 +132,7 @@ export class DaemonsService {
 
   /** A one-time token, shown once inside the commands to run on the daemon's machine. Only its hash is kept. */
   async createEnrollment(ctx: Ctx, name: string) {
-    const token = newToken();
+    const token = newEnrollmentToken();
     const expiresAt = new Date(Date.now() + ENROLLMENT_MS);
     const [row] = await this.db.transaction(async (tx) => {
       const out = await tx.insert(daemonEnrollments).values({ tokenHash: sha256(token), expiresAt, createdBy: userIdOf(ctx) }).returning();
@@ -198,7 +198,7 @@ export class DaemonsService {
   async rekey(ctx: Ctx, daemonId: string, b: { version: number; reason: string }) {
     const d = await this.live(daemonId);
     if (d.version !== b.version) throw versionConflict(d.version);
-    const token = newToken();
+    const token = newEnrollmentToken();
     const expiresAt = new Date(Date.now() + ENROLLMENT_MS);
     const row = await this.db.transaction(async (tx) => {
       await tx
