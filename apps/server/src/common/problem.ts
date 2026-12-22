@@ -29,11 +29,12 @@ export const printerUnreachable = () => new Problem(409, "PRINTER_UNREACHABLE", 
 export const ruleViolation = (detail: string, params?: Record<string, unknown>) => new Problem(422, "RULE_VIOLATION", detail, params);
 export const validationFailed = (errors: { path: string; code: string; params?: Record<string, unknown> }[]) => new Problem(422, "VALIDATION_FAILED", "request does not match the contract", undefined, errors);
 
-const TYPE_BASE = "https://platerelay.dev/errors/";
+/* The code says what went wrong; there is no page per problem type. */
+const TYPE = "about:blank";
 
 export function problemBody(status: number, code: string, requestId: string, p?: Pick<Problem, "detail" | "params" | "errors">) {
   return {
-    type: TYPE_BASE + code,
+    type: TYPE,
     title: code,
     status,
     code,
@@ -61,7 +62,25 @@ export class ProblemFilter implements ExceptionFilter {
       const status = e.getStatus();
       return send(status, problemBody(status, HTTP_CODES[status] ?? (status >= 500 ? "INTERNAL" : "BAD_REQUEST"), requestId, status < 500 ? { detail: e.message } : undefined));
     }
+    if (badInputFromDb(e)) {
+      this.log.warn(`database refused a request value: ${e instanceof Error ? e.message : String(e)}`);
+      return send(400, problemBody(400, "BAD_REQUEST", requestId, { detail: "a value in the request is not in the form it should be" }));
+    }
     this.log.error(e instanceof Error ? (e.stack ?? e.message) : String(e));
     send(500, problemBody(500, "INTERNAL", requestId));
   }
+}
+
+/* The database refused a value the request carried (an id or a time that is not well formed, a name that is
+ * not one of the allowed ones). That is the caller's mistake, not a fault of the panel. */
+const BAD_INPUT_SQLSTATES = new Set(["22P02", "22007", "22008", "22003"]);
+const badInputFromDb = (e: unknown): boolean => BAD_INPUT_SQLSTATES.has(sqlState(e) ?? "");
+
+/** The database's error code (SQLSTATE) behind an error, also when the query library wrapped it. */
+export function sqlState(e: unknown): string | undefined {
+  for (let cur: unknown = e, depth = 0; cur && depth < 4; cur = (cur as { cause?: unknown }).cause, depth++) {
+    const code = (cur as { code?: unknown }).code;
+    if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return code;
+  }
+  return undefined;
 }

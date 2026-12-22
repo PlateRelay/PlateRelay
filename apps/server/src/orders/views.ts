@@ -2,10 +2,14 @@ import { Inject, Injectable } from "@nestjs/common";
 import { and, asc, desc, eq, inArray, isNotNull, ne } from "drizzle-orm";
 import { can, type Ctx, userIdOf } from "../common/ctx.js";
 import { DB, type Db, type Tx } from "../db/db.js";
-import { fileChecks, files, orderRecords, orders, orderVersions, printerLive, printerReasons, printers, printJobs, users } from "../db/schema.js";
+import { fileChecks, files, orderRecords, orders, orderVersions, printerReasons, printers, printJobs, users } from "../db/schema.js";
 import { type Finding, FilesService, type StoredPlate } from "../files/files.service.js";
+import type { Schemas } from "../common/contract.js";
+import { JobViews } from "../jobs/job-views.js";
+import { JobsService } from "../jobs/jobs.service.js";
+import { WaitEstimator } from "../overview/wait.js";
 import { SettingsService } from "../settings/settings.service.js";
-import { type ObjectStorage, STORAGE } from "../storage/storage.js";
+import { BlobStore } from "../storage/blobs.service.js";
 import type { OrderRow, OrderStatus } from "./records.js";
 
 export type VersionRow = typeof orderVersions.$inferSelect;
@@ -41,9 +45,12 @@ export interface Person {
 export class OrderViews {
   constructor(
     @Inject(DB) private readonly db: Db,
-    @Inject(STORAGE) private readonly storage: ObjectStorage,
+    private readonly blobs: BlobStore,
     private readonly files: FilesService,
     private readonly settings: SettingsService,
+    private readonly jobViews: JobViews,
+    private readonly jobs: JobsService,
+    private readonly wait: WaitEstimator,
   ) {}
 
   /** Names of other people are shown only to those allowed to see them. */
@@ -72,13 +79,13 @@ export class OrderViews {
       slicedBedType: v.slicedBedType,
       parts: v.parts as StoredPlate["parts"],
       partsLabelled: true,
-      thumbnailKey: v.thumbnailKey,
-      partsTopKey: v.partsTopKey,
-      partsPickKey: v.partsPickKey,
+      thumbnailBlobId: v.thumbnailBlobId,
+      partsTopBlobId: v.partsTopBlobId,
+      partsPickBlobId: v.partsPickBlobId,
     };
   }
 
-  async summaries(ctx: Ctx, rows: OrderRow[], tx: Tx = this.db) {
+  async summaries(ctx: Ctx, rows: OrderRow[], tx: Tx = this.db): Promise<Schemas["OrderSummary"][]> {
     if (!rows.length) return [];
     const me = userIdOf(ctx);
     const versions = new Map((await tx.select().from(orderVersions).where(inArray(orderVersions.id, rows.map((o) => o.activeVersionId)))).map((v) => [v.id, v]));
@@ -94,21 +101,25 @@ export class OrderViews {
     const printerIds = [...new Set(rows.map((o) => o.printerId).filter((x): x is string => !!x))];
     const printerRows = printerIds.length ? await tx.select({ id: printers.id, name: printers.name, state: printers.state }).from(printers).where(inArray(printers.id, printerIds)) : [];
     const reasons = printerIds.length ? await tx.select({ printerId: printerReasons.printerId, reason: printerReasons.reason }).from(printerReasons).where(inArray(printerReasons.printerId, printerIds)) : [];
-    const lives = printerIds.length ? await tx.select({ printerId: printerLive.printerId, snapshot: printerLive.snapshot }).from(printerLive).where(inArray(printerLive.printerId, printerIds)) : [];
+    const jobIds = rows.map((o) => o.currentJobId).filter((x): x is string => !!x);
+    const jobRows = jobIds.length ? await tx.select({ id: printJobs.id, lastProgress: printJobs.lastProgress, phase: printJobs.phase }).from(printJobs).where(inArray(printJobs.id, jobIds)) : [];
 
+    const showWait = can(ctx, "queue:wait:view") && (can(ctx, "order:view:any") || (await this.settings.get("orders")).showWait);
+    const waits = showWait ? await this.wait.forOrders(rows.filter((o) => o.status === "QUEUED").map((o) => o.id), tx) : new Map<string, null>();
     return Promise.all(
       rows.map(async (o) => {
         const v = versions.get(o.activeVersionId)!;
         const mine = o.ownerId === me;
         const at = queue.findIndex((q) => q.id === o.id);
         const printer = printerRows.find((p) => p.id === o.printerId);
-        const job = (lives.find((l) => l.printerId === o.printerId)?.snapshot as { job?: { jobRef?: string; percent?: number; remainingSeconds?: number } | null } | undefined)?.job;
+        const job = jobRows.find((j) => j.id === o.currentJobId);
+        const lp = job?.lastProgress as { percent?: number; remainingSeconds?: number | null } | null | undefined;
         return {
           id: o.id,
           number: o.number,
           status: o.status,
           /* Frozen: holds its place while a revision awaits review, but cannot be dispatched. */
-          frozen: o.status === "PENDING_REVIEW" && o.sortKey !== null,
+          frozen: o.status === "PENDING_REVIEW" && o.pendingVersionId !== null,
           owner: this.person(ctx, owners.get(o.ownerId))!,
           isMine: mine,
           ...(mine || can(ctx, "order:view:any") ? { fileName: fileNames.get(v.fileId) ?? "" } : {}),
@@ -117,19 +128,20 @@ export class OrderViews {
           bedType: o.bedType,
           submittedAt: o.submittedAt.toISOString(),
           /* Applicants see their own place and how many are ahead, never who. */
-          queue: at >= 0 ? { position: at + 1, ahead: at, wait: null } : null,
+          queue: at >= 0 ? { position: at + 1, ahead: at, wait: waits.get(o.id) ?? null, bypassCount: can(ctx, "order:dispatch") ? o.bypassCount : null } : null,
           printer: printer && (o.status === "DISPATCHED" || o.status === "PRINTING" || o.status === "PRINTED" || o.status === "FAILED") ? { id: printer.id, name: printer.name, state: printer.state, reasons: reasons.filter((r) => r.printerId === printer.id).map((r) => r.reason) } : null,
-          progress: (o.status === "PRINTING" || o.status === "DISPATCHED") && job && job.jobRef === o.currentJobId && typeof job.percent === "number" ? { percent: Math.round(job.percent), remainingSeconds: job.remainingSeconds ?? null } : null,
+          progress: (o.status === "PRINTING" || o.status === "DISPATCHED") && job && job.phase !== "ENDED" && typeof lp?.percent === "number" ? { percent: Math.round(lp.percent), remainingSeconds: lp.remainingSeconds ?? null } : null,
+          storageSlot: o.status === "READY" ? o.storageSlot : null,
         };
       }),
     );
   }
 
-  async summary(ctx: Ctx, row: OrderRow, tx: Tx = this.db) {
+  async summary(ctx: Ctx, row: OrderRow, tx: Tx = this.db): Promise<Schemas["OrderSummary"]> {
     return (await this.summaries(ctx, [row], tx))[0];
   }
 
-  private async versionView(ctx: Ctx, o: OrderRow, v: VersionRow, all: VersionRow[], fileNames: Map<string, { fileName: string; purgedAt: Date | null }>) {
+  private async versionView(ctx: Ctx, o: OrderRow, v: VersionRow, all: VersionRow[], fileNames: Map<string, { fileName: string; purgedAt: Date | null }>, deciders: Map<string, { id: string; displayName: string }>): Promise<Schemas["OrderVersion"]> {
     return {
       id: v.id,
       n: v.n,
@@ -144,29 +156,27 @@ export class OrderViews {
       modelSwitch: v.modelSwitch,
       createdAt: v.createdAt.toISOString(),
       decidedAt: v.decidedAt?.toISOString() ?? null,
+      decidedBy: can(ctx, "order:review") ? this.person(ctx, v.decidedBy ? deciders.get(v.decidedBy) : null) : null,
       reason: v.reason,
       fileAvailable: !fileNames.get(v.fileId)?.purgedAt && !(o.filesExpireAt && o.filesExpireAt < new Date()),
     };
   }
 
-  async detail(ctx: Ctx, o: OrderRow, tx: Tx = this.db) {
+  async detail(ctx: Ctx, o: OrderRow, tx: Tx = this.db): Promise<Schemas["OrderDetail"]> {
     const mine = o.ownerId === userIdOf(ctx);
     const staff = can(ctx, "order:view:any");
     const base = await this.summary(ctx, o, tx);
     const versions = await tx.select().from(orderVersions).where(eq(orderVersions.orderId, o.id)).orderBy(asc(orderVersions.n));
     const fileRows = await tx.select({ id: files.id, fileName: files.fileName, purgedAt: files.purgedAt }).from(files).where(inArray(files.id, versions.map((v) => v.fileId)));
     const fileNames = new Map(fileRows.map((f) => [f.id, f]));
-    const view = (v: VersionRow) => this.versionView(ctx, o, v, versions, fileNames);
+    const deciders = await this.people(versions.map((v) => v.decidedBy), tx);
+    const view = (v: VersionRow) => this.versionView(ctx, o, v, versions, fileNames, deciders);
     const active = versions.find((v) => v.id === o.activeVersionId)!;
     const pending = versions.find((v) => v.id === o.pendingVersionId);
-    const rules = await this.settings.get("revision");
-    const jobs = await tx
-      .select({ job: printJobs, printerName: printers.name })
-      .from(printJobs)
-      .innerJoin(printers, eq(printers.id, printJobs.printerId))
-      .where(eq(printJobs.orderId, o.id))
-      .orderBy(desc(printJobs.attempt));
-    const current = jobs.find((j) => j.job.id === o.currentJobId && j.job.phase !== "ENDED")?.job;
+    const rules = await this.settings.get("orders");
+    const jobs = await tx.select().from(printJobs).where(eq(printJobs.orderId, o.id)).orderBy(desc(printJobs.observedAt), desc(printJobs.id));
+    const current = jobs.find((j) => j.id === o.currentJobId && j.phase !== "ENDED");
+    const latest = jobs[0];
     const records = await tx
       .select({ node: orderRecords.node, note: orderRecords.note, noteVisible: orderRecords.noteVisible })
       .from(orderRecords)
@@ -174,8 +184,9 @@ export class OrderViews {
       .orderBy(desc(orderRecords.id));
     const decliner = o.reprintDeclinedBy ? (await this.people([o.reprintDeclinedBy], tx)).get(o.reprintDeclinedBy) : null;
     const findings = can(ctx, "order:review") ? (((await tx.select({ findings: fileChecks.findings }).from(fileChecks).where(eq(fileChecks.fileId, (pending ?? active).fileId)))[0]?.findings as Finding[]) ?? []) : undefined;
-    const parts = active.parts as { id: number }[];
+    const runParts = (current?.parts ?? active.parts) as { id: number }[];
     const expired = !!o.filesExpireAt && o.filesExpireAt < new Date();
+    const reprintable = o.status === "FAILED" || o.status === "PRINTED";
 
     return {
       ...base,
@@ -183,33 +194,24 @@ export class OrderViews {
       pendingVersion: pending ? await view(pending) : null,
       versions: await Promise.all(versions.map(view)),
       /* Form answers are for the applicant, the reviewer and admins. */
-      ...(mine || can(ctx, "order:review") ? { answers: o.answers } : {}),
-      revisions: { used: o.revisionCount, max: rules.maxCount, modelSwitches: o.modelSwitchCount, maxModelSwitches: rules.modelSwitchMax },
-      nodes: this.nodes(o, records, mine && !staff),
+      ...(mine || can(ctx, "order:review") ? { answers: o.answers as Schemas["Answer"][] } : {}),
+      revisions: { used: o.revisionCount, max: rules.revisionMaxCount, modelSwitches: o.modelSwitchCount, maxModelSwitches: rules.modelSwitchMax },
+      nodes: this.nodes(o, records, mine && !staff, versions.some((v) => v.state === "APPROVED")),
       ...(findings ? { findings } : {}),
-      storage: o.storageSlot ? { slot: o.storageSlot, photoUrl: o.storePhotoKey && (mine || staff) ? await this.storage.signedUrl(o.storePhotoKey, SIGNED_URL_SECONDS) : null } : null,
-      parts: parts.length ? { total: parts.length, skipped: current?.skippedParts ?? [], canSkip: !!current && (current.phase === "PRINTING" || (current.phase === "PAUSED" && current.pausedFrom === "PRINTING")) } : null,
+      storage: o.storageSlot ? { slot: o.storageSlot, photoUrl: o.storePhotoBlobId && (mine || staff) ? await this.blobs.url(o.storePhotoBlobId, SIGNED_URL_SECONDS) : null } : null,
+      parts: current && runParts.length ? { jobId: current.id, total: runParts.length, skipped: current.skippedParts ?? [], canSkip: current.phase === "PRINTING" || (current.phase === "PAUSED" && current.pausedFrom === "PRINTING") } : null,
+      unknownOutcome: await this.jobs.unknownOutcomeOf(o, tx),
       actions: this.actions(ctx, o, current?.phase),
-      printJobs: await Promise.all(
-        jobs.map(async ({ job, printerName }) => ({
-          jobId: job.id,
-          attempt: job.attempt,
-          printerName,
-          startedAt: job.startedAt?.toISOString() ?? null,
-          endedAt: job.endedAt?.toISOString() ?? null,
-          outcome: job.outcome,
-          endPhoto: job.endPhotoKey && job.endPhotoAt && (mine || staff) ? { capturedAt: job.endPhotoAt.toISOString(), url: await this.storage.signedUrl(job.endPhotoKey, SIGNED_URL_SECONDS) } : null,
-        })),
-      ),
-      reprintBlockedReason: o.status !== "FAILED" ? null : expired ? "FILE_EXPIRED" : o.archivedAt ? "ARCHIVED" : o.reprintDeclinedAt ? "DECLINED" : null,
+      printJobs: await this.jobViews.views(ctx, jobs, tx),
+      reprintBlockedReason: !reprintable ? null : latest && latest.phase !== "ENDED" ? "JOB_ACTIVE" : expired ? "FILE_EXPIRED" : o.reprintDeclinedAt ? "DECLINED" : null,
       reprintDeclined: o.reprintDeclinedAt ? { at: o.reprintDeclinedAt.toISOString(), by: this.person(ctx, decliner), reason: staff || o.reprintDeclinedReasonVisible ? o.reprintDeclinedReason : null } : null,
     };
   }
 
   /** The six steps with their state and latest note. Steps before the current one are done; a cancellation marks the step it happened at. */
-  private nodes(o: OrderRow, records: { node: NodeName; note: string | null; noteVisible: boolean }[], applicantView: boolean) {
+  private nodes(o: OrderRow, records: { node: NodeName; note: string | null; noteVisible: boolean }[], applicantView: boolean, approvedOnce: boolean) {
     let [at, state] = AT[o.status];
-    if (o.status === "CANCELLED") at = o.sortKey === null ? "REVIEW" : "QUEUE";
+    if (o.status === "CANCELLED") at = approvedOnce ? "QUEUE" : "REVIEW";
     if (o.status === "DISPOSED" && !o.storageSlot) at = "STORE";
     const i = NODES.indexOf(at);
     return NODES.map((node, n) => ({
@@ -225,19 +227,21 @@ export class OrderViews {
     const mine = o.ownerId === userIdOf(ctx);
     const out: string[] = [];
     const add = (when: unknown, ...ops: string[]) => void (when && out.push(...ops));
-    const neverApproved = o.sortKey === null;
+    const neverApproved = o.status === "PENDING_REVIEW" && !o.pendingVersionId;
     add(o.status === "PENDING_REVIEW" && can(ctx, "order:review"), "approveOrder", "rejectOrder");
     add((o.status === "PENDING_REVIEW" || o.status === "QUEUED") && ((mine && can(ctx, "order:cancel:own")) || can(ctx, "order:cancel:any")), "cancelOrder");
     add(mine && ((o.status === "PENDING_REVIEW" && neverApproved) || o.status === "QUEUED"), "reviseOrder");
     add(mine && o.status === "PENDING_REVIEW" && o.pendingVersionId, "withdrawRevision");
     add(mine && o.status === "QUEUED", "restoreVersion");
-    add(o.status === "FAILED" && can(ctx, "order:reprint") && !o.archivedAt && !o.reprintDeclinedAt && !(o.filesExpireAt && o.filesExpireAt < new Date()), "reprintOrder");
-    add(o.status === "FAILED" && can(ctx, "order:reprint") && !o.archivedAt && !o.reprintDeclinedAt, "declineReprint");
-    add(o.status === "FAILED" && can(ctx, "order:reprint:restore") && !o.archivedAt && o.reprintDeclinedAt, "revokeReprintDecline");
+    const settled = phase === undefined;
+    add((o.status === "FAILED" || o.status === "PRINTED") && settled && can(ctx, "order:reprint") && !o.reprintDeclinedAt && !(o.filesExpireAt && o.filesExpireAt < new Date()), "reprintOrder");
+    add(o.status === "FAILED" && can(ctx, "order:reprint") && !o.reprintDeclinedAt, "declineReprint");
+    add(o.status === "FAILED" && can(ctx, "order:reprint:restore") && o.reprintDeclinedAt, "revokeReprintDecline");
     add(o.status === "PRINTED" && can(ctx, "order:store"), "storeOrder");
     add(o.status === "READY" && mine, "issuePickupCode");
     add((o.status === "READY" || o.status === "PRINTED") && can(ctx, "order:dispose"), "disposeOrder");
-    add(phase === "PRINTING" && ((mine && can(ctx, "order:skip-parts:own")) || can(ctx, "order:skip-parts:any")), "skipParts");
+    add(phase === "PRINTING" && ((mine && can(ctx, "order:skip-parts:own")) || can(ctx, "order:skip-parts:any")), "skipJobParts");
+    add((o.status === "DISPATCHED" || o.status === "PRINTING") && can(ctx, "order:dispatch"), "resolveUnknownOrder");
     return out;
   }
 

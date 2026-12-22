@@ -13,7 +13,7 @@ import { orders } from "../db/schema.js";
 const GAP = 1n << 20n;
 
 /** Every change of queue order runs under this lock, so two of them cannot hand out colliding places. */
-export async function lockQueue(u: Uow) {
+export async function lockQueue(u: Pick<Uow, "tx">) {
   await u.tx.execute(sql`select pg_advisory_xact_lock(7001)`);
 }
 

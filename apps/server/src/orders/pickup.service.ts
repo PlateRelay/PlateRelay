@@ -8,7 +8,7 @@ import { APP_CONFIG, type AppConfig } from "../config/config.js";
 import { DB, type Db } from "../db/db.js";
 import { orders, pickupCodes } from "../db/schema.js";
 import { SettingsService } from "../settings/settings.service.js";
-import { type ObjectStorage, STORAGE } from "../storage/storage.js";
+import { BlobStore } from "../storage/blobs.service.js";
 import { OrdersService } from "./orders.service.js";
 import { record } from "./records.js";
 import { OrderViews } from "./views.js";
@@ -37,7 +37,7 @@ export function normalizePickupCode(input: string): string | null {
 export class PickupService {
   constructor(
     @Inject(DB) private readonly db: Db,
-    @Inject(STORAGE) private readonly storage: ObjectStorage,
+    private readonly blobs: BlobStore,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly work: Work,
     private readonly ordersService: OrdersService,
@@ -51,7 +51,7 @@ export class PickupService {
 
   /** A new code for the applicant's own order; the previous one stops working. */
   async issue(ctx: Ctx, orderId: string) {
-    const { codeMinutes } = await this.settings.get("pickup");
+    const { pickupCodeMinutes: codeMinutes } = await this.settings.get("orders");
     return this.work.run(async (u) => {
       const [o] = await u.tx.select().from(orders).where(eq(orders.id, orderId)).for("update");
       if (!o || o.ownerId !== userIdOf(ctx)) throw notFound("order");
@@ -88,7 +88,7 @@ export class PickupService {
     return {
       order: await this.views.summary(ctx, o),
       storageSlot: o.storageSlot ?? "",
-      photoUrl: o.storePhotoKey ? await this.storage.signedUrl(o.storePhotoKey, 300) : null,
+      photoUrl: await this.blobs.url(o.storePhotoBlobId, 300),
       codeExpiresAt: row.expiresAt.toISOString(),
     };
   }

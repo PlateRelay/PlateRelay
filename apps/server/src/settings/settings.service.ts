@@ -1,10 +1,12 @@
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { AuditService } from "../audit/audit.service.js";
 import { type Ctx, userIdOf } from "../common/ctx.js";
-import { notFound, validationFailed, versionConflict } from "../common/problem.js";
+import type { Schemas } from "../common/contract.js";
+import { notFound, Problem, validationFailed, versionConflict } from "../common/problem.js";
 import { DB, type Db, type Tx } from "../db/db.js";
-import { settings } from "../db/schema.js";
+import { orders, settings, users } from "../db/schema.js";
+import { lockQueue } from "../orders/queue.js";
 import { checkValues, defaultsOf, isSection, type Section, SECTIONS, type SectionValues } from "./definitions.js";
 
 export interface SectionRow {
@@ -24,6 +26,12 @@ export interface SectionRow {
 @Injectable()
 export class SettingsService implements OnModuleInit {
   private cache = new Map<Section, SectionRow>();
+  private listeners: ((section: Section) => void)[] = [];
+
+  /** Called after a section is saved, outside its transaction. */
+  onChange(fn: (section: Section) => void) {
+    this.listeners.push(fn);
+  }
 
   async onModuleInit() {
     for (const s of SECTIONS) await this.row(s);
@@ -62,6 +70,13 @@ export class SettingsService implements OnModuleInit {
     const run = async (tx: Tx) => {
       const current = await this.row(section, tx);
       if (current.version !== version) throw versionConflict(current.version);
+      /* Switching how the queue is ordered would mix two kinds of places; only allowed with nothing waiting. */
+      if (section === "orders" && "queueOrder" in values && values.queueOrder !== current.values.queueOrder) {
+        /* Taken so that no order can be submitted or approved between the check and the switch. */
+        await lockQueue({ tx });
+        const [waiting] = await tx.select({ id: orders.id }).from(orders).where(inArray(orders.status, ["PENDING_REVIEW", "QUEUED"])).limit(1);
+        if (waiting) throw new Problem(409, "QUEUE_NOT_EMPTY", "orders are still waiting for review or in the queue");
+      }
       const stored = Object.fromEntries(Object.entries({ ...current.values, ...values }).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(current.defaults[k])));
       const before: Record<string, unknown> = {};
       const after: Record<string, unknown> = {};
@@ -71,12 +86,30 @@ export class SettingsService implements OnModuleInit {
         after[k] = v;
       }
       const row = { section, values: stored, version: version + 1, updatedBy: userIdOf(ctx), updatedAt: new Date() };
-      await tx.insert(settings).values(row).onConflictDoUpdate({ target: settings.section, set: row });
+      /* Written only if nobody saved the section since it was read, also when two saves race. */
+      const written = await tx.insert(settings).values(row).onConflictDoUpdate({ target: settings.section, set: row, where: eq(settings.version, version) }).returning({ version: settings.version });
+      if (!written.length) throw versionConflict((await this.row(section, tx)).version);
       await this.audit.record(ctx, { action: "settings.update", targetType: "settings", targetId: section, before, after }, tx);
     };
     await (outer ? run(outer) : this.db.transaction(run));
     const next = await this.row(section, outer ?? (this.db as Tx));
     this.cache.set(section, next);
+    if (!outer) for (const fn of this.listeners) fn(section);
     return next;
+  }
+
+  /** A section as the settings page shows it. No section has secrets or extra information yet. */
+  async view(r: SectionRow): Promise<Schemas["SettingsSection"]> {
+    const [by] = r.updatedBy ? await this.db.select({ id: users.id, displayName: users.displayName }).from(users).where(eq(users.id, r.updatedBy)) : [];
+    return {
+      section: r.section,
+      values: r.values,
+      defaults: r.defaults,
+      secrets: {},
+      info: {},
+      version: r.version,
+      updatedAt: r.updatedAt?.toISOString() ?? null,
+      updatedBy: by ? { id: by.id, name: by.displayName, avatarUrl: null } : null,
+    };
   }
 }

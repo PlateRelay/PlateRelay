@@ -8,9 +8,11 @@ import { join } from "node:path";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import type { Role } from "@platerelay/shared";
+import { type OperationId, openapiDocument, operations, validateResponseBody } from "@platerelay/shared/contract/http";
 import { strToU8, zipSync } from "fflate";
 import request from "supertest";
 import { WebSocket } from "ws";
+import { type DaemonMessageType, needsAck } from "@platerelay/shared/contract/daemon";
 import { AppModule } from "../src/app.module.js";
 import { AuthService } from "../src/auth/auth.service.js";
 import { SYSTEM } from "../src/common/ctx.js";
@@ -44,28 +46,79 @@ export const PLATE1_SECONDS = 16479;
 export const x2dPlate1Plus = (minutes: number) => x2dTwoPlates((x) => x.replace(`key="prediction" value="${PLATE1_SECONDS}"`, `key="prediction" value="${PLATE1_SECONDS + minutes * 60}"`));
 
 type Agent = ReturnType<typeof request.agent>;
+type Req = ReturnType<Agent["get"]>;
 
-/** A signed-in browser. Writes get the Idempotency-Key every write needs. */
+const ROUTES = Object.entries(operations).map(([id, op]) => ({ id: id as OperationId, method: op.method, re: new RegExp(`^${op.path.replace(/\{\w+\}/g, "[^/]+")}$`), literal: !op.path.includes("{") }));
+
+/** The operation a request is for, preferring a fixed path over one with parameters (/orders/mine over /orders/{orderId}). */
+function operationFor(method: string, path: string): OperationId | undefined {
+  const bare = path.split("?")[0];
+  const hits = ROUTES.filter((r) => r.method === method && r.re.test(bare));
+  return (hits.find((r) => r.literal) ?? hits[0])?.id;
+}
+
+/* Codes any operation may answer with, which the contract does not list one by one. */
+const ALWAYS_POSSIBLE = new Set(["BAD_REQUEST", "MAINTENANCE", "INTERNAL"]);
+
+/* The status each code goes with, from the code list's description in the contract ("CODE（409）" or "CODE（401；…422）"). */
+const STATUS_OF_CODE: Map<string, number[]> = (() => {
+  const doc = openapiDocument as { components: { schemas: { ProblemCode: { description: string } } } };
+  const out = new Map<string, number[]>();
+  for (const m of doc.components.schemas.ProblemCode.description.matchAll(/^- ([A-Z_]+)（([^）]*)）/gm)) out.set(m[1], [...m[2].matchAll(/\d{3}/g)].map((x) => Number(x[0])));
+  return out;
+})();
+
+/** Every answer must be what the contract says the operation answers with, refusals included. */
+export function checkAgainstContract(method: string, path: string, req: Req): Req {
+  const id = operationFor(method, path);
+  if (!id) throw new Error(`no operation in the contract for ${method} ${path}`);
+  return req.expect((res) => {
+    /* Shown when a test expected another status: what the panel said is the quickest clue. */
+    if (res.status >= 400 && process.env.PLATERELAY_TEST_SHOW_PROBLEMS) console.error(`${method} ${path} -> ${res.status} ${JSON.stringify(res.body)}`);
+    const type = String(res.headers["content-type"] ?? "");
+    if (!/json/.test(type)) return;
+    /* A refusal must be one the contract lists for this operation, at the status the contract gives that code. */
+    if (res.status >= 400 && typeof res.body?.code === "string") {
+      const code: string = res.body.code;
+      const listed = (operations[id].errorCodes as readonly string[]).includes(code) || ALWAYS_POSSIBLE.has(code);
+      if (!listed) throw new Error(`${id} refused with ${code}, which the contract does not list for it`);
+      const want = STATUS_OF_CODE.get(code);
+      if (want && !want.includes(res.status)) throw new Error(`${id} sent ${code} with status ${res.status}; the contract gives ${want.join(" or ")}`);
+    }
+    const r = validateResponseBody(id, res.status, type, res.body);
+    if (!r.ok) throw new Error(`${id} answered ${res.status} with a body the contract does not allow: ${JSON.stringify(r.issues.slice(0, 5))}\n${JSON.stringify(res.body).slice(0, 600)}`);
+  });
+}
+
+/** A signed-in browser. Writes get the Idempotency-Key every write needs; every answer is checked against the contract. */
 export class Client {
   constructor(
     readonly agent: Agent,
     readonly id: string,
   ) {}
   get(path: string) {
-    return this.agent.get(`/api/v1${path}`);
+    return checkAgainstContract("GET", path, this.agent.get(`/api/v1${path}`));
   }
   post(path: string, body?: object) {
     const r = this.agent.post(`/api/v1${path}`).set("Idempotency-Key", randomUUID());
-    return body === undefined ? r : r.send(body);
+    return checkAgainstContract("POST", path, body === undefined ? r : r.send(body));
   }
   put(path: string, body: object) {
-    return this.agent.put(`/api/v1${path}`).set("Idempotency-Key", randomUUID()).send(body);
+    return checkAgainstContract("PUT", path, this.agent.put(`/api/v1${path}`).set("Idempotency-Key", randomUUID()).send(body));
   }
   patch(path: string, body: object) {
-    return this.agent.patch(`/api/v1${path}`).set("Idempotency-Key", randomUUID()).send(body);
+    return checkAgainstContract("PATCH", path, this.agent.patch(`/api/v1${path}`).set("Idempotency-Key", randomUUID()).send(body));
   }
-  delete(path: string) {
-    return this.agent.delete(`/api/v1${path}`).set("Idempotency-Key", randomUUID());
+  delete(path: string, body?: object) {
+    const r = this.agent.delete(`/api/v1${path}`).set("Idempotency-Key", randomUUID());
+    return checkAgainstContract("DELETE", path, body === undefined ? r : r.send(body));
+  }
+  /** A multipart upload: fields as text, then one file. */
+  upload(path: string, fields: Record<string, string>, file: { field: string; data: Buffer | Uint8Array; name: string; contentType?: string }) {
+    let r = this.agent.post(`/api/v1${path}`).set("Idempotency-Key", randomUUID());
+    for (const [k, v] of Object.entries(fields)) r = r.field(k, v);
+    r = r.attach(file.field, Buffer.from(file.data), { filename: file.name, contentType: file.contentType ?? "application/octet-stream" });
+    return checkAgainstContract("POST", path, r);
   }
 }
 
@@ -137,6 +190,7 @@ export class FakeDaemon {
   daemonId = "";
   httpToken = "";
   closeCode: number | null = null;
+  refuseAccessCodes = false;
   private seq = 0;
   private ws!: WebSocket;
   private readonly privateKey: KeyObject;
@@ -162,10 +216,14 @@ export class FakeDaemon {
     this.ws.on("message", (data) => {
       const f = JSON.parse(String(data)) as Frame;
       this.received.push(f);
-      if (f.type === "command") this.raw("ack", { id: f.id });
+      if (needsAck(f.type as DaemonMessageType)) {
+        /* An access code the test wants refused is answered the way a daemon that cannot store it would. */
+        if (f.type === "printer.access_code" && this.refuseAccessCodes) this.raw("ack", { id: f.id, rejected: { reason: "STORE_FAILED", detail: "disk full" } });
+        else this.raw("ack", { id: f.id });
+      }
     });
     await new Promise((ok, fail) => this.ws.once("open", ok).once("error", fail));
-    this.raw("hello", { daemonId: this.daemonId, protocolVersion: "1.0", daemonVersion: "0.0.0", platform: "test", bootId: this.bootId, adapters: [{ brand: "sim", version: "0" }] });
+    this.raw("hello", { daemonId: this.daemonId, protocolVersion: "1.0", daemonVersion: "0.0.0", platform: "test", bootId: this.bootId, adapters: [{ brand: "sim", version: "0", models: [{ modelId: "N6", modelName: "X2D", bedTypes: ["Textured PEI Plate", "Cool Plate"] }] }] });
     const challenge = (await until("challenge", () => this.received.find((f) => f.type === "challenge") ?? this.closeCode)) as Frame | number;
     if (typeof challenge === "number") return this;
     const signature = sign("sha256", Buffer.from(`platerelay-daemon-auth/v1\n${this.daemonId}\n${challenge.body.nonce}\n${opts.origin ?? this.t.origin}`), { key: this.privateKey, padding: constants.RSA_PKCS1_PSS_PADDING, saltLength: 32 }).toString("base64");
@@ -224,7 +282,7 @@ export const IDLE = {
   modelId: "N6",
   modelName: "X2D",
   nozzles: [
-    { extruder: 1, diameterMm: 0.4, flow: "standard" },
-    { extruder: 2, diameterMm: 0.4, flow: "standard" },
+    { extruder: 1, diameterMm: 0.4, flow: "STANDARD" },
+    { extruder: 2, diameterMm: 0.4, flow: "STANDARD" },
   ],
 };

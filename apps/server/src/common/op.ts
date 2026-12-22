@@ -1,12 +1,12 @@
 import { applyDecorators, type CanActivate, type ExecutionContext, HttpCode, Inject, Injectable, RequestMapping, RequestMethod, SetMetadata } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
 import { isPermission } from "@platerelay/shared";
-import { type OperationId, operations, validateRequestBody } from "@platerelay/shared/contract/http";
+import { type OperationId, operations, validateRequestBody, validateRequestParams } from "@platerelay/shared/contract/http";
 import { AuditService } from "../audit/audit.service.js";
 import { AuthService, SESSION_COOKIE } from "../auth/auth.service.js";
 import { APP_CONFIG, type AppConfig } from "../config/config.js";
 import type { PanelRequest } from "./ctx.js";
-import { forbidden, Problem, unauthenticated, validationFailed } from "./problem.js";
+import { forbidden, notFound, Problem, unauthenticated, validationFailed } from "./problem.js";
 
 export const OP = "platerelay:operation";
 export const API_PREFIX = "/api/v1";
@@ -18,9 +18,12 @@ export const NO_IDEMPOTENCY_KEY: ReadonlySet<string> = new Set(["login", "logout
  * come from the contract, so a route cannot drift from it; the guard below also checks the JSON
  * body against the contract before the handler runs.
  */
+/* Served at the site root rather than under the API prefix, as the contract says for these. */
+const AT_ROOT: ReadonlySet<string> = new Set(["healthCheck"]);
+
 export function Op(id: OperationId, status = 200) {
   const op = operations[id];
-  return applyDecorators(RequestMapping({ path: API_PREFIX + op.path.replace(/\{(\w+)\}/g, ":$1"), method: RequestMethod[op.method as keyof typeof RequestMethod] }), HttpCode(status), SetMetadata(OP, id));
+  return applyDecorators(RequestMapping({ path: (AT_ROOT.has(id) ? "" : API_PREFIX) + op.path.replace(/\{(\w+)\}/g, ":$1"), method: RequestMethod[op.method as keyof typeof RequestMethod] }), HttpCode(status), SetMetadata(OP, id));
 }
 
 export const opOf = (req: PanelRequest): OperationId | undefined => (req as PanelRequest & { operationId?: OperationId }).operationId;
@@ -63,6 +66,16 @@ export class ApiGuard implements CanActivate {
 
     /* Asked for before the body is looked at, so a client that forgot the key hears about that first. */
     if (op.method !== "GET" && !NO_IDEMPOTENCY_KEY.has(id) && !req.get("idempotency-key")) throw new Problem(428, "IDEMPOTENCY_KEY_REQUIRED", "write requests need an Idempotency-Key header");
+
+    /* An id that is not even well formed names nothing; a bad query value is the caller's mistake. */
+    const params = validateRequestParams(id, { ...(req.params ?? {}) }, { ...(req.query ?? {}) });
+    if (!params.ok) {
+      if (params.in === "path") throw notFound();
+      const issues = params.issues.map((i) => (i.path === "" && typeof i.params.missingProperty === "string" ? { ...i, path: `/${i.params.missingProperty}` } : i));
+      /* Reads list no field errors; for them a bad query value is a plain bad request, still saying which. */
+      if (!(op.errorCodes as readonly string[]).includes("VALIDATION_FAILED")) throw new Problem(400, "BAD_REQUEST", "a query value does not match the contract", undefined, issues);
+      throw validationFailed(issues);
+    }
 
     if (op.hasJsonBody) {
       const r = validateRequestBody(id, req.body ?? {});

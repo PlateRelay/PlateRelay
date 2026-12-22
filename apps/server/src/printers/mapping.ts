@@ -13,6 +13,10 @@ export interface SliceFilament {
   subType: string | null;
   colour: string;
   usedGrams: number;
+  /** Slicer filament preset, e.g. GFA00 for Bambu PLA Basic. */
+  presetId?: string | null;
+  nozzleGroups?: number[];
+  requiredHrc?: number | null;
 }
 
 export interface NozzleSpec {
@@ -26,6 +30,7 @@ export interface TrayState {
   slot: number;
   material: string | null;
   subType: string | null;
+  presetId?: string | null;
   colour: string | null;
   /** Extruders this tray can feed; empty when the printer does not say. */
   extruders: number[];
@@ -33,8 +38,8 @@ export interface TrayState {
   remainingGrams: number;
 }
 
-export type CheckRule = "REACH" | "EMPTY" | "NOZZLE" | "DUPLICATE" | "MATERIAL" | "SUB_TYPE" | "COLOUR" | "REMAINING";
-export type CheckResult = "OK" | "WARN" | "BLOCK";
+export type CheckRule = "REACH" | "EMPTY" | "TYPE" | "NOZZLE" | "HARDNESS" | "BLACKLIST" | "SUB_TYPE" | "COLOUR" | "REMAINING";
+export type CheckResult = "OK" | "NOTICE" | "WARN" | "BLOCK";
 export interface Check {
   rule: CheckRule;
   result: CheckResult;
@@ -47,7 +52,7 @@ export interface MappingContext {
   printerNozzles: NozzleSpec[];
   trays: TrayState[];
   colourPref: "EXACT" | "SIMILAR" | "ANY";
-  rules: SectionValues<"mapping">;
+  rules: SectionValues<"filament">;
 }
 
 export interface Choice {
@@ -59,12 +64,12 @@ const sameTray = (a: { unit: number; slot: number }, b: { unit: number; slot: nu
 const norm = (s: string | null | undefined) => (s ?? "").trim().toUpperCase();
 
 /**
- * Checks one filament against one tray. Physical limits (out of reach, empty tray, wrong nozzle,
- * one tray for two filaments) always block. Material, sub-type and colour differences block or
- * warn as configured; a warning can be dispatched once the dispatcher picks a reason. Running low
- * only warns.
+ * Checks one filament against one tray. Physical limits (out of reach, empty tray, another
+ * material, wrong nozzle) always block. Sub-type and colour differences block or warn as configured;
+ * a warning can be dispatched once the dispatcher picks a reason. Running low is only a reminder.
+ * Several filaments may share one tray.
  */
-export function checkEntry(c: MappingContext, filament: SliceFilament, tray: TrayState | undefined, all: Choice[]): Check[] {
+export function checkEntry(c: MappingContext, filament: SliceFilament, tray: TrayState | undefined, _all: Choice[]): Check[] {
   if (!tray) return [{ rule: "EMPTY", result: "BLOCK" }];
   const checks: Check[] = [];
   const add = (rule: CheckRule, result: CheckResult, deltaE?: number) => checks.push({ rule, result, ...(deltaE === undefined ? {} : { deltaE }) });
@@ -74,16 +79,17 @@ export function checkEntry(c: MappingContext, filament: SliceFilament, tray: Tra
   const want = c.sliceNozzles.find((n) => n.extruder === (filament.extruder ?? 1));
   const have = c.printerNozzles.find((n) => n.extruder === (filament.extruder ?? 1));
   add("NOZZLE", want && have && Math.abs(want.diameterMm - have.diameterMm) > 1e-6 ? "BLOCK" : "OK");
-  add("DUPLICATE", all.filter((x) => sameTray(x.tray, tray)).length > 1 ? "BLOCK" : "OK");
   if (!tray.material) return checks;
 
-  add("MATERIAL", norm(tray.material) === norm(filament.material) ? "OK" : c.rules.materialMismatch === "BLOCK" ? "BLOCK" : "WARN");
-  const subTypeDiffers = !!filament.subType && !!tray.subType && norm(filament.subType) !== norm(tray.subType);
+  add("TYPE", norm(tray.material) === norm(filament.material) ? "OK" : "BLOCK");
+  /* The sub-type is the filament preset: Bambu PLA Basic and a generic PLA are both PLA. */
+  const subTypeDiffers = !!filament.presetId && !!tray.presetId ? norm(filament.presetId) !== norm(tray.presetId) : !!filament.subType && !!tray.subType && norm(filament.subType) !== norm(tray.subType);
   add("SUB_TYPE", !subTypeDiffers || c.rules.subTypeMismatch === "IGNORE" ? "OK" : c.rules.subTypeMismatch === "BLOCK" ? "BLOCK" : "WARN");
   const dE = tray.colour ? Math.round(deltaE2000(filament.colour, tray.colour) * 10) / 10 : undefined;
   const limit = c.colourPref === "EXACT" ? c.rules.sameColourDeltaE : c.colourPref === "SIMILAR" ? c.rules.similarColourDeltaE : Infinity;
   add("COLOUR", dE === undefined || dE <= limit ? "OK" : "WARN", dE);
-  add("REMAINING", tray.remainingGrams < filament.usedGrams ? "WARN" : "OK");
+  /* Running low is only a reminder: the count is the panel's estimate. */
+  add("REMAINING", tray.remainingGrams < filament.usedGrams ? "NOTICE" : "OK");
   return checks;
 }
 
@@ -112,9 +118,9 @@ export function proposeMapping(c: MappingContext): { choices: Choice[]; unmatche
         return {
           tray: t,
           blocked: checks.some((k) => k.result === "BLOCK"),
-          warnings: checks.filter((k) => k.result === "WARN").length,
+          warnings: checks.filter((k) => k.result === "WARN" || k.result === "NOTICE").length,
           deltaE: checks.find((k) => k.rule === "COLOUR")?.deltaE ?? 0,
-          sameSubType: norm(t.subType) === norm(f.subType) ? 0 : 1,
+          sameSubType: (f.presetId && t.presetId ? norm(t.presetId) === norm(f.presetId) : norm(t.subType) === norm(f.subType)) ? 0 : 1,
         };
       })
       .filter((x) => !x.blocked)

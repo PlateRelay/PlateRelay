@@ -7,8 +7,8 @@ import { DaemonsService } from "../daemons/daemons.service.js";
 import { DaemonGateway } from "../daemons/gateway.js";
 import { SnapshotStore } from "../daemons/snapshot-store.js";
 import { DB, type Db } from "../db/db.js";
-import { files, orderVersions, printers, printJobs } from "../db/schema.js";
-import { type ObjectStorage, STORAGE } from "../storage/storage.js";
+import { files, printers, printJobs } from "../db/schema.js";
+import { BlobStore } from "../storage/blobs.service.js";
 
 const ENROLL_FIELDS = ["token", "publicKey", "name", "platform", "daemonVersion", "protocolVersion"] as const;
 
@@ -21,7 +21,7 @@ const ENROLL_FIELDS = ["token", "publicKey", "name", "platform", "daemonVersion"
 export class DaemonController {
   constructor(
     @Inject(DB) private readonly db: Db,
-    @Inject(STORAGE) private readonly storage: ObjectStorage,
+    private readonly blobs: BlobStore,
     private readonly daemons: DaemonsService,
     private readonly gateway: DaemonGateway,
     private readonly snapshots: SnapshotStore,
@@ -51,14 +51,13 @@ export class DaemonController {
           .select({ file: files })
           .from(printJobs)
           .innerJoin(printers, eq(printers.id, printJobs.printerId))
-          .innerJoin(orderVersions, eq(orderVersions.id, printJobs.versionId))
-          .innerJoin(files, eq(files.id, orderVersions.fileId))
+          .innerJoin(files, eq(files.id, printJobs.fileId))
           .where(and(eq(printJobs.id, jobRef), ne(printJobs.phase, "ENDED"), eq(printers.daemonId, daemonId), eq(files.id, fileId)))
           .catch(() => [])
       : [];
-    if (!row || row.file.purgedAt) throw notFound("file");
+    if (!row || row.file.purgedAt || !row.file.blobId) throw notFound("file");
     res.set({ "Content-Type": "application/octet-stream", "Content-Length": String(row.file.sizeBytes), "X-Content-SHA256": row.file.sha256 });
-    (await this.storage.get(row.file.objectKey)).pipe(res);
+    (await this.blobs.read(row.file.blobId)).pipe(res);
   }
 
   /** The picture the daemon takes the moment a job ends. Answered with 201 only once it is stored, so the daemon keeps trying until then. */
@@ -75,12 +74,11 @@ export class DaemonController {
       .where(and(eq(printJobs.id, jobRef), eq(printers.daemonId, daemonId)))
       .catch(() => []);
     if (!job) throw notFound("job");
-    const key = `end-photos/${job.id}.jpg`;
-    await this.storage.put(key, body, "image/jpeg");
     const at = capturedAt && !Number.isNaN(Date.parse(capturedAt)) ? new Date(capturedAt) : new Date();
     await this.work.run(async (u) => {
-      await u.tx.update(printJobs).set({ endPhotoKey: key, endPhotoAt: at }).where(eq(printJobs.id, job.id));
-      u.orders.add(job.orderId);
+      const blobId = await this.blobs.put("end-photos", body, "image/jpeg", u.tx);
+      await u.tx.update(printJobs).set({ endPhotoBlobId: blobId, endPhotoAt: at }).where(eq(printJobs.id, job.id));
+      if (job.orderId) u.orders.add(job.orderId);
     });
     return {};
   }

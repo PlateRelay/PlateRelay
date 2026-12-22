@@ -8,7 +8,8 @@ import { DB, type Db } from "../db/db.js";
 import { fileChecks, files, printers } from "../db/schema.js";
 import { ParseBusy, ParsePool, ParseTimeout } from "../gcode3mf/parse-pool.js";
 import type { NozzleSpec, SliceFilament } from "../printers/mapping.js";
-import { type ObjectStorage, STORAGE } from "../storage/storage.js";
+import { BlobStore } from "../storage/blobs.service.js";
+import type { Schemas } from "../common/contract.js";
 
 /** One plate of an uploaded file, as stored with the file's check and copied onto order versions. */
 export interface StoredPlate {
@@ -16,16 +17,16 @@ export interface StoredPlate {
   name: string;
   modelId: string;
   modelName: string | null;
-  nozzles: (NozzleSpec & { side: "LEFT" | "RIGHT" | null; flow: "STANDARD" | "HIGH" | null })[];
+  nozzles: (NozzleSpec & { side: "LEFT" | "RIGHT" | null; flow: "STANDARD" | "HIGH" | null; material: null; group: number | null })[];
   filaments: SliceFilament[];
   printSeconds: number;
   weightGrams: number;
   slicedBedType: string | null;
   parts: { id: number; name: string }[];
   partsLabelled: boolean;
-  thumbnailKey: string | null;
-  partsTopKey: string | null;
-  partsPickKey: string | null;
+  thumbnailBlobId: string | null;
+  partsTopBlobId: string | null;
+  partsPickBlobId: string | null;
 }
 
 export interface Finding {
@@ -38,14 +39,24 @@ export interface Finding {
 
 const SIGNED_URL_SECONDS = 300;
 
-function toStoredPlate(p: PlateInfo, file: { modelName: string | null; bedType: string | null }, keys: Pick<StoredPlate, "thumbnailKey" | "partsTopKey" | "partsPickKey">): StoredPlate {
+function toStoredPlate(p: PlateInfo, file: { modelName: string | null; bedType: string | null }, keys: Pick<StoredPlate, "thumbnailBlobId" | "partsTopBlobId" | "partsPickBlobId">): StoredPlate {
   return {
     index: p.index,
     name: p.name,
     modelId: p.printerModelId,
     modelName: file.modelName,
-    nozzles: p.nozzles.map((n) => ({ extruder: n.extruder, side: n.side ? (n.side.toUpperCase() as "LEFT" | "RIGHT") : null, diameterMm: n.diameter, flow: /high/i.test(n.volumeType) ? "HIGH" : n.volumeType ? "STANDARD" : null })),
-    filaments: p.filaments.map((f) => ({ slot: f.slot, extruder: f.extruder, material: f.type, subType: f.presetId || null, colour: f.color.slice(0, 7).toUpperCase(), usedGrams: f.usedGrams })),
+    nozzles: p.nozzles.map((n) => ({ extruder: n.extruder, side: n.side ? (n.side.toUpperCase() as "LEFT" | "RIGHT") : null, diameterMm: n.diameter, flow: /high/i.test(n.volumeType) ? "HIGH" : n.volumeType ? "STANDARD" : null, material: null, group: n.group })),
+    filaments: p.filaments.map((f) => ({
+      slot: f.slot,
+      extruder: f.extruder,
+      material: f.type,
+      subType: null,
+      colour: f.color.slice(0, 7).toUpperCase(),
+      usedGrams: f.usedGrams,
+      presetId: f.presetId || null,
+      nozzleGroups: f.groups,
+      requiredHrc: f.requiredHrc,
+    })),
     printSeconds: Math.round(p.printSeconds),
     weightGrams: p.weightGrams,
     slicedBedType: file.bedType,
@@ -67,7 +78,7 @@ export class FilesService {
 
   constructor(
     @Inject(DB) private readonly db: Db,
-    @Inject(STORAGE) private readonly storage: ObjectStorage,
+    private readonly blobs: BlobStore,
   ) {}
 
   async onModuleDestroy() {
@@ -98,29 +109,25 @@ export class FilesService {
     }
 
     const id = uuidv7();
-    const objectKey = `uploads/${id}.gcode.3mf`;
     const plates: StoredPlate[] = [];
-    if (parsed) {
-      await this.storage.put(objectKey, data, "application/octet-stream");
-      for (const p of parsed.plates) {
-        const keys = { thumbnailKey: p.thumbnail ? `plates/${id}/${p.index}.png` : null, partsTopKey: p.partsView ? `plates/${id}/top-${p.index}.png` : null, partsPickKey: p.partsView ? `plates/${id}/pick-${p.index}.png` : null };
-        if (p.thumbnail) await this.storage.put(keys.thumbnailKey!, p.thumbnail, "image/png");
-        if (p.partsView) {
-          await this.storage.put(keys.partsTopKey!, p.partsView.top, "image/png");
-          await this.storage.put(keys.partsPickKey!, p.partsView.pick, "image/png");
-        }
-        plates.push(toStoredPlate(p, { modelName: parsed.printerModel, bedType: parsed.bedType }, keys));
-      }
-    }
     await this.db.transaction(async (tx) => {
-      await tx.insert(files).values({ id, sha256: parsed?.sha256 ?? "", objectKey, fileName, sizeBytes: data.byteLength, uploadedBy, purgedAt: parsed ? null : new Date() });
+      let blobId: string | null = null;
+      if (parsed) {
+        blobId = await this.blobs.put("files", data, "application/octet-stream", tx);
+        for (const p of parsed.plates) {
+          const png = (d: Uint8Array | undefined | null) => (d ? this.blobs.put("previews", d, "image/png", tx) : Promise.resolve(null));
+          const keys = { thumbnailBlobId: await png(p.thumbnail), partsTopBlobId: await png(p.partsView?.top), partsPickBlobId: await png(p.partsView?.pick) };
+          plates.push(toStoredPlate(p, { modelName: parsed.printerModel, bedType: parsed.bedType }, keys));
+        }
+      }
+      await tx.insert(files).values({ id, sha256: parsed?.sha256 ?? "", blobId, fileName, sizeBytes: data.byteLength, uploadedBy, purgedAt: parsed ? null : new Date() });
       await tx.insert(fileChecks).values({ fileId: id, status: "DONE", plates, findings, verdict: findings.some((f) => f.severity === "REJECT") ? "REJECT" : findings.length ? "WARN" : "PASS", finishedAt: new Date() });
     });
     return this.check(ctx, id);
   }
 
   /** The parse and check result of a file the caller uploaded. */
-  async check(ctx: Ctx, fileId: string) {
+  async check(ctx: Ctx, fileId: string): Promise<Schemas["FileCheck"]> {
     const row = await this.load(fileId);
     if (!row || row.file.uploadedBy !== userIdOf(ctx)) throw notFound("file");
     const open = await this.openModels();
@@ -128,8 +135,8 @@ export class FilesService {
       fileId: row.file.id,
       fileName: row.file.fileName,
       sizeBytes: row.file.sizeBytes,
-      status: row.check.status,
-      verdict: row.check.verdict,
+      status: row.check.status as Schemas["FileCheck"]["status"],
+      verdict: row.check.verdict as Schemas["FileCheck"]["verdict"],
       plates: await Promise.all((row.check.plates as StoredPlate[]).map((p) => this.plateView(p, open))),
       /* Applicants see what got the file refused; warnings are for the reviewer. */
       findings: (row.check.findings as Finding[]).filter((f) => f.severity === "REJECT" || can(ctx, "order:review")),
@@ -142,13 +149,20 @@ export class FilesService {
   }
 
   /** The plate as the API shows it. `open` is what printers open to applicants can print, to say whether the plate can be submitted at all. */
-  async plateView(p: StoredPlate, open?: OpenModel[]) {
-    const { slicedBedType: _b, partsLabelled: _l, thumbnailKey, partsTopKey: _t, partsPickKey: _p, ...rest } = p;
+  async plateView(p: StoredPlate, open?: OpenModel[]): Promise<Schemas["Plate"]> {
     return {
-      ...rest,
-      thumbnailUrl: thumbnailKey ? await this.storage.signedUrl(thumbnailKey, SIGNED_URL_SECONDS) : null,
+      index: p.index,
+      name: p.name,
+      modelId: p.modelId,
+      modelName: p.modelName,
+      nozzles: p.nozzles.map((n) => ({ extruder: n.extruder, side: n.side, diameterMm: n.diameterMm, flow: n.flow, material: n.material })),
+      filaments: p.filaments.map((f) => ({ slot: f.slot, extruder: f.extruder, material: f.material, subType: f.subType, colour: f.colour, usedGrams: f.usedGrams, presetId: f.presetId ?? null, nozzleGroups: f.nozzleGroups ?? [], requiredHrc: f.requiredHrc ?? null })),
+      printSeconds: p.printSeconds,
+      weightGrams: Math.round(p.weightGrams),
+      parts: p.parts,
+      thumbnailUrl: await this.blobs.url(p.thumbnailBlobId, SIGNED_URL_SECONDS),
       submittable: open ? fits(p, open) : true,
-      hints: [] as { code: string; params: Record<string, unknown> }[],
+      hints: [],
     };
   }
 
