@@ -121,7 +121,7 @@ function Labelled({ label, aside, children }: { label: string; aside?: ReactNode
   );
 }
 
-/** What the daemon hears on the network; printers another daemon holds, or already added, cannot be picked. */
+/** What the daemon hears on the network; printers another daemon holds, already added, or of a model it does not support cannot be picked. */
 function DiscoveredList({ daemon, onPick }: { daemon: Daemon; onPick: (p: Discovered) => void }) {
   const { t } = useTranslation();
   const { data, failed, reload } = useLoad(() => items(api.GET("/daemons/{daemonId}/discovered", { params: { path: { daemonId: daemon.id } } })), [daemon.id]);
@@ -141,19 +141,26 @@ function DiscoveredList({ daemon, onPick }: { daemon: Daemon; onPick: (p: Discov
           <ul className="m-0 flex max-h-[340px] list-none flex-col overflow-y-auto rounded-[12px] p-0 shadow-[inset_0_0_0_1px_var(--border)]">
             {data.map((p, i) => {
               const name = p.claimedBy?.printerName ?? p.rebind?.name ?? p.name ?? p.serial;
-              const taken = !!p.claimedBy;
+              /* Why this printer cannot be picked, if it cannot. */
+              const blocked = p.claimedBy
+                ? p.claimedBy.daemonId === daemon.id
+                  ? t("addPrinter.added")
+                  : t("addPrinter.heldBy", { name: p.claimedBy.daemonName })
+                : p.supported
+                  ? null
+                  : t("addPrinter.unsupported");
               const body = (
                 <>
-                  <span className={cn("flex min-w-0 flex-1 flex-col gap-0.5", taken && "opacity-50")}>
+                  <span className={cn("flex min-w-0 flex-1 flex-col gap-0.5", blocked && "opacity-50")}>
                     <span className="flex items-center gap-2 text-sm/5 font-semibold">
                       <span className="truncate">{name}</span>
-                      {p.modelName && <span className="font-normal text-muted-foreground">{p.modelName}</span>}
+                      {(p.modelName ?? p.modelId) && <span className="font-normal text-muted-foreground">{p.modelName ?? p.modelId}</span>}
                     </span>
                     <span className="truncate font-mono text-xs/[18px] text-muted-foreground">{`${p.serial} · ${p.host}`}</span>
                   </span>
-                  {taken ? (
+                  {blocked ? (
                     <span className="inline-flex h-[22px] flex-none items-center rounded-full bg-muted px-2 text-xs font-semibold text-muted-foreground">
-                      {p.claimedBy!.daemonId === daemon.id ? t("addPrinter.added") : t("addPrinter.heldBy", { name: p.claimedBy!.daemonName })}
+                      {blocked}
                     </span>
                   ) : (
                     <span className="inline-flex flex-none items-center gap-0.5 text-muted-foreground">
@@ -166,7 +173,7 @@ function DiscoveredList({ daemon, onPick }: { daemon: Daemon; onPick: (p: Discov
               const row = cn(ROW, i > 0 && DIVIDER);
               return (
                 <li key={p.serial}>
-                  {taken ? (
+                  {blocked ? (
                     <div className={row}>{body}</div>
                   ) : (
                     <button type="button" onClick={() => onPick(p)} className={cn(row, "hover:bg-muted/50")}>
@@ -271,7 +278,7 @@ function PrinterForm({ daemon, found, title, onClose, onAdded }: { daemon: Daemo
         {!found && !brand && <p className="m-0 text-[13px] text-muted-foreground">{t("addPrinter.noAdapter")}</p>}
         {failed && (
           <p role="alert" className="m-0 text-[13px] text-status-alert">
-            {failed === "PRINTER_UNREACHABLE" ? t("addPrinter.unreachable") : failed === "STATE_CONFLICT" ? t("addPrinter.taken") : t("addPrinter.failed")}
+            {failed === "PRINTER_UNREACHABLE" ? t("addPrinter.unreachable") : failed === "STATE_CONFLICT" ? t("addPrinter.taken") : failed === "MODEL_NOT_SUPPORTED" ? t("addPrinter.modelNotSupported") : t("addPrinter.failed")}
           </p>
         )}
       </div>

@@ -100,7 +100,6 @@ export const zhCN = {
       ERROR: "打印机报错",
       JUDGE: "打印结果未知",
       SEND_FAILED: "文件下发失败",
-      DAEMON_UPGRADE: "守护进程升级中",
     },
     review: "待审核",
     reviewCount: "{{count}} 单",
@@ -346,6 +345,7 @@ export const zhCN = {
     added: "已添加",
     heldBy: "由 {{name}} 管理",
     rebind: "重新绑定",
+    unsupported: "不支持的机型",
     manual: "手动添加",
     noDaemon: "暂无守护进程",
     noDaemonHint: "打印机要通过守护进程连接",
@@ -368,6 +368,7 @@ export const zhCN = {
     noAdapter: "这个守护进程还没连上过，不知道它能接哪种打印机",
     unreachable: "守护进程不在线，连上后再添加",
     taken: "这台打印机已经添加过了",
+    modelNotSupported: "这个守护进程不支持该机型，无法添加",
     failed: "没有添加成功，检查 IP 和访问码后重试",
   },
   printerDetail: {
@@ -665,7 +666,6 @@ export const zhCN = {
       ERROR: "打印机报错，等待处理",
       JUDGE: "打印结果未知，等待处理",
       SEND_FAILED: "文件下发失败，等待处理",
-      DAEMON_UPGRADE: "守护进程正在升级",
     },
   },
 

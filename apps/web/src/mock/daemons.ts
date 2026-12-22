@@ -84,6 +84,7 @@ const heard = (serial: string, host: string, modelId: string, name: string, more
   modelId,
   modelName: `Bambu Lab ${modelId}`,
   name,
+  supported: true,
   lastSeenAt: seen,
   claimedBy: null,
   rebind: null,
@@ -97,6 +98,7 @@ const DISCOVERED: Discovered[] = [
   heard("00M09A3C1100058", "192.168.0.115", "X2D", "3DP-00M-058", {
     rebind: { printerId: "0193a000-0000-7000-8000-000000000199", name: "X2D-04", daemonName: "旧主机", note: "靠窗第二台" },
   }),
+  heard("03900B3A2300019", "192.168.0.131", "A9", "3DP-039-019", { modelName: null, supported: false }),
   heard(x2d.serial, x2d.host, "X2D", "3DP-00M-031", { claimedBy: { daemonId: MAIN, daemonName: DAEMONS[0].name, printerId: x2d.id, printerName: x2d.name } }),
   heard("094K0B1D0400208", "192.168.0.120", "H2D", "3DP-00K-208", {
     claimedBy: { daemonId: FRONT, daemonName: "前台电脑", printerId: "0193a000-0000-7000-8000-000000000198", printerName: "H2D-02" },
