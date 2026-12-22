@@ -61,7 +61,7 @@ export const PRINTERS: Detail[] = OVERVIEW_PRINTERS.map((card, i) => {
     note: extra.note,
     createdAt: new Date(Date.UTC(2026, 10, 8 + (i % 3), 8)).toISOString(),
     bedType: "Textured PEI Plate",
-    storage: [{ medium: "SD", present: true, writable: true, freeBytes: 12_000_000_000 }],
+    storage: [{ medium: "SD", present: true, writable: true, freeBytes: 12_000_000_000, jobTarget: true }],
     attention: (card.reasons ?? []).map((reason) => ({ reason, since: card.stateSince, jobId: card.job?.jobId ?? null, note: null })),
     controls: controlsFor(card),
     controlState: card.reasons?.includes("OFFLINE") ? { light: null, speed: null, fans: { part: null, aux: null, chamber: null } } : { light: true, speed: "STANDARD", fans: { part: 80, aux: 40, chamber: 30 } },
@@ -94,6 +94,7 @@ export function cardsOf(staff: boolean): components["schemas"]["PrinterCard"][] 
       trays: p.trays,
       activeErrors: p.activeErrors,
       lastReportAt: p.lastReportAt,
+      busy: p.busy ?? null,
     };
     return card;
   });

@@ -228,8 +228,8 @@ function Table({
   failure?: ReactNode;
 }) {
   const { t } = useTranslation();
-  if (!rows) return <TableFrame>{failure ?? <SkeletonRows />}</TableFrame>;
   const navigate = useNavigate();
+  if (!rows) return <TableFrame>{failure ?? <SkeletonRows />}</TableFrame>;
   const allOn = rows.length > 0 && rows.every((r) => selected.has(r.id));
   const someOn = rows.some((r) => selected.has(r.id));
   const toggle = (id: string, on: boolean) => {

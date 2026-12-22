@@ -47,10 +47,53 @@ function me(role: Role): Me {
 }
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
-const problem = (status: number, code: string) =>
-  new Response(JSON.stringify({ type: "about:blank", title: code, status, code, requestId: crypto.randomUUID() }), { status, headers: { "content-type": "application/problem+json" } });
+const problem = (status: number, code: string, errors?: { path: string; code: string }[]) =>
+  new Response(JSON.stringify({ type: "about:blank", title: code, status, code, requestId: crypto.randomUUID(), ...(errors ? { errors } : {}) }), {
+    status,
+    headers: { "content-type": "application/problem+json" },
+  });
+
+let failedLogins = 0;
 
 const HANDLERS: Record<string, Handler> = {
+  /* Sign-in: password "wrong" fails, a second failure asks for a captcha; the username picks who signs in. ?setup=1 shows first-run setup. */
+  "GET /auth/methods": () =>
+    json({ register: ["OPEN"], oidc: [{ id: "feishu", displayName: "飞书", iconUrl: null }], emailDomains: null, setupRequired: new URLSearchParams(location.search).has("setup") }),
+  "POST /auth/captcha": async () => {
+    const salt = crypto.randomUUID().slice(0, 12);
+    const number = Math.floor(Math.random() * 20_000);
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + number));
+    const challenge = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    return json({ challengeId: crypto.randomUUID(), provider: "BUILTIN_POW", payload: { algorithm: "SHA-256", challenge, salt, maxNumber: 20_000, signature: "mock" } }, 201);
+  },
+  "POST /auth/login": async (req) => {
+    const body = (await req.json()) as { username: string; password: string; captcha?: unknown };
+    if (body.password === "wrong") {
+      failedLogins += 1;
+      return problem(failedLogins > 1 && !body.captcha ? 400 : 401, failedLogins > 1 && !body.captcha ? "CAPTCHA_REQUIRED" : "BAD_CREDENTIALS");
+    }
+    failedLogins = 0;
+    const role = (["STAFF", "ADMIN"] as const).find((r) => body.username.toUpperCase().includes(r)) ?? "APPLICANT";
+    localStorage.setItem(AS_KEY, role.toLowerCase());
+    return json(me(role));
+  },
+  "POST /auth/register": async (req) => {
+    const body = (await req.json()) as { username: string };
+    if (body.username === "taken") return problem(409, "USERNAME_TAKEN", [{ path: "/username", code: "USERNAME_TAKEN" }]);
+    localStorage.setItem(AS_KEY, "applicant");
+    return json(me("APPLICANT"), 201);
+  },
+  "POST /auth/otp": () => new Response(null, { status: 204 }),
+  "POST /auth/password-reset": async (req) => {
+    const body = (await req.json()) as { otp: string };
+    if (body.otp === "000000") return problem(400, "OTP_INVALID");
+    localStorage.setItem(AS_KEY, "applicant");
+    return json(me("APPLICANT"));
+  },
+  "POST /setup": () => {
+    localStorage.setItem(AS_KEY, "admin");
+    return json(me("ADMIN"), 201);
+  },
   "GET /me": () => {
     const role = who();
     return role ? json(me(role)) : problem(401, "UNAUTHENTICATED");

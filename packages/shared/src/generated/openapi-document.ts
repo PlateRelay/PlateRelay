@@ -491,6 +491,22 @@ export const openapiDocument: Record<string, unknown> = {
                   },
                   "otp": {
                     "type": "string"
+                  },
+                  "captcha": {
+                    "type": "object",
+                    "properties": {
+                      "challengeId": {
+                        "type": "string"
+                      },
+                      "answer": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "challengeId",
+                      "answer"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
@@ -560,6 +576,22 @@ export const openapiDocument: Record<string, unknown> = {
                   "password": {
                     "type": "string",
                     "minLength": 8
+                  },
+                  "captcha": {
+                    "type": "object",
+                    "properties": {
+                      "challengeId": {
+                        "type": "string"
+                      },
+                      "answer": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "challengeId",
+                      "answer"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [

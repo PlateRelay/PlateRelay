@@ -7,8 +7,10 @@ import { CONSOLE_PERMISSION, can, type Me, useSession } from "@/lib/session";
 import { items, ok, useLoad } from "@/lib/useLoad";
 import { useMedia } from "@/lib/useMedia";
 import { cn } from "@/lib/utils";
+import { Toaster } from "@/components/ui/toaster";
+import { ErrorPage } from "@/pages/ErrorPage";
 import { AccountMenu } from "./AccountMenu";
-import { DESKTOP } from "./ApplicantShell";
+import { ApplicantShell, DESKTOP } from "./ApplicantShell";
 import { allowed, CONSOLE_MAIN, CONSOLE_MANAGE, CONSOLE_PHONE_BAR, CONSOLE_SYSTEM, type NavItem } from "./nav";
 import { CountBadge, SideBar, SideGroup, SideLink } from "./SideBar";
 
@@ -33,7 +35,11 @@ export function ConsoleShell() {
   const { pathname } = useLocation();
   if (me === undefined) return null;
   if (!me) return <Navigate to={`/login?next=${encodeURIComponent(pathname)}`} replace />;
-  if (!can(me, CONSOLE_PERMISSION)) return <Navigate to="/" replace />;
+  if (!can(me, CONSOLE_PERMISSION)) return (
+      <ApplicantShell>
+        <ErrorPage kind="denied" />
+      </ApplicantShell>
+    );
   return desktop ? <Desktop me={me} /> : <Phone me={me} />;
 }
 
@@ -53,6 +59,7 @@ function Desktop({ me }: { me: Me }) {
     <div className="flex min-h-dvh">
       <div className="min-w-0 flex-1">
         <Outlet context={counts} />
+        <Toaster details />
       </div>
       <SideBar
         label={t("nav.consoleNav")}
@@ -94,6 +101,7 @@ function Phone({ me }: { me: Me }) {
     <div className="flex h-dvh flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto">
         <Outlet context={counts} />
+        <Toaster details />
       </div>
       <nav aria-label={t("nav.consoleNav")} className="flex h-16 flex-none bg-card shadow-[0_-1px_0_var(--border)]">
         {bar.map((item) => (

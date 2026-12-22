@@ -667,6 +667,7 @@ export const zhCN = {
       DAEMON_UPGRADE: "守护进程正在升级",
     },
   },
+
 };
 
 export type Messages = typeof zhCN;

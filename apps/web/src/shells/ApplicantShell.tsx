@@ -1,7 +1,9 @@
 import { ChevronRight, LogIn } from "lucide-react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { Avatar } from "@/components/Avatar";
+import { Toaster } from "@/components/ui/toaster";
 import { type Me, useSession } from "@/lib/session";
 import { useMedia } from "@/lib/useMedia";
 import { cn } from "@/lib/utils";
@@ -12,19 +14,21 @@ import { SideBar, SideLink } from "./SideBar";
 export const DESKTOP = "(min-width: 840px)";
 
 /** Applicant pages: a bottom bar on phones, a side bar on desktops. Guests see the same navigation and are sent to sign in from pages that need it. */
-export function ApplicantShell() {
+export function ApplicantShell({ children }: { children?: ReactNode }) {
   const desktop = useMedia(DESKTOP);
   const me = useSession();
-  return desktop ? <Desktop me={me} /> : <Phone />;
+  const page = children ?? <Outlet />;
+  return desktop ? <Desktop me={me} page={page} /> : <Phone page={page} />;
 }
 
-function Desktop({ me }: { me: Me | null | undefined }) {
+function Desktop({ me, page }: { me: Me | null | undefined; page: ReactNode }) {
   const { t } = useTranslation();
   return (
     <div className="flex min-h-dvh">
       <div className="min-w-0 flex-1 px-10 pt-7 pb-10">
         <div className="mx-auto max-w-[1040px]">
-          <Outlet />
+          {page}
+          <Toaster />
         </div>
       </div>
       <SideBar label={t("nav.applicantNav")} footer={me === undefined ? null : me ? <AccountCard me={me} /> : <SignInCard />}>
@@ -64,12 +68,13 @@ function SignInCard() {
   );
 }
 
-function Phone() {
+function Phone({ page }: { page: ReactNode }) {
   const { t } = useTranslation();
   return (
     <div className="min-h-dvh">
       <div className="px-4 pt-5 pb-[120px]">
-        <Outlet />
+        {page}
+          <Toaster />
       </div>
       <nav aria-label={t("nav.applicantNav")} className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-4 bg-card px-2 pt-2 pb-[26px] shadow-[0_-1px_0_var(--border)]">
         {[...APPLICANT_NAV, APPLICANT_ME].map((item) => (

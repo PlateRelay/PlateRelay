@@ -1,7 +1,13 @@
 import { useEffect } from "react";
-import { createBrowserRouter, Navigate, RouterProvider } from "react-router";
+import { createBrowserRouter, Outlet, RouterProvider, useRouteError } from "react-router";
 import { ConsolePage } from "@/components/ConsolePage";
+import { GlobalBanners, newVersion } from "@/components/GlobalBanners";
 import { loadSession } from "@/lib/session";
+import { ForgotPasswordPage } from "@/pages/auth/ForgotPasswordPage";
+import { LoginPage } from "@/pages/auth/LoginPage";
+import { RegisterPage } from "@/pages/auth/RegisterPage";
+import { SetupPage } from "@/pages/auth/SetupPage";
+import { ErrorPage } from "@/pages/ErrorPage";
 import { NotBuilt } from "@/pages/NotBuilt";
 import { OverviewPage } from "@/pages/OverviewPage";
 import { ApplicantShell } from "@/shells/ApplicantShell";
@@ -19,10 +25,36 @@ const consolePage = (page: Parameters<typeof NotBuilt>[0]["page"]) => ({
   ),
 });
 
-const router = createBrowserRouter([
-  { path: "/login", element: <NotBuilt /> },
-  { path: "/register", element: <NotBuilt /> },
-  { path: "/forgot-password", element: <NotBuilt /> },
+/* A page's code that is gone from the server means the panel was updated after this tab opened. */
+function RouteError() {
+  const error = useRouteError();
+  const stale = error instanceof TypeError && /dynamically imported module|Importing a module script failed|Failed to fetch/i.test(error.message);
+  useEffect(() => {
+    if (stale) newVersion.set(true);
+  }, [stale]);
+  /* This replaces Root, so the banners (including the one asking to refresh for the new version) are drawn here too. */
+  return (
+    <>
+      <GlobalBanners />
+      <ErrorPage kind="down" onRetry={() => location.reload()} />
+    </>
+  );
+}
+
+function Root() {
+  return (
+    <>
+      <GlobalBanners />
+      <Outlet />
+    </>
+  );
+}
+
+const pages = [
+  { path: "/login", element: <LoginPage /> },
+  { path: "/register", element: <RegisterPage /> },
+  { path: "/forgot-password", element: <ForgotPasswordPage /> },
+  { path: "/setup", element: <SetupPage /> },
   {
     element: <ApplicantShell />,
     children: [
@@ -64,10 +96,13 @@ const router = createBrowserRouter([
       { path: "daemons", ...consolePage("daemons") },
       { path: "audit/*", ...consolePage("audit") },
       { path: "settings/*", ...consolePage("settings") },
+      { path: "*", element: <ErrorPage console /> },
     ],
   },
-  { path: "*", element: <Navigate to="/" replace /> },
-]);
+  { element: <ApplicantShell />, children: [{ path: "*", element: <ErrorPage /> }] },
+];
+
+const router = createBrowserRouter([{ element: <Root />, errorElement: <RouteError />, children: pages }]);
 
 export function App() {
   useEffect(() => {

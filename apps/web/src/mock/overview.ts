@@ -91,6 +91,7 @@ const base = (n: number, name: string, model: string, over: Partial<Card>): Card
   trays: [],
   activeErrors: [],
   lastReportAt: ago(0.05),
+  busy: null,
   ...over,
 });
 

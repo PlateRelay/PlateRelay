@@ -213,6 +213,13 @@ paths:
                 inviteCode: {type: string}
                 phone: {type: string}
                 otp: {type: string}
+                captcha:
+                  type: object
+                  properties:
+                    challengeId: {type: string}
+                    answer: {type: string}
+                  required: [challengeId, answer]
+                  additionalProperties: false
               required: [method, username, displayName]
               additionalProperties: false
       responses:
@@ -242,6 +249,13 @@ paths:
                 email: {type: string}
                 otp: {type: string}
                 password: {type: string, minLength: 8}
+                captcha:
+                  type: object
+                  properties:
+                    challengeId: {type: string}
+                    answer: {type: string}
+                  required: [challengeId, answer]
+                  additionalProperties: false
               required: [email, otp, password]
               additionalProperties: false
       responses:
