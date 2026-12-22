@@ -238,5 +238,42 @@ describe("an order from submission to pickup, with a daemon on the other end", (
     await until("closed", () => stranger.closeCode !== null);
     assert.equal(stranger.closeCode, 4401);
   });
+
+  it("does not add a printer whose model the daemon has no data for", async () => {
+    await daemon.discovery([
+      { serial: "SIM-0101", modelId: "N6", supported: true },
+      { serial: "SIM-0102", modelId: "X9", supported: false },
+    ]);
+    const found = (await admin.get(`/daemons/${daemon.daemonId}/discovered`).expect(200)).body.items as { serial: string; supported: boolean }[];
+    assert.deepEqual(found.map((f) => [f.serial, f.supported]), [["SIM-0101", true], ["SIM-0102", false]]);
+    const add = (serial: string) => admin.post("/printers", { daemonId: daemon.daemonId, brand: "sim", serial, host: "127.0.0.1:7199", name: serial, accessCode: "12345678" });
+    assert.equal((await add("SIM-0102").expect(422)).body.code, "MODEL_NOT_SUPPORTED");
+    await add("SIM-0101").expect(201);
+  });
+
+  it("marks a daemon with an outdated protocol as needing an upgrade, and its printers only as offline", async () => {
+    const old = await new FakeDaemon(t).enroll("outdated");
+    await old.connect();
+    const id = (await admin.post("/printers", { daemonId: old.daemonId, brand: "sim", serial: "SIM-0201", host: "127.0.0.1:7201", name: "Old", accessCode: "12345678" }).expect(201)).body.id;
+    const listed = async () => (await admin.get("/daemons").expect(200)).body.items.find((d: { id: string }) => d.id === old.daemonId);
+    assert.equal((await listed()).needsUpgrade, false);
+    await old.close();
+
+    /* Someone who only knows the daemon's id cannot set the mark. */
+    await old.connect({ protocolVersion: "0.9", origin: "http://other-panel.test" });
+    assert.equal(old.closeCode, 4401);
+    assert.equal((await listed()).needsUpgrade, false);
+
+    await old.connect({ protocolVersion: "0.9" });
+    assert.equal(old.closeCode, 4426);
+    assert.ok(old.received.some((f) => f.type === "upgrade_required"));
+    const d = await listed();
+    assert.deepEqual([d.online, d.needsUpgrade, d.protocolVersion], [false, true, "0.9"]);
+    assert.deepEqual((await admin.get(`/printers/${id}`).expect(200)).body.reasons, ["OFFLINE"]);
+
+    await old.connect();
+    assert.equal((await listed()).needsUpgrade, false);
+    await old.close();
+  });
 });
 

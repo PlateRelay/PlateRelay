@@ -111,6 +111,7 @@ export class DaemonsService {
         modelId: f.modelId ?? null,
         modelName: f.modelId ? (models.get(f.modelId) ?? null) : null,
         name: f.name ?? null,
+        supported: f.supported,
         lastSeenAt: f.lastSeenAt,
         claimedBy: k && !k.deletedAt ? { daemonId: k.daemonId, daemonName: k.daemonName, printerId: k.id, printerName: k.name } : null,
         rebind: k && k.deletedAt ? { printerId: k.id, name: k.name, daemonName: k.daemonName, note: k.note } : null,
@@ -275,6 +276,11 @@ export class DaemonsService {
     }
     const signature = Buffer.from(signatureBase64, "base64");
     return origins.some((origin) => verify("sha256", Buffer.from(`${AUTH_CONTEXT}\n${d.id}\n${nonce}\n${origin}`), { key, padding: constants.RSA_PKCS1_PSS_PADDING, saltLength: 32 }, signature));
+  }
+
+  /** A daemon turned away for its protocol version: what it runs is kept, so the panel can show that it needs an upgrade. */
+  async refused(daemonId: string, hello: { protocolVersion: string; daemonVersion: string }) {
+    await this.db.update(daemons).set({ protocolVersion: hello.protocolVersion, daemonVersion: hello.daemonVersion }).where(eq(daemons.id, daemonId));
   }
 
   async seen(daemonId: string, hello: { protocolVersion: string; daemonVersion: string; platform: string; adapters?: unknown[] }) {

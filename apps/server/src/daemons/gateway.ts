@@ -181,14 +181,16 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
             daemon = await this.daemons.get(m.body.daemonId).catch(() => undefined);
             if (daemon?.deletedAt) return ws.close(4403, "deleted");
             if (daemon && !daemon.publicKey) return ws.close(4403, "key replaced");
-            if (m.body.protocolVersion.split(".")[0] !== daemonProtocolVersion.split(".")[0]) {
-              raw("upgrade_required", { minProtocolVersion: daemonProtocolVersion, upgradeCommand: "" });
-              return ws.close(4426, "protocol version not supported");
-            }
             stage = "auth";
             raw("challenge", { nonce, serverTime: new Date().toISOString() });
           } else if (stage === "auth") {
             if (m.type !== "auth" || !daemon || !this.daemons.verifySignature(daemon, nonce, m.body.signature, this.origins(req))) return ws.close(4401, "bad signature");
+            /* Checked only once the daemon has proved who it is, since the version it reports is recorded. Its printers just stay offline. */
+            if (hello!.protocolVersion.split(".")[0] !== daemonProtocolVersion.split(".")[0]) {
+              await this.daemons.refused(daemon.id, hello!);
+              raw("upgrade_required", { minProtocolVersion: daemonProtocolVersion, upgradeCommand: "" });
+              return ws.close(4426, "protocol version not supported");
+            }
             stage = "open";
             clearTimeout(timer);
             conn = await this.open(ws, daemon, hello!, raw, peerIp(req));
