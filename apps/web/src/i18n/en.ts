@@ -101,7 +101,6 @@ export const en: Messages = {
       ERROR: "Printer error",
       JUDGE: "Result unknown",
       SEND_FAILED: "File not sent",
-      DAEMON_UPGRADE: "Daemon upgrading",
     },
     review: "To review",
     reviewCount: "{{count}} orders",
@@ -347,6 +346,7 @@ export const en: Messages = {
     added: "Added",
     heldBy: "Managed by {{name}}",
     rebind: "Rebind",
+    unsupported: "Unsupported model",
     manual: "Add manually",
     noDaemon: "No daemons yet",
     noDaemonHint: "Printers connect through a daemon",
@@ -369,6 +369,7 @@ export const en: Messages = {
     noAdapter: "This daemon hasn't connected yet, so the printer brand isn't known",
     unreachable: "The daemon is offline. Add the printer once it reconnects.",
     taken: "This printer has already been added",
+    modelNotSupported: "This daemon doesn't support that printer model, so it can't be added.",
     failed: "Couldn't add the printer. Check the IP address and access code, then try again.",
   },
   printerDetail: {
@@ -666,7 +667,6 @@ export const en: Messages = {
       ERROR: "Printer error, waiting for someone",
       JUDGE: "Print result unknown, waiting for someone",
       SEND_FAILED: "File could not be sent, waiting for someone",
-      DAEMON_UPGRADE: "Daemon is being upgraded",
     },
   },
 
