@@ -6,7 +6,8 @@ import { getPrefs, listNotifications, loginMethods, markRead, profile, setPrefs,
 import { MY_ORDERS, TODO } from "./overview";
 import { clearBed, link, release, resolveUnknown, setControl, setGrams, SLOTS, stop, storeFor } from "./actions";
 import { addNote, declineReprint, orderDetail, orderRecords, reprint } from "./orderDetail";
-import { addPrinter, DAEMONS, discovered } from "./daemons";
+import { addPrinter, DAEMONS, discovered, enrollment } from "./daemons";
+import { AUDIT, SYSTEM_LOGS } from "./logs";
 import { dispatch, dispatchOptions, printUpload, suggestions } from "./dispatch";
 import { fileCheck, mockUpload } from "./files";
 import { addRow, addType, announcement, createInvite, deleteRow, editAnnouncement, editRow, INVITES, listUsers, publish, revokeInvite, saveForm, form, updateUser } from "./admin";
@@ -14,6 +15,7 @@ import { CATALOG, colourName, FILAMENT_TYPES } from "./filaments";
 import { models, updateModel } from "./models";
 import { cancelMine, myDetail, myRecords, PARTS } from "./myOrders";
 import { decide, listOrders, lookupPickup, ORDERS, redeemPickup } from "./orders";
+import { BACKUPS, SERVICES, settings, startBackup, STORAGE } from "./settings";
 import { resources, submit } from "./submit";
 import { cardsOf, eventsOf, jobById, jobsOf, PRINTERS } from "./printers";
 
@@ -262,6 +264,29 @@ const HANDLERS: Record<string, Handler> = {
   "POST /orders/:orderId/dispose": () => staffOnly() ?? problem(409, "STATE_CONFLICT"),
   "GET /queue/suggestions": () => staffOnly() ?? json({ items: suggestions() }),
   "GET /settings/public": () => json({ uploadLimits: { modelFileBytes: 200 * 1024 * 1024, imageBytes: 10 * 1024 * 1024 } }),
+  "GET /settings": () => adminOnly() ?? json(settings.list()),
+  "PUT /settings/:section": async (req, _url, { section }) => {
+    const denied = adminOnly();
+    if (denied) return denied;
+    const body = await req.json();
+    if (section === "orders" && body.values.queueOrder && body.values.queueOrder !== settings.list().items.find((x) => x.section === "orders")?.values.queueOrder) return problem(409, "QUEUE_NOT_EMPTY");
+    const r = settings.save(section!, body);
+    return r.status === 200 ? json(r.data) : problem(r.status, r.status === 404 ? "NOT_FOUND" : "VERSION_CONFLICT");
+  },
+  "GET /settings/services": () => adminOnly() ?? json({ items: SERVICES }),
+  "POST /settings/services/:service/test": (_req, _url, { service }) =>
+    adminOnly() ?? json(service === "smtp" ? { ok: false, detail: "535 5.7.8 Authentication failed (smtp.example.org:465)" } : { ok: true, detail: null }),
+  "POST /settings/notifications/events/:event/test": () =>
+    adminOnly() ?? json({ items: [{ channel: "mail", ok: true, detail: null }, { channel: "feishu", ok: false, detail: "当前用户没有绑定飞书" }] }),
+  "POST /settings/images": () => adminOnly() ?? json({ imageId: "00000000-0000-4000-8000-00000000a1c0", url: "/favicon.svg" }, 201),
+  "GET /settings/data/storage": () => adminOnly() ?? json(STORAGE),
+  "GET /backups": (_req, url) => adminOnly() ?? json(page(BACKUPS, url)),
+  "POST /backups": () => {
+    const denied = adminOnly();
+    if (denied) return denied;
+    if (BACKUPS[0]?.status === "RUNNING") return problem(409, "BACKUP_IN_PROGRESS");
+    return json(startBackup(), 202);
+  },
   "GET /resources": () => json(resources()),
   "GET /form": () => (who() ? json(form) : problem(401, "UNAUTHENTICATED")),
   "PUT /form": async (req) => {
@@ -308,6 +333,36 @@ const HANDLERS: Record<string, Handler> = {
   "POST /pickup/:code/redeem": (_req, _url, { code }) => staffOnly() ?? ((r) => (r ? json(r) : problem(404, "NOT_FOUND")))(redeemPickup(code)),
   "GET /pickup/slots": () => staffOnly() ?? json(SLOTS),
   "GET /daemons": () => adminOnly() ?? json({ items: DAEMONS }),
+  "POST /daemons/enrollments": () => adminOnly() ?? json(enrollment(), 201),
+  "PATCH /daemons/:daemonId": async (req, _url, { daemonId }) => {
+    const denied = adminOnly();
+    if (denied) return denied;
+    const d = DAEMONS.find((x) => x.id === daemonId);
+    if (!d) return problem(404, "NOT_FOUND");
+    const body = await req.json();
+    if (body.version !== d.version) return problem(409, "VERSION_CONFLICT");
+    d.name = body.name;
+    d.version += 1;
+    return json(d);
+  },
+  "POST /daemons/:daemonId/rekey": (_req, _url, { daemonId }) => {
+    const d = DAEMONS.find((x) => x.id === daemonId);
+    if (!d) return problem(404, "NOT_FOUND");
+    d.keyFingerprint = null;
+    d.keyReplacedAt = new Date().toISOString();
+    d.version += 1;
+    return adminOnly() ?? json(enrollment(), 201);
+  },
+  "DELETE /daemons/:daemonId": (_req, _url, { daemonId }) => {
+    const i = DAEMONS.findIndex((x) => x.id === daemonId);
+    if (i < 0) return problem(404, "NOT_FOUND");
+    DAEMONS.splice(i, 1);
+    return adminOnly() ?? new Response(null, { status: 204 });
+  },
+  "GET /audit": (_req, url) => adminOnly() ?? json(page(AUDIT.filter((e) => (!url.searchParams.get("from") || e.at >= url.searchParams.get("from")!) && (!url.searchParams.get("actorId") || e.actor?.id === url.searchParams.get("actorId")) && (!url.searchParams.get("action") || e.action === url.searchParams.get("action")) && (!url.searchParams.get("targetType") || e.targetType === url.searchParams.get("targetType"))), url)),
+  "GET /system-logs": (_req, url) =>
+    adminOnly() ??
+    json(page(SYSTEM_LOGS.filter((e) => (!url.searchParams.get("level") || e.level === url.searchParams.get("level")) && (!url.searchParams.get("source") || e.source === url.searchParams.get("source")) && (!url.searchParams.get("requestId") || e.lastContext.requestId === url.searchParams.get("requestId"))), url)),
   "GET /daemons/:daemonId/discovered": (_req, _url, { daemonId }) => {
     const found = discovered(daemonId);
     return adminOnly() ?? (found ? json({ items: found }) : problem(404, "NOT_FOUND"));
@@ -410,6 +465,13 @@ const HANDLERS: Record<string, Handler> = {
       return json(p);
     }),
 };
+
+/* Cursor paging over a list: the cursor is the index of the next item. */
+function page<T>(all: T[], url: URL) {
+  const from = Number(url.searchParams.get("cursor") ?? 0);
+  const limit = Number(url.searchParams.get("limit") ?? 20);
+  return { items: all.slice(from, from + limit), nextCursor: from + limit < all.length ? String(from + limit) : null };
+}
 
 function staffOnly(): Response | null {
   const role = who();

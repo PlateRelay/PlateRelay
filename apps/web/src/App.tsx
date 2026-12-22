@@ -22,6 +22,8 @@ import { RequireSignIn } from "@/shells/RequireSignIn";
  * One app: the applicant pages at the root, the console under /console (its code loads only when visited).
  * Pages not yet built from the design show a placeholder.
  */
+const settingsPage = async () => ({ Component: (await import("@/pages/console/settings/SettingsPage")).SettingsPage });
+
 const consolePage = (page: Parameters<typeof NotBuilt>[0]["page"]) => ({
   element: (
     <ConsolePage>
@@ -108,9 +110,11 @@ const pages = [
       { path: "users", lazy: async () => ({ Component: (await import("@/pages/console/UsersPage")).UsersPage }) },
       { path: "users/invites", lazy: async () => ({ Component: (await import("@/pages/console/UsersPage")).UsersPage }) },
       { path: "users/:userId", lazy: async () => ({ Component: (await import("@/pages/console/UsersPage")).UsersPage }) },
-      { path: "daemons", ...consolePage("daemons") },
-      { path: "audit/*", ...consolePage("audit") },
-      { path: "settings/*", ...consolePage("settings") },
+      { path: "daemons", lazy: async () => ({ Component: (await import("@/pages/console/DaemonsPage")).DaemonsPage }) },
+      { path: "audit", lazy: async () => ({ Component: (await import("@/pages/console/LogsPage")).LogsPage }) },
+      { path: "audit/system", lazy: async () => ({ Component: (await import("@/pages/console/LogsPage")).LogsPage }) },
+      { path: "settings", lazy: settingsPage },
+      { path: "settings/:section", lazy: settingsPage },
       { path: "*", element: <ErrorPage console /> },
     ],
   },
