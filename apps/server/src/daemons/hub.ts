@@ -10,7 +10,7 @@ export interface DaemonLink {
   /** The host's latest resource figures, as the daemon reported them. */
   hostStats: (Record<string, unknown> & { reportedAt: string }) | null;
   /** Printers the daemon found on its network at the last discovery report. */
-  discovered: { brand: string; serial: string; host: string; modelId?: string; name?: string; lastSeenAt: string }[];
+  discovered: { brand: string; serial: string; host: string; modelId?: string; name?: string; supported: boolean; lastSeenAt: string }[];
   /** Sends one protocol message; false when the socket is no longer open. */
   send(type: string, body: unknown, id?: string): boolean;
   close(code: number, reason: string): void;

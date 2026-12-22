@@ -208,7 +208,7 @@ export class FakeDaemon {
     return this;
   }
 
-  async connect(opts: { origin?: string } = {}) {
+  async connect(opts: { origin?: string; protocolVersion?: string } = {}) {
     this.closeCode = null;
     this.received.length = 0;
     this.ws = new WebSocket(`ws://127.0.0.1:${this.t.port}/daemon/v1/ws`);
@@ -223,7 +223,7 @@ export class FakeDaemon {
       }
     });
     await new Promise((ok, fail) => this.ws.once("open", ok).once("error", fail));
-    this.raw("hello", { daemonId: this.daemonId, protocolVersion: "1.0", daemonVersion: "0.0.0", platform: "test", bootId: this.bootId, adapters: [{ brand: "sim", version: "0", models: [{ modelId: "N6", modelName: "X2D", bedTypes: ["Textured PEI Plate", "Cool Plate"] }] }] });
+    this.raw("hello", { daemonId: this.daemonId, protocolVersion: opts.protocolVersion ?? "1.0", daemonVersion: "0.0.0", platform: "test", bootId: this.bootId, adapters: [{ brand: "sim", version: "0", models: [{ modelId: "N6", modelName: "X2D", bedTypes: ["Textured PEI Plate", "Cool Plate"] }] }] });
     const challenge = (await until("challenge", () => this.received.find((f) => f.type === "challenge") ?? this.closeCode)) as Frame | number;
     if (typeof challenge === "number") return this;
     const signature = sign("sha256", Buffer.from(`platerelay-daemon-auth/v1\n${this.daemonId}\n${challenge.body.nonce}\n${opts.origin ?? this.t.origin}`), { key: this.privateKey, padding: constants.RSA_PKCS1_PSS_PADDING, saltLength: 32 }).toString("base64");
@@ -254,6 +254,10 @@ export class FakeDaemon {
 
   event(printerId: string, kind: string, extra: { jobRef?: string; data?: object } = {}) {
     return this.acked("printer.event", { printerId, bootId: this.bootId, seq: ++this.seq, kind, ...(extra.jobRef ? { jobRef: extra.jobRef } : {}), data: extra.data ?? {} });
+  }
+
+  discovery(printers: { serial: string; modelId: string; supported: boolean }[]) {
+    return this.acked("discovery.report", { printers: printers.map((p) => ({ brand: "sim", host: "127.0.0.1:7199", lastSeenAt: new Date().toISOString(), ...p })) });
   }
 
   result(commandId: string, status: string, extra: { code?: string; message?: string; data?: object } = {}) {

@@ -8,6 +8,7 @@ import { uuidv7 } from "../common/uuid.js";
 import { type Uow, Work } from "../core/uow.js";
 import { CommandsService } from "../daemons/commands.service.js";
 import { DaemonGateway } from "../daemons/gateway.js";
+import { DaemonHub } from "../daemons/hub.js";
 import { DB, type Db } from "../db/db.js";
 import { daemonCommands, daemons, filamentTypes, orders, printerErrors, printerEvents, printerReasons, printers, printJobs, trayGrams, users } from "../db/schema.js";
 import type { JobRow } from "../jobs/job-engine.js";
@@ -34,6 +35,7 @@ export class PrintersService {
     private readonly jobViews: JobViews,
     private readonly commands: CommandsService,
     private readonly gateway: DaemonGateway,
+    private readonly hub: DaemonHub,
     private readonly audit: AuditService,
   ) {}
 
@@ -131,6 +133,9 @@ export class PrintersService {
       .from(printers)
       .where(and(eq(printers.name, b.name), known ? ne(printers.id, known.p.id) : undefined));
     if (clash) throw ruleViolation("that name is in use", { rule: "name_taken" });
+    /* A printer entered by hand and not heard on the network shows its model only once connected; the daemon then reports it offline. */
+    const heard = this.hub.get(b.daemonId)?.discovered.find((f) => f.brand === b.brand && f.serial === b.serial);
+    if (heard && !heard.supported) throw new Problem(422, "MODEL_NOT_SUPPORTED", "the daemon has no data for this printer model");
     const id = known?.p.id ?? uuidv7();
     await this.gateway.relayAccessCode(b.daemonId, id, b.accessCode);
     await this.work.run(async (u) => {

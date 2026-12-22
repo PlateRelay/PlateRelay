@@ -18,7 +18,7 @@ const now = (name: string) => at(name).notNull().defaultNow();
 export const role = pgEnum("role", ["APPLICANT", "STAFF", "ADMIN"]);
 export const orderStatus = pgEnum("order_status", ["PENDING_REVIEW", "REJECTED", "QUEUED", "DISPATCHED", "PRINTING", "FAILED", "PRINTED", "READY", "COMPLETED", "CANCELLED", "DISPOSED"]);
 export const printerState = pgEnum("printer_state", ["AVAILABLE", "WORKING", "ATTENTION", "CLEARING_REQUIRED"]);
-export const attentionReason = pgEnum("attention_reason", ["OFFLINE", "ERROR", "JUDGE", "SEND_FAILED", "DAEMON_UPGRADE"]);
+export const attentionReason = pgEnum("attention_reason", ["OFFLINE", "ERROR", "JUDGE", "SEND_FAILED"]);
 export const pauseReason = pgEnum("pause_reason", ["USER", "ERROR", "RUNOUT"]);
 export const printerEventKind = pgEnum("printer_event_kind", [
   "JOB_STARTED",
