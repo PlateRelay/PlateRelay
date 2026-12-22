@@ -28,11 +28,6 @@ export const FORM: components["schemas"]["Form"] = {
   fields: [{ id: "reason", label: "打印原因", type: "TEXTAREA", required: true, maxLength: 200 }],
 };
 
-export const IDENTITIES: components["schemas"]["LoginMethods"] = {
-  hasPassword: true,
-  providers: [{ providerId: "feishu", displayName: "飞书", iconUrl: null, required: new URLSearchParams(location.search).has("bind"), identity: null }],
-};
-
 let next = 200;
 
 export function submit(body: { fileId: string; plates: number[]; colourPref: Order["colourPref"]; bedType: string | null }): Order[] | null {
