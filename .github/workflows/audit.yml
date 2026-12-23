@@ -1,0 +1,31 @@
+name: audit
+
+# Separate from the contract checks: a vulnerability published overnight must not hold up a change that has nothing to do with it.
+on:
+  pull_request:
+    paths: [pnpm-lock.yaml, uv.lock, .github/workflows/audit.yml]
+  schedule:
+    - cron: "0 1 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: astral-sh/setup-uv@v5
+      - name: 面板和前端的依赖
+        run: pnpm audit
+      - name: daemon 的依赖
+        if: always()
+        # Pillow has no fixed release yet; drop the exception once there is one.
+        run: |
+          uv export --project daemon --locked --no-hashes --no-emit-project -o /tmp/requirements.txt
+          uvx pip-audit -r /tmp/requirements.txt --no-deps --ignore-vuln CVE-2026-137940
