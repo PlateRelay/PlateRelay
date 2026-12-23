@@ -17,14 +17,15 @@ pnpm --filter @platerelay/server user:create admin 管理员 ADMIN < password.tx
 
 不设 `DATABASE_URL` 时用内嵌的 PGlite（数据在 `PLATERELAY_DATA_DIR/pglite-v3`），只用于开发。表结构和旧版本不兼容，旧的开发库（`pglite`、`pglite-v2` 目录）不会被打开，也不会被删。
 
+正式部署时设 `NODE_ENV=production`。这时 `DATABASE_URL`、`PLATERELAY_SECRET`（至少 32 个字符）和 `PLATERELAY_PUBLIC_ORIGIN`（`https://` 地址）都必须设好，缺了或写错面板不启动，并一次列出所有问题。
+
 | 环境变量 | 说明 |
 | --- | --- |
 | `DATABASE_URL` | `postgresql://…`。不设则用内嵌 PGlite |
 | `PLATERELAY_SECRET` | 签名链接和取件码用的密钥。不设则每次启动随机生成，重启后旧链接和没用掉的取件码失效 |
-| `PLATERELAY_PUBLIC_ORIGIN` | 面板对外的地址（`scheme://host[:port]`），默认 `http://localhost:<PORT>`。浏览器的写请求只接受这个来源；daemon 登录时签名里绑的也是它 |
+| `PLATERELAY_PUBLIC_ORIGIN` | 面板对外的地址（`scheme://host[:port]`），默认 `http://localhost:<PORT>`。浏览器的写请求只接受这个来源；daemon 登录时签名里绑的也是它。是 `https://` 时 cookie 自动带 `Secure` |
 | `PLATERELAY_DATA_DIR` | 本地存储和内嵌数据库的目录，默认是仓库根目录下的 `.platerelay-data`（已被 git 忽略）。放在 `apps/server` 里面的话，Windows 上 dev 模式会因数据库写盘不停重启 |
-| `PLATERELAY_SECURE_COOKIES` | 设为 `1` 时会话 cookie 带 `Secure`（HTTPS 部署时打开） |
-| `PLATERELAY_TRUST_PROXY` | 在反向代理后面时设置，审计日志才记得到真实 IP |
+| `PLATERELAY_TRUST_PROXY` | 信任哪些反向代理转发的 IP 和协议，限频和审计日志用的 IP 由它决定。写代理的层数（如 `1`），或用逗号分隔的地址和网段（如 `127.0.0.1,172.16.0.0/12`，也可以写 `loopback`、`uniquelocal`）。不设时只信任本机上的代理 |
 | `PORT` | 默认 3000 |
 | `PLATERELAY_DEV_ENROLL_TOKEN` | 只在开发时（`NODE_ENV` 不是 `production`）：一个固定、可重复使用的 daemon 注册令牌，省得每次去管理页生成。格式和正式令牌一样：`pre_` 加 43 个字母、数字、`-` 或 `_` |
 | `PLATERELAY_PARSE_WORKERS` | 解析 `.gcode.3mf` 的 worker 线程数，默认 CPU 核数减 1，最少 1、最多 4 |
@@ -60,11 +61,11 @@ PLATERELAY_ENROLL_TOKEN=pre_dev0000000000000000000000000000000000000000 PLATEREL
 
 - 前缀 `/api/v1`；daemon 用的接口在 `/daemon/v1`（WebSocket `/daemon/v1/ws`）。
 - 登录后是 `pr_session` cookie。写请求只接受面板自己的来源（看 `Origin`），不另设 CSRF 令牌。
-- 每个写请求都要带 `Idempotency-Key`（登录、登出、在场心跳除外），没带回 428；同一个键 24 小时内重放第一次的结果，键相同而内容不同回 409。
+- 每个写请求都要带 `Idempotency-Key`（登录、登出、在场心跳除外），没带回 428；同一个键 24 小时内重放第一次的结果，键相同而内容不同回 409。含一次性凭据的响应（安装命令、取件码）不写进数据库，只在内存里留 5 分钟供重试。
 - 拒绝一律是 `application/problem+json`，前端按 `code` 找文案；`X-Request-Id` 和响应体里的 `requestId` 对得上日志。
 - 会改状态的请求带上调用方看到的状态（`expectedStatus`、`expectedState`、`expectedJobId`），对不上回 409，不会作用到别的东西上。
 - 给打印机的命令回 202 和 `commandId`：只代表交给了 daemon。之后发生了什么，以打印机自己的上报为准，面板不推断。daemon 不在线时回 409 `printer_unreachable`，命令不排队等它回来。
-- 实时推送是 `GET /api/v1/stream`（Server-Sent Events）：变化后的资源整份推送，按连接者的权限裁剪。重连的浏览器会收到 `resync`，重新拉一遍数据。
+- 实时推送是 `GET /api/v1/stream`（Server-Sent Events）：变化后的资源整份推送，按连接者的权限裁剪。变化攒成一轮推送，每轮至少隔一秒，看到的内容相同的连接共用一次查询结果。重连的浏览器会收到 `resync`，重新拉一遍数据。
 
 ## 测试
 

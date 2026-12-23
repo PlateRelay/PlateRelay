@@ -1,7 +1,7 @@
 import { createHmac } from "node:crypto";
 import { type CallHandler, type ExecutionContext, Inject, Injectable, type NestInterceptor } from "@nestjs/common";
-import { operations } from "@platerelay/shared/contract/http";
-import { and, eq, lt } from "drizzle-orm";
+import { type OperationId, operations } from "@platerelay/shared/contract/http";
+import { and, eq, isNotNull, lt } from "drizzle-orm";
 import type { Response } from "express";
 import { from, lastValueFrom, type Observable } from "rxjs";
 import { APP_CONFIG, type AppConfig } from "../config/config.js";
@@ -12,6 +12,15 @@ import { NO_IDEMPOTENCY_KEY, opOf } from "./op.js";
 import { Problem, problemBody } from "./problem.js";
 
 const KEEP_MS = 24 * 3600 * 1000;
+
+/*
+ * Operations whose answer holds a credential shown only once. The database keeps no readable copy
+ * of those, so the answer is held in memory, for a few minutes: enough for a retry over a bad
+ * connection. After that, or after a restart, the same key runs the operation again, which makes
+ * a new credential.
+ */
+const ANSWERS_WITH_SECRETS: ReadonlySet<string> = new Set<OperationId>(["createEnrollment", "rekeyDaemon", "issuePickupCode", "openCameraSession"]);
+const KEEP_SECRET_MS = 5 * 60 * 1000;
 
 /** Stable JSON: object keys sorted, so the same body always hashes the same. */
 function canonical(v: unknown): string {
@@ -35,6 +44,8 @@ function canonical(v: unknown): string {
  */
 @Injectable()
 export class IdempotencyInterceptor implements NestInterceptor {
+  private readonly secretAnswers = new Map<string, unknown>();
+
   constructor(
     @Inject(DB) private readonly db: Db,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
@@ -45,6 +56,11 @@ export class IdempotencyInterceptor implements NestInterceptor {
     const id = opOf(req);
     if (!id || operations[id].method === "GET" || NO_IDEMPOTENCY_KEY.has(id)) return next.handle();
     return from(this.run(req, ec.switchToHttp().getResponse<Response>(), id, next));
+  }
+
+  private keepSecret(key: string, body: unknown) {
+    this.secretAnswers.set(key, body);
+    setTimeout(() => this.secretAnswers.delete(key), KEEP_SECRET_MS).unref();
   }
 
   private async run(req: PanelRequest, res: Response, id: string, next: CallHandler): Promise<unknown> {
@@ -70,16 +86,23 @@ export class IdempotencyInterceptor implements NestInterceptor {
       const [seen] = await this.db.select().from(idempotencyKeys).where(match);
       if (seen && seen.requestHash !== requestHash) throw new Problem(409, "IDEMPOTENCY_KEY_REUSED", "this key was used with a different request");
       if (!seen || seen.statusCode === null) throw new Problem(409, "IDEMPOTENCY_IN_PROGRESS", "the first request with this key is still running");
+      const secretKey = JSON.stringify(where);
+      if (ANSWERS_WITH_SECRETS.has(id) && seen.statusCode < 400 && !this.secretAnswers.has(secretKey)) {
+        await this.db.delete(idempotencyKeys).where(and(match, isNotNull(idempotencyKeys.statusCode)));
+        return this.run(req, res, id, next);
+      }
       res.setHeader("Idempotent-Replayed", "true");
       res.status(seen.statusCode);
       if (seen.statusCode >= 400) res.type("application/problem+json");
-      return seen.response ?? undefined;
+      return this.secretAnswers.get(secretKey) ?? seen.response ?? undefined;
     }
     try {
       const body = await lastValueFrom(next.handle(), { defaultValue: undefined });
+      const secret = ANSWERS_WITH_SECRETS.has(id);
+      if (secret) this.keepSecret(JSON.stringify(where), body);
       await this.db
         .update(idempotencyKeys)
-        .set({ statusCode: res.statusCode, response: body ?? null })
+        .set({ statusCode: res.statusCode, response: secret ? null : (body ?? null) })
         .where(match);
       return body;
     } catch (e) {

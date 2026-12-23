@@ -57,6 +57,7 @@ export class ProblemFilter implements ExceptionFilter {
     const res = http.getResponse<Response>();
     const requestId = String(http.getRequest<Request & { requestId?: string }>().requestId ?? "");
     const send = (status: number, body: object) => res.status(status).type("application/problem+json").send(JSON.stringify(body));
+    if (e instanceof Problem && typeof e.params?.retryAfterSeconds === "number") res.setHeader("Retry-After", String(e.params.retryAfterSeconds));
     if (e instanceof Problem) return send(e.getStatus(), problemBody(e.getStatus(), e.code, requestId, e));
     if (e instanceof HttpException) {
       const status = e.getStatus();

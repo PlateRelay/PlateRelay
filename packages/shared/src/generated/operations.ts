@@ -203,7 +203,8 @@ export const operations = {
       "IDEMPOTENCY_KEY_REUSED",
       "IDEMPOTENCY_IN_PROGRESS",
       "UNAUTHENTICATED",
-      "ORIGIN_REJECTED"
+      "ORIGIN_REJECTED",
+      "RATE_LIMITED"
     ]
   },
   "setAvatar": {

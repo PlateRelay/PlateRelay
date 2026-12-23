@@ -31,6 +31,7 @@ export const meZhCN = {
     tooShort: "至少 {{n}} 位",
     mismatch: "两次输入的密码不一致",
     wrong: "当前密码不正确",
+    tooMany: "尝试次数过多，请稍后再试",
     saved: "密码已修改",
     setSaved: "密码已设置",
   },
