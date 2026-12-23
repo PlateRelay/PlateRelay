@@ -282,7 +282,7 @@ signature: string
  */
 export interface Challenge {
 /**
- * 32 字节随机数的 base64，只能用一次，30 秒内有效
+ * 32 字节随机数的 base64，每次连接新生成，只在这次连接内有效，只能用一次
  */
 nonce: string
 serverTime: Timestamp

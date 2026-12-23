@@ -52,6 +52,8 @@ class FakePanel:
         self.connections = 0
         # 为 True 时面板不接受 daemon 连上来（模拟面板停机）
         self.refusing = False
+        # 为 True 时面板收下连接但不回质询
+        self.silent = False
         self._socket: web.WebSocketResponse | None = None
         self._arrived = asyncio.Condition()
         self._seen_ids: list[str] = []
@@ -217,6 +219,9 @@ class FakePanel:
             return socket
         hello = parse_message(json.loads((await socket.receive()).data)).body
         daemon_id = str(hello.daemonId.root)
+        if self.silent:
+            await socket.receive()
+            return socket
         nonce = base64.b64encode(os.urandom(32)).decode()
         await socket.send_json({"id": new_id(), "type": "challenge", "ts": now(), "body": {"nonce": nonce, "serverTime": now()}})
         auth = parse_message(json.loads((await socket.receive()).data)).body

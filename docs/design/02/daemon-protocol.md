@@ -48,7 +48,7 @@ daemon                                  面板
 | 编号 | 约定 |
 | --- | --- |
 | MSG-AUTH-01 | `hello`：`{ daemonId, protocolVersion, daemonVersion, platform, bootId, adapters: [{ brand, version }] }`。`bootId` 是 daemon 进程每次启动生成的 UUID。 |
-| MSG-AUTH-02 | `challenge`：`{ nonce, serverTime }`，`nonce` 是 32 字节随机数的 base64，只能用一次，30 秒内有效。 |
+| MSG-AUTH-02 | `challenge`：`{ nonce, serverTime }`，`nonce` 是 32 字节随机数的 base64，每次连接新生成，只在这次连接内有效，只能用一次。从连接建立到认证通过限时 60 秒，两边一致；超时就断开，daemon 按 MSG-AUTH-06 重连（Q612）。 |
 | MSG-AUTH-03 | `auth`：`{ signature }`。签名算法 RSA-PSS（SHA-256，盐长 32），签的内容是 UTF-8 字符串 `"platerelay-daemon-auth/v1\n" + daemonId + "\n" + nonce + "\n" + 面板的 origin`。带上 origin，签名就不能拿到别的面板去用。 |
 | MSG-AUTH-04 | `welcome`：`{ sessionId, protocolVersion, recoveryGeneration, serverTime, heartbeatSeconds, httpToken, httpTokenExpiresAt, printers: [MSG-ASSIGN 的条目], config: MSG-CFG }`。`httpToken` 仅留内存，用于 MSG-HTTP，与本连接同生共死，到期前 `token.renew` 换新。`recoveryGeneration` 是面板命令恢复代次：正常重连保持不变，每次恢复备份后生成新 UUID，不沿用备份旧值；daemon 持久化代次并按恢复规则作废旧流水线。 |
 | MSG-AUTH-05 | 失败时面板用关闭码断开：`4401` 签名不对、`4403` 守护进程已删除或公钥已作废（更换密钥中）、`4409` 同一个 daemon 有了更新的连接（新的顶掉旧的，审计记"连接被替换"和新旧 IP；不告警，R-OPS-02、Q510）、`4426` 协议版本不兼容。 |

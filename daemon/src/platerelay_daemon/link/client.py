@@ -41,7 +41,8 @@ CLOSE_BAD_SIGNATURE = 4401
 CLOSE_KEY_INVALID = 4403  # 面板已删除这个守护进程，或已为它更换密钥
 CLOSE_REPLACED = 4409
 CLOSE_UPGRADE_REQUIRED = 4426
-HANDSHAKE_TIMEOUT = 30
+# 从连上到认证通过最多这么久，和面板那边一致
+HANDSHAKE_TIMEOUT = 60
 RECONNECT_MAX_SECONDS = 60
 REMEMBERED_IDS = 5000
 ACCESS_CODE = "printer.access_code"
@@ -171,13 +172,8 @@ class PanelLink:
         url = self.panel_url.replace("http", "ws", 1) + "/daemon/v1/ws"
         async with http.ws_connect(url, heartbeat=None, max_msg_size=8 * 1024 * 1024) as socket:
             self._socket = socket
-            await socket.send_str(json.dumps(_frame("hello", self._hello())))
-            challenge = await self._expect(socket, v1.Challenge)
-            if challenge is None:
-                return socket.close_code
-            signature = self._keys.sign_challenge(self.daemon_id, challenge.nonce, origin_of(self.panel_url))
-            await socket.send_str(json.dumps(_frame("auth", {"signature": signature})))
-            welcome = await self._expect(socket, v1.Welcome)
+            async with asyncio.timeout(HANDSHAKE_TIMEOUT):
+                welcome = await self._handshake(socket)
             if welcome is None:
                 return socket.close_code
             if welcome.serverTime is not None:
@@ -203,9 +199,18 @@ class PanelLink:
                     await heartbeat
             return socket.close_code
 
+    async def _handshake(self, socket: aiohttp.ClientWebSocketResponse) -> v1.Welcome | None:
+        await socket.send_str(json.dumps(_frame("hello", self._hello())))
+        challenge = await self._expect(socket, v1.Challenge)
+        if challenge is None:
+            return None
+        signature = self._keys.sign_challenge(self.daemon_id, challenge.nonce, origin_of(self.panel_url))
+        await socket.send_str(json.dumps(_frame("auth", {"signature": signature})))
+        return await self._expect(socket, v1.Welcome)
+
     async def _expect(self, socket: aiohttp.ClientWebSocketResponse, model: type[BaseModel]) -> Any:
         while True:
-            message = await socket.receive(timeout=HANDSHAKE_TIMEOUT)
+            message = await socket.receive()
             if message.type != aiohttp.WSMsgType.TEXT:
                 return None
             try:
