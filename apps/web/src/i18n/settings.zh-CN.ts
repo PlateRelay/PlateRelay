@@ -168,7 +168,7 @@ export const settingsZhCN = {
     clearBedReminder: "待清板提醒间隔",
     comms: "通信",
     refreshInterval: "手动刷新最小间隔",
-    transferTimeout: "文件传输超时",
+    transferIdleTimeout: "文件传输无响应超时",
     startUnconfirmed: "开始打印确认超时",
     live: "实况",
     viewers: "每台打印机同时观看人数上限",

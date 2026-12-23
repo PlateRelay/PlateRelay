@@ -12,6 +12,7 @@ import asyncio
 import contextlib
 import hashlib
 import logging
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -83,13 +84,8 @@ class StartPipeline:
     async def _run(self) -> None:
         local = self._daemon.work_dir / f"{self.job_ref}.3mf"
         try:
-            async with self._daemon.download_slots:
-                self.stage = "DOWNLOADING"
-                self._progress("download")
-                await self._with_retries("download", lambda: self._download(local))
-            self.stage = "UPLOADING"
-            self._progress("upload")
-            await self._with_retries("upload", lambda: self._upload(local))
+            await self._with_retries("download", self._daemon.download_slots, lambda on_data: self._download(local, on_data))
+            await self._with_retries("upload", self._daemon.upload_slots, lambda on_data: self._upload(local, on_data))
             await self._issue_start()
         except _StepFailed:
             await self._give_up("FAILED", "TRANSFER_FAILED")
@@ -103,12 +99,16 @@ class StartPipeline:
             with contextlib.suppress(OSError):
                 local.unlink()
 
-    async def _with_retries(self, step: str, action) -> None:
+    async def _with_retries(self, step: str, slots: asyncio.Semaphore, action: Callable[[Callable[[], None]], Awaitable[None]]) -> None:
+        """等到空位才开始传；等下一次重试时把空位让出来，一台连不上的打印机不会挡住别的。"""
         delays = self._daemon.retry_delays
         for attempt in range(len(delays) + 1):
             try:
-                async with asyncio.timeout(self._daemon.transfer_timeout_seconds):
-                    await action()
+                async with slots:
+                    if attempt == 0:
+                        self.stage = "DOWNLOADING" if step == "download" else "UPLOADING"
+                        self._progress(step)
+                    await self._until_idle(action)
                 return
             except asyncio.CancelledError:
                 raise
@@ -120,19 +120,38 @@ class StartPipeline:
                 self._progress(step)
                 await asyncio.sleep(delays[attempt])
 
-    async def _download(self, local: Path) -> None:
+    async def _until_idle(self, action: Callable[[Callable[[], None]], Awaitable[None]]) -> None:
+        """只要一直有数据就不限总时长；连续一段时间没有数据才算超时。"""
+        idle_seconds = self._daemon.transfer_idle_timeout_seconds
+        loop = asyncio.get_running_loop()
+        try:
+            async with asyncio.timeout(idle_seconds) as limit:
+
+                def on_data() -> None:
+                    # 已经到点的不能再续
+                    if not limit.expired():
+                        limit.reschedule(loop.time() + idle_seconds)
+
+                await action(on_data)
+        except TimeoutError as error:
+            if limit.expired():
+                raise TimeoutError(f"no data for {idle_seconds:g} seconds") from error
+            raise
+
+    async def _download(self, local: Path, on_data: Callable[[], None]) -> None:
         file = self.params.file
-        await self._daemon.link.download(str(file.fileId.root), self.job_ref, local, self._daemon.transfer_timeout_seconds)
+        await self._daemon.link.download(str(file.fileId.root), self.job_ref, local, on_data)
         digest = hashlib.sha256()
         size = 0
         with local.open("rb") as handle:
             while chunk := await asyncio.to_thread(handle.read, 1024 * 1024):
                 digest.update(chunk)
                 size += len(chunk)
+                on_data()
         if size != file.sizeBytes or digest.hexdigest() != file.sha256.lower():
             raise ValueError("downloaded file does not match size or sha256")
 
-    async def _upload(self, local: Path) -> None:
+    async def _upload(self, local: Path, on_data: Callable[[], None]) -> None:
         worker = self.worker
         if worker.session is None or not worker.sight.connected:
             raise ConnectionError("printer_unreachable")
@@ -141,7 +160,7 @@ class StartPipeline:
         # 先记进清单再传：传到一半失败留下的残片也算我们的，之后才能删
         self._daemon.store.file_add(worker.printer_id, self.remote_name, self.job_ref)
         self._uploaded = True
-        remote = await worker.session.upload(local, self.remote_name)
+        remote = await worker.session.upload(local, self.remote_name, on_data)
         if remote.size_bytes is not None and remote.size_bytes != self.params.file.sizeBytes:
             raise ValueError("uploaded file size mismatch")
 

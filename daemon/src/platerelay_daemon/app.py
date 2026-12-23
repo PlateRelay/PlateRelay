@@ -12,6 +12,7 @@ from typing import Any
 from pydantic import BaseModel
 
 from platerelay_daemon import __version__
+from platerelay_daemon.config import DaemonSettings
 from platerelay_daemon.credentials import AccessCodes
 from platerelay_daemon.link import DaemonKeys, PanelLink
 from platerelay_daemon.models import OVERRIDES_FILE, ModelCatalog
@@ -22,11 +23,8 @@ from platerelay_daemon.store import Store
 
 LOGGER = logging.getLogger(__name__)
 
-# 同时最多下载几个文件；往打印机上传是每台各自进行
-DOWNLOAD_CONCURRENCY = 2
-# 下载和上传各自最多试 3 次，中间隔这么久
-RETRY_DELAYS = (5.0, 15.0, 45.0)
-DEFAULT_TRANSFER_TIMEOUT = 180.0
+# 面板下发设置之前用的值：传文件时连续这么多秒没有数据就算这次失败
+DEFAULT_TRANSFER_IDLE_TIMEOUT = 60.0
 
 
 class Daemon:
@@ -38,7 +36,7 @@ class Daemon:
         daemon_id: str,
         config_dir: Path | None = None,
         allow_insecure_localhost: bool = False,
-        retry_delays: tuple[float, ...] = RETRY_DELAYS,
+        settings: DaemonSettings | None = None,
     ) -> None:
         self.data_dir = data_dir
         self.work_dir = data_dir / "transfers"
@@ -52,9 +50,11 @@ class Daemon:
         self.models = ModelCatalog(ADAPTERS, (config_dir or data_dir / "config") / OVERRIDES_FILE)
         self.boot_id = str(uuid.uuid4())
         self.daemon_id = daemon_id
-        self.retry_delays = retry_delays
-        self.transfer_timeout_seconds = DEFAULT_TRANSFER_TIMEOUT
-        self.download_slots = asyncio.Semaphore(DOWNLOAD_CONCURRENCY)
+        settings = settings or DaemonSettings()
+        self.retry_delays = settings.retry_delays
+        self.transfer_idle_timeout_seconds = DEFAULT_TRANSFER_IDLE_TIMEOUT
+        self.download_slots = asyncio.Semaphore(settings.max_concurrent_panel_downloads)
+        self.upload_slots = asyncio.Semaphore(settings.max_concurrent_printer_uploads)
         self.workers: dict[str, PrinterWorker] = {}
         self._commands: set[asyncio.Task] = set()
         self.link = PanelLink(
@@ -177,7 +177,7 @@ class Daemon:
         LOGGER.warning("面板的恢复代次变了，作废了 %d 条还没发开打的流水线", voided)
 
     def _apply_config(self, config: v1.DaemonConfig) -> None:
-        self.transfer_timeout_seconds = float(config.transferTimeoutSeconds)
+        self.transfer_idle_timeout_seconds = float(config.transferIdleTimeoutSeconds)
 
     async def _apply_assignment(self, printers: list[v1.AssignedPrinter]) -> None:
         """面板每次发的都是完整列表：不在列表里的打印机断开并忘掉。"""

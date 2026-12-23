@@ -187,12 +187,11 @@ class DaemonConfig(BaseModel):
     """
 
     snapshot: Annotated[SnapshotConfig, Field(title="SnapshotConfig")]
-    transferTimeoutSeconds: Annotated[
-        int, Field(description="下载或上传文件每次尝试的超时，从真正开始传起算")
-    ]
-    downloadConcurrency: Annotated[int, Field(description="同时下载的文件数")]
-    discoveryEnabled: Annotated[
-        bool, Field(description="是否被动监听局域网里的打印机广播")
+    transferIdleTimeoutSeconds: Annotated[
+        int,
+        Field(
+            description="下载或上传文件时，连续多少秒没有传输任何数据就算这次尝试超时"
+        ),
     ]
 
 

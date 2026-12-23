@@ -272,25 +272,15 @@ export const daemonProtocolSchema: Record<string, unknown> = {
             "uploadKbps"
           ]
         },
-        "transferTimeoutSeconds": {
+        "transferIdleTimeoutSeconds": {
           "type": "integer",
-          "description": "下载或上传文件每次尝试的超时，从真正开始传起算"
-        },
-        "downloadConcurrency": {
-          "type": "integer",
-          "description": "同时下载的文件数"
-        },
-        "discoveryEnabled": {
-          "type": "boolean",
-          "description": "是否被动监听局域网里的打印机广播"
+          "description": "下载或上传文件时，连续多少秒没有传输任何数据就算这次尝试超时"
         }
       },
       "description": "面板下发给 daemon 的参数。",
       "required": [
         "snapshot",
-        "transferTimeoutSeconds",
-        "downloadConcurrency",
-        "discoveryEnabled"
+        "transferIdleTimeoutSeconds"
       ]
     },
     "Ack": {

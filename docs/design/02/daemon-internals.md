@@ -58,7 +58,7 @@ platerelay_daemon/
 | 编号 | 约定 |
 | --- | --- |
 | DAE-STO-01 | 一个 SQLite 文件，Python 自带的 sqlite3，WAL，`synchronous=FULL`（Q252）。 |
-| DAE-STO-02 | 存普通发件箱（MSG-ENV-03）、命令 ID 及非秘密受理和发送结果到过期为止（MSG-ENV-04）、当前 `recoveryGeneration`、任务不再开打标记、带系统传输所有权证据的文件清单、普通任务与稳定运行身份绑定及来源、固件确认跳过事实、已受理未确认跳过意图、结束记录到面板 ACK、结束照片待上传记录到 HTTP `201`、`runSeq`、未结束 `job.start` 的非秘密参数和 `startIssuedAt`、面板地址与 `daemonId`。任务不再开打标记及运行绑定不随短期消息去重记录过期而消失，必须能阻止恢复旧流水线或同一运行重新发送开打。普通发件箱和命令载荷均不得含访问码、短期 HTTP 令牌、摄像头令牌等秘密。 |
+| DAE-STO-02 | 存普通发件箱（MSG-ENV-03）、命令 ID 及非秘密受理和发送结果到过期为止（MSG-ENV-04）、当前 `recoveryGeneration`、任务不再开打标记、带系统传输所有权证据的文件清单、普通任务与稳定运行身份绑定及来源、固件确认跳过事实、已受理未确认跳过意图、结束记录到面板 ACK、结束照片待上传记录到 HTTP `201`、`runSeq`、未结束 `job.start` 的非秘密参数和 `startIssuedAt`、`daemonId`。任务不再开打标记及运行绑定不随短期消息去重记录过期而消失，必须能阻止恢复旧流水线或同一运行重新发送开打。普通发件箱和命令载荷均不得含访问码、短期 HTTP 令牌、摄像头令牌等秘密。 |
 | DAE-STO-03 | 原子提交任务结束记录、普通发件箱结束事件、**系统自有**清单文件待删标记与结束照片待上传记录（`jobRef`、拍摄时间、路径、sha256；拍照失败如实记未拍到）。JPEG 提交前先写临时文件、fsync、改名；收到 MSG-HTTP-05 的 `201` 才删照片和待上传记录，结束事件 ACK 不算。命令 ID、冲突校验后的受理记录及必要的不再开打标记在发送前提交；跳过校验同时计入固件确认与已受理未确认意图，不能并发全跳。`startIssuedAt` 在发送开打前提交（DAE-JOB-02），`runSeq` 和新运行绑定在上报前持久化。技术终止照实登记技术原因，不伪造固件事件；未知记录收束只保存 `closed_at`、`closure_reason`、`closure_evidence` 等事实，不合成结束事件或触发结束拍照。历史补账不补拍结束照片，也不因可靠固件结局晚到重放已人工处置订单的开打、扣料或拍照，或干扰新任务；既有照片仅继续原上传重试。运行结束、人工处置和补关联均不改写外部文件所有权。 |
 | DAE-STO-04 | 不进 SQLite 或普通发件箱：私钥按 MSG-ENR 单独存；访问码经 MSG-ACCESS 交来后写专用凭据存储（Windows DPAPI，Linux 和 Docker 用 0600 文件），保存成功才 ACK，绝不回显或写日志。HTTP 和摄像头短期令牌只在内存，重连重新签发；含秘密消息不持久化，必要的非秘密消息 ID 和状态可存。快照只在内存留最新一份；抓拍不落盘，结束照片除外（DAE-STO-03、Q534）。 |
 | DAE-STO-05 | 不做打印文件缓存：每次面板发起执行都重新下载，用完删本机临时文件（Q388）。外部运行不自动下载打印机文件，补关联订单也不改变这一点。 |
@@ -67,8 +67,8 @@ platerelay_daemon/
 
 | 编号 | 约定 |
 | --- | --- |
-| DAE-XFER-01 | 一个 daemon 同时最多下载 2 个文件，其余是本次普通打印任务的传输排队；往打印机 FTPS 上传每台各自进行。这不是普通动作等物理完成的长队列，停止不排在普通动作后等待完成。 |
-| DAE-XFER-02 | 有效期内受理、命令及流水线记录落盘并进入下载队列后回 `ACCEPTED`，不因排队过期（MSG-CMD-TTL）；CFG-CMD-02 单次超时从真正传输开始计。受理不表示已发开打，发送不表示固件执行。 |
+| DAE-XFER-01 | 从面板下载（多半走公网）和向打印机上传（走局域网）分别限制同时进行的文件数（DAE-CFG），其余是本次普通打印任务的传输排队；一台打印机同时只传一个文件，每个文件只用一条连接。等待重试时让出名额。这不是普通动作等物理完成的长队列，停止不排在普通动作后等待完成。 |
+| DAE-XFER-02 | 有效期内受理、命令及流水线记录落盘并进入下载队列后回 `ACCEPTED`，不因排队过期（MSG-CMD-TTL）；CFG-CMD-02 从真正传输开始计，只看连续没有数据的时间。受理不表示已发开打，发送不表示固件执行。 |
 | DAE-XFER-03 | 已删除（Q388：没有缓存，不跳过下载）。 |
 | DAE-XFER-04 | 进度 `queued` → `download` → `upload` 经 `command.result.data` 上报；传输中断或失败是技术原因，`outcome` 留空，不能产生固件 `job.failed`。 |
 
@@ -112,7 +112,7 @@ platerelay_daemon/
 | DAE-PKG-04 | Docker 只支持 Linux 主机，含树莓派。Windows 和 macOS 的 Docker Desktop 跑在虚拟机里，host 网络和组播到不了局域网，不支持；Windows 一律装原生服务（Q257）。 |
 | DAE-PKG-05 | 升级只由人执行（NG-10、F-DMN-07），不做自动更新。原生：执行面板给的升级命令（`platerelay-daemon upgrade`）→ 下载新压缩包并核对 sha256 → 解压到 `app.new/` → 用新程序自检 → 有文件传输进行中则拒绝 → 停服务，`app/` 改名为 `app.prev/`，`app.new/` 改名为 `app/` → 启动；启动或自检失败回滚到 `app.prev/`。`config/`、`data/` 不随升级替换。Docker 是 `docker compose pull && docker compose up -d`。文档写明不要用 Watchtower 一类自动更新。 |
 | DAE-PKG-06 | 下载源：安装脚本（`install.sh`、`install.ps1`）和各平台压缩包按版本发布在同一个下载源上，默认 GitHub 发布页，也可以是项目自己的站点或国内镜像。面板不提供脚本下载，只按"下载源 + daemon 版本"拼出安装或升级命令，所以面板升级和脚本维护互不牵连。下载源不是面板设置：管理员在添加、更换密钥、升级守护进程的弹窗里选平台和下载源（官网 / GitHub / 自定义地址），面板记住上次的选择（Q558）。现场访问 GitHub 不稳时选官网或镜像。完整性：CI 为每个发布文件生成 SHA-256 清单；面板拼出的命令带上脚本和压缩包的 `--sha256`，脚本核对不符即中止，所以换成镜像也不降低校验。不用私钥签名；可选附加 GitHub 免密钥构建来源证明（build provenance attestation）。 |
-| DAE-PKG-07 | 安装目录：Linux 默认 `/opt/platerelay`，安装脚本 `--dir` 可改；Windows 为 `C:\ProgramData\PlateRelay`；Docker 只挂载数据目录 `/data`（DAE-PKG-03）。原生安装的结构为 `daemon/app/`（程序，升级时整体替换）、`daemon/bin/`、`daemon/config/daemon.toml`、`daemon/data/`（`daemon.db`、`keys/`、`secrets/`、`spool/`）；面板另在 `panel/`。Linux 上 `data/` 权限 700，`config/` 权限 640，属主为 `platerelay`。daemon 主目录按 `--home` → 环境变量 `PLATERELAY_HOME` → 安装位置的顺序确定。 |
+| DAE-PKG-07 | 安装目录：Linux 默认 `/opt/platerelay`，安装脚本 `--dir` 可改；Windows 为 `C:\ProgramData\PlateRelay`；Docker 只挂载数据目录 `/data`（DAE-PKG-03）。原生安装的结构为 `daemon/app/`（程序，升级时整体替换）、`daemon/bin/`、`daemon/config/config.toml`、`daemon/data/`（`daemon.db`、`keys/`、`secrets/`、`spool/`）；面板另在 `panel/`。Linux 上 `data/` 权限 700，`config/` 权限 640，属主为 `platerelay`。daemon 主目录按 `--home` → 环境变量 `PLATERELAY_HOME` → 安装位置的顺序确定。 |
 | DAE-PKG-08 | 生产安装包只含 daemon 和内置适配器。模拟打印机设备本体（`platerelay_sim`）、测试和 `tools/printer_mcp` 调试工具不进安装包。 |
 
 ## 8. 排查（DAE-OPS）
@@ -124,9 +124,28 @@ platerelay_daemon/
 | DAE-OPS-03 | `platerelay-daemon doctor`：面板能不能连、时钟差、私钥能不能读、ffmpeg 在不在、带不带 libsrt、磁盘剩余、每台打印机 MQTT 和 FTPS 端口通不通。查打印机只做 TCP 连通，不发任何命令。 |
 | DAE-OPS-04 | `platerelay-daemon status`：只读打开 SQLite，显示发件箱积压、最近的命令、每台打印机的连接状态。 |
 
-面板完整备份不包含本机 SQLite、程序、私钥、访问码或临时文件，也不碰打印机存储。恢复后的 `welcome` 带新 `recoveryGeneration`：daemon 先原子记录新代次、作废旧代次未发送命令及尚未发开打的流水线，再完成握手；只清理系统自有临时文件。已有 `startIssuedAt` 的任务不重放，也不自动停止真实运行。开打前须复核当前有效控制会话和代次，控制通道断开不继续发新开打。原面板地址与快照登记身份仍适用且本机私钥/配置保留时才能自动认证重连；地址变更需更新配置，daemon 丢失或注册晚于快照需重新注册，本机访问码丢失则重填。重连对账稳定运行身份和固件事实，历史未知仍未知，不能恢复旧命令自动开打（MSG-RECON、R-OPS-05）。
+面板完整备份不包含本机 SQLite、程序、私钥、访问码或临时文件，也不碰打印机存储。恢复后的 `welcome` 带新 `recoveryGeneration`：daemon 先原子记录新代次、作废旧代次未发送命令及尚未发开打的流水线，再完成握手；只清理系统自有临时文件。已有 `startIssuedAt` 的任务不重放，也不自动停止真实运行。开打前须复核当前有效控制会话和代次，控制通道断开不继续发新开打。原面板地址与快照登记身份仍适用且本机私钥/配置保留时才能自动认证重连；地址变更需更新配置文件的 `endpoint`，daemon 丢失或注册晚于快照需重新注册，本机访问码丢失则重填。重连对账稳定运行身份和固件事实，历史未知仍未知，不能恢复旧命令自动开打（MSG-RECON、R-OPS-05）。
 
-## 9. 测试（DAE-TST）
+## 9. 本机配置（DAE-CFG）
+
+配置目录里的 `config.toml`，只放由 daemon 所在机器和网络决定的参数（Q611）。面板设置里有的参数由面板下发（MSG-CFG），不放这里。
+
+| 参数 | 默认 | 范围 | 说明 |
+| --- | --- | --- | --- |
+| `endpoint` | 无，必填 | https 地址 | 面板地址 |
+| `max_concurrent_panel_downloads` | 3 | 1–100 | 同时从面板下载的文件数 |
+| `max_concurrent_printer_uploads` | 8 | 1–100 | 同时向打印机上传的文件数 |
+| `retry_delays` | `[5, 15, 45]` | 最多 10 个，每个 0–3600 秒 | 传文件失败后每次重试前等待的秒数，有几个数就重试几次 |
+| `log_level` | `info` | `debug` `info` `warn` `error` | 本机日志级别 |
+
+| 编号 | 约定 |
+| --- | --- |
+| DAE-CFG-01 | 首次注册成功后生成，写入面板地址和其余项的默认值；已有的文件不改动。启动时读取，改了要重启。项名、类型或范围不对就不启动，并指出是哪一项。 |
+| DAE-CFG-02 | 令牌、访问码、私钥不进配置文件（INV-07）。协议和实现细节（重连退避、端口、心跳、发件箱上限）不开放配置。 |
+| DAE-CFG-03 | 同一个面板换域名：面板的公开地址和 `endpoint` 都改成新地址并重启，`daemonId`、密钥和本机数据沿用。 |
+| DAE-CFG-04 | 一个 daemon 只注册到一个面板，v1 不支持换到另一个面板：已注册时，安装命令里的面板地址和 `endpoint` 不同就拒绝，不改动任何文件；要换先卸载并清除本机数据（Q611）。 |
+
+## 10. 测试（DAE-TST）
 
 | 编号 | 约定 |
 | --- | --- |

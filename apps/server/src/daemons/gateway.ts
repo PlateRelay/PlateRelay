@@ -255,9 +255,7 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
     const d = await this.settings.get("devices");
     return {
       snapshot: { watchedSeconds: d.watchedSnapshotSeconds, unwatchedSeconds: d.unwatchedSnapshotMinutes * 60, staggerSeconds: 1, uploadKbps: Math.round(d.snapshotUploadMbps * 1000) },
-      transferTimeoutSeconds: d.transferTimeoutSeconds,
-      downloadConcurrency: 2,
-      discoveryEnabled: true,
+      transferIdleTimeoutSeconds: d.transferIdleTimeoutSeconds,
     };
   }
 

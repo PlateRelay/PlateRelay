@@ -9,7 +9,7 @@ import asyncio
 import contextlib
 import json
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, ClassVar
@@ -183,13 +183,14 @@ class SimSession:
 
     # 文件
 
-    async def upload(self, local_file: Path, remote_name: str) -> RemoteFile:
+    async def upload(self, local_file: Path, remote_name: str, on_data: Callable[[], None]) -> RemoteFile:
         size = local_file.stat().st_size
 
         async def chunks():
             with local_file.open("rb") as handle:
                 while chunk := await asyncio.to_thread(handle.read, 256 * 1024):
                     yield chunk
+                    on_data()
 
         result = await self._upload(remote_name, chunks(), size)
         if result.get("size") != size:
@@ -201,7 +202,7 @@ class SimSession:
             raise TransientError("printer_unreachable")
         headers = {**self._headers(), "Content-Length": str(size)}
         try:
-            async with self._http.put(f"{self._base}/api/files/{remote_name}", data=data, headers=headers, timeout=aiohttp.ClientTimeout(total=None, sock_read=30)) as response:
+            async with self._http.put(f"{self._base}/api/files/{remote_name}", data=data, headers=headers, timeout=aiohttp.ClientTimeout(total=None)) as response:
                 body = await response.json(content_type=None)
                 if response.status >= 400:
                     raise MachineFaultError(body.get("error", f"HTTP {response.status}"))

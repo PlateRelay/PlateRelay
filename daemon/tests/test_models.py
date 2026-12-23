@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import json
 
 import pytest
 
@@ -14,11 +13,11 @@ from platerelay_sim import SimConfig, SimPrinter, SimPrinterServer
 
 def write_overrides(config_dir, content) -> None:
     config_dir.mkdir(parents=True, exist_ok=True)
-    (config_dir / OVERRIDES_FILE).write_text(content if isinstance(content, str) else json.dumps(content), encoding="utf-8")
+    (config_dir / OVERRIDES_FILE).write_text(content, encoding="utf-8")
 
 
 def test_override_changes_one_field_and_adds_a_model(tmp_path):
-    write_overrides(tmp_path, {"sim": {"N6": {"skipParts": False}, "X9": {"modelName": "X9 (new)"}}})
+    write_overrides(tmp_path, '[sim.N6]\nskipParts = false\n[sim.X9]\nmodelName = "X9 (new)"')
     catalog = ModelCatalog(ADAPTERS, tmp_path / OVERRIDES_FILE)
     n6 = catalog.find("sim", "N6")
     assert n6 is not None and not n6.skip_parts and n6.model_name == "X2D (simulated)" and n6.controls
@@ -31,11 +30,11 @@ def test_override_changes_one_field_and_adds_a_model(tmp_path):
 
 
 @pytest.mark.parametrize("content", [
-    "{not json",
-    [],
-    {"other": {}},
-    {"sim": {"X9": {}, "N6": {"skipPart": True}}},
-    {"sim": {"X9": {}, "N6": {"controls": [{"action": "light.set"}]}}},
+    "[not toml",
+    "sim = 1",
+    "[other]",
+    "[sim.X9]\n[sim.N6]\nskipPart = true",
+    '[sim.X9]\n[[sim.N6.controls]]\naction = "light.set"',
 ])
 def test_broken_override_is_ignored_as_a_whole(tmp_path, content):
     write_overrides(tmp_path, content)
@@ -66,7 +65,7 @@ async def test_unsupported_model_goes_offline_and_stays_there(panel, unknown_mod
 
 
 async def test_model_added_by_override_connects(panel, unknown_model_sim, harness):
-    write_overrides(harness.data_dir / "config", {"sim": {"X9": {"modelName": "X9 (new)"}}})
+    write_overrides(harness.data_dir / "config", '[sim.X9]\nmodelName = "X9 (new)"')
     printer_id = panel.add_printer(unknown_model_sim.address, unknown_model_sim.printer.config.serial)
     await harness.start()
     await panel.wait_snapshot(printer_id, lambda item: item["connected"])

@@ -53,7 +53,9 @@ export class SettingsService implements OnModuleInit {
     const fresh = !tx;
     const [r] = await (tx ?? this.db).select().from(settings).where(eq(settings.section, section));
     const defaults = defaultsOf(section) as Record<string, unknown>;
-    const row: SectionRow = { section, values: { ...defaults, ...((r?.values as Record<string, unknown>) ?? {}) }, defaults, version: r?.version ?? 0, updatedAt: r?.updatedAt ?? null, updatedBy: r?.updatedBy ?? null };
+    /* A parameter that no longer exists may still be in the row; it is left out here and gone after the next save. */
+    const stored = Object.fromEntries(Object.entries((r?.values as Record<string, unknown>) ?? {}).filter(([k]) => k in defaults));
+    const row: SectionRow = { section, values: { ...defaults, ...stored }, defaults, version: r?.version ?? 0, updatedAt: r?.updatedAt ?? null, updatedBy: r?.updatedBy ?? null };
     if (fresh) this.cache.set(section, row);
     return row;
   }

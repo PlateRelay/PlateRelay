@@ -19,6 +19,7 @@ platerelay_daemon/
   adapters/
     sim/        模拟打印机的驱动
     bambu/      拓竹：目前只有只读的状态换算和只读保护，还没接成完整适配器
+  config.py     本机配置文件 config.toml
   models.py     认得哪些机型：适配器自带的数据叠上本机覆盖文件
   protocol/     从 packages/shared/schema/daemon/v1 生成的消息类型
   cli/          run、status
@@ -27,13 +28,35 @@ platerelay_daemon/
 适配器只回答"这台打印机现在是什么样"并执行动作；哪个任务是系统派的、什么时候算开始和结束，
 都在 `printers/` 里比较前后两份状态判断，所有品牌共用。
 
+## 配置文件
+
+配置目录里的 `config.toml`，第一次启动时自动生成。改完重启 daemon 生效；写错项名、类型或范围时不启动，并指出是哪一项。
+
+| 项 | 默认值 | 说明 |
+| --- | --- | --- |
+| `endpoint` | 无，必填 | 面板地址，第一次注册时自动写入。同一个面板换了域名就改这里，密钥和本机数据照旧；面板的 `PLATERELAY_PUBLIC_ORIGIN` 也要同步改 |
+| `max_concurrent_panel_downloads` | `3` | 同时从面板下载几个文件。面板在同一局域网或带宽充足时可以调大 |
+| `max_concurrent_printer_uploads` | `8` | 同时往几台打印机上传文件。每台打印机同时只传一个 |
+| `retry_delays` | `[5, 15, 45]` | 下载或上传失败后每次重试前等待的秒数，有几个数就重试几次 |
+| `log_level` | `"info"` | `debug`、`info`、`warn`、`error` |
+
+面板设置里有的参数（如传输超时、抓拍间隔）由面板下发，不在这里。令牌和访问码也不写进这个文件。
+
+在面板上更换密钥后，在本机重新运行面板给出的命令：生成新密钥、保留本机数据。一台机器只注册到一个面板；
+要换到另一个面板，先卸载并清除本机数据。
+
 ## 机型数据和本机覆盖文件
 
-每个适配器的机型数据是包里的 `models.json`。要不升级就修正数据或加新机型，在配置目录放一个 `model-overrides.json`，
+每个适配器的机型数据是包里的 `models.json`。要不升级就修正数据或加新机型，在配置目录放一个 `model-overrides.toml`，
 按品牌和机型代码写要改的项，重启 daemon 生效：
 
-```json
-{ "sim": { "N6": { "skipParts": false }, "X9": { "modelName": "New printer", "bedTypes": ["Cool Plate"] } } }
+```toml
+[sim.N6]
+skipParts = false
+
+[sim.X9]
+modelName = "New printer"
+bedTypes = ["Cool Plate"]
 ```
 
 配置目录默认是数据目录下的 `config/`，可用环境变量 `PLATERELAY_CONFIG_DIR` 改。新机型没写 `controls` 就不放行任何控制命令；
@@ -75,7 +98,7 @@ export PLATERELAY_ENROLL_TOKEN=...          # 也可以用 --token
 export PLATERELAY_DEV_INSECURE=1            # 只在开发时：允许明文连本机的面板
 PYTHONPATH=src uv run python -m platerelay_daemon --data-dir ./.daemon-data run --panel http://localhost:3000
 
-# 之后直接启动
+# 之后直接启动，面板地址从配置文件读
 PYTHONPATH=src uv run python -m platerelay_daemon --data-dir ./.daemon-data run
 
 # 看本机状态（只读）
