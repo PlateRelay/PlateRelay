@@ -10,7 +10,7 @@
 | DAE-PROC-02 | 每台分配到的打印机一个受监督的任务（printer worker）。它抛异常只重启它自己，按 MSG-AUTH-06 同样的退避重连，不影响别的打印机。 |
 | DAE-PROC-03 | 阻塞的库（pybambu 的 paho 线程、ftplib）放进线程池，每台打印机最多占 2 个线程，回调转回事件循环再处理。 |
 | DAE-PROC-04 | 实况转推和截帧用 ffmpeg 子进程（DAE-MED），一个卡死只影响那一路流。 |
-| DAE-PROC-05 | 整个进程挂了由服务管理器拉起：systemd、Windows 服务（WinSW）、Docker `restart: unless-stopped`。发送前落盘命令台账（DAE-STO），重启后不重复调用同一命令的设备发送；崩溃窗口内未知是否已发送也不自动重发。 |
+| DAE-PROC-05 | 整个进程挂了由外层拉起：Linux 是 systemd，Windows 是 `start.bat`（DAE-PKG-09，可关闭），Docker 是 `restart: unless-stopped`。发送前落盘命令台账（DAE-STO），重启后不重复调用同一命令的设备发送；崩溃窗口内未知是否已发送也不自动重发。 |
 | DAE-PROC-06 | 以后真需要更强的隔离（某个驱动泄漏内存），再把 printer worker 改成子进程，IF-ADP 接口不变。v1 不做。 |
 
 ## 2. 模块（DAE-MOD）
@@ -106,21 +106,23 @@ platerelay_daemon/
 
 | 编号 | 约定 |
 | --- | --- |
-| DAE-PKG-01 | 原生安装（Windows、Linux、树莓派）用 CI 预构建的可整体搬动压缩包，每个平台一个：linux-x86_64、linux-aarch64、windows-x86_64。包内含固定版本的独立 Python（python-build-standalone）、按 `uv.lock` 装好依赖的 venv、daemon、ffmpeg，Windows 包另含 WinSW；单包约 35–45 MB。安装时只解压，不在现场装依赖。包内 Python 以隔离模式（`-I`）运行，不读系统 Python 的环境变量和 site 目录，与已有 Python 互不影响（F-DMN-07，Q256）。不用系统 Python，也不用 PyInstaller（Windows 杀毒误报、arm64 要单独构建）；Nuitka standalone 留作以后的选项。 |
-| DAE-PKG-02 | 服务：Linux 是 systemd unit，以专用用户 `platerelay` 运行，日志进 journald；Windows 是 WinSW 注册的服务。Windows 服务用什么账户运行（影响 DPAPI 用机器范围还是用户范围）实现时定。 |
+| DAE-PKG-01 | 原生安装（Windows、Linux、树莓派）用 CI 预构建的可整体搬动压缩包，每个平台一个：linux-x86_64、linux-aarch64、windows-x86_64。包内含固定版本的独立 Python（python-build-standalone）、按 `uv.lock` 装好依赖的 venv、daemon、ffmpeg，Windows 包另含 `start.bat`；单包约 35–45 MB。安装时只解压，不在现场装依赖。包内 Python 以隔离模式（`-I`）运行，不读系统 Python 的环境变量和 site 目录，与已有 Python 互不影响（F-DMN-07，Q256）。不用系统 Python，也不用 PyInstaller（Windows 杀毒误报、arm64 要单独构建）；Nuitka standalone 留作以后的选项。 |
+| DAE-PKG-02 | 运行方式：Linux 是 systemd unit，以专用用户 `platerelay` 运行，日志进 journald。Windows 不注册服务，以当前登录用户运行 `start.bat`（DAE-PKG-09，Q612）；私钥和访问码用 DPAPI 的当前用户范围加密，换一个 Windows 用户就解不开，要重新注册并重填访问码。 |
 | DAE-PKG-03 | Docker：基础镜像 `python:3.12-slim`，依赖按同一个 `uv.lock` 装，buildx 出 amd64 和 arm64，发布到 GHCR，每个版本固定 tag，面板给的命令带镜像 digest。非 root 运行，`network_mode: host`（F-DMN-06），`/data` 卷放 SQLite、私钥、下载中的临时文件。面板生成 compose 片段，注册令牌走环境变量 `PLATERELAY_ENROLL_TOKEN`。 |
-| DAE-PKG-04 | Docker 只支持 Linux 主机，含树莓派。Windows 和 macOS 的 Docker Desktop 跑在虚拟机里，host 网络和组播到不了局域网，不支持；Windows 一律装原生服务（Q257）。 |
-| DAE-PKG-05 | 升级只由人执行（NG-10、F-DMN-07），不做自动更新。原生：执行面板给的升级命令（`platerelay-daemon upgrade`）→ 下载新压缩包并核对 sha256 → 解压到 `app.new/` → 用新程序自检 → 有文件传输进行中则拒绝 → 停服务，`app/` 改名为 `app.prev/`，`app.new/` 改名为 `app/` → 启动；启动或自检失败回滚到 `app.prev/`。`config/`、`data/` 不随升级替换。Docker 是 `docker compose pull && docker compose up -d`。文档写明不要用 Watchtower 一类自动更新。 |
+| DAE-PKG-04 | Docker 只支持 Linux 主机，含树莓派。Windows 和 macOS 的 Docker Desktop 跑在虚拟机里，host 网络和组播到不了局域网，不支持；Windows 一律用原生安装（Q257）。 |
+| DAE-PKG-05 | 升级只由人执行（NG-10、F-DMN-07），不做自动更新。原生：执行面板给的升级命令（`platerelay-daemon upgrade`）→ 下载新压缩包并核对 sha256 → 解压到 `app.new/` → 用新程序自检 → 有文件传输进行中则拒绝 → 停服务，`app/` 改名为 `app.prev/`，`app.new/` 改名为 `app/` → 启动；启动或自检失败回滚到 `app.prev/`。Windows 上没有服务可停：守护进程还在运行时拒绝升级，提示先关闭它的窗口；替换后运行 `start.bat`。`config/`、`data/` 不随升级替换。Docker 是 `docker compose pull && docker compose up -d`。文档写明不要用 Watchtower 一类自动更新。 |
 | DAE-PKG-06 | 下载源：安装脚本（`install.sh`、`install.ps1`）和各平台压缩包按版本发布在同一个下载源上，默认 GitHub 发布页，也可以是项目自己的站点或国内镜像。面板不提供脚本下载，只按"下载源 + daemon 版本"拼出安装或升级命令，所以面板升级和脚本维护互不牵连。下载源不是面板设置：管理员在添加、更换密钥、升级守护进程的弹窗里选平台和下载源（官网 / GitHub / 自定义地址），面板记住上次的选择（Q558）。现场访问 GitHub 不稳时选官网或镜像。完整性：CI 为每个发布文件生成 SHA-256 清单；面板拼出的命令带上脚本和压缩包的 `--sha256`，脚本核对不符即中止，所以换成镜像也不降低校验。不用私钥签名；可选附加 GitHub 免密钥构建来源证明（build provenance attestation）。 |
-| DAE-PKG-07 | 安装目录：Linux 默认 `/opt/platerelay`，安装脚本 `--dir` 可改；Windows 为 `C:\ProgramData\PlateRelay`；Docker 只挂载数据目录 `/data`（DAE-PKG-03）。原生安装的结构为 `daemon/app/`（程序，升级时整体替换）、`daemon/bin/`、`daemon/config/daemon.toml`、`daemon/data/`（`daemon.db`、`keys/`、`secrets/`、`spool/`）；面板另在 `panel/`。Linux 上 `data/` 权限 700，`config/` 权限 640，属主为 `platerelay`。daemon 主目录按 `--home` → 环境变量 `PLATERELAY_HOME` → 安装位置的顺序确定。 |
+| DAE-PKG-07 | 安装目录：Linux 默认 `/opt/platerelay`，安装脚本 `--dir` 可改；Windows 默认 `%LOCALAPPDATA%\PlateRelay`（当前用户可写，不需要管理员权限，Q612），安装脚本 `-Dir` 可改；Docker 只挂载数据目录 `/data`（DAE-PKG-03）。原生安装的结构为 `daemon/app/`（程序，升级时整体替换）、`daemon/bin/`、`daemon/config/daemon.toml`、`daemon/data/`（`daemon.db`、`keys/`、`secrets/`、`spool/`）；面板另在 `panel/`。Linux 上 `data/` 权限 700，`config/` 权限 640，属主为 `platerelay`。daemon 主目录按 `--home` → 环境变量 `PLATERELAY_HOME` → 安装位置的顺序确定。 |
 | DAE-PKG-08 | 生产安装包只含 daemon 和内置适配器。模拟打印机设备本体（`platerelay_sim`）、测试和 `tools/printer_mcp` 调试工具不进安装包。 |
+| DAE-PKG-09 | Windows 的 `start.bat`（Q612）：安装命令解压、注册后运行它，以后双击运行。守护进程在这个窗口里运行，关闭窗口即停止；注销或重启电脑后，要等用户登录并运行 `start.bat` 才恢复。停止期间打印机上已开始的打印不受影响，恢复后照常对账（MSG-RECON）。<br>**崩溃后自动重启**：默认开，异常退出后等 5 秒再拉起；不需要时把 `start.bat` 开头的 `AUTO_RESTART=1` 改成 `0`。正常停止、配置错误、已有实例在运行这三种退出不拉起，窗口保留并显示原因。<br>**登录后自动启动**：安装时询问，默认不开，也可用参数 `-AutoStart` 指定；做法是在当前用户的"启动"文件夹放快捷方式，删掉快捷方式即关闭。<br>同一个数据目录只允许一个守护进程运行，后启动的直接退出，免得两个进程互相顶掉连接（MSG-AUTH-05）。启动时关闭窗口的"快速编辑"模式，免得误点窗口使进程暂停。`start.bat` 在 `daemon/` 下，升级时不替换，保留用户的修改。 |
+| DAE-PKG-10 | Windows 防火墙：守护进程要接收局域网广播才能自动发现打印机、自动更新 IP。首次运行时系统可能询问是否允许，放行需要管理员权限；没有放行时这两项不可用，手动填 IP 添加和控制打印机不受影响。安装脚本不改防火墙，只提示这一点，放行方法写进部署文档。 |
 
 ## 8. 排查（DAE-OPS）
 
 | 编号 | 约定 |
 | --- | --- |
 | DAE-OPS-01 | daemon 本机没有网页，界面就是面板（Q259）。 |
-| DAE-OPS-02 | 日志是结构化 JSON：systemd 进 journald，Windows 写滚动文件，Docker 写标准输出。自动打码访问码、令牌、签名（INV-07）；每条带上有关的 `printerId`、`commandId`、`jobRef`。字段名、级别规则和打码规则与面板运行日志一致（[LOG-01–LOG-05](logging.md)）。日志只留在本机，不上传面板（Q567）。 |
+| DAE-OPS-02 | 日志是结构化 JSON：systemd 进 journald，Windows 写滚动文件并显示在 `start.bat` 窗口，Docker 写标准输出。自动打码访问码、令牌、签名（INV-07）；每条带上有关的 `printerId`、`commandId`、`jobRef`。字段名、级别规则和打码规则与面板运行日志一致（[LOG-01–LOG-05](logging.md)）。日志只留在本机，不上传面板（Q567）。 |
 | DAE-OPS-03 | `platerelay-daemon doctor`：面板能不能连、时钟差、私钥能不能读、ffmpeg 在不在、带不带 libsrt、磁盘剩余、每台打印机 MQTT 和 FTPS 端口通不通。查打印机只做 TCP 连通，不发任何命令。 |
 | DAE-OPS-04 | `platerelay-daemon status`：只读打开 SQLite，显示发件箱积压、最近的命令、每台打印机的连接状态。 |
 

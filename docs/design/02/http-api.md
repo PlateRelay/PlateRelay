@@ -201,6 +201,7 @@ Q511。面板一般放在反向代理后面（自带的 Caddy，或者已有的 
 | API-DEPLOY-05 | 自己配 Nginx 时要做到：透传 `Host` 和 `X-Forwarded-*`；WebSocket 升级；SSE 不缓冲、超时放长；`client_max_body_size` 不小于上传上限（API-FILE-01，默认 200 MB）；实况的 WHEP 和 LL-HLS 路径也要代理。部署文档给出自带 Caddy 和自配 Nginx 两份完整配置。 |
 | API-DEPLOY-06 | 健康检查：`GET /healthz`（不在 `/api/v1` 下，不要登录）。数据库可用回 200，否则 503，响应不带任何细节。compose 的 healthcheck 和反向代理用它（Q571）。 |
 | API-DEPLOY-07 | 启动时先校验环境变量、数据库连接和迁移、当前写入存储，任何一项不通过就写一条 error 运行日志并退出，不带病运行（Q571）。 |
+| API-DEPLOY-08 | 后量子密钥交换（X25519MLKEM768）由反向代理的 TLS 提供，面板不加开关。部署文档写明版本要求：Caddy 2.10 以上默认启用；自备 Nginx 要用 OpenSSL 3.5 以上编译、启用 TLS 1.3，且没有用 `ssl_ecdh_curve` 排除它（[版本依据](https://developers.cloudflare.com/ssl/post-quantum-cryptography/pqc-support/)）。连接的另一端也要支持：浏览器用新版本，daemon 所用 Python 要带 OpenSSL 3.5 以上。任何一端不支持时照常用传统密钥交换连接。它只保护传输内容；daemon 的身份签名仍是 RSA（F-DMN-02），密钥不自动轮换（Q612）。 |
 
 
 ## 15. 本轮新增设计动作
