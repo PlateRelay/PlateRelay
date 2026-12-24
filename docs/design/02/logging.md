@@ -12,7 +12,7 @@
 | 运行日志 | 程序跑得怎样、哪里出错 | 部署的人 | 面板写标准输出；daemon 留在本机 | 由日志轮转决定 |
 | 系统日志 E-SLOG | 最近有什么坏了、坏了几次 | `system:logs` | 数据库，按指纹去重 | 最后出现后 30 天 |
 
-一件事只记在它该在的地方：打印机自己报的错进事件日志，不进运行日志；人在面板上的操作进审计，不重复进事件日志。
+一件事只记在它该在的地方：打印机自己报的错进事件日志，面板的运行日志不重复记，daemon 的运行日志记一条 info（Q613）；人在面板上的操作进审计，不重复进事件日志。
 
 ## 2. 运行日志
 
@@ -35,7 +35,7 @@
 | 认证与权限 | `UNAUTHENTICATED`、`FORBIDDEN`、`ORIGIN_REJECTED` | 没登录或没权限 | 同左 | `ORIGIN_REJECTED` 和登录被锁为 warn，其余 info |
 | 依赖不可用 | `PRINTER_UNREACHABLE`、`STREAM_UNAVAILABLE`、`STORAGE_FULL`、`UPSTREAM_UNAVAILABLE`（短信、邮件、登录提供方调用失败） | 通用提示和请求 ID | `detail` 和系统日志 | warn |
 | 设备拒绝（响应类，Q491） | 命令结果 `DEVICE_REJECTED`、`EXPIRED` | — | 只给点按钮的人：原因、厂商错误码、请求 ID | info，另记事件日志 |
-| 设备故障（状态类） | HMS、断料、开打前失败、离线 | 概况上的状态 | 报错详情和选项 | 不记，进事件日志 |
+| 设备故障（状态类） | HMS、断料、开打前失败、离线 | 概况上的状态 | 报错详情和选项 | 面板不记，进事件日志；daemon 记 info（Q613）。daemon 和打印机之间的连接、传输、驱动问题由 daemon 记 warn 或 error |
 | 内部缺陷 | `INTERNAL` | 通用提示和请求 ID | 通用提示和请求 ID，凭 ID 在系统日志查 | error，带堆栈 |
 
 | 编号 | 约定 |
