@@ -160,7 +160,7 @@ sequenceDiagram
 | 安全校验 | 板型和要求不一致没二次确认 | 422 | R-DSP-09 |
 | 受理派单 | daemon 不在线 | 409 `PRINTER_UNREACHABLE`，不建派单 | API-ASYNC-03 |
 | 传输 | 传文件期间有人点停止 | daemon 中止传输、删掉传了一半的文件、记下这个 jobRef 不再发开打，回 job.cancelled beforeStart=true → 任务结局 STOPPED_BEFORE_START，订单回原位（SEQ-04） | MSG-CMD-START、Q223 |
-| 传输 | 下载或上传失败、哈希不对 | daemon 在同一条命令里自动重试，各最多 3 次，每次超时 CFG-CMD-02；用完回 failed → 文件下发失败，订单回排队中原位（S-ORD-T09、R-DSP-08），任务结局 SEND_FAILED。开打指令发出后不再重试 | MSG-CMD-START |
+| 传输 | 下载或上传失败、哈希不对 | daemon 在同一条命令里自动重试，次数和间隔见 DAE-CFG，连续没有数据超过 CFG-CMD-02 算超时；用完回 failed → 文件下发失败，订单回排队中原位（S-ORD-T09、R-DSP-08），任务结局 SEND_FAILED。开打指令发出后不再重试 | MSG-CMD-START |
 | 命令受理 | 命令过期 | daemon 回 expired → 文件下发失败处理 | MSG-CMD-TTL |
 | 待开打回执 | job.staged 后超过 CFG-CMD-05 仍无准备上报 | 提醒“开打回执待核对”；任务仍进行，保留占用，不自动重发开打。可按 SEQ-04 请求停止；只有确证从未发出开打或固件取消事实才走对应技术结束或取消分支。事实不足则按 SEQ-07 对账；不能补结局但旧执行已安全收束时，可按 R-PRT-31 处理订单，不由人标任务成功、失败或没开打。迟到事件核对同一次运行，不重复建任务 | R-CMD-04、R-PRT-31、MSG-CMD-START、Q517 |
 | 发送开打前 | 打印机在跑任务，或预期运行身份已过时 | 准备、打印、暂停均回 rejected printer_busy；runSeq 与 expectedRunSeq 不同或传输期间失去打印机观察则回 rejected printer_used。不发开打，订单回原位；打印机按最新真实上报处理，外部运行进入工作，否则待清板。这两种不挂文件下发失败原因 | MSG-CMD-START、S-PRN-T21、Q239、Q317、Q363、Q370 |

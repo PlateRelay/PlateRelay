@@ -1,16 +1,20 @@
 """这个 daemon 认得哪些机型。
 
-先看适配器自带的机型数据，再叠上本机覆盖文件 model-overrides.json（不升级就能修正数据或加新机型）：
+先看适配器自带的机型数据，再叠上本机覆盖文件 model-overrides.toml（不升级就能修正数据或加新机型）：
 
-    {"sim": {"N6": {"skipParts": false}, "N9": {"modelName": "New printer"}}}
+    [sim.N6]
+    skipParts = false
+
+    [sim.N9]
+    modelName = "New printer"
 
 两处都没有的机型就是不支持的机型。覆盖文件在 daemon 启动时读一次。
 """
 
 from __future__ import annotations
 
-import json
 import logging
+import tomllib
 from collections.abc import Mapping
 from pathlib import Path
 
@@ -18,7 +22,7 @@ from platerelay_daemon.adapter_api import Adapter, ModelDescription, parse_model
 
 LOGGER = logging.getLogger(__name__)
 
-OVERRIDES_FILE = "model-overrides.json"
+OVERRIDES_FILE = "model-overrides.toml"
 
 
 class ModelCatalog:
@@ -39,15 +43,13 @@ class ModelCatalog:
             LOGGER.info("机型覆盖文件改了 %s 的机型：%s", brand, ", ".join(sorted(models)))
 
     def _read_overrides(self, path: Path) -> dict[str, dict[str, ModelDescription]]:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-        if not isinstance(raw, dict):
-            raise ValueError("must be an object")
+        raw = tomllib.loads(path.read_text(encoding="utf-8"))
         changed: dict[str, dict[str, ModelDescription]] = {}
         for brand, models in raw.items():
             if brand not in self._models:
                 raise ValueError(f"no adapter for brand {brand}")
             if not isinstance(models, dict):
-                raise ValueError(f"{brand}: must be an object")
+                raise ValueError(f"{brand}: must be a table")
             known = self._models[brand]
             changed[brand] = {model_id: parse_model(model_id, item, known.get(model_id)) for model_id, item in models.items()}
         return changed

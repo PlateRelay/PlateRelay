@@ -269,25 +269,15 @@
             "uploadKbps"
           ]
         },
-        "transferTimeoutSeconds": {
+        "transferIdleTimeoutSeconds": {
           "type": "integer",
-          "description": "下载或上传文件每次尝试的超时，从真正开始传起算"
-        },
-        "downloadConcurrency": {
-          "type": "integer",
-          "description": "同时下载的文件数"
-        },
-        "discoveryEnabled": {
-          "type": "boolean",
-          "description": "是否被动监听局域网里的打印机广播"
+          "description": "下载或上传文件时，连续多少秒没有传输任何数据就算这次尝试超时"
         }
       },
       "description": "面板下发给 daemon 的参数。",
       "required": [
         "snapshot",
-        "transferTimeoutSeconds",
-        "downloadConcurrency",
-        "discoveryEnabled"
+        "transferIdleTimeoutSeconds"
       ]
     },
     "Ack": {
@@ -348,7 +338,7 @@
       "properties": {
         "nonce": {
           "type": "string",
-          "description": "32 字节随机数的 base64，只能用一次，30 秒内有效"
+          "description": "32 字节随机数的 base64，每次连接新生成，只在这次连接内有效，只能用一次"
         },
         "serverTime": {
           "$ref": "#/$defs/Timestamp"

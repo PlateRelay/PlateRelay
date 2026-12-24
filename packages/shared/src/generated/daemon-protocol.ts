@@ -215,17 +215,9 @@ knownRunSeq?: number
 export interface DaemonConfig {
 snapshot: SnapshotConfig
 /**
- * 下载或上传文件每次尝试的超时，从真正开始传起算
+ * 下载或上传文件时，连续多少秒没有传输任何数据就算这次尝试超时
  */
-transferTimeoutSeconds: number
-/**
- * 同时下载的文件数
- */
-downloadConcurrency: number
-/**
- * 是否被动监听局域网里的打印机广播
- */
-discoveryEnabled: boolean
+transferIdleTimeoutSeconds: number
 }
 export interface SnapshotConfig {
 /**
@@ -290,7 +282,7 @@ signature: string
  */
 export interface Challenge {
 /**
- * 32 字节随机数的 base64，只能用一次，30 秒内有效
+ * 32 字节随机数的 base64，每次连接新生成，只在这次连接内有效，只能用一次
  */
 nonce: string
 serverTime: Timestamp
@@ -690,17 +682,9 @@ jobRef: Uuid
 export interface ConfigUpdate {
 snapshot: SnapshotConfig
 /**
- * 下载或上传文件每次尝试的超时，从真正开始传起算
+ * 下载或上传文件时，连续多少秒没有传输任何数据就算这次尝试超时
  */
-transferTimeoutSeconds: number
-/**
- * 同时下载的文件数
- */
-downloadConcurrency: number
-/**
- * 是否被动监听局域网里的打印机广播
- */
-discoveryEnabled: boolean
+transferIdleTimeoutSeconds: number
 }
 /**
  * 被动监听局域网广播听到的打印机，每次是完整列表，有变化时发，最多每 10 秒一次。只听不发。

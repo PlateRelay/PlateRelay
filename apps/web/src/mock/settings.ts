@@ -147,7 +147,7 @@ const sections: Section[] = [
       bedLeveling: "AUTO",
       flowCalibration: "AUTO",
       nozzleOffsetCalibration: "AUTO",
-      transferTimeoutSeconds: 180,
+      transferIdleTimeoutSeconds: 60,
       startUnconfirmedSeconds: 60,
     },
     defaults: {
@@ -163,7 +163,7 @@ const sections: Section[] = [
       bedLeveling: "AUTO",
       flowCalibration: "AUTO",
       nozzleOffsetCalibration: "AUTO",
-      transferTimeoutSeconds: 180,
+      transferIdleTimeoutSeconds: 60,
       startUnconfirmedSeconds: 60,
     },
     secrets: {},

@@ -27,10 +27,10 @@
 | 2 | 面板按平台给出**一条**命令（Linux / Windows / Docker，F-DMN-06），令牌用 `--token` 参数传给安装脚本（Q156），面板地址用 `--panel` 传。原生安装的命令是"下载安装脚本并执行"，例如 `curl -fsSL <下载源>/<版本>/install.sh \| sh -s -- --panel <面板地址> --token <令牌> --name <名称>`，Windows 用 PowerShell 的 `install.ps1`。脚本不由面板提供：它和 daemon 同版本发布在下载源上（DAE-PKG-06），面板只拼命令。脚本也接受环境变量 `PLATERELAY_ENROLL_TOKEN`，给不想让令牌出现在命令行里的人用。用掉令牌后，脚本尽量把这条命令从 shell 历史里删掉，删不掉不影响安装。 |
 | 3 | daemon 在本机生成 RSA-3072 密钥对。私钥只存在本机：Linux 是权限 0600 的文件，Windows 用 DPAPI 加密后存，Docker 放在挂载卷里（F-DMN-02、INV-07）。 |
 | 4 | daemon 调 `POST /daemon/v1/enroll`：`{ token, publicKey, name, platform, daemonVersion, protocolVersion }`，`publicKey` 是 SPKI DER 的 base64。 |
-| 5 | 面板校验令牌，作废它，新建 E-DMN（更换密钥时令牌绑着已有的守护进程，只替换它的公钥，R-OPS-04），返回 `{ daemonId }`。daemon 把面板地址和 `daemonId` 写进自己的配置文件（不含任何秘密）。 |
+| 5 | 面板校验令牌，作废它，新建 E-DMN（更换密钥时令牌绑着已有的守护进程，只替换它的公钥，R-OPS-04），返回 `{ daemonId }`。daemon 把面板地址写进本机配置文件的 `endpoint`（DAE-CFG），`daemonId` 存 SQLite；令牌和名称不写进配置文件。 |
 | 6 | 安装脚本在终端显示公钥指纹（SHA-256，分组显示）；面板 daemon 卡片显示同一个指纹。管理员给这个 daemon 绑打印机（填访问码）之前先核对两边一致，防止令牌被人抢先用掉、骗走访问码。不加"待放行"状态（Q330）。 |
 
-更换密钥（R-OPS-04，Q510）走同一套步骤：面板作废旧公钥，给出和添加时同一条安装命令，令牌绑在原来的守护进程上；在原机或新机器上跑完，新公钥替换旧公钥，打印机和记录都不变。在原机上换，本地的访问码还在，不用重填；换到新机器，本地没有访问码，按 MSG-ASSIGN 的 `ACCESS_CODE_MISSING` 提示管理员重填（MSG-ACCESS）。
+更换密钥（R-OPS-04，Q510）走同一套步骤：面板作废旧公钥，给出和添加时同一条安装命令，令牌绑在原来的守护进程上；在原机或新机器上跑完，新公钥替换旧公钥，打印机和记录都不变。在原机上换，本地的访问码还在，不用重填；本机配置文件不变。换到新机器，本地没有访问码，按 MSG-ASSIGN 的 `ACCESS_CODE_MISSING` 提示管理员重填（MSG-ACCESS）。
 
 一次性令牌出现在安装命令里，是 F-DMN-01 明确允许的唯一例外：它 15 分钟过期、用一次就作废，daemon 不把它写进配置或日志。真正的保护靠这几点，而不是传法：只能用一次、15 分钟过期、安装成功即作废；注册时如果报"令牌已被使用"，安装脚本明确提示管理员去 daemon 列表里查有没有陌生的注册。
 
@@ -48,11 +48,11 @@ daemon                                  面板
 | 编号 | 约定 |
 | --- | --- |
 | MSG-AUTH-01 | `hello`：`{ daemonId, protocolVersion, daemonVersion, platform, bootId, adapters: [{ brand, version }] }`。`bootId` 是 daemon 进程每次启动生成的 UUID。 |
-| MSG-AUTH-02 | `challenge`：`{ nonce, serverTime }`，`nonce` 是 32 字节随机数的 base64，只能用一次，30 秒内有效。 |
+| MSG-AUTH-02 | `challenge`：`{ nonce, serverTime }`，`nonce` 是 32 字节随机数的 base64，每次连接新生成，只在这次连接内有效，只能用一次。从连接建立到认证通过限时 60 秒，两边一致；超时就断开，daemon 按 MSG-AUTH-06 重连（Q612）。 |
 | MSG-AUTH-03 | `auth`：`{ signature }`。签名算法 RSA-PSS（SHA-256，盐长 32），签的内容是 UTF-8 字符串 `"platerelay-daemon-auth/v1\n" + daemonId + "\n" + nonce + "\n" + 面板的 origin`。带上 origin，签名就不能拿到别的面板去用。 |
 | MSG-AUTH-04 | `welcome`：`{ sessionId, protocolVersion, recoveryGeneration, serverTime, heartbeatSeconds, httpToken, httpTokenExpiresAt, printers: [MSG-ASSIGN 的条目], config: MSG-CFG }`。`httpToken` 仅留内存，用于 MSG-HTTP，与本连接同生共死，到期前 `token.renew` 换新。`recoveryGeneration` 是面板命令恢复代次：正常重连保持不变，每次恢复备份后生成新 UUID，不沿用备份旧值；daemon 持久化代次并按恢复规则作废旧流水线。 |
 | MSG-AUTH-05 | 失败时面板用关闭码断开：`4401` 签名不对、`4403` 守护进程已删除或公钥已作废（更换密钥中）、`4409` 同一个 daemon 有了更新的连接（新的顶掉旧的，审计记"连接被替换"和新旧 IP；不告警，R-OPS-02、Q510）、`4426` 协议版本不兼容。 |
-| MSG-AUTH-06 | daemon 断线后按指数退避重连：1 秒起，翻倍，最长 60 秒，加 ±20% 随机抖动（Q175）。收到 `4403` 不再重连。 |
+| MSG-AUTH-06 | daemon 断线后按指数退避重连：1 秒起，翻倍，最长 60 秒，加 ±20% 随机抖动（Q175）。收到 `4403` 不再重连；收到 `4401` 在本机日志写明可能是面板公开地址没有同步改，或连到了另一个面板。 |
 
 ## 4. 版本协商（MSG-VER）
 
@@ -290,8 +290,8 @@ daemon                                  面板
 
 **MSG-CMD-START**（传文件，Q205、Q515、Q517）：
 
-- 面板发起普通执行并受理时建立任务；可选订单关联由面板保存，daemon 不要求存在订单。daemon 收到 `job.start` 后持久化命令和流水线参数、进入下载队列，再回 `ACCEPTED`。同时最多下载 2 个文件，不做本机缓存；本次下载和上传均属于同一任务。只接收本轮支持的 `.gcode.3mf`。
-- 下载（MSG-HTTP-02）与 FTPS 上传按既有重试预算进行（各自最多 3 次、间隔 5 秒、15 秒、45 秒；单次超时 CFG-CMD-02，从真正传输开始计）。只覆盖本次本系统拥有的半成品，传完核对大小和 SHA-256。
+- 面板发起普通执行并受理时建立任务；可选订单关联由面板保存，daemon 不要求存在订单。daemon 收到 `job.start` 后持久化命令和流水线参数、进入下载队列，再回 `ACCEPTED`。同时下载的文件数由本机配置决定（DAE-CFG），不做本机缓存；本次下载和上传均属于同一任务。只接收本轮支持的 `.gcode.3mf`。
+- 下载（MSG-HTTP-02）与 FTPS 上传按既有重试预算进行（各自首次失败后按 DAE-CFG 的 `retry_delays` 重试，默认 3 次、间隔 5 秒、15 秒、45 秒；连续没有数据的时间超过 CFG-CMD-02 才算超时，不限总时长，从真正传输开始计）。只覆盖本次本系统拥有的半成品，传完核对大小和 SHA-256。
 - 传输重试不产生新任务或新命令；开打指令最多发送一次，发送之后不再重试传输或开打。文件已放到打印机且开打发送调用成功后报 `job.staged` 和发送结果，不代表固件已开始打印。
 - 开打前检查真实状态、清板和安全条件，并复核 `expectedRunSeq`：正在准备、打印、暂停则 `PRINTER_BUSY`；运行序号变更或传输期间失去视线则 `PRINTER_USED`，不发送开打。任务记录技术结束，`outcome` 留空；有关联订单才回原位。当前设备仍在其他运行就保持工作，否则待清板，不自动回可用；`PRINTER_BUSY` / `PRINTER_USED` 不挂传输异常，其他传输失败挂 `SEND_FAILED`。
 - 尚未发开打指令时收到匹配 `jobRef` 的停止：中止下载和上传、持久化“不再开打”及命令 ID，再报 `job.cancelled { commandId, beforeStart: true }`。这是 daemon 能证明的技术结束 `STOPPED_BEFORE_START`，不是打印失败；只清理本系统拥有的临时文件，有关联订单才回原位。
@@ -303,7 +303,7 @@ daemon                                  面板
 
 ### MSG-CFG `config.update`
 
-面板设置变了且和 daemon 有关时下发：`{ snapshot: { watchedSeconds, unwatchedSeconds, staggerSeconds, uploadKbps }, transferTimeoutSeconds, downloadConcurrency, discoveryEnabled }`。对应 CFG-CAM-02、07、09 和 CFG-CMD-02。`staggerSeconds`（1 秒）、`downloadConcurrency`（2）是固定值，照样在消息里下发，方便以后改成参数；`fileCacheBytes` 删除（Q388、Q391）。
+面板设置变了且和 daemon 有关时下发：`{ snapshot: { watchedSeconds, unwatchedSeconds, staggerSeconds, uploadKbps }, transferIdleTimeoutSeconds }`。对应 CFG-CAM-02、07、09 和 CFG-CMD-02。`staggerSeconds`（1 秒）是固定值，照样在消息里下发，方便以后改成参数。同时传输数等由 daemon 所在网络决定的参数不下发，写在本机配置文件里（DAE-CFG，Q611）；一个参数只有一个来源。
 
 ### 其他
 

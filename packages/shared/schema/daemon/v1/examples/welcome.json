@@ -28,9 +28,7 @@
         "staggerSeconds": 1,
         "uploadKbps": 512
       },
-      "transferTimeoutSeconds": 180,
-      "downloadConcurrency": 2,
-      "discoveryEnabled": true
+      "transferIdleTimeoutSeconds": 60
     }
   }
 }

@@ -107,7 +107,8 @@ export const SETTINGS = {
     bedLeveling: oneOf("AUTO", ...PRINT_OPTION),
     flowCalibration: oneOf("AUTO", ...PRINT_OPTION),
     nozzleOffsetCalibration: oneOf("AUTO", ...PRINT_OPTION),
-    transferTimeoutSeconds: int(180, 30, 1800),
+    /** A file transfer to a daemon or printer fails once no data has moved for this long; how long it takes in all is not limited. */
+    transferIdleTimeoutSeconds: int(60, 10, 600),
     /** After the start command went out, how long until a job that has not begun preparing shows up as a to-do. */
     startUnconfirmedSeconds: int(60, 15, 600),
   },

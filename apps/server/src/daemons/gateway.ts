@@ -18,7 +18,8 @@ import { type DaemonRow, DaemonsService } from "./daemons.service.js";
 import { type DaemonLink, DaemonHub } from "./hub.js";
 
 export const DAEMON_WS_PATH = "/daemon/v1/ws";
-const HANDSHAKE_MS = 10_000;
+/** From the socket opening to a verified signature. The daemon gives up after the same time. */
+const HANDSHAKE_MS = 60_000;
 const HTTP_TOKEN_MS = 30 * 24 * 3600 * 1000;
 const SWEEP_MS = 5000;
 
@@ -157,7 +158,7 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
       ws.send(JSON.stringify({ id, type, ts: new Date().toISOString(), body }));
       return true;
     };
-    const timer = setTimeout(() => stage !== "open" && ws.close(4401, "handshake timed out"), HANDSHAKE_MS);
+    const timer = setTimeout(() => stage !== "open" && ws.close(1008, "handshake timed out"), HANDSHAKE_MS);
 
     ws.on("message", (data, isBinary) => {
       if (isBinary) return;
@@ -259,9 +260,7 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
     const d = await this.settings.get("devices");
     return {
       snapshot: { watchedSeconds: d.watchedSnapshotSeconds, unwatchedSeconds: d.unwatchedSnapshotMinutes * 60, staggerSeconds: 1, uploadKbps: Math.round(d.snapshotUploadMbps * 1000) },
-      transferTimeoutSeconds: d.transferTimeoutSeconds,
-      downloadConcurrency: 2,
-      discoveryEnabled: true,
+      transferIdleTimeoutSeconds: d.transferIdleTimeoutSeconds,
     };
   }
 
