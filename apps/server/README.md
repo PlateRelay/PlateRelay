@@ -17,7 +17,7 @@ pnpm --filter @platerelay/server user:create admin 管理员 ADMIN < password.tx
 
 不设 `DATABASE_URL` 时用内嵌的 PGlite（数据在 `PLATERELAY_DATA_DIR/pglite-v3`），只用于开发。表结构和旧版本不兼容，旧的开发库（`pglite`、`pglite-v2` 目录）不会被打开，也不会被删。
 
-正式部署时设 `NODE_ENV=production`。这时 `DATABASE_URL`、`PLATERELAY_SECRET`（至少 32 个字符）和 `PLATERELAY_PUBLIC_ORIGIN`（`https://` 地址）都必须设好，缺了或写错面板不启动，并一次列出所有问题。
+正式部署用 `pnpm --filter @platerelay/server build` 构建，再用 `pnpm --filter @platerelay/server start` 启动，启动命令会自动设好 `NODE_ENV=production`。这时 `DATABASE_URL`、`PLATERELAY_SECRET`（至少 32 个字符）和 `PLATERELAY_PUBLIC_ORIGIN`（`https://` 地址）都必须设好，缺了或写错面板不启动，并一次列出所有问题。环境变量有误时退出码是 2。
 
 | 环境变量 | 说明 |
 | --- | --- |
@@ -27,17 +27,25 @@ pnpm --filter @platerelay/server user:create admin 管理员 ADMIN < password.tx
 | `PLATERELAY_DATA_DIR` | 本地存储和内嵌数据库的目录，默认是仓库根目录下的 `.platerelay-data`（已被 git 忽略）。放在 `apps/server` 里面的话，Windows 上 dev 模式会因数据库写盘不停重启 |
 | `PLATERELAY_TRUST_PROXY` | 信任哪些反向代理转发的 IP 和协议，限频和审计日志用的 IP 由它决定。写代理的层数（如 `1`），或用逗号分隔的地址和网段（如 `127.0.0.1,172.16.0.0/12`，也可以写 `loopback`、`uniquelocal`）。不设时只信任本机上的代理 |
 | `PORT` | 默认 3000 |
+| `PLATERELAY_LOG_LEVEL` | 日志级别：`debug`、`info`（默认）、`warn`、`error` |
 | `PLATERELAY_DEV_ENROLL_TOKEN` | 只在开发时（`NODE_ENV` 不是 `production`）：一个固定、可重复使用的 daemon 注册令牌，省得每次去管理页生成。格式和正式令牌一样：`pre_` 加 43 个字母、数字、`-` 或 `_` |
 | `PLATERELAY_PARSE_WORKERS` | 解析 `.gcode.3mf` 的 worker 线程数，默认 CPU 核数减 1，最少 1、最多 4 |
 | `PLATERELAY_PARSE_QUEUE` | 线程都忙时最多排队几个文件，默认 16，再多直接回 503 `parse_busy` |
 | `PLATERELAY_PARSE_TIMEOUT_MS` | 单个文件解析的时间上限，默认 15000 |
+| `PLATERELAY_UPLOAD_MAX_MB`、`PLATERELAY_IMAGE_MAX_MB` | 单个切片文件和单张图片的大小上限（MB），默认 200 和 15。反向代理的请求体上限不能比它小 |
 | `PLATERELAY_STORAGE` | `local`（默认，存在 `PLATERELAY_DATA_DIR/storage`）或 `oss`（阿里云 OSS 等 S3 兼容存储） |
-| `OSS_ENDPOINT`、`OSS_BUCKET`、`OSS_ACCESS_KEY_ID`、`OSS_ACCESS_KEY_SECRET` | `PLATERELAY_STORAGE=oss` 时必填。桶保持私有，浏览器只拿到短时效签名链接 |
-| `OSS_PUBLIC_ENDPOINT`、`OSS_REGION`、`OSS_PATH_STYLE` | 可选：签名链接用的对外地址、签名区域、路径式寻址（MinIO 用 `1`） |
+| `PLATERELAY_S3_ENDPOINT`、`PLATERELAY_S3_BUCKET`、`PLATERELAY_S3_ACCESS_KEY_ID`、`PLATERELAY_S3_SECRET_ACCESS_KEY` | `PLATERELAY_STORAGE=oss` 时必填。桶保持私有，浏览器只拿到短时效签名链接 |
+| `PLATERELAY_S3_PUBLIC_ENDPOINT`、`PLATERELAY_S3_REGION`、`PLATERELAY_S3_PATH_STYLE` | 可选：签名链接用的对外地址、签名区域、路径式寻址（MinIO 用 `1`） |
 
 `dev`、`start`、`user:create` 会读取 `apps/server/.env`（已被 git 忽略）。凭据只放在环境变量或 `.env` 里，不进仓库。
 
 启动时自动执行 `drizzle/` 里的迁移。改了 `src/db/schema.ts` 后用 `pnpm --filter @platerelay/server db:generate` 生成新迁移。
+
+## 日志
+
+一行一条 JSON，写到标准输出，不写文件。每个请求结束时有一行摘要（方法、路由模板、状态码、耗时），同一个请求的日志 `requestId` 相同，和响应头 `X-Request-Id` 对得上。密码、访问码、令牌和签名统一打码。
+
+开发时想看得清楚一些，可以接 `pino-pretty`：`pnpm dev:server | npx pino-pretty`。
 
 ## 和 daemon、模拟打印机一起跑
 

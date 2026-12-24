@@ -1,5 +1,6 @@
 import { applyDecorators, type CanActivate, type ExecutionContext, HttpCode, Inject, Injectable, RequestMapping, RequestMethod, SetMetadata } from "@nestjs/common";
 import { Reflector } from "@nestjs/core";
+import { PinoLogger } from "nestjs-pino";
 import { isPermission } from "@platerelay/shared";
 import { type OperationId, operations, validateRequestBody, validateRequestParams } from "@platerelay/shared/contract/http";
 import { AuditService } from "../audit/audit.service.js";
@@ -40,6 +41,7 @@ export class ApiGuard implements CanActivate {
     private readonly auth: AuthService,
     private readonly audit: AuditService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly logger: PinoLogger,
   ) {}
 
   async canActivate(ec: ExecutionContext): Promise<boolean> {
@@ -48,7 +50,10 @@ export class ApiGuard implements CanActivate {
     const base = { ip: req.ip ?? null, userAgent: req.get("user-agent")?.slice(0, 200) ?? null, requestId: req.requestId ?? null };
     const token: unknown = req.cookies?.[SESSION_COOKIE];
     const user = typeof token === "string" && token ? await this.auth.actorForSession(token) : null;
-    if (user) req.sessionToken = token as string;
+    if (user) {
+      req.sessionToken = token as string;
+      this.logger.assign({ userId: user.id });
+    }
     req.ctx = { ...base, actor: user ?? (await this.auth.guest()) };
     if (!id) return true;
     (req as PanelRequest & { operationId?: OperationId }).operationId = id;

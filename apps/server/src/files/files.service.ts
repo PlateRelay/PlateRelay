@@ -4,6 +4,7 @@ import { and, eq, isNull } from "drizzle-orm";
 import { can, type Ctx, userIdOf } from "../common/ctx.js";
 import { notFound, Problem } from "../common/problem.js";
 import { uuidv7 } from "../common/uuid.js";
+import { APP_CONFIG, type AppConfig } from "../config/config.js";
 import { DB, type Db } from "../db/db.js";
 import { fileChecks, files, printers } from "../db/schema.js";
 import { ParseBusy, ParsePool, ParseTimeout } from "../gcode3mf/parse-pool.js";
@@ -74,12 +75,15 @@ function toStoredPlate(p: PlateInfo, file: { modelName: string | null; bedType: 
  */
 @Injectable()
 export class FilesService {
-  private readonly pool = ParsePool.fromEnv();
+  private readonly pool: ParsePool;
 
   constructor(
     @Inject(DB) private readonly db: Db,
     private readonly blobs: BlobStore,
-  ) {}
+    @Inject(APP_CONFIG) config: AppConfig,
+  ) {
+    this.pool = new ParsePool({ ...config.parse, heapMb: 256 });
+  }
 
   async onModuleDestroy() {
     await this.pool.close();

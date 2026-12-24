@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { type DynamicModule, Inject, Module, type OnApplicationShutdown } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from "@nestjs/core";
+import { LoggerModule } from "nestjs-pino";
 import { AdminController } from "./api/admin.controller.js";
 import { AuthController } from "./api/auth.controller.js";
 import { DaemonController } from "./api/daemon.controller.js";
@@ -11,6 +12,7 @@ import { SiteController } from "./api/site.controller.js";
 import { AuditService } from "./audit/audit.service.js";
 import { AuthService } from "./auth/auth.service.js";
 import { IdempotencyInterceptor } from "./common/idempotency.js";
+import { loggingParams } from "./common/logging.js";
 import { ApiGuard } from "./common/op.js";
 import { ProblemFilter } from "./common/problem.js";
 import { APP_CONFIG, type AppConfig } from "./config/config.js";
@@ -56,7 +58,7 @@ export class AppModule implements OnApplicationShutdown {
   static forRoot(config: AppConfig, db?: DbHandle): DynamicModule {
     return {
       module: AppModule,
-      imports: [StorageModule],
+      imports: [LoggerModule.forRoot(loggingParams(config.logLevel)), StorageModule],
       controllers: [AuthController, OrdersController, PrintersController, AdminController, DaemonController, SiteController, ResourcesController],
       providers: [
         { provide: APP_CONFIG, useValue: config },

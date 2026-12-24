@@ -1,7 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { isIP } from "node:net";
+import { availableParallelism } from "node:os";
 import { resolve } from "node:path";
 import { Logger } from "@nestjs/common";
+import { LOG_LEVELS, type LogLevel } from "../common/logging.js";
 import type { S3Config } from "../storage/s3.storage.js";
 
 /**
@@ -29,6 +31,12 @@ export interface AppConfig {
   devEnrollToken: string | null;
   /** Upload size limits in bytes; sent to clients in the public settings. A reverse proxy's body limit must not be lower. */
   uploadLimits: { modelFileBytes: number; imageBytes: number };
+  /** The least severe entries that are logged. */
+  logLevel: LogLevel;
+  /** Port to listen on. */
+  port: number;
+  /** Worker threads that parse uploaded files, how many files may wait for one, and the time limit for one file. */
+  parse: { workers: number; maxQueue: number; timeoutMs: number };
 }
 
 export const APP_CONFIG = Symbol("APP_CONFIG");
@@ -43,9 +51,18 @@ const DEFAULT_DATA_DIR = resolve(__dirname, "../../../../../.platerelay-data");
 /** Settings that are missing or wrong. The message lists all of them, so they can be fixed in one go. */
 export class ConfigError extends Error {}
 
+/** PLATERELAY_LOG_LEVEL. Read on its own as well, because logging starts before the other settings are checked. */
+export function logLevel(env: NodeJS.ProcessEnv = process.env): LogLevel {
+  const raw = env.PLATERELAY_LOG_LEVEL || "info";
+  const level = LOG_LEVELS.find((l) => l === raw);
+  if (!level) throw new ConfigError(`PLATERELAY_LOG_LEVEL must be ${LOG_LEVELS.join(", ")}, not ${JSON.stringify(raw)}`);
+  return level;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const production = env.NODE_ENV === "production";
-  const publicOrigin = (env.PLATERELAY_PUBLIC_ORIGIN || `http://localhost:${Number(env.PORT) || 3000}`).replace(/\/+$/, "");
+  const port = wholeNumber(env, "PORT", 3000, 65_535);
+  const publicOrigin = (env.PLATERELAY_PUBLIC_ORIGIN || `http://localhost:${port}`).replace(/\/+$/, "");
   if (production) {
     const problems = productionProblems(env, publicOrigin);
     if (problems.length) throw new ConfigError(`the panel cannot start in production:\n${problems.map((p) => `  - ${p}`).join("\n")}`);
@@ -69,6 +86,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     uploadLimits: {
       modelFileBytes: megabytes(env, "PLATERELAY_UPLOAD_MAX_MB", 200),
       imageBytes: megabytes(env, "PLATERELAY_IMAGE_MAX_MB", 15),
+    },
+    logLevel: logLevel(env),
+    port,
+    parse: {
+      workers: wholeNumber(env, "PLATERELAY_PARSE_WORKERS", Math.max(1, Math.min(4, availableParallelism() - 1))),
+      maxQueue: wholeNumber(env, "PLATERELAY_PARSE_QUEUE", 16),
+      timeoutMs: wholeNumber(env, "PLATERELAY_PARSE_TIMEOUT_MS", 15_000),
     },
   };
 }
@@ -106,34 +130,43 @@ function megabytes(env: NodeJS.ProcessEnv, key: string, fallback: number): numbe
   const raw = env[key];
   if (!raw) return fallback * 1024 * 1024;
   const mb = Number(raw);
-  if (!Number.isFinite(mb) || mb <= 0) throw new Error(`${key} must be a positive number of megabytes, not ${raw}`);
+  if (!Number.isFinite(mb) || mb <= 0) throw new ConfigError(`${key} must be a positive number of megabytes, not ${JSON.stringify(raw)}`);
   return Math.floor(mb * 1024 * 1024);
+}
+
+function wholeNumber(env: NodeJS.ProcessEnv, key: string, fallback: number, max = Number.MAX_SAFE_INTEGER): number {
+  const raw = env[key];
+  if (!raw) return fallback;
+  const n = Number(raw);
+  if (!/^\d+$/.test(raw) || n < 1 || n > max) throw new ConfigError(`${key} must be a whole number of at least 1${max < Number.MAX_SAFE_INTEGER ? ` and at most ${max}` : ""}, not ${JSON.stringify(raw)}`);
+  return n;
 }
 
 /**
  * PLATERELAY_STORAGE=oss (or s3) switches to the S3-compatible backend,
- * configured by OSS_* variables. Anything else, or unset, is local disk.
+ * configured by PLATERELAY_S3_* variables. Anything else, or unset, is local disk.
  * Credentials only ever come from the environment.
  */
 function storageConfig(env: NodeJS.ProcessEnv): AppConfig["storage"] {
   const kind = env.PLATERELAY_STORAGE ?? "local";
   if (kind === "local") return { kind: "local" };
-  if (kind !== "oss" && kind !== "s3") throw new Error(`PLATERELAY_STORAGE must be local, oss or s3, not ${kind}`);
+  if (kind !== "oss" && kind !== "s3") throw new ConfigError(`PLATERELAY_STORAGE must be local, oss or s3, not ${kind}`);
   const need = (k: string) => {
     const v = env[k];
-    if (!v) throw new Error(`PLATERELAY_STORAGE=${kind} needs ${k}`);
+    if (!v) throw new ConfigError(`PLATERELAY_STORAGE=${kind} needs ${k}`);
     return v;
   };
-  const endpoint = need("OSS_ENDPOINT");
+  const endpoint = need("PLATERELAY_S3_ENDPOINT");
+  if (!URL.canParse(endpoint)) throw new ConfigError(`PLATERELAY_S3_ENDPOINT must be an address such as https://oss-cn-beijing.aliyuncs.com, not ${JSON.stringify(endpoint)}`);
   return {
     kind: "s3",
     endpoint,
-    publicEndpoint: env.OSS_PUBLIC_ENDPOINT || null,
+    publicEndpoint: env.PLATERELAY_S3_PUBLIC_ENDPOINT || null,
     /* Aliyun signs with the endpoint's first label, e.g. oss-cn-beijing */
-    region: env.OSS_REGION || new URL(endpoint).hostname.split(".")[0],
-    bucket: need("OSS_BUCKET"),
-    accessKeyId: need("OSS_ACCESS_KEY_ID"),
-    secretAccessKey: need("OSS_ACCESS_KEY_SECRET"),
-    forcePathStyle: env.OSS_PATH_STYLE === "1",
+    region: env.PLATERELAY_S3_REGION || new URL(endpoint).hostname.split(".")[0],
+    bucket: need("PLATERELAY_S3_BUCKET"),
+    accessKeyId: need("PLATERELAY_S3_ACCESS_KEY_ID"),
+    secretAccessKey: need("PLATERELAY_S3_SECRET_ACCESS_KEY"),
+    forcePathStyle: env.PLATERELAY_S3_PATH_STYLE === "1",
   };
 }

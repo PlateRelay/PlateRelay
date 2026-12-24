@@ -72,8 +72,12 @@ export class AuthService {
     if (attempt.waitMs) throw tooManyTries(attempt.waitMs);
     const matches = await verifyPassword(password, u?.passwordHash ?? (await DUMMY_HASH));
     if (!matches || !u?.passwordHash || u.disabledAt) {
-      this.log.log(`failed sign-in for ${u ? `user ${u.id}` : "an unknown name"} from ${ctx.ip ?? "?"}`);
-      if (startsWaiting(attempt.n)) await this.audit.record(ctx, { action: "auth.lockout", targetType: "user", targetId: u?.id ?? null, result: "DENIED" });
+      const who = { targetUserId: u?.id, ip: ctx.ip };
+      this.log.log(who, "sign-in failed");
+      if (startsWaiting(attempt.n)) {
+        this.log.warn(who, "sign-in slowed down after repeated failures");
+        await this.audit.record(ctx, { action: "auth.lockout", targetType: "user", targetId: u?.id ?? null, result: "DENIED" });
+      }
       throw new Problem(401, "BAD_CREDENTIALS", "wrong username or password");
     }
     this.attempts.clear(key);

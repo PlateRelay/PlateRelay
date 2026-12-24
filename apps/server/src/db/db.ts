@@ -32,13 +32,14 @@ export async function openDb(url: string): Promise<DbHandle> {
     const pool = new Pool({ connectionString: url });
     const db = drizzle(pool, { schema });
     await migrate(db, { migrationsFolder: MIGRATIONS });
+    new Logger("Db").log("database is up to date");
     return { db: db as unknown as Db, close: () => pool.end() };
   }
   const { PGlite } = await import("@electric-sql/pglite");
   const { drizzle } = await import("drizzle-orm/pglite");
   const { migrate } = await import("drizzle-orm/pglite/migrator");
   const logger = new Logger("Db");
-  if (url !== "memory") logger.warn(`DATABASE_URL is not set: using the embedded development database in ${url}`);
+  if (url !== "memory") logger.warn({ directory: url }, "DATABASE_URL is not set: using the embedded development database");
   if (url !== "memory") await mkdir(url, { recursive: true });
 
   const init = async (targetPath: string) => {
@@ -58,7 +59,7 @@ export async function openDb(url: string): Promise<DbHandle> {
      */
     if (url === "memory" || !isWasmAbort(err)) throw err;
     const aside = `${url}.broken-${new Date().toISOString().replace(/[:.]/g, "-")}`;
-    logger.error(`Embedded development database at ${url} cannot be opened (WASM abort). Moved it to ${aside} and starting an empty one.`);
+    logger.error({ err, directory: url, movedTo: aside }, "the embedded development database cannot be opened: moving it aside and starting an empty one");
     await rename(url, aside);
     await mkdir(url, { recursive: true });
     return await init(url);

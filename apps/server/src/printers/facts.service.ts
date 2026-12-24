@@ -155,7 +155,7 @@ export class FactsService {
       .from(printJobs)
       .where(and(eq(printJobs.printerId, p.id), or(eq(printJobs.id, r.jobRef), r.runIdentity ? eq(printJobs.runIdentity, r.runIdentity) : undefined)));
     if (known) return known.phase === "ENDED" ? undefined : known;
-    if (r.source !== "EXTERNAL") return void this.log.warn(`printer ${p.id} reports a panel job the panel does not know: ${r.jobRef}`);
+    if (r.source !== "EXTERNAL") return void this.log.warn({ printerId: p.id, jobId: r.jobRef }, "printer reports a panel job the panel does not know");
     if (job) {
       /* The daemon refuses a start on a busy printer and reports it: until then the panel's job keeps its place. */
       if (job.phase === "TRANSFERRING") return undefined;
@@ -315,7 +315,7 @@ export class FactsService {
       job = (await this.otherRun(u, p, await this.activeJob(u, p), { jobRef: e.jobRef, runIdentity: e.data.runIdentity, source: "EXTERNAL" }, new Date()))!;
       if (!job) return;
     }
-    if (!job) return void this.log.warn(`printer ${p.id} reported ${e.kind} for a job it was never given: ${e.jobRef}`);
+    if (!job) return void this.log.warn({ printerId: p.id, jobId: e.jobRef, event: e.kind }, "printer reported on a job it was never given");
     const runIdentity = "data" in e && e.data && "runIdentity" in e.data ? e.data.runIdentity : undefined;
     if (runIdentity && !job.runIdentity) job = await this.engine.identify(u, job, runIdentity);
     /* An ended job stays ended, except that a job closed without a known ending can still learn it. */

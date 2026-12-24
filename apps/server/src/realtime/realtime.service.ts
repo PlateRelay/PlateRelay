@@ -120,7 +120,7 @@ export class RealtimeService implements OnModuleDestroy {
   }
 
   private failed(e: unknown) {
-    if (!this.stopped) this.log.error(e instanceof Error ? (e.stack ?? e.message) : String(e));
+    if (!this.stopped) this.log.error({ err: e }, "pushing updates to browsers failed");
   }
 
   private scheduleRound() {
