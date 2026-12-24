@@ -5,6 +5,7 @@ import { Inject, Injectable, Logger, type OnApplicationBootstrap, type OnModuleD
 import { HttpAdapterHost } from "@nestjs/core";
 import { type AssignedPrinter, type DaemonMessage, type DaemonMessageBodies, daemonProtocolVersion, needsAck, parseDaemonMessage } from "@platerelay/shared/contract/daemon";
 import { and, eq, inArray, isNull, lt, ne } from "drizzle-orm";
+import { PinoLogger } from "nestjs-pino";
 import { type WebSocket, WebSocketServer } from "ws";
 import { newToken } from "../auth/tokens.js";
 import { APP_CONFIG, type AppConfig } from "../config/config.js";
@@ -57,6 +58,8 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly wss = new WebSocketServer({ noServer: true, maxPayload: 4 * 1024 * 1024 });
   private readonly conns = new Set<Conn>();
   private readonly httpTokens = new Map<string, string>();
+  /** Why each daemon was last refused, until it connects. */
+  private readonly refusals = new Map<string, string>();
   private sweep: NodeJS.Timeout | null = null;
   private generation: string | null = null;
   private server: Server | null = null;
@@ -73,6 +76,7 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly daemons: DaemonsService,
     private readonly facts: FactsService,
     private readonly settings: SettingsService,
+    private readonly logger: PinoLogger,
     work: Work,
   ) {
     work.afterCommit((u) => this.afterCommit(u));
@@ -87,7 +91,7 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
     await this.facts.allUnreachable();
     this.server = this.host.httpAdapter.getHttpServer() as Server;
     this.server.on("upgrade", this.onUpgrade);
-    this.sweep = setInterval(() => void this.tick().catch((e) => this.log.error(e)), SWEEP_MS);
+    this.sweep = setInterval(() => void this.logged(() => this.tick()).catch((e: unknown) => this.log.error({ err: e }, "checking the daemon connections failed")), SWEEP_MS);
     this.sweep.unref();
   }
 
@@ -143,6 +147,11 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
     return this.httpTokens.get(token);
   }
 
+  /** Runs work that no HTTP request started under an id of its own, so its log lines can be found together. */
+  private logged<T>(fn: () => Promise<T>): Promise<T> {
+    return this.logger.runInContext(fn, { bindings: { requestId: randomUUID() } });
+  }
+
   /* ───────── handshake ───────── */
 
   private accept(ws: WebSocket, req: IncomingMessage) {
@@ -158,12 +167,20 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
       ws.send(JSON.stringify({ id, type, ts: new Date().toISOString(), body }));
       return true;
     };
+    /* A refused daemon keeps trying: only a new reason is worth another line. */
+    const refuse = (code: number, reason: string) => {
+      if (daemon && this.refusals.get(daemon.id) !== reason) {
+        this.refusals.set(daemon.id, reason);
+        this.log.warn({ daemonId: daemon.id, reason }, "daemon refused");
+      }
+      ws.close(code, reason);
+    };
     const timer = setTimeout(() => stage !== "open" && ws.close(1008, "handshake timed out"), HANDSHAKE_MS);
 
     ws.on("message", (data, isBinary) => {
       if (isBinary) return;
       chain = chain
-        .then(async () => {
+        .then(() => this.logged(async () => {
           let frame: unknown;
           try {
             frame = JSON.parse(String(data));
@@ -174,7 +191,7 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
           if (!parsed.ok) {
             /* A message the panel cannot use is acknowledged and dropped, so it does not block what comes after it. */
             if (parsed.reason !== "invalid_envelope") {
-              if (parsed.reason === "invalid_body") this.log.warn(`daemon ${daemon?.id ?? "?"} sent a bad ${parsed.type}: ${JSON.stringify(parsed.issues).slice(0, 500)}`);
+              if (parsed.reason === "invalid_body") this.log.warn({ daemonId: daemon?.id, type: parsed.type, issues: parsed.issues.slice(0, 5) }, "daemon sent a message that does not match the contract");
               if (stage === "open") raw("ack", { id: parsed.id });
             }
             return;
@@ -184,24 +201,24 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
             if (m.type !== "hello") return ws.close(4401, "expected hello");
             hello = m.body;
             daemon = await this.daemons.get(m.body.daemonId).catch(() => undefined);
-            if (daemon?.deletedAt) return ws.close(4403, "deleted");
-            if (daemon && !daemon.publicKey) return ws.close(4403, "key replaced");
+            if (daemon?.deletedAt) return refuse(4403, "deleted");
+            if (daemon && !daemon.publicKey) return refuse(4403, "key replaced");
             stage = "auth";
             raw("challenge", { nonce, serverTime: new Date().toISOString() });
           } else if (stage === "auth") {
-            if (m.type !== "auth" || !daemon || !this.daemons.verifySignature(daemon, nonce, m.body.signature, this.origins(req))) return ws.close(4401, "bad signature");
+            if (m.type !== "auth" || !daemon || !this.daemons.verifySignature(daemon, nonce, m.body.signature, this.origins(req))) return refuse(4401, "bad signature");
             /* Checked only once the daemon has proved who it is, since the version it reports is recorded. Its printers just stay offline. */
             if (hello!.protocolVersion.split(".")[0] !== daemonProtocolVersion.split(".")[0]) {
               await this.daemons.refused(daemon.id, hello!);
               raw("upgrade_required", { minProtocolVersion: daemonProtocolVersion, upgradeCommand: "" });
-              return ws.close(4426, "protocol version not supported");
+              return refuse(4426, "protocol version not supported");
             }
             stage = "open";
             clearTimeout(timer);
             conn = await this.open(ws, daemon, hello!, raw, peerIp(req, this.host.httpAdapter.getInstance().get("trust proxy fn")));
           } else await this.handle(conn!, m);
-        })
-        .catch((e) => this.log.error(e instanceof Error ? (e.stack ?? e.message) : String(e)));
+        }))
+        .catch((e: unknown) => this.log.error({ err: e, daemonId: daemon?.id }, "handling a daemon message failed"));
     });
     ws.on("close", () => {
       clearTimeout(timer);
@@ -250,7 +267,8 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
       printers: await this.assigned(d.id),
       config: await this.daemonConfig(),
     } satisfies DaemonMessageBodies["welcome"]);
-    this.log.log(`daemon ${d.name} (${d.id}) connected`);
+    this.refusals.delete(d.id);
+    this.log.log({ daemonId: d.id, name: d.name, ip, daemonVersion: hello.daemonVersion }, "daemon connected");
     await this.deliver(d.id, true);
     return conn;
   }
@@ -277,7 +295,7 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
     this.httpTokens.delete(conn.httpToken);
     /* Replaced by a newer connection: the daemon is still there. */
     if (!this.hub.detach(conn)) return;
-    this.log.warn(`daemon ${conn.daemonId} disconnected`);
+    this.log.warn({ daemonId: conn.daemonId }, "daemon disconnected");
     await this.facts.daemonLost(conn.daemonId);
   }
 
@@ -376,7 +394,7 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
       const p = mine.find((x) => x.brand === f.brand && x.serial === f.serial);
       if (!p || p.host === f.host) continue;
       await this.db.update(printers).set({ host: f.host }).where(eq(printers.id, p.id));
-      this.log.log(`printer ${p.id} moved from ${p.host} to ${f.host}`);
+      this.log.log({ printerId: p.id, from: p.host, to: f.host }, "printer has a new address");
       moved = true;
     }
     if (moved) conn.send("printers.assign", { printers: await this.assigned(conn.daemonId) });

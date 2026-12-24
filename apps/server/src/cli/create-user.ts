@@ -4,7 +4,7 @@ import { isRole } from "@platerelay/shared";
 import { AppModule } from "../app.module.js";
 import { AuthService } from "../auth/auth.service.js";
 import { SYSTEM } from "../common/ctx.js";
-import { loadConfig } from "../config/config.js";
+import { ConfigError, loadConfig } from "../config/config.js";
 
 /*
  * Creates an account from the command line: pnpm user:create <username> <display name> [role]
@@ -25,4 +25,7 @@ async function main() {
   await app.close();
 }
 
-void main();
+main().catch((e: unknown) => {
+  console.error(e instanceof Error ? e.message : e);
+  process.exit(e instanceof ConfigError ? 2 : 1);
+});

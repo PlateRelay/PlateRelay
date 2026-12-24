@@ -39,7 +39,7 @@ export class Work {
       try {
         await l(u);
       } catch (e) {
-        this.log.error(e instanceof Error ? (e.stack ?? e.message) : String(e));
+        this.log.error({ err: e }, "announcing a committed change failed");
       }
     }
     return out;

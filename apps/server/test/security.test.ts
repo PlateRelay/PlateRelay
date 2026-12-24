@@ -143,7 +143,7 @@ describe("configuration", () => {
 
   it("names the variable when a number or the object storage is set wrong", () => {
     const load = (env: NodeJS.ProcessEnv) => () => loadConfig({ PLATERELAY_SECRET: "dev", ...env });
-    for (const [key, bad] of [["PORT", "70000"], ["PORT", "http"], ["PLATERELAY_PARSE_WORKERS", "0"], ["PLATERELAY_PARSE_QUEUE", "1.5"], ["PLATERELAY_UPLOAD_MAX_MB", "-1"], ["PLATERELAY_STORAGE", "ftp"]])
+    for (const [key, bad] of [["PORT", "70000"], ["PORT", "http"], ["PLATERELAY_PARSE_WORKERS", "0"], ["PLATERELAY_PARSE_QUEUE", "1.5"], ["PLATERELAY_UPLOAD_MAX_MB", "-1"], ["PLATERELAY_STORAGE", "ftp"], ["PLATERELAY_LOG_LEVEL", "INFO"]])
       assert.throws(load({ [key]: bad }), (e: Error) => e instanceof ConfigError && e.message.includes(key), `${key}=${bad}`);
     assert.throws(load({ PLATERELAY_STORAGE: "oss" }), (e: Error) => e instanceof ConfigError && e.message.includes("PLATERELAY_S3_ENDPOINT"));
     const s3 = { PLATERELAY_STORAGE: "oss", PLATERELAY_S3_ENDPOINT: "https://oss-cn-beijing.example.com", PLATERELAY_S3_BUCKET: "b", PLATERELAY_S3_ACCESS_KEY_ID: "id", PLATERELAY_S3_SECRET_ACCESS_KEY: "key" };

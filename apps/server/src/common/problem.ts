@@ -47,6 +47,9 @@ export function problemBody(status: number, code: string, requestId: string, p?:
 
 const HTTP_CODES: Record<number, string> = { 400: "BAD_REQUEST", 401: "UNAUTHENTICATED", 403: "FORBIDDEN", 404: "NOT_FOUND", 413: "PAYLOAD_TOO_LARGE", 415: "UNSUPPORTED_FILE", 429: "RATE_LIMITED" };
 
+/* Refusals that point at something the people running the panel should look into, not only the caller. */
+const WORTH_A_WARNING = new Set(["PRINTER_UNREACHABLE", "STREAM_UNAVAILABLE", "PARSE_BUSY", "ORIGIN_REJECTED"]);
+
 /** Turns every error into a problem document; unexpected ones are logged and hidden behind the request id. */
 @Catch()
 export class ProblemFilter implements ExceptionFilter {
@@ -56,7 +59,11 @@ export class ProblemFilter implements ExceptionFilter {
     const http = host.switchToHttp();
     const res = http.getResponse<Response>();
     const requestId = String(http.getRequest<Request & { requestId?: string }>().requestId ?? "");
-    const send = (status: number, body: object) => res.status(status).type("application/problem+json").send(JSON.stringify(body));
+    const send = (status: number, body: ReturnType<typeof problemBody>) => {
+      res.locals.problemCode = body.code;
+      res.status(status).type("application/problem+json").send(JSON.stringify(body));
+    };
+    if (e instanceof Problem && WORTH_A_WARNING.has(e.code)) this.log.warn({ code: e.code, detail: e.detail }, "request refused");
     if (e instanceof Problem && typeof e.params?.retryAfterSeconds === "number") res.setHeader("Retry-After", String(e.params.retryAfterSeconds));
     if (e instanceof Problem) return send(e.getStatus(), problemBody(e.getStatus(), e.code, requestId, e));
     if (e instanceof HttpException) {
@@ -64,10 +71,10 @@ export class ProblemFilter implements ExceptionFilter {
       return send(status, problemBody(status, HTTP_CODES[status] ?? (status >= 500 ? "INTERNAL" : "BAD_REQUEST"), requestId, status < 500 ? { detail: e.message } : undefined));
     }
     if (badInputFromDb(e)) {
-      this.log.warn(`database refused a request value: ${e instanceof Error ? e.message : String(e)}`);
+      this.log.warn({ err: e }, "the database refused a request value");
       return send(400, problemBody(400, "BAD_REQUEST", requestId, { detail: "a value in the request is not in the form it should be" }));
     }
-    this.log.error(e instanceof Error ? (e.stack ?? e.message) : String(e));
+    this.log.error({ err: e }, "request failed");
     send(500, problemBody(500, "INTERNAL", requestId));
   }
 }

@@ -3,6 +3,7 @@ import { isIP } from "node:net";
 import { availableParallelism } from "node:os";
 import { resolve } from "node:path";
 import { Logger } from "@nestjs/common";
+import { LOG_LEVELS, type LogLevel } from "../common/logging.js";
 import type { S3Config } from "../storage/s3.storage.js";
 
 /**
@@ -30,6 +31,8 @@ export interface AppConfig {
   devEnrollToken: string | null;
   /** Upload size limits in bytes; sent to clients in the public settings. A reverse proxy's body limit must not be lower. */
   uploadLimits: { modelFileBytes: number; imageBytes: number };
+  /** The least severe entries that are logged. */
+  logLevel: LogLevel;
   /** Port to listen on. */
   port: number;
   /** Worker threads that parse uploaded files, how many files may wait for one, and the time limit for one file. */
@@ -47,6 +50,14 @@ const DEFAULT_DATA_DIR = resolve(__dirname, "../../../../../.platerelay-data");
 
 /** Settings that are missing or wrong. The message lists all of them, so they can be fixed in one go. */
 export class ConfigError extends Error {}
+
+/** PLATERELAY_LOG_LEVEL. Read on its own as well, because logging starts before the other settings are checked. */
+export function logLevel(env: NodeJS.ProcessEnv = process.env): LogLevel {
+  const raw = env.PLATERELAY_LOG_LEVEL || "info";
+  const level = LOG_LEVELS.find((l) => l === raw);
+  if (!level) throw new ConfigError(`PLATERELAY_LOG_LEVEL must be ${LOG_LEVELS.join(", ")}, not ${JSON.stringify(raw)}`);
+  return level;
+}
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const production = env.NODE_ENV === "production";
@@ -76,6 +87,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
       modelFileBytes: megabytes(env, "PLATERELAY_UPLOAD_MAX_MB", 200),
       imageBytes: megabytes(env, "PLATERELAY_IMAGE_MAX_MB", 15),
     },
+    logLevel: logLevel(env),
     port,
     parse: {
       workers: wholeNumber(env, "PLATERELAY_PARSE_WORKERS", Math.max(1, Math.min(4, availableParallelism() - 1))),

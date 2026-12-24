@@ -61,7 +61,7 @@ export class BlobStore implements OnModuleInit {
       else if (r.kind === "LOCAL") this.backends.set(r.id, new LocalDiskStorage((r.location as { directory: string }).directory, this.config.secret, `${this.config.publicOrigin}${BLOB_ROUTE}/${r.id}`));
       /* An S3 backend that is no longer the configured one has no credentials here: its objects cannot be read until it is configured again. */
     }
-    this.log.log(`file storage: ${kind === "LOCAL" ? (location as { directory: string }).directory : c.kind === "s3" ? `${c.endpoint}/${c.bucket}` : ""}`);
+    this.log.log({ kind, ...location }, "file storage ready");
   }
 
   private backend(id: string): ObjectStorage {
