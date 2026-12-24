@@ -147,10 +147,10 @@ async def test_logs_reads_and_follows_the_file(command):
         assert (await process.stdout.readline()).rstrip().endswith(b"two")
         with path.open("a", encoding="utf-8") as handle:
             handle.write(line("three"))
-        assert (await asyncio.wait_for(process.stdout.readline(), 10)).endswith(b"three")
+        assert (await asyncio.wait_for(process.stdout.readline(), 10)).rstrip().endswith(b"three")
         path.rename(path.with_name("daemon.log.1"))
         path.write_text(line("four"), encoding="utf-8")
-        assert (await asyncio.wait_for(process.stdout.readline(), 10)).endswith(b"four")
+        assert (await asyncio.wait_for(process.stdout.readline(), 10)).rstrip().endswith(b"four")
     finally:
         process.kill()
         await process.wait()
