@@ -19,7 +19,7 @@
 | 编号 | 约定 |
 | --- | --- |
 | LOG-01 | 面板用 `nestjs-pino`，一行一条 JSON 写标准输出；不自己写文件、不自己轮转。compose 给日志驱动设上限（单文件 10 MB，留 5 个）。daemon 按 DAE-OPS-02 输出，字段和规则与本节一致（Q565）。 |
-| LOG-02 | 公共字段：`time`、`level`、`msg`、`service`（`panel` / `daemon`）、`version`、`requestId`、`userId`、`printerId`、`daemonId`、`commandId`、`jobId`、`orderId`；出错时加 `err { type, message, stack, code }`。没有的字段省略。 |
+| LOG-02 | 公共字段：`time`、`level`、`msg`、`service`（`panel` / `daemon`）、`version`、`requestId`、`userId`、`printerId`、`daemonId`、`commandId`、`jobId`、`orderId`；出错时加 `err { type, message, stack, code }`。没有的字段省略。`time` 是带时区的 RFC 3339，`level` 是 `DEBUG` / `INFO` / `WARN` / `ERROR`，`msg` 用英文（Q613，见 [工程约定](../../conventions.md)）。 |
 | LOG-03 | 每个 HTTP 请求一行摘要：方法、路由模板（不是带 ID 的真实路径）、状态码、耗时、`requestId`、`userId`。不记请求体和响应体。 |
 | LOG-04 | 级别：`error` 表示要人修代码或修环境（500、未捕获异常、启动失败、数据不一致）；`warn` 表示依赖暂时不可用或重试耗尽（存储写失败、邮件发不出、daemon 握手失败、CSRF 拒绝、登录被锁）；`info` 是请求摘要和生命周期（启动、迁移完成、daemon 上下线）；`debug` 默认关，靠环境变量打开。HTTP 错误按 §3 的类型取级别。 |
 | LOG-05 | 打码按字段名统一做，不靠每处调用自觉：请求头 `authorization`、`cookie`、`set-cookie`；任意层级名为 `password`、`accessCode`、`token`、`secret`、`signature`、`otp` 的字段；签名链接的查询串（INV-07）。 |

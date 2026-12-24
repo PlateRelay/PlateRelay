@@ -11,6 +11,7 @@
 | [数据模型与通信契约](docs/design/02/README.md) | 设计层文档第 2 份：实体、HTTP 约定、[OpenAPI](packages/shared/schema/openapi.yaml)（接口唯一来源，放在代码目录）、daemon 协议、可插拔接口。服从文档 0、1。 |
 | [核心交互时序图](docs/design/03-sequences.md) | 设计层文档第 3 份：12 个关键流程的时序图和失败分支，只引用上层编号，不新增规则。 |
 | [项目简报](docs/project-brief.md) | 定位、已定决策、第一阶段范围、状态机、开放问题。**§0 与后文冲突时以 §0 为准。** |
+| [工程约定](docs/conventions.md) | 日志、命令行、环境变量、参数、代码、交互的统一写法，以及哪些内容用中文、哪些用英文。写代码前先看。 |
 | [Driver 接口草稿](docs/printer-driver-interface-draft.md) | 设备能力、标准状态、原始状态映射、报错处理、摄像头、存储、实测清单。 |
 | [打印机调试 MCP + TUI](tools/printer_mcp/README.md) | 本机 Claude Code 查打印机状态、录报文变化、列 FTPS 目录；访问码存 Windows 凭据管理器。调试真机优先用它，不要再临时写脚本。`control` 工具只能发白名单命令（暂停/继续/停止/腔室灯），**每次都要用户本人在确认框里二次确认**，不得代为确认或绕过。 |
 | [X2D 实测记录](docs/hardware/x2d-power-on-capture.md) | 上电后只有 SSDP 和 ARP、IP 会漂、MQTT 约 1 秒一条整包、开机标记 `ams.version`、刷新访问码立刻踢线、U 盘字段、摄像头流、一次完整打印的状态序列、打印机时钟不准。 |
