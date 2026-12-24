@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { constants, generateKeyPairSync, type KeyObject, randomUUID, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
+import { get, type IncomingMessage } from "node:http";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -138,7 +139,7 @@ export async function startApp(): Promise<TestApp> {
   const dataDir = await mkdtemp(join(tmpdir(), "platerelay-test-"));
   /* PLATERELAY_TEST_DATABASE_URL runs the suite against a real, empty PostgreSQL database instead of in-memory PGlite. */
   const handle = await openDb(process.env.PLATERELAY_TEST_DATABASE_URL || "memory");
-  const config = { databaseUrl: null, dataDir, secret: Buffer.from("test-secret"), secureCookies: false, storage: { kind: "local" as const }, publicOrigin: "http://panel.test", daemonHeartbeatSeconds: 15, devEnrollToken: DEV_ENROLL_TOKEN, uploadLimits: { modelFileBytes: 200 * 1024 * 1024, imageBytes: 15 * 1024 * 1024 } };
+  const config = { databaseUrl: null, dataDir, secret: Buffer.from("test-secret"), secureCookies: false, storage: { kind: "local" as const }, publicOrigin: "http://panel.test", trustedProxies: ["loopback"], daemonHeartbeatSeconds: 15, devEnrollToken: DEV_ENROLL_TOKEN, uploadLimits: { modelFileBytes: 200 * 1024 * 1024, imageBytes: 15 * 1024 * 1024 } };
   const mod = await Test.createTestingModule({ imports: [AppModule.forRoot(config, handle)] }).compile();
   if (!process.env.PLATERELAY_TEST_LOG) mod.useLogger(false);
   const app = configureApp(mod.createNestApplication<NestExpressApplication>());
@@ -162,6 +163,26 @@ export async function startApp(): Promise<TestApp> {
       await rm(dataDir, { recursive: true, force: true });
     },
   };
+}
+
+/** Opens the live update stream of an account made by `as` and keeps what arrives. */
+export async function listen(t: TestApp, c: Client) {
+  const { username } = (await c.get("/me").expect(200)).body.user;
+  const res = await request(t.app.getHttpServer()).post("/api/v1/auth/login").send({ username, password: "password1" }).expect(200);
+  const cookie = (res.headers["set-cookie"] as unknown as string[]).map((x) => x.split(";")[0]).join("; ");
+  const events: { event: string; data: Record<string, unknown> }[] = [];
+  const stream = await new Promise<IncomingMessage>((ok, fail) => get({ host: "127.0.0.1", port: t.port, path: "/api/v1/stream", headers: { cookie }, agent: false }, ok).on("error", fail));
+  let buffer = "";
+  stream.setEncoding("utf8").on("data", (d: string) => {
+    const parts = (buffer + d).split("\n\n");
+    buffer = parts.pop()!;
+    for (const p of parts) {
+      const m = /event: (.+)\ndata: (.+)/.exec(p);
+      if (m) events.push({ event: m[1], data: JSON.parse(m[2]) });
+    }
+  });
+  await until("the stream to open", () => events.some((e) => e.event === "stream.opened"));
+  return { events, of: (event: string) => events.filter((e) => e.event === event).map((e) => e.data), close: () => void stream.destroy() };
 }
 
 export const until = async (what: string, ok: () => unknown | Promise<unknown>, ms = 5000) => {

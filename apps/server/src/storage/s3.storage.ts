@@ -1,7 +1,7 @@
 import type { Readable } from "node:stream";
 import { DeleteObjectCommand, GetObjectCommand, HeadObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client, S3ServiceException } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { assertKey, type ObjectStorage } from "./storage.js";
+import { assertKey, linkExpiry, type ObjectStorage } from "./storage.js";
 
 export interface S3Config {
   /** Address the panel uses, e.g. https://oss-cn-beijing.aliyuncs.com */
@@ -83,6 +83,8 @@ export class S3Storage implements ObjectStorage {
       Key: key,
       ResponseContentDisposition: downloadName ? `attachment; filename*=UTF-8''${encodeURIComponent(downloadName)}` : undefined,
     });
-    return getSignedUrl(this.signer, cmd, { expiresIn: ttlSeconds });
+    /* The signing time is part of the link too, so it is fixed for as long as the expiry is. */
+    const signedAt = linkExpiry(ttlSeconds) - 2 * ttlSeconds;
+    return getSignedUrl(this.signer, cmd, { signingDate: new Date(signedAt * 1000), expiresIn: 2 * ttlSeconds });
   }
 }

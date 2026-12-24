@@ -3,3 +3,8 @@ packages:
   - packages/*
 allowBuilds:
   esbuild: true
+# Fixed versions of indirect dependencies with known vulnerabilities. Each can go once the package that pulls it in asks for a fixed one itself.
+overrides:
+  multer@<2.5.0: 2.5.0
+  ansi-regex@<5.0.1: 5.0.1
+  esbuild@<0.24.3: 0.25.12

@@ -1,37 +1,48 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { Inject, Injectable, Logger } from "@nestjs/common";
 import { GUEST_PERMISSIONS, type Permission, type Role, ROLE_PERMISSIONS } from "@platerelay/shared";
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, isNull, ne, sql } from "drizzle-orm";
 import { AuditService } from "../audit/audit.service.js";
 import type { Ctx, GuestActor, UserActor } from "../common/ctx.js";
 import { Problem } from "../common/problem.js";
+import { APP_CONFIG, type AppConfig } from "../config/config.js";
 import { DB, type Db, type Tx } from "../db/db.js";
 import { sessions, users } from "../db/schema.js";
 import { SettingsService } from "../settings/settings.service.js";
+import { AttemptLimiter, MinuteLimiter, startsWaiting } from "./attempt-limiter.js";
 import { hashPassword, verifyPassword } from "./password.js";
 import { newToken, sha256 } from "./tokens.js";
 
 export const SESSION_COOKIE = "pr_session";
 export const SESSION_TTL_MS = 30 * 24 * 3600 * 1000;
+/** Tells a browser that has signed in before from a stranger's. It signs nobody in. */
+export const DEVICE_COOKIE = "pr_device";
+export const DEVICE_TTL_MS = 365 * 24 * 3600 * 1000;
 
-/* Constant work when the user does not exist, so timing does not reveal accounts. */
+/* Checked against when the user does not exist, so timing does not reveal accounts. */
 const DUMMY_HASH = hashPassword("platerelay-dummy");
 
-/** Failed sign-ins allowed per address and account name in a window before further tries are refused. */
-const LOGIN_MAX_FAILURES = 10;
-const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+/* A backstop only: many people can share one address. */
+const LOGINS_PER_ADDRESS_AND_MINUTE = 300;
+
+const tooManyTries = (waitMs: number) => new Problem(429, "RATE_LIMITED", "too many tries", { retryAfterSeconds: Math.ceil(waitMs / 1000) });
 
 export type UserRow = typeof users.$inferSelect;
 
 @Injectable()
 export class AuthService {
+  private readonly log = new Logger("Auth");
   /*
-   * Password guessing: failures counted per client address and account name, in memory (one panel
-   * process). Keyed on both so a stranger elsewhere cannot lock someone out of their own account.
+   * Password guessing is counted per account name, wherever the tries come from. A browser the
+   * account has signed in on before is counted on its own, so a stranger guessing at the name does
+   * not keep its owner out.
    */
-  private readonly failures = new Map<string, { n: number; since: number }>();
+  private readonly attempts = new AttemptLimiter();
+  private readonly perAddress = new MinuteLimiter(LOGINS_PER_ADDRESS_AND_MINUTE);
 
   constructor(
     @Inject(DB) private readonly db: Db,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly audit: AuditService,
     private readonly settings: SettingsService,
   ) {}
@@ -50,26 +61,61 @@ export class AuthService {
     return !!u;
   }
 
-  /** Returns the raw session token for the cookie. */
-  async login(ctx: Ctx, username: string, password: string): Promise<{ token: string; actor: UserActor }> {
-    const key = `${ctx.ip ?? ""}\n${username.toLowerCase()}`;
-    const now = Date.now();
-    const f = this.failures.get(key);
-    if (f && now - f.since < LOGIN_WINDOW_MS && f.n >= LOGIN_MAX_FAILURES) {
-      await this.audit.record(ctx, { action: "auth.login", targetType: "user", result: "DENIED", reason: "throttled" });
-      throw new Problem(429, "RATE_LIMITED", "too many failed sign-ins", { retryAfterSeconds: Math.ceil((f.since + LOGIN_WINDOW_MS - now) / 1000) });
-    }
+  /** Returns the raw session token for the cookie. `deviceCookie` is what the browser sent, if anything. */
+  async login(ctx: Ctx, username: string, password: string, deviceCookie?: unknown): Promise<{ token: string; actor: UserActor }> {
+    const device = this.readDevice(deviceCookie);
+    const addressWait = device ? 0 : this.perAddress.take(ctx.ip ?? "");
+    if (addressWait) throw tooManyTries(addressWait);
     const [u] = await this.db.select().from(users).where(sql`lower(${users.username}) = lower(${username})`);
-    const ok = u?.passwordHash ? await verifyPassword(password, u.passwordHash) : (await DUMMY_HASH, false);
-    if (!ok || !u || u.disabledAt) {
-      if (!f || now - f.since >= LOGIN_WINDOW_MS) this.failures.set(key, { n: 1, since: now });
-      else f.n++;
-      if (this.failures.size > 10_000) for (const [k, v] of this.failures) if (now - v.since >= LOGIN_WINDOW_MS) this.failures.delete(k);
-      await this.audit.record(ctx, { action: "auth.login", targetType: "user", targetId: u?.id ?? null, result: "FAILED" });
+    const key = device && device.userId === u?.id ? `device:${device.id}:${u.id}` : `name:${username.toLowerCase()}`;
+    const attempt = this.attempts.take(key);
+    if (attempt.waitMs) throw tooManyTries(attempt.waitMs);
+    const matches = await verifyPassword(password, u?.passwordHash ?? (await DUMMY_HASH));
+    if (!matches || !u?.passwordHash || u.disabledAt) {
+      this.log.log(`failed sign-in for ${u ? `user ${u.id}` : "an unknown name"} from ${ctx.ip ?? "?"}`);
+      if (startsWaiting(attempt.n)) await this.audit.record(ctx, { action: "auth.lockout", targetType: "user", targetId: u?.id ?? null, result: "DENIED" });
       throw new Problem(401, "BAD_CREDENTIALS", "wrong username or password");
     }
-    this.failures.delete(key);
+    this.attempts.clear(key);
     return { token: await this.openSession(ctx, u.id), actor: await this.toActor(u) };
+  }
+
+  /** Sets a new password and signs the user out everywhere but here. Guesses at the current one are slowed down like sign-ins. */
+  async changePassword(ctx: Ctx, userId: string, b: { current?: string; next: string }, sessionToken: string | undefined) {
+    const [u] = await this.db.select().from(users).where(eq(users.id, userId));
+    /* Someone who has only ever signed in elsewhere sets a first password without a current one. */
+    if (u?.passwordHash) {
+      const key = `change:${userId}`;
+      const { waitMs } = this.attempts.take(key);
+      if (waitMs) throw tooManyTries(waitMs);
+      if (!b.current || !(await verifyPassword(b.current, u.passwordHash))) throw new Problem(422, "BAD_CREDENTIALS", "the current password is wrong");
+      this.attempts.clear(key);
+    }
+    const passwordHash = await hashPassword(b.next);
+    await this.db.transaction(async (tx) => {
+      await tx.update(users).set({ passwordHash }).where(eq(users.id, userId));
+      await tx.delete(sessions).where(and(eq(sessions.userId, userId), sessionToken ? ne(sessions.tokenHash, sha256(sessionToken)) : undefined));
+      await this.audit.record(ctx, { action: "auth.password_change", targetType: "user", targetId: userId }, tx);
+    });
+  }
+
+  /** The value of the device cookie for a browser this user has just signed in on; a browser that already has a good one keeps it. */
+  deviceCookie(userId: string, current: unknown): string {
+    if (typeof current === "string" && this.readDevice(current)?.userId === userId) return current;
+    const id = randomUUID();
+    return `${userId}.${id}.${this.signDevice(userId, id)}`;
+  }
+
+  private signDevice(userId: string, id: string) {
+    return createHmac("sha256", this.config.secret).update(`device\n${userId}\n${id}`).digest("base64url");
+  }
+
+  private readDevice(cookie: unknown): { userId: string; id: string } | null {
+    const [userId, id, signature] = typeof cookie === "string" ? cookie.split(".") : [];
+    if (!userId || !id || !signature) return null;
+    const want = Buffer.from(this.signDevice(userId, id));
+    const got = Buffer.from(signature);
+    return got.length === want.length && timingSafeEqual(got, want) ? { userId, id } : null;
   }
 
   async openSession(ctx: Ctx, userId: string, tx: Tx = this.db): Promise<string> {

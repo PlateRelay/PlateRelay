@@ -22,10 +22,14 @@ const HANDSHAKE_MS = 10_000;
 const HTTP_TOKEN_MS = 30 * 24 * 3600 * 1000;
 const SWEEP_MS = 5000;
 
-/** The client's address; behind a trusted reverse proxy, the nearest address the proxy reports. */
-function peerIp(req: IncomingMessage): string | null {
-  const forwarded = process.env.PLATERELAY_TRUST_PROXY ? String(req.headers["x-forwarded-for"] ?? "").split(",").pop()?.trim() : "";
-  return forwarded || req.socket.remoteAddress || null;
+/**
+ * The client's address, by the same rule as for ordinary requests: from the socket back through
+ * X-Forwarded-For, the first address that is not a trusted proxy.
+ */
+export function peerIp(req: Pick<IncomingMessage, "headers" | "socket">, trusted: (address: string, hop: number) => boolean): string | null {
+  const forwarded = String(req.headers["x-forwarded-for"] ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  const hops = [req.socket.remoteAddress ?? "", ...forwarded.reverse()];
+  return (hops.find((a, i) => !trusted(a, i)) ?? hops[hops.length - 1]) || null;
 }
 
 interface Conn extends DaemonLink {
@@ -193,7 +197,7 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
             }
             stage = "open";
             clearTimeout(timer);
-            conn = await this.open(ws, daemon, hello!, raw, peerIp(req));
+            conn = await this.open(ws, daemon, hello!, raw, peerIp(req, this.host.httpAdapter.getInstance().get("trust proxy fn")));
           } else await this.handle(conn!, m);
         })
         .catch((e) => this.log.error(e instanceof Error ? (e.stack ?? e.message) : String(e)));

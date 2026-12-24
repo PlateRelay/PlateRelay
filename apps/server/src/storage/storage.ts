@@ -24,3 +24,10 @@ const KEY = /^[a-z0-9-]+(\/[A-Za-z0-9._-]+)+$/;
 export function assertKey(key: string): void {
   if (!KEY.test(key) || key.split("/").some((p) => p === "." || p === "..")) throw new Error(`bad storage key: ${key}`);
 }
+
+/**
+ * When a link signed now stops working, in seconds since 1970: at least `ttlSeconds` away and at
+ * most twice that. Rounded up to a multiple of it, so an object keeps the same link in the meantime
+ * and the browser finds it in its cache instead of downloading it again.
+ */
+export const linkExpiry = (ttlSeconds: number, now = Date.now()): number => (Math.floor(now / 1000 / ttlSeconds) + 2) * ttlSeconds;

@@ -166,7 +166,7 @@ export function PasswordForm({ hasPassword, dialog = false, onDone }: { hasPassw
     setBusy(true);
     const r = await attempt(api.PUT("/me/password", { params: { header: { "Idempotency-Key": idempotencyKey() } }, body: hasPassword ? { current, next } : { next } }));
     setBusy(false);
-    if (!r.ok) return setErrors(r.failure.code === "BAD_CREDENTIALS" ? { current: t("password.wrong") } : { form: t("login.error.OTHER") });
+    if (!r.ok) return setErrors(r.failure.code === "BAD_CREDENTIALS" ? { current: t("password.wrong") } : { form: t(r.failure.code === "RATE_LIMITED" ? "password.tooMany" : "login.error.OTHER") });
     toast.success(t(hasPassword ? "password.saved" : "password.setSaved"));
     onDone();
   };
