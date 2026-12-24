@@ -41,7 +41,8 @@ CLOSE_BAD_SIGNATURE = 4401
 CLOSE_KEY_INVALID = 4403  # 面板已删除这个守护进程，或已为它更换密钥
 CLOSE_REPLACED = 4409
 CLOSE_UPGRADE_REQUIRED = 4426
-HANDSHAKE_TIMEOUT = 30
+# 从连上到认证通过最多这么久，和面板那边一致
+HANDSHAKE_TIMEOUT = 60
 RECONNECT_MAX_SECONDS = 60
 REMEMBERED_IDS = 5000
 ACCESS_CODE = "printer.access_code"
@@ -152,6 +153,8 @@ class PanelLink:
                 if close_code == CLOSE_KEY_INVALID:
                     LOGGER.error("面板拒绝了这个守护进程的密钥（已删除或已更换密钥），不再重连；更换密钥后请运行面板给出的安装命令")
                     return
+                if close_code == CLOSE_BAD_SIGNATURE:
+                    LOGGER.error("面板 %s 没有认可这个守护进程的签名。面板换过域名的话，检查面板的公开地址是否已改成同一个；如果这是另一个面板，要先清除本机数据再重新注册", self.panel_url)
                 if close_code == CLOSE_UPGRADE_REQUIRED:
                     LOGGER.error("协议版本太老，升级后再启动")
                     return
@@ -169,13 +172,8 @@ class PanelLink:
         url = self.panel_url.replace("http", "ws", 1) + "/daemon/v1/ws"
         async with http.ws_connect(url, heartbeat=None, max_msg_size=8 * 1024 * 1024) as socket:
             self._socket = socket
-            await socket.send_str(json.dumps(_frame("hello", self._hello())))
-            challenge = await self._expect(socket, v1.Challenge)
-            if challenge is None:
-                return socket.close_code
-            signature = self._keys.sign_challenge(self.daemon_id, challenge.nonce, origin_of(self.panel_url))
-            await socket.send_str(json.dumps(_frame("auth", {"signature": signature})))
-            welcome = await self._expect(socket, v1.Welcome)
+            async with asyncio.timeout(HANDSHAKE_TIMEOUT):
+                welcome = await self._handshake(socket)
             if welcome is None:
                 return socket.close_code
             if welcome.serverTime is not None:
@@ -201,9 +199,18 @@ class PanelLink:
                     await heartbeat
             return socket.close_code
 
+    async def _handshake(self, socket: aiohttp.ClientWebSocketResponse) -> v1.Welcome | None:
+        await socket.send_str(json.dumps(_frame("hello", self._hello())))
+        challenge = await self._expect(socket, v1.Challenge)
+        if challenge is None:
+            return None
+        signature = self._keys.sign_challenge(self.daemon_id, challenge.nonce, origin_of(self.panel_url))
+        await socket.send_str(json.dumps(_frame("auth", {"signature": signature})))
+        return await self._expect(socket, v1.Welcome)
+
     async def _expect(self, socket: aiohttp.ClientWebSocketResponse, model: type[BaseModel]) -> Any:
         while True:
-            message = await socket.receive(timeout=HANDSHAKE_TIMEOUT)
+            message = await socket.receive()
             if message.type != aiohttp.WSMsgType.TEXT:
                 return None
             try:
@@ -304,17 +311,19 @@ class PanelLink:
 
     # 大文件不走控制通道
 
-    async def download(self, file_id: str, job_ref: str, destination: Path, timeout_seconds: float) -> None:
+    async def download(self, file_id: str, job_ref: str, destination: Path, on_data: Callable[[], None]) -> None:
+        """每收到一块数据调一次 on_data；多久没有数据算超时由调用方管，这里不限总时长。"""
         if self._http is None or self._http_token is None:
             raise ConnectionError("not connected to panel")
         url = f"{self.panel_url}/daemon/v1/files/{file_id}"
         headers = {"Authorization": f"Bearer {self._http_token}"}
-        timeout = aiohttp.ClientTimeout(total=timeout_seconds)
+        timeout = aiohttp.ClientTimeout(total=None)
         async with self._http.get(url, params={"jobRef": job_ref}, headers=headers, timeout=timeout) as response:
             response.raise_for_status()
             with destination.open("wb") as handle:
                 async for chunk in response.content.iter_chunked(256 * 1024):
                     handle.write(chunk)
+                    on_data()
 
 
 def describe_invalid(error: InvalidBody) -> str:

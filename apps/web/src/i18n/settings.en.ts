@@ -170,7 +170,7 @@ export const settingsEn: SettingsMessages = {
     clearBedReminder: "Clear-plate reminder interval",
     comms: "Communication",
     refreshInterval: "Minimum manual refresh interval",
-    transferTimeout: "File transfer timeout",
+    transferIdleTimeout: "File transfer inactivity timeout",
     startUnconfirmed: "Start confirmation timeout",
     live: "Live view",
     viewers: "Viewers per printer",

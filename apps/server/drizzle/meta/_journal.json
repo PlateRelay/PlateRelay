@@ -29,6 +29,13 @@
       "when": 1797898093089,
       "tag": "0003_drop_daemon_upgrade_reason",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797984493089,
+      "tag": "0004_forget_stored_secrets",
+      "breakpoints": true
     }
   ]
 }

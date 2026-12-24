@@ -217,7 +217,7 @@ export interface paths {
         get?: never;
         /**
          * 改密码或设置密码
-         * @description 已有密码的要带 current 并核对；只用外部登录、还没设过密码的不带 current，直接设置。
+         * @description 已有密码的要带 current 并核对；只用外部登录、还没设过密码的不带 current，直接设置。成功后这个账户在其他设备上的登录全部失效，当前设备保持登录。连续输错 current 会要求等待，返回 429 RATE_LIMITED。
          */
         put: operations["changePassword"];
         post?: never;
@@ -3674,7 +3674,7 @@ export interface components {
             connectedIp: string | null;
             /** @description 面板到守护进程最近一次心跳的往返延迟（毫秒），只在内存里，不存历史；不在线或还没测到为 null */
             latencyMs: number | null;
-            /** @description 公钥 SHA-256；更换密钥后、新安装命令跑完前为 null */
+            /** @description 公钥（SPKI DER）的 SHA-256，64 位小写十六进制，和守护进程注册时打印的一致；更换密钥后、新安装命令跑完前为 null */
             keyFingerprint: string | null;
             /**
              * Format: date-time

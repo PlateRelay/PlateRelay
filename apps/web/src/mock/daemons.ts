@@ -20,7 +20,7 @@ const daemon = (id: string, name: string, printerCount: number): Daemon => ({
   lastSeenAt: new Date().toISOString(),
   connectedIp: "192.168.1.20",
   latencyMs: 12,
-  keyFingerprint: "SHA256:3q2+7w",
+  keyFingerprint: "b39b700a3a7c1d90deb941d3db76f26150d2df5d489115b98ef2c4f49a5468c5",
   keyReplacedAt: null,
   printerCount,
   printerCounts: { available: 0, working: 0, attention: 0, clearingRequired: 0, offline: 0 },
@@ -35,7 +35,7 @@ export const DAEMONS: Daemon[] = [
   {
     ...daemon(MAIN, PRINTERS[0].daemon!.name, PRINTERS.length),
     daemonVersion: "0.3.2",
-    keyFingerprint: "7F3A9C215B0ED4480A6CE9132F7D41B8",
+    keyFingerprint: "8bbe5086b49b90a9bb1ce50783e77b6b93006aa652d0ce9c700ffd957e8e81ab",
     printerCounts: { available: 3, working: 4, attention: 1, clearingRequired: 1, offline: 0 },
     hostStats: { reportedAt: new Date().toISOString(), cpuPercent: 12, load1: 0.4, load5: 0.3, load15: 0.2, memUsedBytes: 1.2 * GB, memTotalBytes: 3.8 * GB, diskFreeBytes: 18 * GB, diskTotalBytes: 32 * GB, uptimeSeconds: 86_400, os: "Linux", arch: "arm64" },
   },
@@ -46,7 +46,7 @@ export const DAEMONS: Daemon[] = [
     needsUpgrade: true,
     connectedIp: "192.168.1.41",
     latencyMs: 8,
-    keyFingerprint: "19D0C4A7E2B36F58A1C0D9E4B7F26A3C",
+    keyFingerprint: "787d5860e0efb9b276ddccdc199fb90aa7edf58e835b07272d774715f6de4136",
     printerCounts: { available: 1, working: 0, attention: 0, clearingRequired: 0, offline: 0 },
   },
   {
@@ -57,7 +57,7 @@ export const DAEMONS: Daemon[] = [
     connectedIp: null,
     latencyMs: null,
     lastSeenAt: new Date(Date.now() - 20 * 3600_000).toISOString(),
-    keyFingerprint: "C2E8A5F1047B9D36E0A4C7B1F95D28E6",
+    keyFingerprint: "461a383796a5d111f32a0dc9b1b4eef073331343a7faf2ac6d8150ce2b53089c",
     printerCounts: { available: 0, working: 0, attention: 0, clearingRequired: 0, offline: 1 },
   },
 ];

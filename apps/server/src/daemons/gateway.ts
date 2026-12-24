@@ -18,14 +18,19 @@ import { type DaemonRow, DaemonsService } from "./daemons.service.js";
 import { type DaemonLink, DaemonHub } from "./hub.js";
 
 export const DAEMON_WS_PATH = "/daemon/v1/ws";
-const HANDSHAKE_MS = 10_000;
+/** From the socket opening to a verified signature. The daemon gives up after the same time. */
+const HANDSHAKE_MS = 60_000;
 const HTTP_TOKEN_MS = 30 * 24 * 3600 * 1000;
 const SWEEP_MS = 5000;
 
-/** The client's address; behind a trusted reverse proxy, the nearest address the proxy reports. */
-function peerIp(req: IncomingMessage): string | null {
-  const forwarded = process.env.PLATERELAY_TRUST_PROXY ? String(req.headers["x-forwarded-for"] ?? "").split(",").pop()?.trim() : "";
-  return forwarded || req.socket.remoteAddress || null;
+/**
+ * The client's address, by the same rule as for ordinary requests: from the socket back through
+ * X-Forwarded-For, the first address that is not a trusted proxy.
+ */
+export function peerIp(req: Pick<IncomingMessage, "headers" | "socket">, trusted: (address: string, hop: number) => boolean): string | null {
+  const forwarded = String(req.headers["x-forwarded-for"] ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  const hops = [req.socket.remoteAddress ?? "", ...forwarded.reverse()];
+  return (hops.find((a, i) => !trusted(a, i)) ?? hops[hops.length - 1]) || null;
 }
 
 interface Conn extends DaemonLink {
@@ -153,7 +158,7 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
       ws.send(JSON.stringify({ id, type, ts: new Date().toISOString(), body }));
       return true;
     };
-    const timer = setTimeout(() => stage !== "open" && ws.close(4401, "handshake timed out"), HANDSHAKE_MS);
+    const timer = setTimeout(() => stage !== "open" && ws.close(1008, "handshake timed out"), HANDSHAKE_MS);
 
     ws.on("message", (data, isBinary) => {
       if (isBinary) return;
@@ -193,7 +198,7 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
             }
             stage = "open";
             clearTimeout(timer);
-            conn = await this.open(ws, daemon, hello!, raw, peerIp(req));
+            conn = await this.open(ws, daemon, hello!, raw, peerIp(req, this.host.httpAdapter.getInstance().get("trust proxy fn")));
           } else await this.handle(conn!, m);
         })
         .catch((e) => this.log.error(e instanceof Error ? (e.stack ?? e.message) : String(e)));
@@ -255,9 +260,7 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
     const d = await this.settings.get("devices");
     return {
       snapshot: { watchedSeconds: d.watchedSnapshotSeconds, unwatchedSeconds: d.unwatchedSnapshotMinutes * 60, staggerSeconds: 1, uploadKbps: Math.round(d.snapshotUploadMbps * 1000) },
-      transferTimeoutSeconds: d.transferTimeoutSeconds,
-      downloadConcurrency: 2,
-      discoveryEnabled: true,
+      transferIdleTimeoutSeconds: d.transferIdleTimeoutSeconds,
     };
   }
 

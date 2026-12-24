@@ -32,6 +32,7 @@ export const meEn: MeMessages = {
     tooShort: "At least {{n}} characters",
     mismatch: "The passwords do not match",
     wrong: "The current password is wrong",
+    tooMany: "Too many attempts. Try again later",
     saved: "Password changed",
     setSaved: "Password set",
   },

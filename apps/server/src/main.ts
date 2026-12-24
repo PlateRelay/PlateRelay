@@ -6,12 +6,13 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import cookieParser from "cookie-parser";
 import { type NextFunction, raw, type Request, type Response } from "express";
 import { AppModule } from "./app.module.js";
-import { loadConfig } from "./config/config.js";
+import { APP_CONFIG, type AppConfig, ConfigError, loadConfig } from "./config/config.js";
 
 const MAX_DAEMON_UPLOAD = "20mb";
 
 export function configureApp(app: NestExpressApplication) {
   app.disable("x-powered-by");
+  app.set("trust proxy", app.get<AppConfig>(APP_CONFIG).trustedProxies);
   /* Every response carries the id its log lines and error document are filed under. */
   app.use((req: Request & { requestId?: string }, res: Response, next: NextFunction) => {
     req.requestId = randomUUID();
@@ -28,10 +29,13 @@ async function bootstrap() {
   const config = loadConfig();
   await mkdir(config.dataDir, { recursive: true });
   const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(config));
-  if (process.env.PLATERELAY_TRUST_PROXY) app.set("trust proxy", process.env.PLATERELAY_TRUST_PROXY);
   configureApp(app);
   app.enableShutdownHooks();
   await app.listen(Number(process.env.PORT) || 3000);
 }
 
-if (require.main === module) void bootstrap();
+if (require.main === module)
+  bootstrap().catch((e: unknown) => {
+    console.error(e instanceof ConfigError ? e.message : e);
+    process.exit(1);
+  });

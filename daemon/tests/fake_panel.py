@@ -23,6 +23,7 @@ from platerelay_daemon.link import new_id
 from platerelay_daemon.protocol import needs_ack, parse_message
 
 ENROLL_TOKEN = "pre_" + "A" * 43
+SECOND_TOKEN = ENROLL_TOKEN[:-1] + "B"
 
 
 def now() -> str:
@@ -38,12 +39,21 @@ class FakePanel:
         self.acks: list[dict[str, Any]] = []
         self.acking = True
         self.download_failures = 0
+        # 正在更换密钥的守护进程：令牌是给它用的
+        self.rekeying: str | None = None
         self.download_delay = 0.0
+        # 下载时每块之间停这么久；块数见 _file
+        self.download_chunk_delay = 0.0
+        self.transfer_idle_timeout = 20
+        self.downloading = 0
+        self.most_downloading = 0
         # 面板的恢复代次：从备份恢复后才会变
         self.recovery_generation = str(uuid.uuid4())
         self.connections = 0
         # 为 True 时面板不接受 daemon 连上来（模拟面板停机）
         self.refusing = False
+        # 为 True 时面板收下连接但不回质询
+        self.silent = False
         self._socket: web.WebSocketResponse | None = None
         self._arrived = asyncio.Condition()
         self._seen_ids: list[str] = []
@@ -172,9 +182,9 @@ class FakePanel:
 
     async def _enroll(self, request: web.Request) -> web.Response:
         body = await request.json()
-        if body["token"] != ENROLL_TOKEN:
+        if body["token"] not in (ENROLL_TOKEN, SECOND_TOKEN):
             return web.json_response({"title": "invalid token"}, status=401)
-        daemon_id = str(uuid.uuid4())
+        daemon_id = self.rekeying or str(uuid.uuid4())
         self.daemons[daemon_id] = base64.b64decode(body["publicKey"])
         return web.json_response({"daemonId": daemon_id}, status=201)
 
@@ -188,7 +198,18 @@ class FakePanel:
         content = self.files.get(request.match_info["file_id"])
         if content is None or "jobRef" not in request.query:
             return web.Response(status=404)
-        return web.Response(body=content)
+        self.downloading += 1
+        self.most_downloading = max(self.most_downloading, self.downloading)
+        try:
+            response = web.StreamResponse(headers={"Content-Length": str(len(content))})
+            await response.prepare(request)
+            size = max(1, len(content) // 4)
+            for start in range(0, len(content), size):
+                await response.write(content[start:start + size])
+                await asyncio.sleep(self.download_chunk_delay)
+            return response
+        finally:
+            self.downloading -= 1
 
     async def _ws(self, request: web.Request) -> web.WebSocketResponse:
         socket = web.WebSocketResponse()
@@ -198,6 +219,9 @@ class FakePanel:
             return socket
         hello = parse_message(json.loads((await socket.receive()).data)).body
         daemon_id = str(hello.daemonId.root)
+        if self.silent:
+            await socket.receive()
+            return socket
         nonce = base64.b64encode(os.urandom(32)).decode()
         await socket.send_json({"id": new_id(), "type": "challenge", "ts": now(), "body": {"nonce": nonce, "serverTime": now()}})
         auth = parse_message(json.loads((await socket.receive()).data)).body
@@ -214,7 +238,7 @@ class FakePanel:
             "httpToken": "test-http-token", "httpTokenExpiresAt": now(), "printers": self.printers,
             "config": {
                 "snapshot": {"watchedSeconds": 5, "unwatchedSeconds": 60, "staggerSeconds": 1, "uploadKbps": 512},
-                "transferTimeoutSeconds": 20, "downloadConcurrency": 2, "discoveryEnabled": False,
+                "transferIdleTimeoutSeconds": self.transfer_idle_timeout,
             },
         }})
         self._socket = socket
@@ -224,6 +248,8 @@ class FakePanel:
             frame = json.loads(message.data)
             parsed = parse_message(frame)  # 不合契约直接让测试失败
             message_type = parsed.envelope.type
+            # 面板按 JSON 类型严格校验，默认的宽松校验会把 "on" 当成 true 放过去
+            type(parsed.body).model_validate_json(json.dumps(frame["body"]), strict=True)
             if message_type == "ping":
                 await socket.send_json({"id": new_id(), "type": "pong", "ts": now(), "body": {}})
                 continue

@@ -3,7 +3,7 @@ import { createReadStream } from "node:fs";
 import { access, mkdir, readdir, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative, sep } from "node:path";
 import type { Readable } from "node:stream";
-import { assertKey, type ObjectStorage } from "./storage.js";
+import { assertKey, linkExpiry, type ObjectStorage } from "./storage.js";
 
 /**
  * Stores objects as files under a root directory. Signed links point at the
@@ -68,7 +68,7 @@ export class LocalDiskStorage implements ObjectStorage {
 
   async signedUrl(key: string, ttlSeconds: number, downloadName = "") {
     assertKey(key);
-    const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+    const exp = linkExpiry(ttlSeconds);
     const q = new URLSearchParams({ k: key, e: String(exp), s: this.sign(key, exp, downloadName) });
     if (downloadName) q.set("n", downloadName);
     return `${this.routePrefix}?${q}`;

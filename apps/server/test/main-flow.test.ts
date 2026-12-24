@@ -187,6 +187,8 @@ describe("an order from submission to pickup, with a daemon on the other end", (
     p = await printer();
     assert.equal(p.state, "CLEARING_REQUIRED");
     assert.equal(p.trays[0].remainingGrams, 1000 - 111, "the gram count goes down by what the slicer planned");
+    await daemon.snapshot(printerId, { ...IDLE, trays: TRAYS });
+    assert.equal((await printer()).trays[0].remainingGrams, 1000 - 111, "the same spools reported again do not reset the count");
   });
 
   it("stores the print, which frees the printer in the same step", async () => {
@@ -237,6 +239,17 @@ describe("an order from submission to pickup, with a daemon on the other end", (
     await stranger.connect({ origin: "http://other-panel.test" });
     await until("closed", () => stranger.closeCode !== null);
     assert.equal(stranger.closeCode, 4401);
+  });
+
+  it("gives out enrollment tokens a daemon accepts, each good for one use", async () => {
+    const { commands } = (await admin.post("/daemons/enrollments", { name: "issued" }).expect(201)).body as { commands: { linux: string } };
+    const token = /PLATERELAY_ENROLL_TOKEN=(\S+)/.exec(commands.linux)?.[1] ?? "";
+    assert.match(token, /^pre_[A-Za-z0-9_-]{43}$/);
+    const issued = await new FakeDaemon(t).enroll("issued", token);
+    await issued.connect();
+    assert.equal(issued.closeCode, null);
+    await issued.close();
+    await assert.rejects(new FakeDaemon(t).enroll("again", token));
   });
 
   it("does not add a printer whose model the daemon has no data for", async () => {

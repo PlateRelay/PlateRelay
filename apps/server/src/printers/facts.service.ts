@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { Injectable, Logger } from "@nestjs/common";
 import type { CommandResult, PrinterEvent, PrinterSnapshot } from "@platerelay/shared/contract/daemon";
 import { and, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
@@ -217,7 +218,8 @@ export class FactsService {
     for (const t of s.trays) {
       const tag = { present: !!t.material, rfidUid: t.rfidUid ?? null, material: t.material ?? null, colour: t.colour?.toUpperCase() ?? null };
       const old = known.get(`${t.unit}/${t.slot}`);
-      if (old && JSON.stringify(old.loadedTag) === JSON.stringify(tag)) continue;
+      /* Compared by value: the database returns the keys of a stored object in its own order. */
+      if (old && isDeepStrictEqual(old.loadedTag, tag)) continue;
       spoolGrams ??= (await this.settings.get("filament")).spoolGrams;
       const set = { grams: tag.present ? spoolGrams : 0, unconfirmed: tag.present, loadedTag: tag, updatedAt: new Date(), updatedBy: null };
       await u.tx

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { eq, inArray } from "drizzle-orm";
 import { AuditService } from "../audit/audit.service.js";
@@ -53,7 +54,9 @@ export class SettingsService implements OnModuleInit {
     const fresh = !tx;
     const [r] = await (tx ?? this.db).select().from(settings).where(eq(settings.section, section));
     const defaults = defaultsOf(section) as Record<string, unknown>;
-    const row: SectionRow = { section, values: { ...defaults, ...((r?.values as Record<string, unknown>) ?? {}) }, defaults, version: r?.version ?? 0, updatedAt: r?.updatedAt ?? null, updatedBy: r?.updatedBy ?? null };
+    /* A parameter that no longer exists may still be in the row; it is left out here and gone after the next save. */
+    const stored = Object.fromEntries(Object.entries((r?.values as Record<string, unknown>) ?? {}).filter(([k]) => k in defaults));
+    const row: SectionRow = { section, values: { ...defaults, ...stored }, defaults, version: r?.version ?? 0, updatedAt: r?.updatedAt ?? null, updatedBy: r?.updatedBy ?? null };
     if (fresh) this.cache.set(section, row);
     return row;
   }
@@ -77,11 +80,11 @@ export class SettingsService implements OnModuleInit {
         const [waiting] = await tx.select({ id: orders.id }).from(orders).where(inArray(orders.status, ["PENDING_REVIEW", "QUEUED"])).limit(1);
         if (waiting) throw new Problem(409, "QUEUE_NOT_EMPTY", "orders are still waiting for review or in the queue");
       }
-      const stored = Object.fromEntries(Object.entries({ ...current.values, ...values }).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(current.defaults[k])));
+      const stored = Object.fromEntries(Object.entries({ ...current.values, ...values }).filter(([k, v]) => !isDeepStrictEqual(v, current.defaults[k])));
       const before: Record<string, unknown> = {};
       const after: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(values)) {
-        if (JSON.stringify(v) === JSON.stringify(current.values[k])) continue;
+        if (isDeepStrictEqual(v, current.values[k])) continue;
         before[k] = current.values[k];
         after[k] = v;
       }

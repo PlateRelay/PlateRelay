@@ -64,7 +64,7 @@ class SafetyLimits:
     forbidden_gcodes: list[str]                          # 危险指令，固定拒收（R-SUB-03）
 ```
 
-静态命令清单（`controls`）和 `SafetyLimits` 的默认值写成适配器包里的数据文件，随适配器版本发布，不写死在代码里。daemon 配置目录（DAE-PKG-07 的 `config/`）可以放一个本地覆盖文件 `model-overrides.json`，按机型覆盖其中的值，用来不升级就修正默认值或适配新机型。两处都没有的机型就是不支持的机型（MSG-DISC `supported`、`connection.down` 的 `UNSUPPORTED_MODEL`，Q606）。daemon 启动时读取覆盖文件，改了要重启 daemon；文件有错就整份不用，本机记错误日志。读到时只在本机记一条 info 日志，面板和界面不做额外标记（Q590）。
+静态命令清单（`controls`）和 `SafetyLimits` 的默认值写成适配器包里的数据文件，随适配器版本发布，不写死在代码里。daemon 配置目录（DAE-PKG-07 的 `config/`）可以放一个本地覆盖文件 `model-overrides.toml`，按机型覆盖其中的值，用来不升级就修正默认值或适配新机型。两处都没有的机型就是不支持的机型（MSG-DISC `supported`、`connection.down` 的 `UNSUPPORTED_MODEL`，Q606）。daemon 启动时读取覆盖文件，改了要重启 daemon；文件有错就整份不用，本机记错误日志。读到时只在本机记一条 info 日志，面板和界面不做额外标记（Q590）。
 
 能力字段沿用[驱动接口草稿 §2](../../printer-driver-interface-draft.md)，并加上 v1 用到的：`refresh`（能不能主动要一次完整状态）、`discovery`（能不能被动发现）、`skip_parts`、`camera.stream`、`camera.snapshot`、`timelapse`、`bed_type_reported`，以及 `print_options`（打印机报告支持的开打前校准项和各自的可选值，随状态上报，R-DSP-21）。
 
@@ -86,7 +86,7 @@ class PrinterSession(Protocol):
     async def ran_during_gap(self, since: datetime) -> bool | None: ...  # 看不到打印机的这段时间它跑没跑过东西；
                                                           # None = 证明不了，核心按跑过算，runSeq 加一（DAE-ADP-02）
 
-    async def upload(self, local_file: Path, remote_name: str) -> RemoteFile: ...  # FTPS 等；重试由核心管（MSG-CMD-START）
+    async def upload(self, local_file: Path, remote_name: str, on_data: Callable[[], None]) -> RemoteFile: ...  # FTPS 等；每送出一块数据调一次 on_data，超时和重试由核心管（MSG-CMD-START）
     async def start(self, job: StartJob) -> CommandResult: ...      # 只发开打指令，文件已在打印机上
     async def stop(self) -> CommandResult: ...                      # 发送停止当前设备运行；核心先核对预期 jobRef/runIdentity，外部也必须核对。
                                                                     # 固件不支持条件停止时无法保证核对与固件执行端到端原子。

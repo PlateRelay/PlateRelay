@@ -370,7 +370,7 @@ function DevicesRows() {
       </Card>
       <Card title={t("devices.comms")}>
         <NumberRow k="refreshIntervalSeconds" label={t("devices.refreshInterval")} min={5} max={300} unit={t("unit.seconds")} />
-        <NumberRow k="transferTimeoutSeconds" label={t("devices.transferTimeout")} min={30} max={1800} unit={t("unit.seconds")} />
+        <NumberRow k="transferIdleTimeoutSeconds" label={t("devices.transferIdleTimeout")} min={10} max={600} unit={t("unit.seconds")} />
         <NumberRow k="startUnconfirmedSeconds" label={t("devices.startUnconfirmed")} min={15} max={600} unit={t("unit.seconds")} />
       </Card>
       <Card title={t("devices.live")}>

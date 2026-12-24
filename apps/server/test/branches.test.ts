@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
-import { type Client, FakeDaemon, IDLE, startApp, type TestApp, until, x2dPlate1Plus, x2dTwoPlates } from "./helpers.js";
+import request from "supertest";
+import { type Client, FakeDaemon, IDLE, listen, startApp, type TestApp, until, x2dPlate1Plus, x2dTwoPlates } from "./helpers.js";
 
 const TRAYS = [
   { unit: 0, slot: 0, material: "PLA", subType: "GFA00", colour: "#FFFF00", extruders: [1] },
@@ -205,5 +206,57 @@ describe("the ways an order leaves the straight path", () => {
     p = await printer();
     assert.equal(p.state, "CLEARING_REQUIRED");
     assert.equal((await order(waiting)).status, "PRINTED");
+  });
+
+  it("shows everyone listening what they may see: the same view to equals, their own to owners, nothing to strangers", async () => {
+    const people = [admin, await t.as("ADMIN"), applicant, await t.as("APPLICANT")];
+    const [first, second, owner, stranger] = await Promise.all(people.map((p) => listen(t, p)));
+    const orderId = await queued(12);
+    const got = (l: typeof first) => l.of("order.updated").filter((o) => o.id === orderId && o.status === "QUEUED").at(-1);
+    await until("the approved order at both admins and its owner", () => got(first) && got(second) && got(owner));
+    assert.deepEqual(got(first), got(second));
+    assert.equal(got(first)!.isMine, false);
+    assert.equal(got(owner)!.isMine, true);
+    assert.ok((got(owner)!.actions as string[]).includes("cancelOrder"));
+    assert.ok((got(owner)!.actions as string[]).includes("reviseOrder"));
+    assert.ok(!(got(first)!.actions as string[]).includes("reviseOrder"));
+    assert.equal(stranger.of("order.updated").length, 0);
+
+    /* What is pushed about a printer is what the same person gets by asking. */
+    const listeners = [first, second, owner, stranger];
+    await daemon.snapshot(printerId, { ...IDLE, trays: TRAYS, state: "FINISHED", temps: { bed: { current: 41 } } });
+    const card = (l: typeof first) => l.of("printer.updated").at(-1) as { temps: { bed?: { current: number } }; serial?: string } | undefined;
+    await until("the printer at all of them", () => listeners.every((l) => card(l)?.temps.bed?.current === 41));
+    for (const [i, p] of people.entries()) {
+      const asked = i < 2 ? (await p.get(`/printers/${printerId}`).expect(200)).body : (await p.get("/overview").expect(200)).body.printers[0];
+      assert.deepEqual(card(listeners[i]), asked);
+    }
+    assert.ok(card(first)!.serial);
+    assert.equal(card(stranger)!.serial, undefined);
+    for (const l of listeners) l.close();
+  });
+
+  it("collects a burst of reports into few pushes, and always ends with the latest", async () => {
+    const l = await listen(t, staff);
+    for (let i = 1; i <= 20; i++) await daemon.snapshot(printerId, { ...IDLE, trays: TRAYS, temps: { bed: { current: 20 + i } } });
+    const temps = () => l.of("printer.updated").map((p) => (p.temps as { bed?: { current: number } }).bed?.current);
+    await until("the last report", () => temps().at(-1) === 40);
+    assert.ok(temps().length <= 5, `${temps().length} pushes`);
+    l.close();
+  });
+
+  it("serves a stored picture under a link that stays the same, and lets the browser keep its copy", async () => {
+    const stored = (await admin.get("/orders?status=READY").expect(200)).body.items[0];
+    const link = async () => new URL((await order(stored.id)).storage.photoUrl);
+    const path = async () => ((u) => u.pathname + u.search)(await link());
+    let url = await path();
+    /* Asked again in case the two fell on either side of the moment links change. */
+    if (url !== (await path())) url = await path();
+    assert.equal(await path(), url);
+    const http = request(t.app.getHttpServer());
+    const res = await http.get(url).expect(200);
+    assert.match(res.headers["cache-control"], /^private, max-age=\d+, immutable$/);
+    await http.get(url).set("If-None-Match", res.headers.etag).expect(304);
+    await http.get(url.replace(/s=[^&]+/, "s=wrong")).set("If-None-Match", res.headers.etag).expect(403);
   });
 });

@@ -3,11 +3,13 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from pathlib import Path
+from typing import Any
 
 import pytest_asyncio
 from fake_panel import ENROLL_TOKEN, FakePanel
 
 from platerelay_daemon.app import Daemon
+from platerelay_daemon.config import DaemonSettings
 from platerelay_daemon.link import DaemonKeys, enroll
 from platerelay_sim import SimConfig, SimPrinter, SimPrinterServer
 
@@ -38,6 +40,7 @@ class DaemonHarness:
         self.daemon: Daemon | None = None
         self.daemon_id: str | None = None
         self._task: asyncio.Task | None = None
+        self.settings: dict[str, Any] = {}
 
     async def start(self) -> Daemon:
         if self.daemon_id is None:
@@ -45,7 +48,7 @@ class DaemonHarness:
             self.daemon_id = await enroll(self.panel.url, ENROLL_TOKEN, keys, name="test", platform="linux", daemon_version="0")
         self.daemon = Daemon(
             data_dir=self.data_dir, panel_url=self.panel.url, daemon_id=self.daemon_id,
-            allow_insecure_localhost=True, retry_delays=(0.05, 0.05, 0.05),
+            allow_insecure_localhost=True, settings=DaemonSettings(**{"retry_delays": (0.05, 0.05, 0.05), **self.settings}),
         )
         self._task = asyncio.create_task(self.daemon.run())
         await asyncio.wait_for(self.daemon.link.connected.wait(), 10)
