@@ -69,9 +69,9 @@ export function enrollment() {
     id: crypto.randomUUID(),
     expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
     commands: {
-      linux: `curl -fsSL https://install.platerelay.app/v0.3.2/install.sh | sudo PLATERELAY_PANEL=${panel} PLATERELAY_TOKEN=${token} bash`,
-      windows: `$env:PLATERELAY_PANEL="${panel}"; $env:PLATERELAY_TOKEN="${token}"; iwr https://install.platerelay.app/v0.3.2/install.ps1 -UseBasicParsing | iex`,
-      docker: `docker run -d --name platerelay-daemon --network host -e PLATERELAY_PANEL=${panel} -e PLATERELAY_TOKEN=${token} -v platerelay-daemon:/data ghcr.io/platerelay/daemon:0.3.2`,
+      linux: `curl -fsSL https://install.platerelay.app/v0.3.2/install.sh | sudo PLATERELAY_PANEL_URL=${panel} PLATERELAY_ENROLL_TOKEN=${token} bash`,
+      windows: `$env:PLATERELAY_PANEL_URL="${panel}"; $env:PLATERELAY_ENROLL_TOKEN="${token}"; iwr https://install.platerelay.app/v0.3.2/install.ps1 -UseBasicParsing | iex`,
+      docker: `docker run -d --name platerelay-daemon --network host -e PLATERELAY_PANEL_URL=${panel} -e PLATERELAY_ENROLL_TOKEN=${token} -v platerelay-daemon:/data ghcr.io/platerelay/daemon:0.3.2`,
     },
   };
 }

@@ -141,6 +141,16 @@ describe("configuration", () => {
     assert.equal(loadConfig({ PLATERELAY_SECRET: "dev" }).secureCookies, false);
   });
 
+  it("names the variable when a number or the object storage is set wrong", () => {
+    const load = (env: NodeJS.ProcessEnv) => () => loadConfig({ PLATERELAY_SECRET: "dev", ...env });
+    for (const [key, bad] of [["PORT", "70000"], ["PORT", "http"], ["PLATERELAY_PARSE_WORKERS", "0"], ["PLATERELAY_PARSE_QUEUE", "1.5"], ["PLATERELAY_UPLOAD_MAX_MB", "-1"], ["PLATERELAY_STORAGE", "ftp"]])
+      assert.throws(load({ [key]: bad }), (e: Error) => e instanceof ConfigError && e.message.includes(key), `${key}=${bad}`);
+    assert.throws(load({ PLATERELAY_STORAGE: "oss" }), (e: Error) => e instanceof ConfigError && e.message.includes("PLATERELAY_S3_ENDPOINT"));
+    const s3 = { PLATERELAY_STORAGE: "oss", PLATERELAY_S3_ENDPOINT: "https://oss-cn-beijing.example.com", PLATERELAY_S3_BUCKET: "b", PLATERELAY_S3_ACCESS_KEY_ID: "id", PLATERELAY_S3_SECRET_ACCESS_KEY: "key" };
+    const { storage } = load(s3)();
+    assert.ok(storage.kind === "s3" && storage.region === "oss-cn-beijing" && storage.bucket === "b" && !storage.forcePathStyle);
+  });
+
   it("understands how reverse proxies are given", () => {
     const of = (v?: string) => loadConfig({ PLATERELAY_SECRET: "dev", PLATERELAY_TRUST_PROXY: v }).trustedProxies;
     assert.deepEqual(of(), ["loopback"]);

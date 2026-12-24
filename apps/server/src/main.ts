@@ -31,11 +31,12 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule.forRoot(config));
   configureApp(app);
   app.enableShutdownHooks();
-  await app.listen(Number(process.env.PORT) || 3000);
+  await app.listen(config.port);
 }
 
 if (require.main === module)
   bootstrap().catch((e: unknown) => {
     console.error(e instanceof ConfigError ? e.message : e);
-    process.exit(1);
+    /* 2: starting again will not help until someone corrects the settings. */
+    process.exit(e instanceof ConfigError ? 2 : 1);
   });

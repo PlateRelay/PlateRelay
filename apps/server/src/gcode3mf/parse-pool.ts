@@ -1,4 +1,3 @@
-import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { Worker } from "node:worker_threads";
 import { type Gcode3mfInfo, Gcode3mfError, type Gcode3mfErrorCode } from "@platerelay/shared";
@@ -50,16 +49,6 @@ export class ParsePool {
   private closed = false;
 
   constructor(private readonly opts: ParsePoolOptions) {}
-
-  static fromEnv(env: NodeJS.ProcessEnv = process.env): ParsePool {
-    const n = (k: string, d: number) => (Number.isInteger(Number(env[k])) && Number(env[k]) > 0 ? Number(env[k]) : d);
-    return new ParsePool({
-      workers: n("PLATERELAY_PARSE_WORKERS", Math.max(1, Math.min(4, availableParallelism() - 1))),
-      maxQueue: n("PLATERELAY_PARSE_QUEUE", 16),
-      timeoutMs: n("PLATERELAY_PARSE_TIMEOUT_MS", 15_000),
-      heapMb: 256,
-    });
-  }
 
   /**
    * Parses a copy of `data` (the caller keeps its buffer, e.g. to store the file afterwards).

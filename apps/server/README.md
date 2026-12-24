@@ -17,7 +17,7 @@ pnpm --filter @platerelay/server user:create admin 管理员 ADMIN < password.tx
 
 不设 `DATABASE_URL` 时用内嵌的 PGlite（数据在 `PLATERELAY_DATA_DIR/pglite-v3`），只用于开发。表结构和旧版本不兼容，旧的开发库（`pglite`、`pglite-v2` 目录）不会被打开，也不会被删。
 
-正式部署时设 `NODE_ENV=production`。这时 `DATABASE_URL`、`PLATERELAY_SECRET`（至少 32 个字符）和 `PLATERELAY_PUBLIC_ORIGIN`（`https://` 地址）都必须设好，缺了或写错面板不启动，并一次列出所有问题。
+正式部署用 `pnpm --filter @platerelay/server build` 构建，再用 `pnpm --filter @platerelay/server start` 启动，启动命令会自动设好 `NODE_ENV=production`。这时 `DATABASE_URL`、`PLATERELAY_SECRET`（至少 32 个字符）和 `PLATERELAY_PUBLIC_ORIGIN`（`https://` 地址）都必须设好，缺了或写错面板不启动，并一次列出所有问题。环境变量有误时退出码是 2。
 
 | 环境变量 | 说明 |
 | --- | --- |
@@ -31,9 +31,10 @@ pnpm --filter @platerelay/server user:create admin 管理员 ADMIN < password.tx
 | `PLATERELAY_PARSE_WORKERS` | 解析 `.gcode.3mf` 的 worker 线程数，默认 CPU 核数减 1，最少 1、最多 4 |
 | `PLATERELAY_PARSE_QUEUE` | 线程都忙时最多排队几个文件，默认 16，再多直接回 503 `parse_busy` |
 | `PLATERELAY_PARSE_TIMEOUT_MS` | 单个文件解析的时间上限，默认 15000 |
+| `PLATERELAY_UPLOAD_MAX_MB`、`PLATERELAY_IMAGE_MAX_MB` | 单个切片文件和单张图片的大小上限（MB），默认 200 和 15。反向代理的请求体上限不能比它小 |
 | `PLATERELAY_STORAGE` | `local`（默认，存在 `PLATERELAY_DATA_DIR/storage`）或 `oss`（阿里云 OSS 等 S3 兼容存储） |
-| `OSS_ENDPOINT`、`OSS_BUCKET`、`OSS_ACCESS_KEY_ID`、`OSS_ACCESS_KEY_SECRET` | `PLATERELAY_STORAGE=oss` 时必填。桶保持私有，浏览器只拿到短时效签名链接 |
-| `OSS_PUBLIC_ENDPOINT`、`OSS_REGION`、`OSS_PATH_STYLE` | 可选：签名链接用的对外地址、签名区域、路径式寻址（MinIO 用 `1`） |
+| `PLATERELAY_S3_ENDPOINT`、`PLATERELAY_S3_BUCKET`、`PLATERELAY_S3_ACCESS_KEY_ID`、`PLATERELAY_S3_SECRET_ACCESS_KEY` | `PLATERELAY_STORAGE=oss` 时必填。桶保持私有，浏览器只拿到短时效签名链接 |
+| `PLATERELAY_S3_PUBLIC_ENDPOINT`、`PLATERELAY_S3_REGION`、`PLATERELAY_S3_PATH_STYLE` | 可选：签名链接用的对外地址、签名区域、路径式寻址（MinIO 用 `1`） |
 
 `dev`、`start`、`user:create` 会读取 `apps/server/.env`（已被 git 忽略）。凭据只放在环境变量或 `.env` 里，不进仓库。
 

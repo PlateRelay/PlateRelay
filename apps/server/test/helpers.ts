@@ -139,7 +139,7 @@ export async function startApp(): Promise<TestApp> {
   const dataDir = await mkdtemp(join(tmpdir(), "platerelay-test-"));
   /* PLATERELAY_TEST_DATABASE_URL runs the suite against a real, empty PostgreSQL database instead of in-memory PGlite. */
   const handle = await openDb(process.env.PLATERELAY_TEST_DATABASE_URL || "memory");
-  const config = { databaseUrl: null, dataDir, secret: Buffer.from("test-secret"), secureCookies: false, storage: { kind: "local" as const }, publicOrigin: "http://panel.test", trustedProxies: ["loopback"], daemonHeartbeatSeconds: 15, devEnrollToken: DEV_ENROLL_TOKEN, uploadLimits: { modelFileBytes: 200 * 1024 * 1024, imageBytes: 15 * 1024 * 1024 } };
+  const config = { databaseUrl: null, dataDir, secret: Buffer.from("test-secret"), secureCookies: false, storage: { kind: "local" as const }, publicOrigin: "http://panel.test", trustedProxies: ["loopback"], daemonHeartbeatSeconds: 15, devEnrollToken: DEV_ENROLL_TOKEN, uploadLimits: { modelFileBytes: 200 * 1024 * 1024, imageBytes: 15 * 1024 * 1024 }, port: 0, parse: { workers: 2, maxQueue: 16, timeoutMs: 15_000 } };
   const mod = await Test.createTestingModule({ imports: [AppModule.forRoot(config, handle)] }).compile();
   if (!process.env.PLATERELAY_TEST_LOG) mod.useLogger(false);
   const app = configureApp(mod.createNestApplication<NestExpressApplication>());
