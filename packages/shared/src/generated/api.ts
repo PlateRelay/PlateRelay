@@ -3674,7 +3674,7 @@ export interface components {
             connectedIp: string | null;
             /** @description 面板到守护进程最近一次心跳的往返延迟（毫秒），只在内存里，不存历史；不在线或还没测到为 null */
             latencyMs: number | null;
-            /** @description 公钥 SHA-256；更换密钥后、新安装命令跑完前为 null */
+            /** @description 公钥（SPKI DER）的 SHA-256，64 位小写十六进制，和守护进程注册时打印的一致；更换密钥后、新安装命令跑完前为 null */
             keyFingerprint: string | null;
             /**
              * Format: date-time
