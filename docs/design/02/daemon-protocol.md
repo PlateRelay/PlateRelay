@@ -88,9 +88,10 @@ daemon                                  面板
 | 编号 | 约定 |
 | --- | --- |
 | MSG-HB-01 | 双方每 `heartbeatSeconds`（默认 15 秒，Q174）发 `ping`，对方回 `pong`。面板用自己发出 `ping` 到收到 `pong` 的时间算往返延迟，只在内存里留最新一次，不存历史，只给有 `daemon:manage` 的人看（Q592）。 |
-| MSG-HB-02 | 面板 3 个周期（45 秒）没收到任何消息，就认为 daemon 断了：它名下的每台打印机都挂异常原因 `OFFLINE`（S-RSN-OFFLINE），不论原来在什么状态（Q399）；当前任务和订单状态不动（R-ARB-12）。 |
-| MSG-HB-03 | daemon 连得上面板、但连不上某台打印机，用 `printer.event { kind: "connection.down" }` 报，面板按同样的规则处理那一台（S-RSN-OFFLINE）。连接还在但太久没收到这台打印机的任何报文，也算连不上（Q484）：超时由适配器声明（IF-ADP），拓竹按约 1 秒一条整包，默认 30 秒，开发驱动时实测再定。报文恢复后 daemon 发 `connection.up` 和一份快照，面板按 MSG-RECON 对账。 |
+| MSG-HB-02 | 面板 3 个周期（45 秒）没收到任何消息，就认为 daemon 断了：它名下的每台打印机都挂异常原因 `OFFLINE`（S-RSN-OFFLINE），不论原来在什么状态（Q399）；当前任务和订单状态不动（R-ARB-12）。连接明确断开时不等 45 秒，但也不马上挂，按 MSG-HB-05 等 30 秒。 |
+| MSG-HB-03 | daemon 连得上面板、但连不上某台打印机，用 `printer.event { kind: "connection.down" }` 报，面板按 MSG-HB-05 处理那一台（S-RSN-OFFLINE）。连接还在但太久没收到这台打印机的任何报文，也算连不上（Q484）：超时由适配器声明（IF-ADP），拓竹按约 1 秒一条整包，默认 30 秒，开发驱动时实测再定。报文恢复后 daemon 发 `connection.up` 和一份快照，面板按 MSG-RECON 对账。 |
 | MSG-HB-04 | daemon 每 60 秒发一次 `host.stats { cpuPercent, load1, load5, load15, memUsedBytes, memTotalBytes, diskFreeBytes, diskTotalBytes, uptimeSeconds, os, arch }`，磁盘指 daemon 临时目录所在的盘；拿不到的字段省略。面板只在内存里留最新一份，不存历史、不告警（告警推后），只在管理员的守护进程详情里显示，普通用户和接口其他地方都看不到（Q546）。 |
+| MSG-HB-05 | 短暂断开不算离线（Q614）。daemon 或打印机的连接断开后，面板立即暂停对这些打印机派单和发命令（按打印机连不上拒绝），但保留断开前的状态，30 秒（固定值）内没恢复才挂 `OFFLINE`。时间从最后一次收到消息算起，已经静默满 30 秒的直接挂。30 秒内恢复：对账后 `runSeq` 没变，或同一个任务还在进行，就继续原来的状态，不挂 `OFFLINE`，也不要求清板；否则照挂 `OFFLINE`，再按 MSG-RECON 对账。面板重启后等 daemon 重连，同样适用。等下去也不会恢复的不等，立即挂：`connection.down` 的原因不是 `UNREACHABLE`、协议版本太老、daemon 已删除、打印机停用、从没连上过。 |
 
 ## 7. daemon → 面板
 
@@ -149,8 +150,8 @@ daemon                                  面板
 
 | `kind` | `data` | 面板做什么 |
 | --- | --- | --- |
-| `connection.up` | | 记事件日志，然后按 MSG-RECON 对账，对完去掉 `OFFLINE` |
-| `connection.down` | `{ reason }`，取值见下表 | 挂 `OFFLINE`（S-PRN-T22），记事件日志 |
+| `connection.up` | | 按 MSG-RECON 对账，对完去掉 `OFFLINE`；断开没有记过事件日志的，恢复也不记（MSG-HB-05） |
+| `connection.down` | `{ reason, silentSeconds? }`，`reason` 取值见下表；`silentSeconds` 是报这个事件时已有多少秒没收到打印机报文，不填按 0 算 | 按 MSG-HB-05 等待或立即挂 `OFFLINE`（S-PRN-T22）；挂上时才记事件日志 |
 | `job.staged` | | 文件已经放到打印机上 |
 | `job.started` | `{ runIdentity, source }` | 推进本次普通任务；有关联订单时再推进订单（S-ORD-T11）。外部新运行也建立普通任务，但不自动控制或读取其文件 |
 | `job.paused` | `{ reason: "USER" \| "ERROR" \| "RUNOUT" }` | 任务进暂停中（R-PRT-03）；`ERROR`、`RUNOUT` 挂 `ERROR` 原因；记事件日志 |
