@@ -38,9 +38,14 @@ jobs:
         env:
           PLATERELAY_TEST_DIST: ${{ github.workspace }}\dist
         run: uv run --project daemon --locked --with pywinpty pytest daemon/tests/test_install_windows.py -v
-      - name: The daemon itself on Windows
-        if: always()
-        run: uv run --project daemon --locked pytest daemon/tests -q
+
+  windows-tests:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run --project daemon --locked pytest daemon/tests -q
 
   linux:
     needs: build
@@ -58,7 +63,7 @@ jobs:
 
   release:
     if: github.ref_type == 'tag'
-    needs: [windows, linux]
+    needs: [windows, windows-tests, linux]
     runs-on: ubuntu-latest
     permissions:
       contents: write

@@ -106,7 +106,7 @@ async def test_install_crash_upgrade_and_uninstall(panel, tmp_path, monkeypatch)
         await reconnected(panel, before)
 
         await asyncio.to_thread(close_window, home)
-        out = await asyncio.to_thread(in_console, f"cmd /c {command} uninstall --purge", "y")
+        out = await asyncio.to_thread(in_console, f"cmd /c {home}\\bin\\platerelay.cmd uninstall --purge", "y")
         assert "Local data deleted." in out and "cannot find" not in out
         assert not home.parent.exists() and not shortcut.exists()
         assert powershell("[Environment]::GetEnvironmentVariable('Path', 'User')")[1].strip().rstrip(";") == path_before.rstrip(";")
