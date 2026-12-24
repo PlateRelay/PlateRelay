@@ -330,7 +330,8 @@ $Self = $MyInvocation.MyCommand.ScriptBlock.ToString()
         New-Item -ItemType Directory -Force $bin | Out-Null
         Write-Ascii (Join-Path $bin 'install.ps1') $Self
         Write-Ascii (Join-Path $bin 'source') $Source
-        # "& exit /b" on the same line: uninstall deletes this file, and cmd would look for its next line
+        # "(goto)" ends the batch file and still runs the rest of its line. Uninstall deletes the file,
+        # and cmd would complain when it looks for the next line.
         Write-Ascii (Join-Path $bin 'platerelay.cmd') @'
 @echo off
 setlocal
@@ -340,8 +341,7 @@ if not defined PLATERELAY_HOME for %%I in ("%~dp0..") do set "PLATERELAY_HOME=%%
 "%~dp0..\app\python\python.exe" -I -m platerelay_daemon %*
 exit /b %ERRORLEVEL%
 :script
-setlocal EnableDelayedExpansion
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1" %* & exit /b !ERRORLEVEL!
+(goto) 2>nul & powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1" %*
 '@
         $start = Join-Path $DaemonHome 'start.bat'
         if (-not (Test-Path -LiteralPath $start)) { Copy-Item -LiteralPath (Join-Path $DaemonHome 'app/start.bat') $start }
