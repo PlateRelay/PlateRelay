@@ -69,6 +69,7 @@ class FakePanel:
         app.add_routes([
             web.post("/daemon/v1/enroll", self._enroll),
             web.get("/daemon/v1/ws", self._ws),
+            web.get("/healthz", self._healthz),
             web.get("/daemon/v1/files/{file_id}", self._file),
         ])
         self._runner = web.AppRunner(app)
@@ -187,6 +188,9 @@ class FakePanel:
         daemon_id = self.rekeying or str(uuid.uuid4())
         self.daemons[daemon_id] = base64.b64decode(body["publicKey"])
         return web.json_response({"daemonId": daemon_id}, status=201)
+
+    async def _healthz(self, request: web.Request) -> web.Response:
+        return web.json_response({"status": "ok"})
 
     async def _file(self, request: web.Request) -> web.Response:
         if request.headers.get("Authorization") != "Bearer test-http-token":

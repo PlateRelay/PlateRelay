@@ -13,14 +13,14 @@
 
 from __future__ import annotations
 
-import logging
 import tomllib
 from collections.abc import Mapping
 from pathlib import Path
 
 from platerelay_daemon.adapter_api import Adapter, ModelDescription, parse_model
+from platerelay_daemon.log import DAEMON, Log
 
-LOGGER = logging.getLogger(__name__)
+LOG = Log(DAEMON)
 
 OVERRIDES_FILE = "model-overrides.toml"
 
@@ -36,11 +36,11 @@ class ModelCatalog:
             return
         except (OSError, ValueError) as error:
             # 写错一处就整份不用，不让 daemon 带着一半的覆盖跑
-            LOGGER.error("机型覆盖文件 %s 读不了，这次不使用：%s", overrides_path, error)
+            LOG.error("model overrides not used, the file has a mistake", file=overrides_path, error=error)
             return
         for brand, models in changed.items():
             self._models[brand].update(models)
-            LOGGER.info("机型覆盖文件改了 %s 的机型：%s", brand, ", ".join(sorted(models)))
+            LOG.info("model overrides applied", brand=brand, models=",".join(sorted(models)))
 
     def _read_overrides(self, path: Path) -> dict[str, dict[str, ModelDescription]]:
         raw = tomllib.loads(path.read_text(encoding="utf-8"))

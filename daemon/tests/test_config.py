@@ -1,13 +1,17 @@
-"""本机配置文件 config.toml，以及第一次启动、换面板地址时怎么用它。"""
+"""The config file, and how starting and registering use it."""
 
 from __future__ import annotations
 
-import sys
-
 import pytest
 from fake_panel import ENROLL_TOKEN, SECOND_TOKEN
-
-from platerelay_daemon import cli
+from platerelay_daemon.cli.main import _parser
+from platerelay_daemon.cli.run import (
+    DEV_INSECURE_ENV,
+    ENROLL_TOKEN_ENV,
+    PANEL_URL_ENV,
+    prepare,
+)
+from platerelay_daemon.cli.terminal import CommandError, Terminal
 from platerelay_daemon.config import (
     CONFIG_FILE,
     ConfigError,
@@ -15,6 +19,7 @@ from platerelay_daemon.config import (
     create_config,
     load_settings,
 )
+from platerelay_daemon.paths import Paths
 
 
 def test_missing_file_gives_the_defaults(tmp_path):
@@ -54,89 +59,95 @@ def test_a_mistake_is_refused_by_name(tmp_path, content, named):
 
 
 @pytest.fixture
-def run_cli(monkeypatch, tmp_path):
-    """跑到要真正启动 daemon 为止，返回启动参数。"""
-    started = []
-
-    class FakeDaemon:
-        def __init__(self, **kwargs):
-            started.append(kwargs)
-
-        async def run(self):
-            return None
-
-    monkeypatch.setattr(cli, "Daemon", FakeDaemon)
-    monkeypatch.setenv(cli.DEV_INSECURE_ENV, "1")
-    for name in (cli.PANEL_URL_ENV, cli.CONFIG_DIR_ENV, cli.ENROLL_TOKEN_ENV):
+def start(monkeypatch, tmp_path):
+    """Everything `run` does before the daemon starts. Returns the panel address and the daemon ID."""
+    monkeypatch.setenv(DEV_INSECURE_ENV, "1")
+    for name in (PANEL_URL_ENV, ENROLL_TOKEN_ENV):
         monkeypatch.delenv(name, raising=False)
 
-    async def run(*args):
-        monkeypatch.setattr(sys, "argv", ["platerelay-daemon", "--data-dir", str(tmp_path), "run", *args])
-        await cli._run(cli._parser().parse_args())
-        return started[-1]
+    async def start(*args):
+        return await prepare(Paths(tmp_path), _parser().parse_args(["run", *args]), Terminal())
 
-    return run
+    return start
 
 
-async def test_first_start_writes_the_file_and_later_starts_need_no_address(panel, run_cli, tmp_path):
-    first = await run_cli("--panel", panel.url, "--token", ENROLL_TOKEN)
-    assert load_settings(tmp_path / "config" / CONFIG_FILE).endpoint == panel.url
-    again = await run_cli()
-    assert (again["panel_url"], again["daemon_id"]) == (panel.url, first["daemon_id"])
+@pytest.fixture
+def paths(tmp_path):
+    return Paths(tmp_path)
 
 
-async def test_a_new_domain_keeps_the_identity_and_the_key(panel, run_cli, tmp_path):
-    first = await run_cli("--panel", panel.url, "--token", ENROLL_TOKEN)
-    key = (tmp_path / "daemon.key").read_bytes()
-    path = tmp_path / "config" / CONFIG_FILE
+async def test_first_start_writes_the_file_and_later_starts_need_no_address(panel, start, paths):
+    first = await start("--panel", panel.url, "--token", ENROLL_TOKEN)
+    assert load_settings(paths.config).endpoint == panel.url
+    again = await start()
+    assert again == first == (panel.url, first[1])
+
+
+async def test_a_new_domain_keeps_the_identity_and_the_key(panel, start, paths):
+    first = await start("--panel", panel.url, "--token", ENROLL_TOKEN)
+    key = paths.key.read_bytes()
+    path = paths.config
     path.write_text(path.read_text(encoding="utf-8").replace(panel.url, "https://new.example"), encoding="utf-8")
-    moved = await run_cli()
-    assert (moved["panel_url"], moved["daemon_id"]) == ("https://new.example", first["daemon_id"])
-    assert (tmp_path / "daemon.key").read_bytes() == key
+    moved = await start()
+    assert moved == ("https://new.example", first[1])
+    assert paths.key.read_bytes() == key
 
 
-async def test_what_is_left_in_the_environment_does_not_override_the_file(panel, run_cli, tmp_path, monkeypatch):
-    monkeypatch.setenv(cli.PANEL_URL_ENV, panel.url)
-    monkeypatch.setenv(cli.ENROLL_TOKEN_ENV, ENROLL_TOKEN)
-    first = await run_cli()
-    path = tmp_path / "config" / CONFIG_FILE
+async def test_what_is_left_in_the_environment_does_not_override_the_file(panel, start, paths, monkeypatch):
+    monkeypatch.setenv(PANEL_URL_ENV, panel.url)
+    monkeypatch.setenv(ENROLL_TOKEN_ENV, ENROLL_TOKEN)
+    first = await start()
+    path = paths.config
     path.write_text('endpoint = "https://new.example"', encoding="utf-8")
-    moved = await run_cli()
-    assert (moved["panel_url"], moved["daemon_id"]) == ("https://new.example", first["daemon_id"])
+    moved = await start()
+    assert moved == ("https://new.example", first[1])
 
 
-async def test_installing_for_another_address_is_refused_and_changes_nothing(panel, run_cli, tmp_path):
-    await run_cli("--panel", panel.url, "--token", ENROLL_TOKEN)
-    path = tmp_path / "config" / CONFIG_FILE
-    before = (path.read_bytes(), (tmp_path / "daemon.key").read_bytes())
-    with pytest.raises(SystemExit, match="本机已注册到"):
-        await run_cli("--panel", "https://other.example", "--token", "another")
-    assert (path.read_bytes(), (tmp_path / "daemon.key").read_bytes()) == before
+async def test_installing_for_another_address_is_refused_and_changes_nothing(panel, start, paths):
+    await start("--panel", panel.url, "--token", ENROLL_TOKEN)
+    path = paths.config
+    before = (path.read_bytes(), paths.key.read_bytes())
+    with pytest.raises(CommandError, match="already enrolled to"):
+        await start("--panel", "https://other.example", "--token", "another")
+    assert (path.read_bytes(), paths.key.read_bytes()) == before
 
 
-async def test_replacing_the_key_keeps_the_identity_and_the_edited_file(panel, run_cli, tmp_path):
-    first = await run_cli("--panel", panel.url, "--token", ENROLL_TOKEN)
-    path = tmp_path / "config" / CONFIG_FILE
+async def test_replacing_the_key_keeps_the_identity_and_the_edited_file(panel, start, paths):
+    first = await start("--panel", panel.url, "--token", ENROLL_TOKEN)
+    path = paths.config
     path.write_text(path.read_text(encoding="utf-8").replace("panel_downloads = 3", "panel_downloads = 9"), encoding="utf-8")
-    old_key = (tmp_path / "daemon.key").read_bytes()
-    panel.rekeying = first["daemon_id"]
-    again = await run_cli("--panel", panel.url, "--token", SECOND_TOKEN)
-    assert again["daemon_id"] == first["daemon_id"]
-    assert again["settings"].max_concurrent_panel_downloads == 9
-    assert (tmp_path / "daemon.key").read_bytes() != old_key
-    assert not (tmp_path / "daemon.key.new").exists()
+    old_key = paths.key.read_bytes()
+    panel.rekeying = first[1]
+    again = await start("--panel", panel.url, "--token", SECOND_TOKEN)
+    assert again == first
+    assert load_settings(path).max_concurrent_panel_downloads == 9
+    assert paths.key.read_bytes() != old_key
+    assert not paths.new_key.exists()
 
 
-async def test_a_command_for_adding_a_daemon_does_not_replace_the_registered_one(panel, run_cli, tmp_path):
-    first = await run_cli("--panel", panel.url, "--token", ENROLL_TOKEN)
-    key = (tmp_path / "daemon.key").read_bytes()
-    with pytest.raises(SystemExit, match="添加新守护进程"):
-        await run_cli("--panel", panel.url, "--token", SECOND_TOKEN)
-    assert (tmp_path / "daemon.key").read_bytes() == key
-    assert (await run_cli())["daemon_id"] == first["daemon_id"]
+async def test_a_command_for_adding_a_daemon_does_not_replace_the_registered_one(panel, start, paths):
+    first = await start("--panel", panel.url, "--token", ENROLL_TOKEN)
+    key = paths.key.read_bytes()
+    with pytest.raises(CommandError, match="already enrolled as"):
+        await start("--panel", panel.url, "--token", SECOND_TOKEN)
+    assert paths.key.read_bytes() == key
+    assert await start() == first
 
 
-async def test_the_token_is_not_kept(panel, run_cli, tmp_path):
-    await run_cli("--panel", panel.url, "--token", ENROLL_TOKEN)
-    for path in tmp_path.rglob("*"):
+async def test_the_token_is_not_kept(panel, start, paths):
+    await start("--panel", panel.url, "--token", ENROLL_TOKEN)
+    for path in paths.home.rglob("*"):
         assert not path.is_file() or ENROLL_TOKEN.encode() not in path.read_bytes()
+
+
+async def test_a_used_token_says_what_to_do(panel, start):
+    with pytest.raises(CommandError) as failure:
+        await start("--panel", panel.url, "--token", "pre_" + "Z" * 43)
+    assert str(failure.value) == "token is invalid, expired or already used"
+    assert (failure.value.code, failure.value.hints[0]) == (2, "Generate a new install command in the panel.")
+
+
+async def test_an_unreachable_panel_can_be_tried_again(start):
+    with pytest.raises(CommandError, match="cannot reach http://127.0.0.1:9 ") as failure:
+        await start("--panel", "http://127.0.0.1:9", "--token", ENROLL_TOKEN)
+    assert failure.value.code == 1

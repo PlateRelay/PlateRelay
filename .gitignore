@@ -60,3 +60,6 @@ Thumbs.db
 
 # 打印机调试 MCP 的录制文件（可能含序列号等设备信息）
 tools/printer_mcp/captures/
+
+# A development daemon keeps its private key here
+.daemon-data/

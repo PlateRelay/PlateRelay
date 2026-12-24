@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
-import logging
 import re
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -23,6 +22,7 @@ from platerelay_daemon.adapter_api import (
     Adapter,
     AdapterError,
     DeviceError,
+    DeviceEvent,
     DeviceSnapshot,
     Hotend,
     HotendPlanRequest,
@@ -34,14 +34,13 @@ from platerelay_daemon.adapter_api import (
     PrinterTarget,
 )
 from platerelay_daemon.link.client import new_id
+from platerelay_daemon.log import Log, Source, duration
 from platerelay_daemon.protocol import v1
 from platerelay_daemon.store import RunBinding
 
 if TYPE_CHECKING:
     from platerelay_daemon.app import Daemon
     from platerelay_daemon.jobs.start import StartPipeline
-
-LOGGER = logging.getLogger(__name__)
 
 # 面板只认这几种连不上的原因；适配器报的原话只写本机日志
 _CONNECTION_REASONS = {
@@ -56,6 +55,24 @@ def connection_reason(raw: str) -> str:
     if raw.upper() in _KNOWN_CONNECTION_REASONS:
         return raw.upper()
     return _CONNECTION_REASONS.get(raw, "UNREACHABLE")
+
+# Problems that retrying cannot solve: what to do about them, and how `status` calls them
+_NEEDS_PERSON = {
+    "access_code_rejected": ("wrong access code, update it in panel", "wrong access code"),
+    "serial_mismatch": ("another printer answers at this address, check the IP in panel", "another printer at this address"),
+}
+
+
+def describe_disconnect(event: DeviceEvent, was_connected: bool) -> str:
+    if event.waited is not None:
+        text = f"connection timed out after {event.waited:g}s"
+    else:
+        text = "connection lost" if was_connected else "connection failed"
+    return f"{text}, retrying in {duration(max(1, event.retry_in))}" if event.retry_in is not None else text
+
+
+# Routine requests the panel sends on its own; logging each one would bury what people did
+_ROUTINE_COMMANDS = frozenset({"refresh", "storage.list", "hotend.plan", "snapshot.mode", "snapshot.now", "camera.open", "camera.close", "timelapse.collect"})
 
 SNAPSHOT_MIN_INTERVAL = 1.0
 LAST_SEEN_WRITE_INTERVAL = 10.0
@@ -143,7 +160,13 @@ class PrinterWorker:
         self._last_snapshot_at = 0.0
         self._cleanup_task: asyncio.Task | None = None
 
+        self._commands: dict[str, dict[str, Any]] = {}  # command ID -> what to log when its result is known
+        self._reported_down: str | None = None
+
         store = daemon.store
+        known_printer = store.printer_assigned(self.printer_id, assignment.brand, assignment.host, assignment.serial)
+        self._model_name, self._device_name = known_printer.model, known_printer.name
+        self.log = Log(self._log_source)
         stored = store.run_seq(self.printer_id)
         if stored is None:
             # 没有本地记录（新打印机，或 daemon 丢了状态）：从比面板见过的更大的数开始
@@ -151,6 +174,18 @@ class PrinterWorker:
             stored = known + 1 if known is not None else 0
             store.run_seq_set(self.printer_id, stored)
         self.run_seq = stored
+
+    def _log_source(self) -> Source:
+        """Brand, model and the name set on the printer; the IP stands in for a name that was never read."""
+        assignment = self.assignment
+        label = " ".join(part for part in (assignment.brand, self._model_name, self._device_name or assignment.host) if part)
+        return Source(label, {"brand": assignment.brand, "serial": assignment.serial, "printerId": self.printer_id})
+
+    def _identify(self, cur: DeviceSnapshot) -> None:
+        model, name = cur.model_name or self._model_name, cur.device_name or self._device_name
+        if (model, name) != (self._model_name, self._device_name):
+            self._model_name, self._device_name = model, name
+            self.daemon.store.printer_identified(self.printer_id, model, name)
 
     # 生命周期
 
@@ -197,8 +232,8 @@ class PrinterWorker:
                 await self._serve()
             except asyncio.CancelledError:
                 raise
-            except Exception:
-                LOGGER.exception("打印机 %s 的 worker 出错，%s 秒后重启", self.printer_id, delay)
+            except Exception as error:
+                self.log.error(f"driver crashed, restarting in {delay:g}s", exc=error)
             if self.session is not None:
                 with contextlib.suppress(Exception):
                     await self.session.close()
@@ -212,11 +247,14 @@ class PrinterWorker:
         if self.daemon.access_code(self.assignment) is None:
             # 本机没有访问码（新绑到这台 daemon、换了机器或凭据文件丢了），等管理员重填
             self._emit("connection.down", data={"reason": "ACCESS_CODE_MISSING"})
+            self.log.error("no access code on this computer, enter it in panel", ip=self.assignment.host)
+            self.daemon.store.printer_connection(self.printer_id, "no access code")
             await asyncio.Event().wait()
         self.session = self._adapter.open(self._target())
         await self.session.connect()
         async for event in self.session.events():
             if event.kind == "disconnected":
+                self._log_disconnected(event)
                 if self.sight.connected or self._first_contact:
                     self._on_disconnected(event.reason or "unreachable")
                 continue
@@ -230,15 +268,31 @@ class PrinterWorker:
 
     async def _give_up_on_model(self, model_id: str) -> None:
         """连上才知道是不支持的机型：断开、报离线，不再重连，等 daemon 重启重新读机型数据。"""
-        LOGGER.error("打印机 %s 的机型 %s 不受支持：适配器数据和本机覆盖文件里都没有", self.printer_id, model_id)
+        self.log.error("model not supported, giving up", model=model_id, ip=self.assignment.host)
         session, self.session = self.session, None
         if session is not None:
             with contextlib.suppress(Exception):
                 await session.close()
         self._on_disconnected("UNSUPPORTED_MODEL")
+        self.daemon.store.printer_connection(self.printer_id, "model not supported")
         await asyncio.Event().wait()
 
     # 状态变化
+
+    def _log_disconnected(self, event: DeviceEvent) -> None:
+        """One line when the connection is lost and one per new reason; repeated tries stay quiet."""
+        reason = event.reason or "unreachable"
+        if not self.sight.connected and reason == self._reported_down:
+            return
+        self._reported_down = reason
+        ip = self.assignment.host
+        if reason in _NEEDS_PERSON:
+            message, status = _NEEDS_PERSON[reason]
+            self.log.error(message, ip=ip)
+        else:
+            status = "offline"
+            self.log.warn(describe_disconnect(event, self.sight.connected), ip=ip, ids={"reason": reason})
+        self.daemon.store.printer_connection(self.printer_id, status)
 
     def _on_disconnected(self, reason: str) -> None:
         was_connected = self.sight.connected
@@ -248,13 +302,13 @@ class PrinterWorker:
             self.sight.lost_at = datetime.now(UTC)
         self.snap = OFFLINE_SNAPSHOT
         if was_connected or self._first_contact:
-            LOGGER.warning("打印机 %s 连不上：%s", self.printer_id, reason)
             self._emit("connection.down", data={"reason": connection_reason(reason)})
         self.request_snapshot()
 
     async def _on_state(self, cur: DeviceSnapshot) -> None:
         if not cur.connected:
             return
+        self._identify(cur)
         if not self.sight.connected:
             await self._on_connected()
         self._track_run(cur)
@@ -277,6 +331,13 @@ class PrinterWorker:
             if ran is not False:
                 # 证明不了这段时间它没跑过东西，就按跑过算：派单时看到的板子可能已经不是现在的板子
                 self._bump_run_seq()
+        lost_at = self.sight.lost_at
+        if lost_at is None:
+            self.log.info("connected", ip=self.assignment.host)
+        else:
+            self.log.info("reconnected", downtime=duration((datetime.now(UTC) - lost_at).total_seconds()), ip=self.assignment.host)
+        self.daemon.store.printer_connection(self.printer_id, "connected")
+        self._reported_down = None
         self._first_contact = False
         self.sight.connected = True
         self.sight.lost_at = None
@@ -316,6 +377,7 @@ class PrinterWorker:
             else:
                 # 别处开的任务：第一次看到时已经在跑，马上告诉面板建任务
                 run.started_reported = True
+                self.log.info("print started outside the panel", file=name, ids={"jobRef": run.job_ref})
                 self._emit("job.started", job_ref=run.job_ref, data={"runIdentity": run.run_identity, "source": run.source})
         elif run is None and cur.state is NormalizedState.FINISHED and self._first_state:
             self._report_finish_seen_late(name, key)
@@ -325,14 +387,17 @@ class PrinterWorker:
         if cur.state is NormalizedState.PRINTING and not run.started_reported:
             run.started_reported = True
             self.daemon.store.start_mark_seen(run.job_ref)
+            self.log.info("print started", ids={"jobRef": run.job_ref})
             self._emit("job.started", job_ref=run.job_ref, data={"runIdentity": run.run_identity, "source": run.source})
         paused = cur.state in PAUSED_STATES
         if paused and not run.paused:
             reason = "USER"
             if cur.state is NormalizedState.ERROR_PAUSED:
                 reason = "RUNOUT" if any(error.runout for error in cur.errors) else "ERROR"
+            self.log.info("print paused", reason={"USER": None, "RUNOUT": "filament ran out", "ERROR": "printer fault"}[reason], ids={"jobRef": run.job_ref})
             self._emit("job.paused", job_ref=run.job_ref, data={"reason": reason})
         elif not paused and run.paused:
+            self.log.info("print resumed", ids={"jobRef": run.job_ref})
             self._emit("job.resumed", job_ref=run.job_ref)
         run.paused = paused
         skipped = cur.job.skipped_parts if cur.job else ()
@@ -373,7 +438,7 @@ class PrinterWorker:
     def _run_ended(self, run: Run, result: NormalizedState | None, cur: DeviceSnapshot) -> None:
         if result is None:
             # 任务不见了但打印机没给结局（比如断电重启后回到空闲）：不下结论，留给面板对账或人判
-            LOGGER.warning("任务 %s 没有结局就消失了", run.job_ref)
+            self.log.warn("print disappeared without a result, check the printer", ids={"jobRef": run.job_ref})
             return
         identity = {"runIdentity": run.run_identity}
         before_start = not run.started_reported
@@ -418,6 +483,10 @@ class PrinterWorker:
             store.file_mark_delete(self.printer_id, job_ref)
             store.start_remove(job_ref)
         self.daemon.link.deliver(message)
+        outcome = {"job.finished": "print finished", "job.failed": "print failed", "job.cancelled": "print stopped"}[kind]
+        if kind == "job.cancelled" and data and "runIdentity" not in data:
+            outcome = "job cancelled before printing"
+        self.log.info(outcome, reason=(data or {}).get("reason"), ids={"jobRef": job_ref})
         self.pipelines.pop(job_ref, None)
         self._schedule_cleanup()
         return True
@@ -427,10 +496,13 @@ class PrinterWorker:
         job_ref = self.run.job_ref if self.run else None
         for error_id, error in current.items():
             if error_id not in self._errors:
+                self.log.info("printer reported a fault", reason=error.message or error.vendor_code, code=error.vendor_code if error.message else None)
                 self._emit("error.raised", job_ref=job_ref, data={"error": _error_body(error)})
         for error_id in self._errors.keys() - current.keys():
             cleared_by = "PANEL" if error_id in self._resolved_errors else "UNKNOWN"
             self._resolved_errors.discard(error_id)
+            gone = self._errors[error_id]
+            self.log.info("printer fault cleared", reason=gone.message or gone.vendor_code)
             self._emit("error.cleared", job_ref=job_ref, data={"errorId": error_id, "clearedBy": cleared_by})
         self._errors = current
 
@@ -484,6 +556,18 @@ class PrinterWorker:
         if data is not None:
             body["data"] = data
         self.daemon.link.send("command.result", body)
+        shown = self._commands.pop(command_id, None)
+        if shown is None:
+            return
+        ids = {"commandId": command_id}
+        if code == "SEND_FAILED":
+            self.log.warn("command not sent", **shown, error=message, ids=ids)
+        elif code == "DEVICE_REJECTED":
+            self.log.info("printer refused the command", **shown, reason=message, ids=ids)
+        elif status in ("REJECTED", "FAILED"):
+            self.log.info("command refused", **shown, reason=code, ids=ids)
+        else:
+            self.log.info("command sent" if status == "SENT" else "command done", **shown, ids=ids)
 
     def request_snapshot(self) -> None:
         """有变化就要发快照，但同一台最多每秒一份；中间的变化合并成最新的一份。"""
@@ -645,6 +729,9 @@ class PrinterWorker:
 
         command_id = str(command.commandId.root)
         kind = command.kind
+        if kind != "job.start" and kind not in _ROUTINE_COMMANDS:
+            action = getattr(command.params, "action", None)
+            self._commands[command_id] = {"command": kind, "action": getattr(action, "value", action)}
         try:
             if kind == "job.start":
                 pipeline = StartPipeline(self, command)

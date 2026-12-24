@@ -9,8 +9,8 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
-import logging
 import random
+import time
 import uuid
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable
@@ -22,6 +22,7 @@ from urllib.parse import urlsplit
 import aiohttp
 from pydantic import BaseModel
 
+from platerelay_daemon.log import PANEL, Log, duration
 from platerelay_daemon.protocol import (
     PROTOCOL_VERSION,
     InvalidBody,
@@ -35,7 +36,7 @@ from platerelay_daemon.store import OutboxMessage, Store
 
 from .keys import DaemonKeys
 
-LOGGER = logging.getLogger(__name__)
+LOG = Log(PANEL)
 
 CLOSE_BAD_SIGNATURE = 4401
 CLOSE_KEY_INVALID = 4403  # 面板已删除这个守护进程，或已为它更换密钥
@@ -43,9 +44,29 @@ CLOSE_REPLACED = 4409
 CLOSE_UPGRADE_REQUIRED = 4426
 # 从连上到认证通过最多这么久，和面板那边一致
 HANDSHAKE_TIMEOUT = 60
+CONNECT_TIMEOUT = 10
 RECONNECT_MAX_SECONDS = 60
 REMEMBERED_IDS = 5000
 ACCESS_CODE = "printer.access_code"
+
+
+class KeyRejected(Exception):
+    """The panel deleted this daemon or replaced its key: connecting again cannot help."""
+
+
+class DaemonTooOld(Exception):
+    def __init__(self, upgrade_command: str) -> None:
+        super().__init__("daemon is too old for this panel")
+        self.upgrade_command = upgrade_command
+
+
+class EnrollFailed(Exception):
+    """Registration did not happen. `hints` tell the person what to do next."""
+
+    def __init__(self, message: str, *hints: str, retry: bool = False) -> None:
+        super().__init__(message)
+        self.hints = hints
+        self.retry = retry  # trying the same thing again may work
 
 
 def new_id() -> str:
@@ -66,7 +87,32 @@ def check_panel_url(panel_url: str, allow_insecure_localhost: bool) -> None:
         return
     if parts.scheme == "http" and allow_insecure_localhost and parts.hostname in ("localhost", "127.0.0.1", "::1"):
         return
-    raise ValueError("面板地址必须是 https；明文只允许开发时连本机")
+    raise ValueError("the panel address must start with https://")
+
+
+class SilentPanel(TimeoutError):
+    def __init__(self, seconds: float) -> None:
+        super().__init__(f"no data for {seconds:g}s")
+        self.seconds = seconds
+
+
+def describe_failure(error: BaseException) -> tuple[str, str | None]:
+    """What went wrong with a connection, in words, and the detail that goes after it."""
+    if isinstance(error, SilentPanel):
+        return f"connection timed out after {error.seconds:g}s without data", None
+    if isinstance(error, aiohttp.ConnectionTimeoutError):
+        return f"connection timed out after {CONNECT_TIMEOUT}s", None
+    if isinstance(error, aiohttp.ClientConnectorDNSError):
+        return "connection failed", "DNS lookup failed"
+    if isinstance(error, aiohttp.ClientConnectorCertificateError):
+        return "connection failed, the certificate of the panel is not trusted", str(error.certificate_error)
+    if isinstance(error, aiohttp.ClientResponseError):
+        return "connection failed", f"HTTP {error.status}"
+    if isinstance(error, TimeoutError):
+        return f"handshake timed out after {HANDSHAKE_TIMEOUT}s", None
+    if isinstance(error, OSError) and error.strerror:
+        return "connection failed", error.strerror
+    return "connection failed", str(error) or type(error).__name__
 
 
 class LinkHandler(Protocol):
@@ -101,6 +147,10 @@ class PanelLink:
         self._http_token: str | None = None
         self._seen: OrderedDict[str, None] = OrderedDict()
         self._stopped = False
+        self._upgrade_command = ""
+        # For the log: when the connection was lost and which failure was reported last
+        self._lost_at: float | None = None
+        self._reported: tuple[str, str | None] | None = None
         self.connected = asyncio.Event()
 
     # 时间：命令过不过期按面板的钟算
@@ -136,32 +186,49 @@ class PanelLink:
 
     async def run(self) -> None:
         delay = 1.0
-        async with aiohttp.ClientSession() as http:
+        timeouts = aiohttp.ClientTimeout(total=None, sock_connect=CONNECT_TIMEOUT)
+        async with aiohttp.ClientSession(timeout=timeouts) as http:
             self._http = http
             while not self._stopped:
+                close_code, failure = None, ("connection lost", None)
                 try:
                     close_code = await self._session(http)
                 except (aiohttp.ClientError, TimeoutError, OSError) as error:
-                    LOGGER.warning("连不上面板：%s", type(error).__name__)
-                    close_code = None
+                    failure = describe_failure(error)
                 finally:
                     was_ready = self._ready
                     self._ready, self._socket = False, None
                     self.connected.clear()
                     if was_ready and self.handler is not None:
                         await self.handler.on_disconnected()
+                if self._stopped:
+                    return
                 if close_code == CLOSE_KEY_INVALID:
-                    LOGGER.error("面板拒绝了这个守护进程的密钥（已删除或已更换密钥），不再重连；更换密钥后请运行面板给出的安装命令")
-                    return
-                if close_code == CLOSE_BAD_SIGNATURE:
-                    LOGGER.error("面板 %s 没有认可这个守护进程的签名。面板换过域名的话，检查面板的公开地址是否已改成同一个；如果这是另一个面板，要先清除本机数据再重新注册", self.panel_url)
+                    raise KeyRejected
                 if close_code == CLOSE_UPGRADE_REQUIRED:
-                    LOGGER.error("协议版本太老，升级后再启动")
-                    return
+                    raise DaemonTooOld(self._upgrade_command)
                 if was_ready:
                     delay = 1.0
-                await asyncio.sleep(delay * random.uniform(0.8, 1.2))
+                    self._lost_at, self._reported = time.monotonic(), None
+                if close_code == CLOSE_BAD_SIGNATURE:
+                    # Usually the panel moved to another address, or another panel answers at this one
+                    failure = ("signature rejected, check that endpoint in the config file is the public address of the panel", None)
+                elif close_code == CLOSE_REPLACED:
+                    failure = ("replaced by another daemon with the same key", None)
+                elif not was_ready and failure[0] == "connection lost":
+                    failure = ("connection closed by the panel", str(close_code) if close_code else None)
+                wait = delay * random.uniform(0.8, 1.2)
+                self._report(failure, wait, serious=close_code == CLOSE_BAD_SIGNATURE)
+                await asyncio.sleep(wait)
                 delay = min(delay * 2, RECONNECT_MAX_SECONDS)
+
+    def _report(self, failure: tuple[str, str | None], wait: float, *, serious: bool) -> None:
+        """Retries that fail for the same reason are reported once."""
+        if failure == self._reported:
+            return
+        self._reported = failure
+        message, detail = failure
+        (LOG.error if serious else LOG.warn)(f"{message}, retrying in {duration(max(1, wait))}", error=detail)
 
     def stop(self) -> None:
         self._stopped = True
@@ -170,7 +237,9 @@ class PanelLink:
 
     async def _session(self, http: aiohttp.ClientSession) -> int | None:
         url = self.panel_url.replace("http", "ws", 1) + "/daemon/v1/ws"
-        async with http.ws_connect(url, heartbeat=None, max_msg_size=8 * 1024 * 1024) as socket:
+        async with asyncio.timeout(HANDSHAKE_TIMEOUT):
+            socket = await http.ws_connect(url, heartbeat=None, max_msg_size=8 * 1024 * 1024)
+        async with socket:
             self._socket = socket
             async with asyncio.timeout(HANDSHAKE_TIMEOUT):
                 welcome = await self._handshake(socket)
@@ -180,13 +249,13 @@ class PanelLink:
                 self._clock_offset = welcome.serverTime.root - datetime.now(UTC)
             self._http_token = welcome.httpToken
             self._ready = True
-            LOGGER.info("已连上面板，会话 %s", welcome.sessionId.root)
+            self._report_connected(str(welcome.sessionId.root))
             # 先让每台打印机报一份快照给面板对账，再补发断线期间攒下的消息
             if self.handler is not None:
                 await self.handler.on_welcome(welcome)
             dropped = self._store.outbox_trim()
             if dropped:
-                LOGGER.warning("发件箱太旧或太满，丢掉了最老的 %d 条", dropped)
+                LOG.warn("messages waiting for the panel were too old or too many, the oldest were dropped", dropped=dropped)
             for message in self._store.outbox_pending():
                 await socket.send_str(json.dumps(message.frame()))
             self.connected.set()
@@ -198,6 +267,14 @@ class PanelLink:
                 with contextlib.suppress(asyncio.CancelledError):
                     await heartbeat
             return socket.close_code
+
+    def _report_connected(self, session_id: str) -> None:
+        ids = {"sessionId": session_id}
+        if self._lost_at is None:
+            LOG.info("connected", url=self.panel_url, ids=ids)
+        else:
+            LOG.info("reconnected", downtime=duration(time.monotonic() - self._lost_at), ids=ids)
+        self._lost_at, self._reported = None, None
 
     async def _handshake(self, socket: aiohttp.ClientWebSocketResponse) -> v1.Welcome | None:
         await socket.send_str(json.dumps(_frame("hello", self._hello())))
@@ -219,7 +296,7 @@ class PanelLink:
                 continue
             if isinstance(parsed.body, v1.UpgradeRequired):
                 # 只记下来给人看，daemon 不自动升级
-                LOGGER.error("面板要求升级 daemon：%s", parsed.body.upgradeCommand)
+                self._upgrade_command = parsed.body.upgradeCommand
                 continue
             if isinstance(parsed.body, model):
                 return parsed.body
@@ -235,21 +312,20 @@ class PanelLink:
                 # 三个心跳周期什么都没收到，就当连接已经断了
                 message = await socket.receive(timeout=heartbeat_seconds * 3)
             except TimeoutError:
-                LOGGER.warning("面板没有响应，断开重连")
                 await socket.close()
-                return
+                raise SilentPanel(heartbeat_seconds * 3) from None
             if message.type != aiohttp.WSMsgType.TEXT:
                 return
             try:
                 await self._on_frame(socket, json.loads(message.data))
             except json.JSONDecodeError:
-                LOGGER.warning("收到不是 JSON 的帧，已忽略")
+                LOG.warn("message ignored, it is not JSON")
 
     async def _on_frame(self, socket: aiohttp.ClientWebSocketResponse, frame: Any) -> None:
         try:
             parsed = parse_message(frame)
         except InvalidEnvelope:
-            LOGGER.warning("收到信封不对的消息，已忽略")
+            LOG.warn("message ignored, its envelope is invalid")
             return
         except UnknownType as error:
             # 不认识的消息类型：确认后忽略，新版面板不会被老 daemon 卡住
@@ -259,10 +335,10 @@ class PanelLink:
             if error.message_type == ACCESS_CODE:
                 # 带秘密的消息：不记内容，也不能当成功确认，回一个拒绝让面板提示重填
                 detail = describe_invalid(error)
-                LOGGER.warning("访问码消息 %s 不合契约，已拒绝：%s", error.message_id, detail)
+                LOG.warn("access code refused, the message is invalid", error=detail, ids={"messageId": error.message_id})
                 await self._ack(socket, error.message_id, rejected={"reason": "INVALID", "detail": detail})
                 return
-            LOGGER.warning("消息 %s（%s）不合契约，确认后不处理", error.message_id, error.message_type)
+            LOG.warn("message ignored, its content is invalid", type=error.message_type, ids={"messageId": error.message_id})
             await self._ack(socket, error.message_id)
             return
         message_type = parsed.envelope.type
@@ -353,11 +429,24 @@ async def enroll(panel_url: str, token: str, keys: DaemonKeys, *, name: str, pla
         daemonVersion=daemon_version,
         protocolVersion=PROTOCOL_VERSION,
     )
-    async with aiohttp.ClientSession() as http:
-        async with http.post(f"{panel_url.rstrip('/')}/daemon/v1/enroll", json=request.model_dump(mode="json")) as response:
+    address = panel_url.rstrip("/")
+    try:
+        async with (
+            aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=60, sock_connect=CONNECT_TIMEOUT)) as http,
+            http.post(f"{address}/daemon/v1/enroll", json=request.model_dump(mode="json")) as response,
+        ):
+            if response.status == 401:
+                raise EnrollFailed(
+                    "token is invalid, expired or already used",
+                    "Generate a new install command in the panel.",
+                    "If someone else used the token, delete the unknown daemon there.",
+                )
             if response.status >= 400:
-                raise RuntimeError(f"注册失败（HTTP {response.status}）：{(await response.text())[:200]}")
+                raise EnrollFailed(f"the panel answered HTTP {response.status}", (await response.text())[:200])
             return str(v1.EnrollResponse.model_validate(await response.json()).daemonId.root)
+    except (aiohttp.ClientError, TimeoutError, OSError, ValueError) as error:
+        message, detail = describe_failure(error)
+        raise EnrollFailed(f"cannot reach {address} ({detail or message})", "Check the network and the panel address, then run it again.", retry=True) from error
 
 
 Sender = Callable[[str, dict[str, Any]], Awaitable[None]]

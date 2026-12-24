@@ -12,13 +12,14 @@ from __future__ import annotations
 import base64
 import contextlib
 import json
-import logging
 import os
 import stat
 import sys
 from pathlib import Path
 
-LOGGER = logging.getLogger(__name__)
+from platerelay_daemon.log import DAEMON, Log
+
+LOG = Log(DAEMON)
 
 FORMAT_VERSION = 1
 # 让别的程序即使拿到同一账户的 DPAPI 也不能直接解开这里的数据
@@ -55,22 +56,22 @@ class AccessCodes:
         if self._protection == "file":
             mode = stat.S_IMODE(self.path.stat().st_mode)
             if mode & 0o077:
-                LOGGER.warning("访问码文件权限过宽（%o），已改为 600", mode)
+                LOG.warn("access code file was readable by others, permissions changed to 600", mode=f"{mode:o}")
                 os.chmod(self.path, 0o600)
         data = json.loads(self.path.read_text(encoding="utf-8"))
         if data.get("version") != FORMAT_VERSION:
-            raise ValueError(f"不认识的访问码文件版本：{data.get('version')}")
+            raise ValueError(f"unknown access code file version: {data.get('version')}")
         protection = data.get("protection")
         if protection != self._protection:
             # 例如把 Linux 上的数据目录拷到 Windows：这些访问码解不开，按没有处理，由管理员重填
-            LOGGER.warning("访问码文件的保护方式（%s）和本机（%s）不一致，忽略已有访问码", protection, self._protection)
+            LOG.warn("access codes ignored, they were stored on another system; enter them again in the panel", stored=protection, expected=self._protection)
             return {}
         codes: dict[str, str] = {}
         for printer_id, value in data.get("codes", {}).items():
             try:
                 codes[printer_id] = self._unprotect(value)
             except Exception:
-                LOGGER.warning("打印机 %s 的访问码解不开，需要重填", printer_id)
+                LOG.warn("an access code cannot be decrypted, enter it again in the panel", ids={"printerId": printer_id})
         return codes
 
     def _write(self, codes: dict[str, str]) -> None:
@@ -148,7 +149,7 @@ def _dpapi_call(function_name: str, data: bytes) -> bytes:
     # 两个函数参数布局相同：输入、描述、附加熵、保留、提示、标志、输出
     ok = function(ctypes.byref(data_in), None, ctypes.byref(entropy), None, None, _CRYPTPROTECT_UI_FORBIDDEN, ctypes.byref(data_out))
     if not ok:
-        raise OSError(ctypes.get_last_error(), f"{function_name} 失败")
+        raise OSError(ctypes.get_last_error(), f"{function_name} failed")
     try:
         return ctypes.string_at(data_out.pbData, data_out.cbData)
     finally:

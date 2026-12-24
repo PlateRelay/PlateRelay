@@ -11,7 +11,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import hashlib
-import logging
+import shutil
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -23,15 +23,30 @@ from platerelay_daemon.adapter_api import (
     SlotMapping,
     StartJob,
 )
+from platerelay_daemon.log import duration, size
 
 if TYPE_CHECKING:
     from platerelay_daemon.printers.worker import PrinterWorker
 
-LOGGER = logging.getLogger(__name__)
+# Below this much free space, say so before the disk is full
+LOW_DISK_BYTES = 1_000_000_000
 
 
 class _StepFailed(Exception):
     pass
+
+
+class IdleTimeout(TimeoutError):
+    def __init__(self, seconds: float) -> None:
+        super().__init__(f"no data for {seconds:g} seconds")
+        self.seconds = seconds
+
+
+_GIVE_UP_REASONS = {
+    "PRINTER_BUSY": "printer is busy",
+    "PRINTER_USED": "printer was used after the job was sent",
+    "STALE_GENERATION": "the panel was restored from a backup",
+}
 
 
 class StartPipeline:
@@ -56,6 +71,14 @@ class StartPipeline:
     def _daemon(self):
         return self.worker.daemon
 
+    @property
+    def _log(self):
+        return self.worker.log
+
+    @property
+    def _ids(self) -> dict[str, str]:
+        return {"jobRef": self.job_ref, "commandId": self.command_id}
+
     def begin(self) -> None:
         store = self._daemon.store
         if store.no_start_has(self.job_ref) or store.job_end_kind(self.job_ref):
@@ -64,6 +87,7 @@ class StartPipeline:
             return
         store.start_add(self.job_ref, self.worker.printer_id, self.command_id, self.params.model_dump(mode="json"))
         # 进了队列就算开始执行，之后不会因为排队而过期
+        self._log.info("job received", ids=self._ids)
         self._progress("queued")
         self._task = asyncio.create_task(self._run(), name=f"start-{self.job_ref}")
 
@@ -91,8 +115,8 @@ class StartPipeline:
             await self._give_up("FAILED", "TRANSFER_FAILED")
         except asyncio.CancelledError:
             raise
-        except Exception:
-            LOGGER.exception("开打流程出错：%s", self.job_ref)
+        except Exception as error:
+            self._log.error("starting the job crashed", exc=error, ids=self._ids)
             if not self.start_issued:
                 await self._give_up("FAILED", "INTERNAL")
         finally:
@@ -114,11 +138,24 @@ class StartPipeline:
                 raise
             except Exception as error:
                 # 每次失败都记下来给面板看；下一次重试会覆盖没传完的文件
+                self._log_failure(step, error, delays[attempt] if attempt < len(delays) else None)
                 self.attempts.append({"step": step, "error": _describe(error), "at": datetime.now(UTC).isoformat().replace("+00:00", "Z")})
                 if attempt == len(delays):
                     raise _StepFailed from error
                 self._progress(step)
                 await asyncio.sleep(delays[attempt])
+
+    def _log_failure(self, step: str, error: Exception, retry_in: float | None) -> None:
+        """Retries that fail for the same reason are logged once; giving up always is."""
+        same = bool(self.attempts) and self.attempts[-1]["step"] == step and self.attempts[-1]["error"] == _describe(error)
+        what = f"{step} failed"
+        if isinstance(error, IdleTimeout):
+            what = f"{step} timed out after {error.seconds:g}s without data"
+        detail = None if isinstance(error, IdleTimeout) else _describe(error)
+        if retry_in is None:
+            self._log.error(f"{what}, giving up", error=detail, ids=self._ids)
+        elif not same:
+            self._log.warn(f"{what}, retrying in {duration(retry_in)}", error=detail, ids=self._ids)
 
     async def _until_idle(self, action: Callable[[Callable[[], None]], Awaitable[None]]) -> None:
         """只要一直有数据就不限总时长；连续一段时间没有数据才算超时。"""
@@ -135,21 +172,25 @@ class StartPipeline:
                 await action(on_data)
         except TimeoutError as error:
             if limit.expired():
-                raise TimeoutError(f"no data for {idle_seconds:g} seconds") from error
+                raise IdleTimeout(idle_seconds) from error
             raise
 
     async def _download(self, local: Path, on_data: Callable[[], None]) -> None:
         file = self.params.file
+        free = shutil.disk_usage(local.parent).free
+        if free < LOW_DISK_BYTES:
+            self._log.warn("disk of this computer is almost full", free=size(free))
         await self._daemon.link.download(str(file.fileId.root), self.job_ref, local, on_data)
         digest = hashlib.sha256()
-        size = 0
+        received = 0
         with local.open("rb") as handle:
             while chunk := await asyncio.to_thread(handle.read, 1024 * 1024):
                 digest.update(chunk)
-                size += len(chunk)
+                received += len(chunk)
                 on_data()
-        if size != file.sizeBytes or digest.hexdigest() != file.sha256.lower():
+        if received != file.sizeBytes or digest.hexdigest() != file.sha256.lower():
             raise ValueError("downloaded file does not match size or sha256")
+        self._log.info("file downloaded from panel", size=size(received), ids=self._ids)
 
     async def _upload(self, local: Path, on_data: Callable[[], None]) -> None:
         worker = self.worker
@@ -163,6 +204,7 @@ class StartPipeline:
         remote = await worker.session.upload(local, self.remote_name, on_data)
         if remote.size_bytes is not None and remote.size_bytes != self.params.file.sizeBytes:
             raise ValueError("uploaded file size mismatch")
+        self._log.info("file uploaded to printer", ids=self._ids)
 
     async def _issue_start(self) -> None:
         worker = self.worker
@@ -211,7 +253,7 @@ class StartPipeline:
         except AdapterError as error:
             if error.error_class == "transient":
                 # 说不清打印机收没收到：不重发、不下结论，等它上报
-                LOGGER.warning("开打指令的结果不明：%s", self.job_ref)
+                self._log.warn("no answer to the start command, check the printer", error=error, ids=self._ids)
             else:
                 # 打印机明确拒绝了，任务没有开始
                 await self._give_up("FAILED", "DEVICE_REJECTED", message=str(error))
@@ -225,6 +267,9 @@ class StartPipeline:
 
     async def _give_up(self, status: str, code: str, message: str | None = None) -> None:
         """这条开打到此为止：写下不再开打，删掉自己传上去的文件，把原因回给面板。"""
+        if code not in ("TRANSFER_FAILED", "INTERNAL"):  # those were logged where they happened
+            reason = _GIVE_UP_REASONS.get(message or code, message or code)
+            self._log.info("printer refused the job" if code == "DEVICE_REJECTED" else "job not started", reason=reason, ids=self._ids)
         store = self._daemon.store
         with store.transaction():
             store.no_start_add(self.job_ref)
@@ -262,4 +307,6 @@ class StartPipeline:
 
 def _describe(error: Exception) -> str:
     text = str(error)
+    if isinstance(error, IdleTimeout):
+        return f"TimeoutError: {text}"
     return f"{type(error).__name__}: {text}" if text else type(error).__name__

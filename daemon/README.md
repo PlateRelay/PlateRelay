@@ -20,9 +20,12 @@ platerelay_daemon/
     sim/        模拟打印机的驱动
     bambu/      拓竹：目前只有只读的状态换算和只读保护，还没接成完整适配器
   config.py     本机配置文件 config.toml
+  paths.py      本机目录的布局
+  log.py        日志：终端里一行一条给人看，其余是 JSON
+  instance.py   同一个目录只允许运行一个 daemon
   models.py     认得哪些机型：适配器自带的数据叠上本机覆盖文件
   protocol/     从 packages/shared/schema/daemon/v1 生成的消息类型
-  cli/          run、status
+  cli/          run、status、logs、doctor
 ```
 
 适配器只回答"这台打印机现在是什么样"并执行动作；哪个任务是系统派的、什么时候算开始和结束，
@@ -59,7 +62,7 @@ modelName = "New printer"
 bedTypes = ["Cool Plate"]
 ```
 
-配置目录默认是数据目录下的 `config/`，可用环境变量 `PLATERELAY_CONFIG_DIR` 改。新机型没写 `controls` 就不放行任何控制命令；
+配置目录是 daemon 目录下的 `config/`。新机型没写 `controls` 就不放行任何控制命令；
 文件有错就整份不用，并在日志里记错误。两处都没有的机型不受支持：连上后会断开并报离线，不再重连。
 
 ## 模拟打印机
@@ -96,16 +99,53 @@ PYTHONPATH=src uv run python -m platerelay_sim op 7130 cut_next_upload          
 # 第一次：用面板生成的一次性注册令牌
 export PLATERELAY_ENROLL_TOKEN=...          # 也可以用 --token
 export PLATERELAY_DEV_INSECURE=1            # 只在开发时：允许明文连本机的面板
-PYTHONPATH=src uv run python -m platerelay_daemon --data-dir ./.daemon-data run --panel http://localhost:3000
+PYTHONPATH=src uv run python -m platerelay_daemon --home ./.daemon-data run --panel http://localhost:3000
 
 # 之后直接启动，面板地址从配置文件读
-PYTHONPATH=src uv run python -m platerelay_daemon --data-dir ./.daemon-data run
+PYTHONPATH=src uv run python -m platerelay_daemon --home ./.daemon-data run
 
-# 看本机状态（只读）
-PYTHONPATH=src uv run python -m platerelay_daemon --data-dir ./.daemon-data status
+# 只读查看；安装后的命令名是 platerelay，如 platerelay status
+PYTHONPATH=src uv run python -m platerelay_daemon --home ./.daemon-data status
+PYTHONPATH=src uv run python -m platerelay_daemon --home ./.daemon-data doctor
 ```
 
-数据目录里有 `daemon.sqlite`、私钥 `daemon.key`（权限 0600）和访问码文件 `access-codes.json`。访问码由面板交来后只存在这个文件里：Linux 和 Docker 权限 0600，Windows 上每条再用系统数据保护接口（DPAPI，绑定运行 daemon 的账户）加密。不进 SQLite，不进日志；换机器后要在面板重填。
+| 命令 | 作用 |
+| --- | --- |
+| `run` | 在当前终端运行；第一次运行时先注册 |
+| `status` | 是否在运行、面板连接、公钥指纹、每台打印机的连接状态 |
+| `logs` | 看日志，`-f` 持续显示，`-n` 指定行数 |
+| `doctor` | 检查面板、本机和打印机端口能否连通。只建立 TCP 连接，不向打印机发送任何内容 |
+
+每个命令都有 `-h`。退出码：`0` 成功；`1` 失败，可以重试；`2` 要人处理，不应自动重启。
+
+环境变量：
+
+| 变量 | 作用 |
+| --- | --- |
+| `PLATERELAY_HOME` | daemon 目录，等同 `--home` |
+| `PLATERELAY_PANEL_URL` | 第一次启动时的面板地址，等同 `run --panel` |
+| `PLATERELAY_ENROLL_TOKEN` | 一次性注册令牌，等同 `run --token` |
+| `PLATERELAY_DEV_INSECURE` | 设为 `1` 时允许明文连本机的面板，只用于开发 |
+| `NO_COLOR` | 设了就不用颜色，等同 `--no-color` |
+
+## 日志
+
+在终端里运行时，每行是 `时间 级别 [来源] 内容 键=值`；输出到 systemd、Docker 或管道时是一行一条 JSON。
+Windows 上另写滚动文件 `logs/daemon.log`（每个 10 MB，留 5 个）。
+打印机名称是打印机自己设的名称，读到后记在本机；还没读到时用 IP 代替。
+
+## 本机目录
+
+```
+config/config.toml            配置
+data/daemon.db                本机记录（SQLite）
+data/keys/daemon.key          私钥，权限 0600
+data/secrets/access-codes.json  打印机访问码
+data/spool/                   传输中的临时文件
+logs/daemon.log               日志文件，只有 Windows 写
+```
+
+访问码由面板交来后只存在这个文件里：Linux 和 Docker 权限 0600，Windows 上每条再用系统数据保护接口（DPAPI，绑定运行 daemon 的账户）加密。不进 SQLite，不进日志；换机器后要在面板重填。
 
 ## 测试
 
@@ -117,5 +157,5 @@ uv run pytest
 
 ## 还没做
 
-实况和抓拍、结束照片、延时摄影、局域网发现、`doctor`、Windows 上私钥的系统加密、
+实况和抓拍、结束照片、延时摄影、局域网发现、安装包和 `upgrade`、`uninstall`、Windows 上私钥的系统加密、
 固件自动续料事件、拓竹的完整适配器（要用户在场、明确同意后才对真机发命令）。

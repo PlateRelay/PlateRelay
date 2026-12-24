@@ -52,7 +52,7 @@ PYTHONPATH=src uv run python -m platerelay_sim run --count 1 --speed 60
 
 # 3. daemon：第一次带注册令牌，之后直接 run
 PLATERELAY_ENROLL_TOKEN=pre_dev0000000000000000000000000000000000000000 PLATERELAY_DEV_INSECURE=1 \
-  PYTHONPATH=src uv run python -m platerelay_daemon --data-dir ./.daemon-data run --panel http://localhost:3000
+  PYTHONPATH=src uv run python -m platerelay_daemon --home ./.daemon-data run --panel http://localhost:3000
 ```
 
 然后在面板里添加打印机：品牌 `sim`、序列号 `SIM-0001`、地址 `127.0.0.1:7130`。访问码在浏览器里用 daemon 的公钥加密（RSA-OAEP，SHA-256）后才交给面板，面板自己读不到。打印机第一次上报后停在「待清板」，有人确认清板才变成可用。

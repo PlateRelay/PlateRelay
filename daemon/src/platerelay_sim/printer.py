@@ -42,6 +42,7 @@ class SimConfig:
     serial: str = "SIM-0001"
     model_id: str = "N6"
     model_name: str = ""  # 不填就按机型给
+    name: str = ""  # The name set on the printer; the serial number if empty
     firmware: str = "01.00.00.00"
     access_code: str | None = None
     # 一次打印在"机器时间"里要多久；speed 是机器时间相对真实时间的倍数。
@@ -52,6 +53,7 @@ class SimConfig:
     storage_total: int = 8 * 1024**3
 
     def __post_init__(self) -> None:
+        self.name = self.name or self.serial
         model = MODELS.get(self.model_id, {})
         if not self.model_name:
             self.model_name = model.get("name", f"{self.model_id} (simulated)")
@@ -184,6 +186,7 @@ class SimPrinter:
     def info(self) -> dict[str, Any]:
         return {
             "serial": self.config.serial,
+            "name": self.config.name,
             "model_id": self.config.model_id,
             "model_name": self.config.model_name,
             "firmware": self.config.firmware,
