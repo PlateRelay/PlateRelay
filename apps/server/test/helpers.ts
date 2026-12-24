@@ -22,7 +22,7 @@ import { configureApp } from "../src/main.js";
 const FIX = join(__dirname, "../../../../packages/shared/test/fixtures/x2d-two-plates");
 export const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);
 export const JPEG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46]);
-export const DEV_ENROLL_TOKEN = "test-enroll-token";
+export const DEV_ENROLL_TOKEN = `pre_${"A".repeat(43)}`;
 
 /**
  * The two-plate X2D fixture as a .gcode.3mf: real slicer metadata, stand-in G-code and PNG. `edit`
@@ -202,8 +202,8 @@ export class FakeDaemon {
     this.publicKey = pair.publicKey.export({ type: "spki", format: "der" }).toString("base64");
   }
 
-  async enroll(name = "bench") {
-    const res = await request(this.t.app.getHttpServer()).post("/daemon/v1/enroll").send({ token: DEV_ENROLL_TOKEN, publicKey: this.publicKey, name, platform: "test", daemonVersion: "0.0.0", protocolVersion: "1.0" }).expect(200);
+  async enroll(name = "bench", token = DEV_ENROLL_TOKEN) {
+    const res = await request(this.t.app.getHttpServer()).post("/daemon/v1/enroll").send({ token, publicKey: this.publicKey, name, platform: "test", daemonVersion: "0.0.0", protocolVersion: "1.0" }).expect(200);
     this.daemonId = res.body.daemonId;
     return this;
   }

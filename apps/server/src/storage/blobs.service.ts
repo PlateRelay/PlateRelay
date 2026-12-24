@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { statfs } from "node:fs/promises";
 import { join } from "node:path";
 import type { Readable } from "node:stream";
+import { isDeepStrictEqual } from "node:util";
 import { Inject, Injectable, Logger, type OnModuleInit } from "@nestjs/common";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { APP_CONFIG, type AppConfig } from "../config/config.js";
@@ -39,7 +40,8 @@ export class BlobStore implements OnModuleInit {
     const kind = c.kind === "s3" ? ("S3" as const) : ("LOCAL" as const);
     const id = await this.db.transaction(async (tx) => {
       const rows = await tx.select().from(storageBackends).for("update");
-      const same = rows.find((r) => r.kind === kind && JSON.stringify(r.location) === JSON.stringify(location));
+      /* Compared by value: the database returns the keys of a stored object in its own order. */
+      const same = rows.find((r) => r.kind === kind && isDeepStrictEqual(r.location, location));
       const active = rows.find((r) => r.state === "ACTIVE");
       if (same && active?.id === same.id) return same.id;
       if (active) await tx.update(storageBackends).set({ state: "READ_ONLY" }).where(eq(storageBackends.id, active.id));

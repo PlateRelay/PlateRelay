@@ -224,6 +224,8 @@ class FakePanel:
             frame = json.loads(message.data)
             parsed = parse_message(frame)  # 不合契约直接让测试失败
             message_type = parsed.envelope.type
+            # 面板按 JSON 类型严格校验，默认的宽松校验会把 "on" 当成 true 放过去
+            type(parsed.body).model_validate_json(json.dumps(frame["body"]), strict=True)
             if message_type == "ping":
                 await socket.send_json({"id": new_id(), "type": "pong", "ts": now(), "body": {}})
                 continue

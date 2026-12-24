@@ -281,7 +281,7 @@ def map_snapshot(status: dict[str, Any], info: dict[str, Any]) -> DeviceSnapshot
         print_options=map_print_options(info.get("calibrations", {})),
         storage=storage,
         errors=tuple(map_error(alert) for alert in status.get("alerts", [])),
-        controls={"light": "on" if lights.get("chamber") else "off"} if "chamber" in lights else {},
+        controls={"light": bool(lights["chamber"])} if "chamber" in lights else {},
         camera_stream=bool(features.get("camera")),
         camera_snapshot=bool(features.get("camera")),
         device_boot=str(status["boot_time"]) if "boot_time" in status else None,

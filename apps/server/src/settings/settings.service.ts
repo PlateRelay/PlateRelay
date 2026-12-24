@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from "node:util";
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { eq, inArray } from "drizzle-orm";
 import { AuditService } from "../audit/audit.service.js";
@@ -77,11 +78,11 @@ export class SettingsService implements OnModuleInit {
         const [waiting] = await tx.select({ id: orders.id }).from(orders).where(inArray(orders.status, ["PENDING_REVIEW", "QUEUED"])).limit(1);
         if (waiting) throw new Problem(409, "QUEUE_NOT_EMPTY", "orders are still waiting for review or in the queue");
       }
-      const stored = Object.fromEntries(Object.entries({ ...current.values, ...values }).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(current.defaults[k])));
+      const stored = Object.fromEntries(Object.entries({ ...current.values, ...values }).filter(([k, v]) => !isDeepStrictEqual(v, current.defaults[k])));
       const before: Record<string, unknown> = {};
       const after: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(values)) {
-        if (JSON.stringify(v) === JSON.stringify(current.values[k])) continue;
+        if (isDeepStrictEqual(v, current.values[k])) continue;
         before[k] = current.values[k];
         after[k] = v;
       }
