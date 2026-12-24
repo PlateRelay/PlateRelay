@@ -269,6 +269,7 @@ def map_snapshot(status: dict[str, Any], info: dict[str, Any]) -> DeviceSnapshot
     features = info.get("features", {})
     return DeviceSnapshot(
         connected=True,
+        device_name=info.get("name"),
         state=state,
         substage=map_substage(state, status.get("phase")),
         job=job,

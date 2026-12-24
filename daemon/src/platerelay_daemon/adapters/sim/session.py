@@ -8,7 +8,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
-import logging
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -44,8 +43,6 @@ from .state_map import (
 )
 
 MODELS_FILE = Path(__file__).with_name("models.json")
-
-LOGGER = logging.getLogger(__name__)
 
 RECONNECT_SECONDS = (0.5, 1, 2, 5)
 REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=15)
@@ -96,7 +93,9 @@ class SimSession:
 
     async def _listen(self) -> None:
         attempt = 0
+        reported: str | None = None
         while True:
+            waited = None
             try:
                 assert self._http is not None
                 async with self._http.get(f"{self._base}/api/info", headers=self._headers()) as response:
@@ -109,7 +108,7 @@ class SimSession:
                 self._info = info
                 async with self._http.ws_connect(f"{self._base}/api/ws", headers=self._headers(), heartbeat=10, timeout=aiohttp.ClientWSTimeout(ws_close=5)) as socket:
                     self._socket = socket
-                    attempt = 0
+                    attempt, reported = 0, None
                     async for message in socket:
                         if message.type != aiohttp.WSMsgType.TEXT:
                             continue
@@ -118,15 +117,16 @@ class SimSession:
             except FatalConfigError as error:
                 reason = str(error)
             except (aiohttp.ClientError, TimeoutError, OSError, json.JSONDecodeError) as error:
-                reason = type(error).__name__
+                reason = "timeout" if isinstance(error, TimeoutError) else type(error).__name__
+                waited = REQUEST_TIMEOUT.total if isinstance(error, TimeoutError) else None
             finally:
                 self._socket = None
-            if self._status is not None:
-                self._status = None
-                self._events.put_nowait(DeviceEvent("disconnected", reason))
-            elif attempt == 0:
-                self._events.put_nowait(DeviceEvent("disconnected", reason))
-            await asyncio.sleep(RECONNECT_SECONDS[min(attempt, len(RECONNECT_SECONDS) - 1)])
+            delay = RECONNECT_SECONDS[min(attempt, len(RECONNECT_SECONDS) - 1)]
+            # Retries that fail for the same reason are reported once
+            if self._status is not None or reason != reported:
+                self._status, reported = None, reason
+                self._events.put_nowait(DeviceEvent("disconnected", reason, retry_in=delay, waited=waited))
+            await asyncio.sleep(delay)
             attempt += 1
 
     def _on_push(self, push: dict[str, Any]) -> None:
@@ -291,6 +291,11 @@ class SimAdapter:
     @classmethod
     def models(cls) -> tuple[ModelDescription, ...]:
         return tuple(load_models(MODELS_FILE).values())
+
+    @classmethod
+    def endpoints(cls, host: str) -> tuple[tuple[str, int], ...]:
+        address, _, port = host.rpartition(":")
+        return ((address, int(port)),) if address else ((host, 80),)
 
     @classmethod
     def open(cls, target: PrinterTarget) -> SimSession:

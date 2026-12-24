@@ -28,10 +28,10 @@ platerelay_daemon/
     bambu/      拓竹，内置 pybambu（_vendor/）
     sim/        模拟打印机驱动（DAE-TST-01）
   protocol/     消息模型与消息清单；_generated/ 由 packages/shared/schema/daemon/v1 生成（MSG-SCH-02），不手改
-  cli/          run、doctor、status、upgrade
+  cli/          run、status、logs、doctor、upgrade
 ```
 
-仓库中 `daemon/` 是标准 Python 应用：hatchling 构建，`[project.scripts]` 提供 `platerelay-daemon` 命令；包的 `__init__` 只做导出；本机目录用 `platformdirs` 解析（DAE-PKG-07 的安装目录优先）。模拟打印机的设备本体 `platerelay_sim` 是同一 uv 工作区中的独立项目 `daemon/sim/`；安装与服务文件在 `daemon/deploy/`。CI 对 daemon 运行 ruff、pyright、import-linter、pytest。
+仓库中 `daemon/` 是标准 Python 应用：hatchling 构建，`[project.scripts]` 提供 `platerelay` 命令；包的 `__init__` 只做导出；本机目录用 `platformdirs` 解析（DAE-PKG-07 的安装目录优先）。模拟打印机的设备本体 `platerelay_sim` 是同一 uv 工作区中的独立项目 `daemon/sim/`；安装与服务文件在 `daemon/deploy/`。CI 对 daemon 运行 ruff、pyright、import-linter、pytest。
 
 | 编号 | 模块 | 负责 | 对应 |
 | --- | --- | --- | --- |
@@ -110,7 +110,7 @@ platerelay_daemon/
 | DAE-PKG-02 | 运行方式：Linux 是 systemd unit，以专用用户 `platerelay` 运行，日志进 journald。Windows 不注册服务，以当前登录用户运行 `start.bat`（DAE-PKG-09，Q612）；私钥和访问码用 DPAPI 的当前用户范围加密，换一个 Windows 用户就解不开，要重新注册并重填访问码。 |
 | DAE-PKG-03 | Docker：基础镜像 `python:3.12-slim`，依赖按同一个 `uv.lock` 装，buildx 出 amd64 和 arm64，发布到 GHCR，每个版本固定 tag，面板给的命令带镜像 digest。非 root 运行，`network_mode: host`（F-DMN-06），`/data` 卷放 SQLite、私钥、下载中的临时文件。面板生成 compose 片段，注册令牌走环境变量 `PLATERELAY_ENROLL_TOKEN`。 |
 | DAE-PKG-04 | Docker 只支持 Linux 主机，含树莓派。Windows 和 macOS 的 Docker Desktop 跑在虚拟机里，host 网络和组播到不了局域网，不支持；Windows 一律用原生安装（Q257）。 |
-| DAE-PKG-05 | 升级只由人执行（NG-10、F-DMN-07），不做自动更新。原生：执行面板给的升级命令（`platerelay-daemon upgrade`）→ 下载新压缩包并核对 sha256 → 解压到 `app.new/` → 用新程序自检 → 有文件传输进行中则拒绝 → 停服务，`app/` 改名为 `app.prev/`，`app.new/` 改名为 `app/` → 启动；启动或自检失败回滚到 `app.prev/`。Windows 上没有服务可停：守护进程还在运行时拒绝升级，提示先关闭它的窗口；替换后运行 `start.bat`。`config/`、`data/` 不随升级替换。Docker 是 `docker compose pull && docker compose up -d`。文档写明不要用 Watchtower 一类自动更新。 |
+| DAE-PKG-05 | 升级只由人执行（NG-10、F-DMN-07），不做自动更新。原生：执行面板给的升级命令（`platerelay upgrade`）→ 下载新压缩包并核对 sha256 → 解压到 `app.new/` → 用新程序自检 → 有文件传输进行中则拒绝 → 停服务，`app/` 改名为 `app.prev/`，`app.new/` 改名为 `app/` → 启动；启动或自检失败回滚到 `app.prev/`。Windows 上没有服务可停：守护进程还在运行时拒绝升级，提示先关闭它的窗口；替换后运行 `start.bat`。`config/`、`data/` 不随升级替换。Docker 是 `docker compose pull && docker compose up -d`。文档写明不要用 Watchtower 一类自动更新。 |
 | DAE-PKG-06 | 下载源：安装脚本（`install.sh`、`install.ps1`）和各平台压缩包按版本发布在同一个下载源上，默认 GitHub 发布页，也可以是项目自己的站点或国内镜像。面板不提供脚本下载，只按"下载源 + daemon 版本"拼出安装或升级命令，所以面板升级和脚本维护互不牵连。下载源不是面板设置：管理员在添加、更换密钥、升级守护进程的弹窗里选平台和下载源（官网 / GitHub / 自定义地址），面板记住上次的选择（Q558）。现场访问 GitHub 不稳时选官网或镜像。完整性：CI 为每个发布文件生成 SHA-256 清单；面板拼出的命令带上脚本和压缩包的 `--sha256`，脚本核对不符即中止，所以换成镜像也不降低校验。不用私钥签名；可选附加 GitHub 免密钥构建来源证明（build provenance attestation）。 |
 | DAE-PKG-07 | 安装目录：Linux 默认 `/opt/platerelay`，安装脚本 `--dir` 可改；Windows 默认 `%LOCALAPPDATA%\PlateRelay`（当前用户可写，不需要管理员权限，Q612），安装脚本 `-Dir` 可改；Docker 只挂载数据目录 `/data`（DAE-PKG-03）。原生安装的结构为 `daemon/app/`（程序，升级时整体替换）、`daemon/bin/`、`daemon/config/config.toml`、`daemon/data/`（`daemon.db`、`keys/`、`secrets/`、`spool/`）；面板另在 `panel/`。Linux 上 `data/` 权限 700，`config/` 权限 640，属主为 `platerelay`。daemon 主目录按 `--home` → 环境变量 `PLATERELAY_HOME` → 安装位置的顺序确定。 |
 | DAE-PKG-08 | 生产安装包只含 daemon 和内置适配器。模拟打印机设备本体（`platerelay_sim`）、测试和 `tools/printer_mcp` 调试工具不进安装包。 |
@@ -123,8 +123,10 @@ platerelay_daemon/
 | --- | --- |
 | DAE-OPS-01 | daemon 本机没有网页，界面就是面板（Q259）。 |
 | DAE-OPS-02 | 日志是结构化 JSON：systemd 进 journald，Windows 写滚动文件并显示在 `start.bat` 窗口，Docker 写标准输出。自动打码访问码、令牌、签名（INV-07）；每条带上有关的 `printerId`、`commandId`、`jobRef`。字段名、级别规则和打码规则与面板运行日志一致（[LOG-01–LOG-05](logging.md)）。日志只留在本机，不上传面板（Q567）。 |
-| DAE-OPS-03 | `platerelay-daemon doctor`：面板能不能连、时钟差、私钥能不能读、ffmpeg 在不在、带不带 libsrt、磁盘剩余、每台打印机 MQTT 和 FTPS 端口通不通。查打印机只做 TCP 连通，不发任何命令。 |
-| DAE-OPS-04 | `platerelay-daemon status`：只读打开 SQLite，显示发件箱积压、最近的命令、每台打印机的连接状态。 |
+| DAE-OPS-03 | `platerelay doctor`：面板能不能连、时钟差、私钥能不能读、ffmpeg 在不在、带不带 libsrt、磁盘剩余、每台打印机 MQTT 和 FTPS 端口通不通。查打印机只做 TCP 连通，不发任何命令。 |
+| DAE-OPS-04 | `platerelay status`：只读打开 SQLite，显示是否在运行、面板连接、发件箱积压、公钥指纹、每台打印机的型号、名称、地址和连接状态。 |
+| DAE-OPS-05 | `platerelay logs`：把本机保存的 JSON 日志显示成和运行窗口相同的格式，`-f` 持续显示。Windows 读滚动文件，Linux 读 journald；Docker 用 `docker logs`。 |
+| DAE-OPS-06 | 命令行遵循 [Command Line Interface Guidelines](https://clig.dev/)，写法见[工程约定](../../conventions.md)。退出码 2 表示要人处理，外层不自动重启：配置有误、密钥被拒、版本过旧、已有一个在运行、注册被拒绝。 |
 
 面板完整备份不包含本机 SQLite、程序、私钥、访问码或临时文件，也不碰打印机存储。恢复后的 `welcome` 带新 `recoveryGeneration`：daemon 先原子记录新代次、作废旧代次未发送命令及尚未发开打的流水线，再完成握手；只清理系统自有临时文件。已有 `startIssuedAt` 的任务不重放，也不自动停止真实运行。开打前须复核当前有效控制会话和代次，控制通道断开不继续发新开打。原面板地址与快照登记身份仍适用且本机私钥/配置保留时才能自动认证重连；地址变更需更新配置文件的 `endpoint`，daemon 丢失或注册晚于快照需重新注册，本机访问码丢失则重填。重连对账稳定运行身份和固件事实，历史未知仍未知，不能恢复旧命令自动开打（MSG-RECON、R-OPS-05）。
 

@@ -3,12 +3,10 @@
 from __future__ import annotations
 
 import json
-import logging
 import stat
 import sys
 
 import pytest
-
 from platerelay_daemon.credentials import AccessCodes
 from platerelay_daemon.registry import ADAPTERS
 from platerelay_sim import SimConfig, SimPrinter, SimPrinterServer
@@ -45,7 +43,7 @@ def test_failed_write_keeps_the_old_code(tmp_path):
     path = tmp_path / "access-codes.json"
     codes = AccessCodes(path)
     codes.put("p1", CODE)
-    path.with_name(path.name + ".tmp").mkdir()  # 临时文件的位置被占住，写不进去
+    path.with_name(path.name + ".tmp").mkdir(parents=True)  # 临时文件的位置被占住，写不进去
     with pytest.raises(OSError):
         codes.put("p1", "new-code")
     assert codes.get("p1") == CODE
@@ -67,8 +65,7 @@ async def locked_sim():
     await server.stop()
 
 
-async def test_access_code_is_saved_before_ack_and_reconnects(panel, locked_sim, harness, caplog):
-    caplog.set_level(logging.DEBUG)
+async def test_access_code_is_saved_before_ack_and_reconnects(panel, locked_sim, harness, log_lines):
     printer_id = panel.add_printer(locked_sim.address, locked_sim.printer.config.serial)
     daemon = await harness.start()
     assert panel.last_snapshot(printer_id) is None or not panel.last_snapshot(printer_id)["connected"]
@@ -79,8 +76,8 @@ async def test_access_code_is_saved_before_ack_and_reconnects(panel, locked_sim,
     await panel.wait_snapshot(printer_id, lambda item: item["connected"])
 
     # 访问码不进 SQLite、不进日志
-    assert CODE.encode() not in (harness.data_dir / "daemon.sqlite").read_bytes()
-    assert CODE not in caplog.text
+    assert CODE.encode() not in (harness.paths.database).read_bytes()
+    assert CODE not in str(log_lines.stored)
 
     # 重启后用存下的访问码直接连上，不用重填
     await harness.kill()
@@ -93,21 +90,20 @@ async def test_save_failure_is_rejected_not_acked(panel, sim, harness):
     printer_id = panel.add_printer(sim.address, sim.printer.config.serial)
     daemon = await harness.start()
     path = daemon.access_codes.path
-    path.with_name(path.name + ".tmp").mkdir()
+    path.with_name(path.name + ".tmp").mkdir(parents=True)
 
     ack = await panel.send_access_code(printer_id, CODE)
     assert ack["rejected"]["reason"] == "STORE_FAILED"
     # 管理员能看出是哪个文件、什么错误，但看不到访问码
-    assert "IsADirectoryError" in ack["rejected"]["detail"] or "FileExistsError" in ack["rejected"]["detail"]
+    assert any(error in ack["rejected"]["detail"] for error in ("IsADirectoryError", "PermissionError"))
     assert "access-codes.json.tmp" in ack["rejected"]["detail"]
     assert CODE not in ack["rejected"]["detail"]
     assert daemon.access_codes.get(printer_id) is None
 
 
-async def test_invalid_access_code_message_is_rejected(panel, sim, harness, caplog):
+async def test_invalid_access_code_message_is_rejected(panel, sim, harness, log_lines):
     printer_id = panel.add_printer(sim.address, sim.printer.config.serial)
     await harness.start()
-    caplog.set_level(logging.DEBUG)
     too_long = "S3CRET" * 20
     message_id = await panel.send("printer.access_code", {"printerId": printer_id, "accessCode": too_long})
     ack = await panel.wait_for(lambda: next((item for item in panel.acks if item["id"] == message_id), None))
@@ -115,7 +111,7 @@ async def test_invalid_access_code_message_is_rejected(panel, sim, harness, capl
     assert ack["rejected"]["detail"].startswith("accessCode: ")
     assert "64" in ack["rejected"]["detail"]
     assert "S3CRET" not in ack["rejected"]["detail"]
-    assert "S3CRET" not in caplog.text
+    assert "S3CRET" not in str(log_lines.stored)
 
 
 async def test_unassigned_printer_forgets_its_access_code(panel, sim, harness):

@@ -4,6 +4,6 @@
   "ts": "2026-11-04T12:00:00.000Z",
   "body": {
     "minProtocolVersion": "2.0",
-    "upgradeCommand": "platerelay-daemon upgrade"
+    "upgradeCommand": "sudo platerelay upgrade --version 0.2.0"
   }
 }

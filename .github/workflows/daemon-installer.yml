@@ -1,0 +1,78 @@
+name: daemon installer
+
+on:
+  pull_request:
+    paths: ["daemon/**", ".github/workflows/daemon-installer.yml"]
+  push:
+    tags: ["v*"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - name: The tag is the version of the daemon
+        if: github.ref_type == 'tag'
+        run: test "$GITHUB_REF_NAME" = "v$(uv version --project daemon --short)"
+      - run: uv run --project daemon --locked python daemon/deploy/build.py --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: daemon-installer
+          path: dist
+          compression-level: 0
+          retention-days: 7
+
+  windows:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: daemon-installer
+          path: dist
+      - name: Install, crash, upgrade and uninstall in Windows PowerShell
+        env:
+          PLATERELAY_TEST_DIST: ${{ github.workspace }}\dist
+        run: uv run --project daemon --locked --with pywinpty pytest daemon/tests/test_install_windows.py -v
+
+  windows-tests:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv run --project daemon --locked pytest daemon/tests -q
+
+  linux:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: daemon-installer
+          path: dist
+      - name: Install, upgrade and uninstall with systemd
+        run: sudo env PLATERELAY_TEST_DIST="$PWD/dist" "$(command -v uv)" run --project daemon --locked pytest daemon/tests/test_install_systemd.py -v
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [windows, windows-tests, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: daemon-installer
+          path: dist
+      - name: Draft a release; a person publishes it
+        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "$GITHUB_REF_NAME" dist/*
+        env:
+          GH_TOKEN: ${{ github.token }}

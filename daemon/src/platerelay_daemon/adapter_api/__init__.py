@@ -228,6 +228,8 @@ class DeviceSnapshot:
     device_boot: str | None = None
     model_id: str | None = None
     model_name: str | None = None
+    # The name set on the printer itself
+    device_name: str | None = None
     hotend_rack: HotendRack | None = None
     filament_switch: FilamentSwitch | None = None
     ams_units: tuple[AmsUnit, ...] = ()
@@ -244,6 +246,9 @@ class DeviceEvent:
 
     kind: Literal["connected", "disconnected", "changed"]
     reason: str | None = None
+    # For the log, only with "disconnected": seconds until the next try, and how long was waited if it timed out
+    retry_in: float | None = None
+    waited: float | None = None
 
 
 @dataclass(frozen=True)
@@ -420,6 +425,10 @@ class Adapter(Protocol):
     @classmethod
     def models(cls) -> tuple[ModelDescription, ...]:
         """这个适配器自带数据的机型。本机覆盖文件还能改数据、加机型，由 daemon 核心叠加。"""
+
+    @classmethod
+    def endpoints(cls, host: str) -> tuple[tuple[str, int], ...]:
+        """The addresses and ports this brand is reached at, for checking the network. Nothing is sent to them."""
 
     @classmethod
     def open(cls, target: PrinterTarget) -> PrinterSession: ...

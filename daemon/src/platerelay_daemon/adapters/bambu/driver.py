@@ -178,16 +178,16 @@ class BambuDriver:
     # 控制命令：等用户同意接控制之后再实现
 
     async def start(self, *args, **kwargs):
-        raise ControlNotAllowedError("拓竹 driver 目前只读，尚未实现派单")
+        raise ControlNotAllowedError("the Bambu driver is read-only, starting a job is not implemented")
 
     async def pause(self, command_id: str):
-        raise ControlNotAllowedError("拓竹 driver 目前只读，尚未实现暂停")
+        raise ControlNotAllowedError("the Bambu driver is read-only, pausing is not implemented")
 
     async def resume(self, command_id: str):
-        raise ControlNotAllowedError("拓竹 driver 目前只读，尚未实现继续")
+        raise ControlNotAllowedError("the Bambu driver is read-only, resuming is not implemented")
 
     async def cancel(self, command_id: str):
-        raise ControlNotAllowedError("拓竹 driver 目前只读，尚未实现取消")
+        raise ControlNotAllowedError("the Bambu driver is read-only, cancelling is not implemented")
 
     # 内部
 
@@ -260,7 +260,7 @@ class BambuDriver:
             try:
                 handler(envelope)
             except Exception:
-                LOGGER.exception("driver 事件处理出错")
+                LOGGER.exception("driver event handler failed")
 
 
 def parse_hardware(raw: dict[str, Any]) -> Hardware:

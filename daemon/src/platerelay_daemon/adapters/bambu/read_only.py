@@ -45,7 +45,7 @@ class ReadOnlyFTP(ImplicitFTP_TLS):
     def putcmd(self, line: str) -> None:
         verb = line.split(" ", 1)[0].upper()
         if verb in FTP_WRITE_VERBS:
-            raise ControlNotAllowedError(f"只读模式下不允许 FTPS 写操作：{verb}")
+            raise ControlNotAllowedError(f"FTPS writes are not allowed in read-only mode: {verb}")
         super().putcmd(line)
 
 
@@ -82,7 +82,7 @@ class ReadOnlyBambuClient(BambuClient):
     def publish(self, msg):
         if not self.allow_control and not is_read_only_request(msg):
             # 不抛异常：pybambu 内部有些地方在后台线程里调 publish，抛出去没人接。
-            LOGGER.warning("只读模式，已拦下 MQTT 请求：%s", _describe(msg))
+            LOGGER.warning("read-only mode, MQTT request blocked: %s", _describe(msg))
             return False
         return super().publish(msg)
 

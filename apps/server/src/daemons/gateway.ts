@@ -16,6 +16,7 @@ import { FactsService } from "../printers/facts.service.js";
 import { SettingsService } from "../settings/settings.service.js";
 import { type DaemonRow, DaemonsService } from "./daemons.service.js";
 import { type DaemonLink, DaemonHub } from "./hub.js";
+import { upgradeCommand } from "./release.js";
 
 export const DAEMON_WS_PATH = "/daemon/v1/ws";
 /** From the socket opening to a verified signature. The daemon gives up after the same time. */
@@ -193,7 +194,7 @@ export class DaemonGateway implements OnApplicationBootstrap, OnModuleDestroy {
             /* Checked only once the daemon has proved who it is, since the version it reports is recorded. Its printers just stay offline. */
             if (hello!.protocolVersion.split(".")[0] !== daemonProtocolVersion.split(".")[0]) {
               await this.daemons.refused(daemon.id, hello!);
-              raw("upgrade_required", { minProtocolVersion: daemonProtocolVersion, upgradeCommand: "" });
+              raw("upgrade_required", { minProtocolVersion: daemonProtocolVersion, upgradeCommand: upgradeCommand(hello!.platform) });
               return ws.close(4426, "protocol version not supported");
             }
             stage = "open";

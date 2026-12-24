@@ -65,7 +65,7 @@ async def test_unsupported_model_goes_offline_and_stays_there(panel, unknown_mod
 
 
 async def test_model_added_by_override_connects(panel, unknown_model_sim, harness):
-    write_overrides(harness.data_dir / "config", '[sim.X9]\nmodelName = "X9 (new)"')
+    write_overrides(harness.paths.config_dir, '[sim.X9]\nmodelName = "X9 (new)"')
     printer_id = panel.add_printer(unknown_model_sim.address, unknown_model_sim.printer.config.serial)
     await harness.start()
     await panel.wait_snapshot(printer_id, lambda item: item["connected"])

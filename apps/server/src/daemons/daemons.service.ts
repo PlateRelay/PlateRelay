@@ -13,6 +13,7 @@ import type { Schemas } from "../common/contract.js";
 import { daemonProtocolVersion } from "@platerelay/shared/contract/daemon";
 import { addReason, settlePrinter } from "../jobs/printer-state.js";
 import { DaemonHub } from "./hub.js";
+import { installCommands } from "./release.js";
 
 const ENROLLMENT_MS = 15 * 60 * 1000;
 export const AUTH_CONTEXT = "platerelay-daemon-auth/v1";
@@ -143,17 +144,7 @@ export class DaemonsService {
   }
 
   private enrollmentView(id: string, token: string, expiresAt: Date, name: string) {
-    /* The token goes in through the environment, so it stays out of the process list and the shell history. */
-    const run = `run --panel ${this.config.publicOrigin} --name ${JSON.stringify(name)}`;
-    return {
-      id,
-      expiresAt: expiresAt.toISOString(),
-      commands: {
-        linux: `PLATERELAY_ENROLL_TOKEN=${token} platerelay-daemon ${run}`,
-        windows: `$env:PLATERELAY_ENROLL_TOKEN="${token}"; platerelay-daemon ${run}`,
-        docker: `docker run -d --network host -e PLATERELAY_ENROLL_TOKEN=${token} -v platerelay-daemon:/data platerelay/daemon ${run}`,
-      },
-    };
+    return { id, expiresAt: expiresAt.toISOString(), commands: installCommands(this.config.publicOrigin, name, token) };
   }
 
   async rename(ctx: Ctx, daemonId: string, b: { version: number; name: string }) {

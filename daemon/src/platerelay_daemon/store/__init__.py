@@ -49,6 +49,15 @@ CREATE TABLE IF NOT EXISTS job_ends (
     at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS run_seq (printer_id TEXT PRIMARY KEY, value INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS printers (
+    printer_id TEXT PRIMARY KEY,
+    brand TEXT NOT NULL,
+    host TEXT NOT NULL,
+    serial TEXT NOT NULL,
+    model TEXT,
+    name TEXT,
+    connection TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS runs (
     printer_id TEXT NOT NULL,
     run_key TEXT NOT NULL,
@@ -101,6 +110,19 @@ class PendingStart:
     started_seen: bool
 
 
+@dataclass(frozen=True)
+class KnownPrinter:
+    """What this computer last knew about a printer. The name is the one set on the printer itself."""
+
+    printer_id: str
+    brand: str
+    host: str
+    serial: str
+    model: str | None
+    name: str | None
+    connection: str
+
+
 class Store:
     def __init__(self, path: Path | str) -> None:
         self.path = Path(path)
@@ -109,6 +131,14 @@ class Store:
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute("PRAGMA synchronous=FULL")
         self._db.executescript(SCHEMA)
+
+    @classmethod
+    def read_only(cls, path: Path) -> Store:
+        """For commands that look at a running daemon's data: never writes, never creates anything."""
+        store = cls.__new__(cls)
+        store.path = path
+        store._db = sqlite3.connect(f"{path.absolute().as_uri()}?mode=ro", uri=True, isolation_level=None)
+        return store
 
     def close(self) -> None:
         self._db.close()
@@ -149,6 +179,9 @@ class Store:
     def outbox_pending(self) -> list[OutboxMessage]:
         rows = self._db.execute("SELECT id, type, ts, body FROM outbox ORDER BY position").fetchall()
         return [OutboxMessage(row[0], row[1], row[2], json.loads(row[3])) for row in rows]
+
+    def outbox_count(self) -> int:
+        return self._db.execute("SELECT COUNT(*) FROM outbox").fetchone()[0]
 
     def outbox_ack(self, message_id: str) -> None:
         with self.transaction():
@@ -293,9 +326,33 @@ class Store:
         rows = self._db.execute(f"SELECT job_ref, printer_id, command_id, params, start_issued_at, started_seen FROM starts {where}", args).fetchall()
         return [PendingStart(row[0], row[1], row[2], json.loads(row[3]), row[4], bool(row[5])) for row in rows]
 
+    # Printers, for `status`, `doctor` and the names shown in the log
+
+    def printer_assigned(self, printer_id: str, brand: str, host: str, serial: str) -> KnownPrinter:
+        """Keeps the model and name read earlier, so they are known before the printer is reached again."""
+        with self.transaction():
+            self._db.execute(
+                "INSERT INTO printers (printer_id, brand, host, serial, connection) VALUES (?, ?, ?, ?, 'connecting') "
+                "ON CONFLICT(printer_id) DO UPDATE SET brand = excluded.brand, host = excluded.host, serial = excluded.serial, connection = excluded.connection",
+                (printer_id, brand, host, serial),
+            )
+        return next(printer for printer in self.printers() if printer.printer_id == printer_id)
+
+    def printer_identified(self, printer_id: str, model: str | None, name: str | None) -> None:
+        with self.transaction():
+            self._db.execute("UPDATE printers SET model = COALESCE(?, model), name = COALESCE(?, name) WHERE printer_id = ?", (model, name, printer_id))
+
+    def printer_connection(self, printer_id: str, connection: str) -> None:
+        with self.transaction():
+            self._db.execute("UPDATE printers SET connection = ? WHERE printer_id = ?", (connection, printer_id))
+
+    def printers(self) -> list[KnownPrinter]:
+        rows = self._db.execute("SELECT printer_id, brand, host, serial, model, name, connection FROM printers ORDER BY name IS NULL, name, host").fetchall()
+        return [KnownPrinter(*row) for row in rows]
+
     # 打印机被移走
 
     def forget_printer(self, printer_id: str) -> None:
         with self.transaction():
-            for table in ("files", "run_seq", "starts", "runs"):
+            for table in ("files", "run_seq", "starts", "runs", "printers"):
                 self._db.execute(f"DELETE FROM {table} WHERE printer_id = ?", (printer_id,))

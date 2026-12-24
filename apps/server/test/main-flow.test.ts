@@ -243,7 +243,7 @@ describe("an order from submission to pickup, with a daemon on the other end", (
 
   it("gives out enrollment tokens a daemon accepts, each good for one use", async () => {
     const { commands } = (await admin.post("/daemons/enrollments", { name: "issued" }).expect(201)).body as { commands: { linux: string } };
-    const token = /PLATERELAY_ENROLL_TOKEN=(\S+)/.exec(commands.linux)?.[1] ?? "";
+    const token = /--token (\S+)/.exec(commands.linux)?.[1] ?? "";
     assert.match(token, /^pre_[A-Za-z0-9_-]{43}$/);
     const issued = await new FakeDaemon(t).enroll("issued", token);
     await issued.connect();

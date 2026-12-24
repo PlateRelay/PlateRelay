@@ -40,7 +40,7 @@
   2026-12-24 21:37:11 INFO  [panel] connected url=https://print.example.com
   2026-12-24 21:37:12 INFO  [bambu X2D 3DP-094-913] connected ip=192.168.1.104
   2026-12-24 21:40:03 INFO  [bambu X2D 3DP-094-913] print started
-  2026-12-24 21:47:45 INFO  [bambu X2D 3DP-094-913] printer reported an error error="filament ran out"
+  2026-12-24 21:47:45 INFO  [bambu X2D 3DP-094-913] printer reported a fault reason="filament ran out"
   2026-12-24 21:52:30 WARN  [bambu X2D 3DP-094-913] connection timed out after 10s, retrying in 1s ip=192.168.1.104
   2026-12-24 21:52:32 INFO  [bambu X2D 3DP-094-913] reconnected ip=192.168.1.104
   ```
