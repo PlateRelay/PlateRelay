@@ -340,7 +340,8 @@ if not defined PLATERELAY_HOME for %%I in ("%~dp0..") do set "PLATERELAY_HOME=%%
 "%~dp0..\app\python\python.exe" -I -m platerelay_daemon %*
 exit /b %ERRORLEVEL%
 :script
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1" %* & exit /b
+setlocal EnableDelayedExpansion
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0install.ps1" %* & exit /b !ERRORLEVEL!
 '@
         $start = Join-Path $DaemonHome 'start.bat'
         if (-not (Test-Path -LiteralPath $start)) { Copy-Item -LiteralPath (Join-Path $DaemonHome 'app/start.bat') $start }
