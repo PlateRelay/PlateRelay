@@ -211,7 +211,7 @@ async def test_an_interrupted_download_continues_and_a_wrong_file_is_refused(pan
 
     package.unlink()
     code, out = await system.run(*install_sh(folder, system, panel))
-    assert code == 1 and "✘ Download   failed: HTTP 404" in out and "Run the command again to resume the download," in out
+    assert code == 1 and "✘ Download   failed: HTTP 404" in out and "run the command again to resume the download." in out
 
 
 async def test_upgrade_and_roll_back(panel, release, system):

@@ -34,7 +34,7 @@ class Command:
         process = await self.start(*arguments)
         out, err = await asyncio.wait_for(process.communicate(), 30)
         assert process.returncode is not None
-        return process.returncode, out.decode(), err.decode()
+        return process.returncode, out.decode().replace("\r\n", "\n"), err.decode().replace("\r\n", "\n")
 
 
 @pytest.fixture
@@ -92,9 +92,10 @@ async def test_running_daemon_seen_from_outside(panel, sim, command, running):
 
     running.send_signal(signal.SIGTERM)
     out, err = await asyncio.wait_for(running.communicate(), 20)
-    assert running.returncode == 0 and not err
+    windows = sys.platform == "win32"  # there, this signal ends the process at once
+    assert running.returncode == (1 if windows else 0) and not err
     entries = [json.loads(line) for line in out.decode().splitlines()]
-    assert [entry["msg"] for entry in entries] == ["enrolled", "started", "connected", "connected", "stopped"]
+    assert [entry["msg"] for entry in entries] == ["enrolled", "started", "connected", "connected"] + ([] if windows else ["stopped"])
     assert ENROLL_TOKEN not in out.decode()
 
     code, out, _ = await command("status")

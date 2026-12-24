@@ -95,7 +95,7 @@ async def test_save_failure_is_rejected_not_acked(panel, sim, harness):
     ack = await panel.send_access_code(printer_id, CODE)
     assert ack["rejected"]["reason"] == "STORE_FAILED"
     # 管理员能看出是哪个文件、什么错误，但看不到访问码
-    assert "IsADirectoryError" in ack["rejected"]["detail"] or "FileExistsError" in ack["rejected"]["detail"]
+    assert any(error in ack["rejected"]["detail"] for error in ("IsADirectoryError", "PermissionError"))
     assert "access-codes.json.tmp" in ack["rejected"]["detail"]
     assert CODE not in ack["rejected"]["detail"]
     assert daemon.access_codes.get(printer_id) is None

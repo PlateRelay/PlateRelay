@@ -67,7 +67,7 @@ async def test_install_upgrade_and_uninstall(panel, tmp_path, monkeypatch):
         await shell("systemctl is-enabled platerelay-daemon")
         assert (HOME / "data").owner() == "platerelay" and (HOME / "data").stat().st_mode & 0o777 == 0o700
         assert (HOME / "app").owner() == "root"
-        assert "Work shop" in await shell(f"{COMMAND} status")
+        assert f"connected, {panel.url}" in await shell(f"{COMMAND} status")
         assert "connected" in await shell(f"{COMMAND} logs")
 
         before = panel.connections

@@ -93,6 +93,20 @@ PYTHONPATH=src uv run python -m platerelay_sim op 7130 cut_next_upload          
 面板里添加模拟打印机时：品牌 `sim`，地址填 `127.0.0.1:7130`，序列号 `SIM-0001`（第二台 `SIM-0002`，依此类推）。
 默认不校验访问码；要校验就在启动前设环境变量 `PLATERELAY_SIM_ACCESS_CODE`。
 
+## 安装包和安装脚本
+
+```bash
+uv run python deploy/build.py --out dist                          # 三个平台的包、两个安装脚本、SHA256SUMS
+uv run python deploy/build.py --out dist --platform linux-x86_64  # 只构建一个平台
+```
+
+安装包自带 Python 和依赖，安装时只解压。`install.sh`（Linux）和 `install.ps1`（Windows，兼容 PowerShell 5.1，只能写 ASCII 字符）
+负责安装、升级和卸载；构建时把版本号和各个包的 SHA-256 写进脚本，所以一个脚本只安装它自己那个版本。
+装好后的 `platerelay upgrade` 下载新版本的脚本，交给它升级；`platerelay uninstall` 由本机留的那份脚本执行。
+
+推送 `v<版本号>` 标签后，CI 构建、在真实的 Windows 和 Linux 机器上装一遍，再生成发布草稿，由人检查后发布。
+面板给出的安装命令指向 GitHub 发布页，版本号在 `apps/server/src/daemons/release.ts`，要和 `pyproject.toml` 一致，有测试检查。
+
 ## 启动 daemon
 
 ```bash
@@ -153,9 +167,12 @@ logs/daemon.log               日志文件，只有 Windows 写
 uv run pytest
 ```
 
+安装脚本的测试用假的 `systemctl` 和一个很小的安装包；找得到 `pwsh` 时也测 `install.ps1`。
+`test_install_systemd.py` 和 `test_install_windows.py` 会真的安装到当前电脑，只在 CI 里跑。
+
 集成测试起的是真 daemon、真的模拟打印机进程内实例和一个假面板（`tests/fake_panel.py`，按契约收发、校验签名，没有业务）。
 
 ## 还没做
 
-实况和抓拍、结束照片、延时摄影、局域网发现、安装包和 `upgrade`、`uninstall`、Windows 上私钥的系统加密、
+实况和抓拍、结束照片、延时摄影、局域网发现、Docker 镜像、安装包里的 ffmpeg（做实况时再加）、在面板里选择下载源、Windows 上私钥的系统加密、
 固件自动续料事件、拓竹的完整适配器（要用户在场、明确同意后才对真机发命令）。

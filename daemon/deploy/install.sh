@@ -53,7 +53,7 @@ set_up_output() {
     bold='' dim='' green='' yellow='' red='' reset=''
     if [ $terminal = 1 ] && [ -z "${NO_COLOR+set}" ] && [ "$no_color" = 0 ]; then
         esc=$(printf '\033')
-        bold="$esc[1m" dim="$esc[90m" green="$esc[32m" yellow="$esc[33m" red="$esc[31m" reset="$esc[0m"
+        bold="${esc}[1m" dim="${esc}[90m" green="${esc}[32m" yellow="${esc}[33m" red="${esc}[31m" reset="${esc}[0m"
     fi
     case ${LC_ALL:-${LC_CTYPE:-${LANG:-}}} in
         *[Uu][Tt][Ff]*8*) unicode=1 ;;
@@ -212,8 +212,7 @@ download() {
                 esac
                 fail_step "${reason:-curl error $code}"
                 echo
-                echo "Run the command again to resume the download,"
-                echo "or choose another download source in the panel."
+                echo "Check the network, then run the command again to resume the download."
                 exit 1
             fi
         fi
@@ -225,7 +224,7 @@ download() {
         show_running sha256
         if ! matches "$partial" "$sha256"; then
             rm -f "$partial"
-            fail_step "the file is not the published one, it was deleted" "Run the command again. If this repeats, use another download source."
+            fail_step "the file is not the published one, it was deleted" "Run the command again to download it anew."
             exit 1
         fi
         mv "$partial" "$package"
@@ -593,7 +592,7 @@ obtain_self() {
     if [ -f "$0" ] && grep -q '^# Installs, upgrades and removes the PlateRelay daemon' "$0"; then
         cp "$0" "$self"
     elif ! fetch "$base/install.sh" "$self" 2>"$work/output"; then
-        stop "cannot reach $base: $(sed -n '$s/^curl: //p' "$work/output")" "Check the network, or choose another download source in the panel."
+        stop "cannot reach $base: $(sed -n '$s/^curl: //p' "$work/output")" "Check the network, then run the command again."
     fi
 }
 

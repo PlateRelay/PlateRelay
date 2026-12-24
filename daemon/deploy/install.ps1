@@ -240,7 +240,7 @@ $Self = $MyInvocation.MyCommand.ScriptBlock.ToString()
                     $reason = Get-Failure $_.Exception
                     # The partial file is as long as the whole one but wrong: start over next time
                     if ($reason -eq 'HTTP 416') { Remove-Item -LiteralPath $partial }
-                    Stop-Step $reason @() @('Run the command again to resume the download,', 'or choose another download source in the panel.')
+                    Stop-Step $reason @() @('Check the network, then run the command again to resume the download.')
                 }
             }
             Complete-Step (Format-Size (Get-Item -LiteralPath $partial).Length)
@@ -249,7 +249,7 @@ $Self = $MyInvocation.MyCommand.ScriptBlock.ToString()
         if (Test-Path -LiteralPath $partial) {
             if (-not (Test-File $partial $PackageSha256)) {
                 Remove-Item -LiteralPath $partial
-                Stop-Step 'the file is not the published one, it was deleted' @('Run the command again. If this repeats, use another download source.')
+                Stop-Step 'the file is not the published one, it was deleted' @('Run the command again to download it anew.')
             }
             Move-Item -LiteralPath $partial $package
         }

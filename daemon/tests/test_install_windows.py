@@ -88,7 +88,7 @@ async def test_install_crash_upgrade_and_uninstall(panel, tmp_path, monkeypatch)
         await reconnected(panel, 0)
         assert shortcut.exists() and (home / "start.bat").exists()
         assert str(home / "bin") in powershell("[Environment]::GetEnvironmentVariable('Path', 'User')")[1]
-        assert "Work shop" in (await asyncio.to_thread(powershell, f"& {command} status"))[1]
+        assert f"connected, {panel.url}" in (await asyncio.to_thread(powershell, f"& {command} status"))[1]
 
         code, out = await asyncio.to_thread(powershell, install)
         assert code == 2 and "the daemon is running, not installed" in out
