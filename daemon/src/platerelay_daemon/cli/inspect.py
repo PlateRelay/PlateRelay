@@ -38,8 +38,10 @@ def systemd_unit_exists() -> bool:
 
 
 def _open_store(paths: Paths) -> Store:
-    if not paths.database.exists():
-        raise CommandError("this daemon is not enrolled", "Run the install command shown in the panel.")
+    try:
+        paths.database.stat()  # unlike exists(), this reports a directory we may not look into
+    except FileNotFoundError:
+        raise CommandError("this daemon is not enrolled", "Run the install command shown in the panel.") from None
     return Store.read_only(paths.database)
 
 
@@ -83,6 +85,24 @@ def _print_printers(printers: list[KnownPrinter], terminal: Terminal) -> None:
     for line, printer in zip(lines[1:], printers, strict=True):
         paint = {"connected": terminal.good, "connecting": terminal.warning, "offline": terminal.warning}.get(printer.connection, terminal.bad)
         terminal.print(line + paint(printer.connection))
+
+
+def facts(options: argparse.Namespace, terminal: Terminal) -> int:
+    """For the install scripts: what they must know before they replace or remove anything."""
+    paths = Paths.find(options.home)
+    known = {"running": int(is_running(paths.lock)), "name": "", "printers": 0, "transfers": 0}
+    if paths.database.exists():
+        store = Store.read_only(paths.database)
+        try:
+            known["name"] = store.get_setting("name") or ""
+            known["printers"] = len(store.printers())
+            # After the start command was sent the file is on the printer, and stopping the daemon does no harm
+            known["transfers"] = sum(start.start_issued_at is None for start in store.starts_for())
+        finally:
+            store.close()
+    for name, value in known.items():
+        terminal.print(f"{name}={value}")
+    return 0
 
 
 # doctor

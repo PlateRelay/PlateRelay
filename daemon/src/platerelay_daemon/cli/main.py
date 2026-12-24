@@ -14,9 +14,9 @@ from platerelay_daemon import __version__
 from platerelay_daemon.config import ConfigError
 from platerelay_daemon.paths import HOME_ENV, Paths
 
-from .inspect import doctor, status
+from .inspect import doctor, facts, status
 from .logs import logs
-from .run import ENROLL_TOKEN_ENV, NEEDS_PERSON, run
+from .run import ENROLL_TOKEN_ENV, NEEDS_PERSON, enroll_only, run
 from .terminal import CommandError, Terminal
 
 PROGRAM = "platerelay"
@@ -24,8 +24,12 @@ COMMANDS = {
     "status": (status, "Show daemon and printer status"),
     "logs": (logs, "Show logs (-f to follow)"),
     "doctor": (doctor, "Check panel, printers and this computer"),
+    "upgrade": (None, "Upgrade the daemon"),
+    "uninstall": (None, "Uninstall the daemon"),
     "run": (run, "Run in this terminal"),
 }
+# Used by the install scripts, so not in the help
+INTERNAL = {"enroll": enroll_only, "facts": facts}
 
 
 class _TopParser(argparse.ArgumentParser):
@@ -50,9 +54,11 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"PlateRelay Daemon {__version__}")
     commands = parser.add_subparsers(dest="command", parser_class=argparse.ArgumentParser)
     parsers = {name: commands.add_parser(name, parents=[common], description=text) for name, (_, text) in COMMANDS.items()}
-    parsers["run"].add_argument("--panel", metavar="URL", help="panel address, needed the first time")
-    parsers["run"].add_argument("--token", help=f"one-time token from the panel; {ENROLL_TOKEN_ENV} keeps it off the command line")
-    parsers["run"].add_argument("--name", help="name shown in the panel, the host name by default")
+    parsers.update({name: commands.add_parser(name, parents=[common]) for name in INTERNAL})
+    for name in ("run", "enroll"):
+        parsers[name].add_argument("--panel", metavar="URL", help="panel address, needed the first time")
+        parsers[name].add_argument("--token", help=f"one-time token from the panel; {ENROLL_TOKEN_ENV} keeps it off the command line")
+        parsers[name].add_argument("--name", help="name shown in the panel, the host name by default")
     parsers["logs"].add_argument("-f", "--follow", action="store_true", help="keep showing new lines")
     parsers["logs"].add_argument("-n", "--lines", type=_line_count, default=100, metavar="N", help="number of recent lines (default 100)")
     return parser
@@ -85,7 +91,11 @@ def execute(arguments: list[str]) -> int:
     try:
         if options.command != "logs":  # reading the system journal needs root
             _act_as_owner(Paths.find(options.home))
-        return COMMANDS[options.command][0](options, terminal)
+        action = INTERNAL.get(options.command) or COMMANDS[options.command][0]
+        if action is None:
+            # The launcher of an installed daemon hands these to the install script, which works even if the program does not
+            raise CommandError(f"{options.command} is only available for an installed daemon")
+        return action(options, terminal)
     except CommandError as error:
         terminal.error(str(error), *error.hints)
         return error.code

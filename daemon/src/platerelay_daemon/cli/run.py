@@ -86,6 +86,27 @@ def run(options: argparse.Namespace, terminal: Terminal) -> int:
         lock.release()
 
 
+def enroll_only(options: argparse.Namespace, terminal: Terminal) -> int:
+    """For the install scripts: register, or replace the key, and print what the person has to compare with the panel."""
+    paths = Paths.find(options.home)
+    lock = InstanceLock(paths.lock)
+    try:
+        lock.acquire()
+    except AlreadyRunning:
+        raise CommandError("the daemon is running", "Stop it, then run the command again.", code=NEEDS_PERSON) from None
+    try:
+        asyncio.run(prepare(paths, options, terminal))
+        store = Store.read_only(paths.database)
+        try:
+            name = store.get_setting("name") or ""
+        finally:
+            store.close()
+    finally:
+        lock.release()
+    terminal.print(f"{'Name':<13}{name}\n{fingerprint_block(DaemonKeys.load_or_create(paths.key).fingerprint())}")
+    return OK
+
+
 def _run_until_stopped(daemon: Daemon) -> int:
     try:
         asyncio.run(_with_signals(daemon))
