@@ -10,7 +10,6 @@ import asyncio
 import hashlib
 import io
 import os
-import pty
 import shutil
 import sys
 import tarfile
@@ -19,6 +18,8 @@ from pathlib import Path
 import pytest
 from aiohttp import web
 from fake_panel import ENROLL_TOKEN, SECOND_TOKEN
+
+pty = pytest.importorskip("pty", reason="uses a Unix terminal", exc_type=ImportError)
 
 DEPLOY = Path(__file__).resolve().parents[1] / "deploy"
 SRC = Path(__file__).resolve().parents[1] / "src"

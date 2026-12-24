@@ -65,13 +65,15 @@ export const DAEMONS: Daemon[] = [
 export function enrollment() {
   const token = `pre_${Math.random().toString(36).slice(2, 18)}`;
   const panel = location.origin;
+  const name = "daemon-3";
+  const release = "https://github.com/PlateRelay/PlateRelay/releases/download/v0.1.0";
   return {
     id: crypto.randomUUID(),
     expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
     commands: {
-      linux: `curl -fsSL https://install.platerelay.app/v0.3.2/install.sh | sudo PLATERELAY_PANEL=${panel} PLATERELAY_TOKEN=${token} bash`,
-      windows: `$env:PLATERELAY_PANEL="${panel}"; $env:PLATERELAY_TOKEN="${token}"; iwr https://install.platerelay.app/v0.3.2/install.ps1 -UseBasicParsing | iex`,
-      docker: `docker run -d --name platerelay-daemon --network host -e PLATERELAY_PANEL=${panel} -e PLATERELAY_TOKEN=${token} -v platerelay-daemon:/data ghcr.io/platerelay/daemon:0.3.2`,
+      linux: `curl -fsSL ${release}/install.sh | sudo sh -s -- --panel '${panel}' --token ${token} --name '${name}'`,
+      windows: `& ([scriptblock]::Create((irm ${release}/install.ps1))) -Panel '${panel}' -Token ${token} -Name '${name}'`,
+      docker: `docker run -d --name platerelay-daemon --restart unless-stopped --network host -e PLATERELAY_ENROLL_TOKEN=${token} -v platerelay-daemon:/data ghcr.io/platerelay/daemon:0.1.0 run --panel '${panel}' --name '${name}'`,
     },
   };
 }

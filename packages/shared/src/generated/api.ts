@@ -3735,7 +3735,7 @@ export interface components {
             id: string;
             /** Format: date-time */
             expiresAt: string;
-            /** @description 一次性令牌放在环境变量里；只在创建时返回。令牌以 pre_ 开头，便于在日志、聊天记录里扫描泄漏 */
+            /** @description 在守护进程所在电脑上执行的安装命令，内含一次性令牌；只在创建时返回。令牌以 pre_ 开头，便于在日志、聊天记录里扫描泄漏 */
             commands: {
                 linux: string;
                 windows: string;

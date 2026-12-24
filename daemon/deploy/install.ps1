@@ -162,7 +162,13 @@ $Self = $MyInvocation.MyCommand.ScriptBlock.ToString()
 
     # Download
 
-    function Get-Sha256([string]$Path) { return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() }
+    # Not Get-FileHash: Windows PowerShell does not find it when it was started from PowerShell 7
+    function Get-Sha256([string]$Path) {
+        $sha256 = [Security.Cryptography.SHA256]::Create()
+        $file = [IO.File]::OpenRead($Path)
+        try { return [BitConverter]::ToString($sha256.ComputeHash($file)).Replace('-', '').ToLowerInvariant() }
+        finally { $file.Dispose(); $sha256.Dispose() }
+    }
 
     function Test-File([string]$Path, [string]$Expected) {
         return (Test-Path -LiteralPath $Path) -and (Get-Sha256 $Path) -eq $Expected

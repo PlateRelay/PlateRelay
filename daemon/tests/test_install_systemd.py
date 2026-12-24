@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import os
-import pty
 import shutil
 import sys
 from pathlib import Path
@@ -14,6 +13,8 @@ import release_server
 from fake_panel import ENROLL_TOKEN
 
 pytestmark = pytest.mark.skipif("PLATERELAY_TEST_DIST" not in os.environ or sys.platform != "linux", reason="needs a built release")
+
+pty = pytest.importorskip("pty", reason="uses a Unix terminal", exc_type=ImportError)
 
 HOME = Path("/opt/platerelay/daemon")
 COMMAND = "/usr/local/bin/platerelay"

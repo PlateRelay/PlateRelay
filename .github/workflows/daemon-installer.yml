@@ -54,9 +54,7 @@ jobs:
           name: daemon-installer
           path: dist
       - name: Install, upgrade and uninstall with systemd
-        run: |
-          uv sync --project daemon --locked
-          sudo env PLATERELAY_TEST_DIST="$PWD/dist" daemon/.venv/bin/python -m pytest daemon/tests/test_install_systemd.py -v
+        run: sudo env PLATERELAY_TEST_DIST="$PWD/dist" "$(command -v uv)" run --project daemon --locked pytest daemon/tests/test_install_systemd.py -v
 
   release:
     if: github.ref_type == 'tag'
