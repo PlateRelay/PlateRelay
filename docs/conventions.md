@@ -33,17 +33,19 @@
 - 级别只用 `DEBUG`、`INFO`、`WARN`、`ERROR`。`ERROR` 要人处理，`WARN` 是暂时不可用或重试用尽，`INFO` 是启动、连接等生命周期，`DEBUG` 默认关闭。
 - 面板和守护进程的日志都是一行一条 JSON，字段名相同。时间字段是带时区的 RFC 3339，例如 `2026-12-24T21:37:12.345+09:00`。
 - 级别看程序自己有没有出问题。打印机自己报的故障（断料、堵头、固件报错）记 `INFO`；守护进程和打印机之间出的问题（连不上、断开、传输失败、驱动出错）才记 `WARN` 或 `ERROR`。
-- 守护进程在终端里运行时，窗口每行固定是 `时间 [级别] [来源] 内容 键=值`。来源是打印机（品牌、型号、名称）、`panel` 或 `daemon`。IP、错误原因等附加信息一律用 `键=值` 写在最后，值里有空格就加双引号，不用圆括号。
+- 守护进程在终端里运行时，窗口每行固定是 `时间 级别 [来源] 内容 键=值`。来源是打印机（品牌、型号、名称）、`panel` 或 `daemon`，只有它加方括号。IP、文件名等附加信息一律用 `键=值` 写在最后，值里有空格就加双引号，不用圆括号。
 
   ```
-  2026-12-24 21:37:10 [INFO] [daemon] started version=0.1.0 drivers=bambu,sim
-  2026-12-24 21:37:11 [INFO] [panel] connected url=https://print.example.com
-  2026-12-24 21:37:12 [INFO] [bambu X2D 3DP-094-913] connected ip=192.168.1.104
-  2026-12-24 21:40:03 [INFO] [bambu X2D 3DP-094-913] print started
-  2026-12-24 21:47:45 [INFO] [bambu X2D 3DP-094-913] printer reported an error error="filament ran out"
-  2026-12-24 21:52:30 [WARN] [bambu X2D 3DP-094-913] connection lost, retrying ip=192.168.1.104
+  2026-12-24 21:37:10 INFO  [daemon] started version=0.1.0 drivers=bambu,sim
+  2026-12-24 21:37:11 INFO  [panel] connected url=https://print.example.com
+  2026-12-24 21:37:12 INFO  [bambu X2D 3DP-094-913] connected ip=192.168.1.104
+  2026-12-24 21:40:03 INFO  [bambu X2D 3DP-094-913] print started
+  2026-12-24 21:47:45 INFO  [bambu X2D 3DP-094-913] printer reported an error error="filament ran out"
+  2026-12-24 21:52:30 WARN  [bambu X2D 3DP-094-913] connection timed out after 10s, retrying in 1s ip=192.168.1.104
+  2026-12-24 21:52:32 INFO  [bambu X2D 3DP-094-913] reconnected ip=192.168.1.104
   ```
 
+- 超时写明什么操作、等了多久、多久后重试：`timed out after 10s, retrying in 5s`。不再重试时写 `giving up`，级别用 `ERROR`。
 - 窗口里的打印机名称用打印机自己设的名称，守护进程只读取并记在本机，不提供改名，也不向面板要；还没读到时用 IP 代替。
 - 窗口里不显示 UUID。JSON 日志里，和打印机有关的每条都带品牌、序列号和 `printerId`（面板分配的 UUID，用来和面板的记录对应）。
 - 只在事情发生或状态变化时记一条。温度、进度、心跳不记，打印机的原始报文只在 `DEBUG` 时记；同一原因的重试只记第一次和恢复。
