@@ -316,8 +316,8 @@ function PhoneList({ orders, more, onMore, empty }: { orders: Order[]; more: boo
                     <OrderStatusPill status={o.status} />
                     {note && <span className={cn(MUTED, "truncate")}>{note}</span>}
                   </span>
-                  <span className={cn("flex items-center gap-2", MUTED)}>
-                    <Avatar name={o.owner.name} src={o.owner.avatarUrl} className="size-6 text-xs" />
+                  <span className={cn("flex items-center gap-1.5", MUTED)}>
+                    <Avatar name={o.owner.name} src={o.owner.avatarUrl} className="size-4 text-[10px]" />
                     <span className="truncate">
                       <span className="text-foreground-2">{o.owner.name}</span>
                       {` · ${grams(o.plate.weightGrams)} · ${formatDuration(o.plate.printSeconds)}`}
