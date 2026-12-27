@@ -13,7 +13,7 @@ import { fileCheck, mockUpload } from "./files";
 import { addRow, addType, announcement, createInvite, deleteRow, editAnnouncement, editRow, INVITES, listUsers, publish, revokeInvite, saveForm, form, updateUser } from "./admin";
 import { CATALOG, colourName, FILAMENT_TYPES } from "./filaments";
 import { models, updateModel } from "./models";
-import { cancelMine, myDetail, myRecords, PARTS } from "./myOrders";
+import { cancelMine, myDetail, myRecords, partsReply } from "./myOrders";
 import { decide, listOrders, lookupPickup, ORDERS, redeemPickup } from "./orders";
 import { BACKUPS, SERVICES, settings, startBackup, STORAGE } from "./settings";
 import { resources, submit } from "./submit";
@@ -235,7 +235,7 @@ const HANDLERS: Record<string, Handler> = {
   },
   "GET /orders/:orderId/records": (_req, _url, { orderId }) => (who() === "APPLICANT" ? json({ items: myRecords(orderId) }) : (staffOnly() ?? (orderRecords(orderId) ? json({ items: orderRecords(orderId) }) : problem(404, "NOT_FOUND")))),
   "GET /orders/:orderId/timelapses": () => json({ items: [] }),
-  "GET /orders/:orderId/parts": () => json(PARTS),
+  "GET /orders/:orderId/parts": () => json(partsReply()),
   /* A ten-minute code; `?pickupTtl=5` in the address makes it expire in five seconds. */
   "POST /orders/:orderId/pickup-code": () => {
     const ttl = Number(new URLSearchParams(location.search).get("pickupTtl") ?? 600);
