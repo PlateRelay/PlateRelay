@@ -169,6 +169,11 @@ export const applicantEn: ApplicantMessages = {
       confirmBody: "Skipping: {{names}}. This cannot be undone.",
       confirm: "Skip",
       unsupported: "This file does not support skipping parts.",
+      sub: "{{printer}} · Layer {{layer}} / {{total}}",
+      plate: "The plate from above",
+      zoomIn: "Zoom in",
+      zoomOut: "Zoom out",
+      keepOne: "At least 1 part must be left to print",
     },
     error: {
       ORDER_DISPATCHED: "The order has been sent to a printer. Ask an operator",

@@ -168,6 +168,11 @@ export const applicantZhCN = {
       confirmBody: "将跳过：{{names}}。此操作无法撤销。",
       confirm: "确认跳过",
       unsupported: "此文件不支持跳过零件。",
+      sub: "{{printer}} · 第 {{layer}} / {{total}} 层",
+      plate: "打印板俯视图",
+      zoomIn: "放大",
+      zoomOut: "缩小",
+      keepOne: "需至少保留 1 个零件继续打印",
     },
     error: {
       ORDER_DISPATCHED: "订单已派单，请联系操作员",

@@ -1,6 +1,7 @@
 import type { components } from "@platerelay/shared/api";
 import { useEffect, useState } from "react";
 import { baseName, orderNo } from "@/components/order/OrderSections";
+import { PartsPlate } from "@/components/order/PartsPlate";
 import { nozzleText } from "@/components/printer/status";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -8,6 +9,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { FormAlert } from "@/components/ui/field";
 import { useApplicantT } from "@/i18n/applicant";
 import { api, idempotencyKey } from "@/lib/api";
+import { loadPartIds, partShapes } from "@/lib/partsPlate";
 import { attempt } from "@/lib/problem";
 import { formatDuration } from "@/lib/time";
 import { ok, useLoad } from "@/lib/useLoad";
@@ -214,25 +216,52 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
+/** The plate's side on screen, in CSS pixels. */
+const PLATE_PX = { sheet: 220, dialog: 400 };
+
+/** The plate's parts and, where the slicer's pick image can be read, their outlines on it. */
+async function loadParts(orderId: string) {
+  const data = await ok(api.GET("/orders/{orderId}/parts", { params: { path: { orderId } } }));
+  if (!data.pickUrl) return { ...data, plate: null };
+  try {
+    const image = await loadPartIds(data.pickUrl);
+    const shapes = partShapes(image, data.parts.map((p) => p.id));
+    return { ...data, plate: shapes.size > 0 ? { side: Math.max(image.width, image.height), shapes } : null };
+  } catch {
+    /* The list alone is enough to skip parts. */
+    return { ...data, plate: null };
+  }
+}
+
 export function SkipSheet({ order: o, open, sheet, onClose, onDone }: Props) {
   const { t } = useApplicantT();
-  const parts = useLoad(() => (open ? ok(api.GET("/orders/{orderId}/parts", { params: { path: { orderId: o.id } } })) : Promise.resolve(undefined)), [open, o.id]);
-  const [picked, setPicked] = useState<number[]>([]);
+  const parts = useLoad(() => (open ? loadParts(o.id) : Promise.resolve(undefined)), [open, o.id]);
+  const [chosen, setChosen] = useState<number[]>([]);
+  const [highlighted, setHighlighted] = useState<number | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ActionError | null>(null);
   useEffect(() => {
     if (open) {
-      setPicked([]);
+      setChosen([]);
+      setHighlighted(null);
       setConfirm(false);
       setError(null);
     }
   }, [open]);
   const job = o.printJobs?.find((j) => j.id === o.parts?.jobId);
   const list = parts.data?.parts ?? [];
-  const skipped = new Set(parts.data?.skipped ?? o.parts?.skipped ?? []);
+  const skipped = new Set([...(parts.data?.skipped ?? []), ...(o.parts?.skipped ?? [])]);
+  const left = list.filter((p) => !skipped.has(p.id));
+  /* Someone else may skip a part while it is picked here. */
+  const picked = chosen.filter((id) => !skipped.has(id));
   const supported = !!o.parts?.canSkip && list.length > 0;
+  const all = supported && picked.length > 0 && picked.length === left.length;
   const names = list.filter((p) => picked.includes(p.id)).map((p) => p.name);
+  const toggle = (id: number) => setChosen((x) => (x.includes(id) ? x.filter((other) => other !== id) : [...x, id]));
+  const { layer, totalLayers } = job?.lastProgress ?? {};
+  const printer = o.printer?.name ?? "";
+  const plate = parts.data?.plate;
 
   const send = async () => {
     if (!o.parts || !job?.runIdentity) return;
@@ -246,54 +275,110 @@ export function SkipSheet({ order: o, open, sheet, onClose, onDone }: Props) {
     else setError(actionError(r.failure.code));
   };
 
+  const back = (
+    <Button variant="soft" onClick={onClose}>
+      {t("orderView.skipSheet.back")}
+    </Button>
+  );
+  const skip = (
+    <Button
+      variant="ink"
+      size={sheet ? "lg" : "md"}
+      className={cn("bg-status-alert-dot text-white hover:bg-status-alert-dot/90", sheet && "h-11")}
+      disabled={!supported || picked.length === 0 || all}
+      onClick={() => setConfirm(true)}
+    >
+      {t("orderView.skipSheet.skip", { n: picked.length })}
+    </Button>
+  );
+
   return (
     <>
       <Dialog
         open={open}
         onOpenChange={(v) => !v && onClose()}
         sheet={sheet}
-        width={480}
+        width={800}
         title={t("orderView.skipSheet.title")}
-        description={o.printer?.name}
+        description={layer != null && totalLayers != null ? t("orderView.skipSheet.sub", { printer, layer, total: totalLayers }) : printer}
         actions={
-          <Actions back={onClose}>
-            <Button variant="ink" size="lg" className="h-11 bg-status-alert-dot text-white hover:bg-status-alert-dot/90" disabled={!supported || picked.length === 0} onClick={() => setConfirm(true)}>
-              {t("orderView.skipSheet.skip", { n: picked.length })}
-            </Button>
-          </Actions>
+          sheet ? (
+            <Actions back={onClose}>{skip}</Actions>
+          ) : (
+            <>
+              {back}
+              {skip}
+            </>
+          )
         }
       >
         <div className="flex flex-col gap-4">
-          {(parts.data?.pickUrl ?? parts.data?.topUrl) && (
-            <img src={parts.data.pickUrl ?? parts.data.topUrl ?? ""} alt="" className="mx-auto aspect-square w-[216px] rounded-xl bg-neutral-900 object-contain" />
-          )}
-          {parts.data && !supported && <p className="m-0 rounded-xl bg-muted px-3 py-3 text-sm">{t("orderView.skipSheet.unsupported")}</p>}
-          {supported && (
-            <div className="flex flex-col">
-              <div className="flex items-baseline justify-between pb-1.5 text-sm">
-                <span className="font-semibold">{t("orderView.skipSheet.parts")}</span>
-                <span className="text-xs text-muted-foreground">{t("orderView.skipSheet.selected", { n: picked.length, total: list.length })}</span>
+          <div className={cn("flex", sheet ? "flex-col gap-4" : "items-start gap-7")}>
+            {plate ? (
+              <div className={cn("flex-none", sheet && "self-center")}>
+                <PartsPlate
+                  parts={list.flatMap((p, i) => {
+                    const shape = plate.shapes.get(p.id);
+                    return shape ? [{ id: p.id, n: i + 1, shape }] : [];
+                  })}
+                  side={plate.side}
+                  size={sheet ? PLATE_PX.sheet : PLATE_PX.dialog}
+                  label={t("orderView.skipSheet.plate")}
+                  picked={picked}
+                  skipped={skipped}
+                  highlighted={highlighted}
+                  onHighlight={setHighlighted}
+                  onToggle={supported ? toggle : undefined}
+                  zoomButtons={!sheet && supported}
+                />
               </div>
-              <ul className="m-0 flex list-none flex-col p-0">
-                {list.map((p) => {
-                  const done = skipped.has(p.id);
-                  const on = picked.includes(p.id);
-                  return (
-                    <li key={p.id} className={cn("flex h-[39px] items-center gap-3 text-sm shadow-[0_-1px_0_var(--border)] first:shadow-none", done && "text-faint")}>
-                      {done ? (
-                        <span className="size-5 rounded-[6px] shadow-[inset_0_0_0_1.5px_var(--border)]" />
-                      ) : (
-                        <Checkbox checked={on} label={p.name} onChange={(v) => setPicked((x) => (v ? [...x, p.id] : x.filter((id) => id !== p.id)))} />
-                      )}
-                      <span className="w-5 text-xs text-muted-foreground tabular-nums">{p.id}</span>
-                      <span className="flex-1">{p.name}</span>
-                      {done && <span className="text-xs">{t("orderView.skipSheet.skipped")}</span>}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          )}
+            ) : (
+              parts.data?.topUrl && (
+                <img
+                  src={parts.data.topUrl}
+                  alt=""
+                  style={{ width: sheet ? PLATE_PX.sheet : PLATE_PX.dialog }}
+                  className={cn("aspect-square flex-none rounded-xl bg-neutral-800 object-contain", sheet && "self-center")}
+                />
+              )
+            )}
+            {parts.data && !supported && <p className="m-0 min-w-0 flex-1 rounded-xl bg-muted px-3 py-3 text-sm">{t("orderView.skipSheet.unsupported")}</p>}
+            {supported && (
+              <div className={cn("flex min-w-0 flex-col", !sheet && "max-h-[400px] flex-1")}>
+                <div className="flex items-baseline justify-between pb-1.5 text-sm">
+                  <span className="font-semibold">{t("orderView.skipSheet.parts")}</span>
+                  <span className="text-xs text-muted-foreground">{t("orderView.skipSheet.selected", { n: picked.length, total: left.length })}</span>
+                </div>
+                <ul className="-mx-2 my-0 flex min-h-0 list-none flex-col overflow-y-auto px-2 py-0">
+                  {list.map((p, i) => {
+                    const done = skipped.has(p.id);
+                    return (
+                      <li
+                        key={p.id}
+                        onClick={done ? undefined : () => toggle(p.id)}
+                        onPointerEnter={(e) => e.pointerType === "mouse" && setHighlighted(p.id)}
+                        onPointerLeave={(e) => e.pointerType === "mouse" && setHighlighted(null)}
+                        className={cn(
+                          "flex h-10 flex-none items-center gap-2.5 text-sm",
+                          done ? "text-muted-foreground" : "cursor-pointer",
+                          /* The highlighted row is a rounded block, with no lines touching it. */
+                          highlighted === p.id ? "-mx-2 rounded-lg bg-muted px-2" : i > 0 && list[i - 1].id !== highlighted && "shadow-[inset_0_1px_0_var(--border)]",
+                        )}
+                      >
+                        {done ? <span className="size-5 flex-none" /> : <Checkbox checked={picked.includes(p.id)} label={p.name} onChange={() => toggle(p.id)} />}
+                        <span className="w-5 flex-none text-xs font-semibold text-muted-foreground tabular-nums">{i + 1}</span>
+                        <span title={p.name} className="min-w-0 flex-1 truncate">
+                          {p.name}
+                        </span>
+                        {done && <span className="flex-none text-xs">{t("orderView.skipSheet.skipped")}</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+          </div>
+          {all && <p className={cn("m-0 text-xs/5 text-muted-foreground", sheet ? "text-center" : "text-right")}>{t("orderView.skipSheet.keepOne")}</p>}
           {error && <FormAlert>{t(`orderView.error.${error}`)}</FormAlert>}
         </div>
       </Dialog>
